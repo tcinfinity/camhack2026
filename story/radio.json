@@ -10,5 +10,13 @@
 	"mining_conjunction": {"text": "Sun's coming between us. Whatever it's running when we lose you, it keeps running.", "audio": ""},
 	"mining_restored": {"text": "We have you again. That rockfall… the pattern's too clean. It was placed, not fallen.", "audio": ""},
 	"run_prospect": {"text": "Anything you haven't banked at an uplink pad is lost if we lose the rover.", "audio": ""},
-	"run_camera_upgrade": {"text": "Camera firmware patch is up. Mark Two. Enjoy the view.", "audio": ""}
+	"run_camera_upgrade": {"text": "Camera firmware patch is up. Mark Two. Enjoy the view.", "audio": ""},
+	"launch_e_pad": {"text": "Last Signal, Houston. Vehicle is fuelled and the count is running.", "audio": ""},
+	"launch_e_t10": {"text": "T minus ten. Hold Space through ignition when you're ready.", "audio": ""},
+	"launch_e_t5": {"text": "Five… four…", "audio": ""},
+	"launch_e_ignition": {"text": "Ignition sequence start.", "audio": ""},
+	"launch_e_liftoff": {"text": "Liftoff. We have liftoff.", "audio": ""},
+	"launch_e_tower": {"text": "Tower clear.", "audio": ""},
+	"launch_e_hold": {"text": "Holding at T minus three. We need your go: hold Space.", "audio": ""},
+	"launch_e_abort": {"text": "Engine shutdown. Recycling the count.", "audio": ""}
 }
