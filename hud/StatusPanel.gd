@@ -1,7 +1,9 @@
 extends VBoxContainer
 ## Bottom-right (design 06): big speed numeral with a thin step bar, slope,
-## power-up slot, then hull and ore on one line; battery for mining. No panel:
-## text floats on the feed. Driven by HUD.set_status(). Owner: A (restyle: D).
+## power-up slot, cargo (CB-002: amber UNBANKED and BANKED counters with the
+## hold's fill), depth in a dig, battery, then hull and ore on one line. No
+## panel: text floats on the feed. Driven by HUD.set_status(). Owner: A
+## (restyle and CB-002 rows: D).
 ##
 ## A row shows if the mode lists it or if its key has been set since clear().
 ## Rows are right-aligned; set_align_left(true) mirrors them for the bottom-left.
@@ -10,6 +12,8 @@ const MODE_ROWS := {
 	"launch": ["hull"],
 	"run": ["speed", "slope", "powerup", "hull", "ore"],
 	"mining": ["battery", "hull", "ore"],
+	"landing": ["hull"],
+	"dig": ["cargo", "depth", "battery", "hull"],
 }
 ## status key -> row it reveals
 const KEY_ROW := {
@@ -17,6 +21,7 @@ const KEY_ROW := {
 	"slope": "slope", "slope_label": "slope", "slope_effect": "slope",
 	"powerup": "powerup", "hull": "hull", "hull_max": "hull", "shield_armed": "hull",
 	"ore": "ore", "ore_goal": "ore", "battery": "battery",
+	"unbanked": "cargo", "banked": "cargo", "cargo_max": "cargo", "depth": "depth",
 }
 ## powerup id -> [title, description]
 const POWERUPS := {
@@ -52,6 +57,25 @@ class SegBar:
 			var r := Rect2(i * (w + gap), 0.0, w, h)
 			draw_rect(Rect2(r.position + Vector2(0.0, 1.0), r.size), Color(HudStyle.SHADOW, 0.35))
 			draw_rect(r, color if i < on else HudStyle.SEGMENT_OFF)
+
+
+## The hold: a thin bar filled to `fraction` with the unbanked cargo.
+class CargoBar:
+	extends Control
+	var fraction := 0.0: set = _set_fraction
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(190.0, 4.0)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _set_fraction(v: float) -> void:
+		fraction = clampf(v, 0.0, 1.0)
+		queue_redraw()
+
+	func _draw() -> void:
+		draw_rect(Rect2(0.0, 1.0, size.x, 3.0), Color(HudStyle.SHADOW, 0.35))
+		draw_rect(Rect2(0.0, 0.0, size.x, 3.0), HudStyle.SEGMENT_OFF)
+		draw_rect(Rect2(0.0, 0.0, size.x * fraction, 3.0), HudStyle.AMBER)
 
 
 ## A road line that tilts with the slope (-1 downhill .. 1 uphill).
@@ -95,6 +119,11 @@ var _armed: HBoxContainer  # green shield glyph + ARMED beside the hull segments
 var _ore: Label
 var _battery_bar: SegBar
 var _battery: Label
+var _unbanked: Label
+var _banked: Label
+var _cargo_bar: CargoBar
+var _cargo_text: Label
+var _depth: Label
 
 
 func _init() -> void:
@@ -142,6 +171,38 @@ func _init() -> void:
 	_power_text = HudStyle.text("", HudStyle.SMALL, HudStyle.TEXT_DIM)
 	power.add_child(_power_text)
 	_add("powerup", power)
+
+	# Cargo: what is at risk (amber) and what is safe, then the hold.
+	var cargo := VBoxContainer.new()
+	cargo.add_theme_constant_override("separation", 2)
+	var counts := _hbox(10)
+	var at_risk := HudStyle.text("UNBANKED", HudStyle.LABEL, HudStyle.AMBER, "caps_bold")
+	counts.add_child(at_risk)
+	_unbanked = HudStyle.text("0", 26, HudStyle.AMBER, "mono")
+	counts.add_child(_unbanked)
+	HudStyle.share_baseline(at_risk, _unbanked)
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 8.0
+	counts.add_child(gap)
+	var safe := HudStyle.text("BANKED", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
+	counts.add_child(safe)
+	_banked = HudStyle.text("0", 26, HudStyle.TEXT, "mono")
+	counts.add_child(_banked)
+	HudStyle.share_baseline(safe, _banked)
+	cargo.add_child(counts)
+	_cargo_bar = CargoBar.new()
+	cargo.add_child(_cargo_bar)
+	_cargo_text = HudStyle.text("", HudStyle.SMALL, HudStyle.TEXT_DIM)
+	cargo.add_child(_cargo_text)
+	_add("cargo", cargo)
+
+	var depth := _hbox(12)
+	var depth_label := HudStyle.text("DEPTH", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
+	depth.add_child(depth_label)
+	_depth = HudStyle.text("0 m", 26, HudStyle.AMBER, "mono")
+	depth.add_child(_depth)
+	HudStyle.share_baseline(depth_label, _depth)
+	_add("depth", depth)
 
 	var battery := _hbox(12)
 	battery.add_child(HudStyle.text("BATTERY", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold"))
@@ -203,7 +264,8 @@ func set_align_left(left: bool) -> void:
 		for child in row.get_children():
 			if child is Control:
 				child.size_flags_horizontal = flag
-	for l: Label in [_slope_effect, _power_text]:
+	_cargo_bar.size_flags_horizontal = Control.SIZE_FILL  # spans the counters
+	for l: Label in [_slope_effect, _power_text, _cargo_text]:
 		l.horizontal_alignment = align
 
 
@@ -234,6 +296,9 @@ func _refresh() -> void:
 	for key: String in _values:
 		if KEY_ROW.has(key) and KEY_ROW[key] not in show:
 			show.append(KEY_ROW[key])
+	# A run that carries cargo counts that instead of the old ore score.
+	if "cargo" in show and not _values.has("ore"):
+		show.erase("ore")
 	for row_name: String in _rows:
 		_rows[row_name].visible = row_name in show
 	_bottom.visible = _rows["hull"].visible or _rows["ore"].visible
@@ -260,6 +325,18 @@ func _refresh() -> void:
 	_hull_bar.set_value(hull, _values.get("hull_max", Tuning.HULL_MAX), HudStyle.RED if hull <= 1 else HudStyle.TEXT)
 	var goal: int = _values.get("ore_goal", 0)
 	_ore.text = "%d / %d" % [_values.get("ore", 0), goal] if goal > 0 else "%d" % _values.get("ore", 0)
+	var unbanked: int = _values.get("unbanked", 0)
+	var cargo_max: int = _values.get("cargo_max", 0)
+	_unbanked.text = "%d" % unbanked
+	_banked.text = "%d" % _values.get("banked", 0)
+	_cargo_bar.visible = cargo_max > 0
+	_cargo_text.visible = cargo_max > 0
+	if cargo_max > 0:
+		var full := unbanked >= cargo_max
+		_cargo_bar.fraction = float(unbanked) / cargo_max
+		_cargo_text.text = "HOLD FULL · bank it to keep scooping" if full else "hold %d / %d" % [unbanked, cargo_max]
+		HudStyle.recolor(_cargo_text, HudStyle.AMBER if full else HudStyle.TEXT_DIM)
+	_depth.text = "%d m" % roundi(_values.get("depth", 0.0))
 	var battery: float = clampf(_values.get("battery", 1.0), 0.0, 1.0)
 	_battery_bar.set_value(ceili(battery * 10.0 - 0.001), 10, HudStyle.RED if battery <= 0.2 else HudStyle.TEXT)
 	_battery.text = "%d%%" % roundi(battery * 100.0)
