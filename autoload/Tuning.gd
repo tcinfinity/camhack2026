@@ -8,6 +8,8 @@ const BANDWIDTH_BYTES_PER_S := 400.0  # program upload: transit = delay + size /
 
 # --- Feed / FX --------------------------------------------------------------
 const FEED_SIZE := Vector2i(320, 180)
+const MARS_FOG_BEGIN := 10.0  # metres; MarsEnvironment defaults
+const MARS_FOG_END := 110.0
 const GLITCH_INTERVAL_MIN := 6.0
 const GLITCH_INTERVAL_MAX := 15.0
 const GLITCH_DURATION_MIN := 0.1
