@@ -8,6 +8,10 @@ var launch: Node = null
 var result := {}
 var done := false
 var bot := false   # steer away from incoming rocks (see _bot_step)
+var human := false # like bot, but as a person would (see _human_step)
+var _human_seen: Array = []     # [time, displayed pos, rock positions] snapshots
+var _human_next_key := 0.0
+var _now := 0.0
 
 
 func before() -> void:
@@ -156,6 +160,30 @@ func test_demo_launch_fits_about_30_s() -> void:
 	check_eq(result.get("next", ""), "Next stop: Mars. Delay: 2 seconds.", "end card line")
 
 
+## Hits a person takes: the whole --demo and normal launch with the human model
+## and four seeds. The demo (the path judges see) allows at most 1 hit; the
+## longer normal field must never breach the hull.
+func test_field_is_dodgeable_by_a_person() -> void:
+	for demo: bool in [true, false]:
+		for seed_i in 4:
+			GameState.demo_mode = demo
+			human = true
+			_human_seen.clear()
+			_human_next_key = 0.0
+			_start()
+			launch._field.rng.seed = 100 + seed_i
+			_liftoff()
+			_tick(120.0)
+			var hits: int = result.get("hits", 99)
+			var allowed := 1 if demo else Tuning.HULL_MAX - 1
+			check(done and hits <= allowed, "demo=%s seed=%d: %d hits, at most %d allowed"
+				% [demo, seed_i, hits, allowed])
+			launch.free()
+			launch = null
+			Link.reset(0.0)
+	human = false
+
+
 func _climb_s() -> float:
 	return Tuning.pick(Tuning.LAUNCH_CLIMB_S, Tuning.LAUNCH_CLIMB_DEMO_S)
 
@@ -185,8 +213,11 @@ func _tick(seconds: float) -> void:
 	for i in maxi(roundi(seconds / DT), 1):
 		if done:
 			return
+		_now += DT
 		if bot and launch._launch_t >= 0.0:
 			_bot_step()
+		if human and launch._launch_t >= 0.0:
+			_human_step()
 		Link.advance(DT)
 		launch._physics_process(DT)
 		launch._process(DT)
@@ -217,3 +248,50 @@ func _bot_step() -> void:
 	var axis := Vector2(signf(diff.x) if absf(diff.x) > 0.4 else 0.0,
 		signf(diff.y) if absf(diff.y) > 0.4 else 0.0)
 	launch.send_axis(axis)
+
+
+## A person (deliberately pessimistic for a tutorial): sees only the DISPLAYED rocket, reacts HUMAN_REACTION_S late and
+## presses keys at most every HUMAN_KEY_S. Picks the clearest nearby spot.
+const HUMAN_REACTION_S := 0.5
+const HUMAN_KEY_S := 0.3
+
+
+func _human_step() -> void:
+	var shown: Vector3 = Link.displayed_state().get("position", Vector3.ZERO)
+	var rocks: Array = []
+	for rock: Dictionary in launch._field.rocks:
+		if not rock["crossed"]:
+			rocks.append([rock["pos"], rock["radius"]])
+	_human_seen.append([_now, Vector2(shown.x, shown.y), rocks])
+	while _human_seen.size() > 1 and _human_seen[1][0] <= _now - HUMAN_REACTION_S:
+		_human_seen.pop_front()
+	if _now < _human_next_key or _human_seen[0][0] > _now - HUMAN_REACTION_S:
+		return
+	_human_next_key = _now + HUMAN_KEY_S
+	var seen: Array = _human_seen[0]
+	var me: Vector2 = seen[1]
+	var box := Tuning.LAUNCH_BOX
+	var best := me
+	var best_score := INF
+	for ix in 7:
+		for iy in 5:
+			var c := Vector2(lerpf(-box.x, box.x, ix / 6.0), lerpf(-box.y, box.y, iy / 4.0))
+			var score := 0.15 * c.distance_to(me)
+			var travel := c.distance_to(me) / Tuning.LAUNCH_STEER_SPEED + Link.delay
+			for r: Array in seen[2]:
+				var pos: Vector3 = r[0]
+				var t := -pos.z / Tuning.LAUNCH_ROCK_SPEED - HUMAN_REACTION_S
+				if t > 3.0 or t < 0.0:
+					continue
+				var rock := Vector2(pos.x, pos.y)
+				var clear: float = r[1] + Tuning.LAUNCH_ROCKET_RADIUS + 1.0
+				# where the rocket will be when this rock arrives: on the way, or there
+				var k := clampf((t - Link.delay) / maxf(travel - Link.delay, 0.01), 0.0, 1.0)
+				var at := me.lerp(c, k) if t < travel else c
+				score += maxf(clear - at.distance_to(rock), 0.0) * 10.0
+			if score < best_score:
+				best_score = score
+				best = c
+	var diff := best - me
+	launch.send_axis(Vector2(signf(diff.x) if absf(diff.x) > 0.5 else 0.0,
+		signf(diff.y) if absf(diff.y) > 0.5 else 0.0))
