@@ -56,6 +56,12 @@ const RUN_MARKER_FADE_M := 8.0         # markers fade over the last metres befor
 const RUN_MARKER_LEAN := 0.6           # radians the standing chevrons lean back from upright
 const RUN_KMH_PER_MPS := 3.6
 const RUN_CAPTURE_SEND_S := 0.5      # --run-send spacing
+const RUN_WRECK_DECEL := 10.0          # m/s^2 when the hull is gone
+const RUN_RESTART_S := 2.5             # banner time before a checkpoint restart
+const RUN_TRACK_RANGE_M := 75.0        # HUD brackets on items this close to the displayed rover
+const RUN_ITEM_END_GAP_M := 12.0       # no items this close to the mine
+const RUN_SHAKE_S := 0.4               # camera shake when Earth sees a hit
+const RUN_SHAKE_M := 0.25
 
 # --- Mining (C) -------------------------------------------------------------
 const MINING_DELAY := 5.0

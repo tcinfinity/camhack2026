@@ -8,11 +8,15 @@ const RUN_SCENE := "res://missions/run/Run.tscn"
 var run: Node = null
 var result := {}
 var done := false
+var bot := false               # play the level like a good player (see _bot_step)
+var _bot_lane := 1
+var _bot_handled := {}
 
 
 func before() -> void:
 	Link.auto_step = false
 	GameState.demo_mode = false
+	GameState.ore = 0
 
 
 func after() -> void:
@@ -176,23 +180,88 @@ func test_slope_changes_are_announced_before_the_displayed_rover_reaches_them() 
 
 
 func test_completes_in_about_75_s() -> void:
+	bot = true
 	_start()
 	_tick(120.0)
 	check(done, "mission finished")
 	check(result.get("time", 0.0) > 70.0 and result.get("time", 0.0) < 82.0,
 		"time %.1f s" % result.get("time", 0.0))
+	check_eq(result.get("hits", -1), 0, "every hazard can be dodged under the delay")
 
 
 func test_demo_completes_in_about_40_s() -> void:
 	GameState.demo_mode = true
+	bot = true
 	_start()
 	_tick(120.0)
 	check(done, "mission finished")
 	check(result.get("time", 0.0) > 37.0 and result.get("time", 0.0) < 46.0,
 		"time %.1f s" % result.get("time", 0.0))
+	check_eq(result.get("hits", -1), 0, "no hits")
+
+
+func test_course_items_expand_from_the_level() -> void:
+	var items := RunCourse.expand({"type": "ore", "lane": 2, "at": 10, "count": 3, "spacing": 5})
+	check_eq(items.size(), 3, "a row of three")
+	check_eq(items[2]["at"], 20.0, "spacing")
+	check_eq(items[0]["lanes"], [2] as Array[int], "lane")
+	check_eq(RunCourse.label(RunCourse.expand({"type": "lava", "lanes": [0, 1, 2]})[0]),
+		"LAVA CRACK · JUMP", "full-width lava label")
+
+
+func test_rock_hits_the_true_rover_and_earth_sees_it_late() -> void:
+	_start()
+	var rock_at := 95.0  # run_01: rock in the middle lane
+	while run._rover.distance < rock_at + 1.0:
+		_tick(DT)
+	check_eq(run._rover.hull, Tuning.HULL_MAX - 1, "true hull took the hit")
+	check_eq(run._hits, 0, "Earth has not seen it yet")
+	_tick(Link.delay + 0.3)
+	check_eq(run._hits, 1, "Earth sees the hit after the delay")
+
+
+func test_jump_clears_lava() -> void:
+	var level := RunLevel.load_file("res://levels/run_01.json")
+	var course := RunCourse.new()
+	course.items = RunCourse.expand({"type": "lava", "lanes": [0, 1, 2], "at": 10.0})
+	var rover := RunRover.new()
+	rover.level = level
+	rover.distance = 5.0
+	rover.apply({"type": "jump"})
+	for i in 30:
+		var from := rover.distance
+		rover.step(DT)
+		course.collide(rover, from)
+	check_eq(rover.hull, Tuning.HULL_MAX, "airborne over the crack")
+	course.free()
+
+
+func test_collected_ore_is_credited_when_earth_sees_it() -> void:
+	_start()
+	_press("move_left")   # run_01: three crystals in the left lane from 60 m
+	while run._rover.distance < 80.0:
+		_tick(DT)
+	check_eq(GameState.ore, 0, "not credited before Earth sees it")
+	_tick(Link.delay + 0.5)
+	check_eq(GameState.ore, 3, "three crystals credited")
+
+
+func test_hull_breach_restarts_at_the_checkpoint() -> void:
+	_start()
+	run._rover.distance = 300.0          # past the 250 m checkpoint
+	run._rover.hull = 1
+	run._rover.damage()
+	_tick(Link.delay + 0.3)
+	check(run._restart_in >= 0.0, "restart scheduled once Earth sees the breach")
+	_tick(Tuning.RUN_RESTART_S + 0.1)
+	check_near(run._rover.distance, 250.0, 6.0, "back at the checkpoint")
+	check_eq(run._rover.hull, Tuning.HULL_MAX, "hull restored")
+	check_eq(Link.in_flight_commands().size(), 0, "link reset")
 
 
 func _start() -> void:
+	_bot_lane = 1
+	_bot_handled = {}
 	done = false
 	result = {}
 	run = load(RUN_SCENE).instantiate()
@@ -221,9 +290,51 @@ func _tick(seconds: float) -> void:
 	for i in maxi(roundi(seconds / DT), 1):
 		if done:
 			return
+		if bot:
+			_bot_step()
 		Link.advance(DT)
 		run._physics_process(DT)
 		run._process(DT)
+
+
+## A good player: knows where the rover will be when a command sent now lands
+## (it predicts from the TRUE rover; tests only) and dodges each hazard once.
+func _bot_step() -> void:
+	var rover: RunRover = run._rover
+	var ghost := RunRover.from_state(rover.get_true_state(), rover.level, rover.end_distance)
+	for i in roundi(Link.delay / 0.05):
+		ghost.step(0.05)
+	var items: Array[Dictionary] = run._course.items
+	for i in items.size():
+		var item := items[i]
+		if _bot_handled.has(i) or item["kind"] != "hazard":
+			continue
+		if item["at"] < rover.distance:
+			_bot_handled[i] = true
+			continue
+		if item["type"] == "lava":
+			if ghost.distance + ghost.speed * Tuning.RUN_JUMP_S * 0.5 >= item["at"]:
+				Link.send({"type": "jump"})
+				_bot_handled[i] = true
+		elif ghost.distance + 12.0 >= item["at"]:
+			_bot_handled[i] = true
+			if _bot_lane in item["lanes"]:
+				var target := _free_lane(item)
+				while _bot_lane != target:
+					var left := target < _bot_lane
+					Link.send({"type": "lane_left" if left else "lane_right"})
+					_bot_lane += -1 if left else 1
+		return  # one hazard at a time, nearest first
+
+
+func _free_lane(item: Dictionary) -> int:
+	var best := -1
+	for lane in Tuning.RUN_LANES:
+		if lane in item["lanes"]:
+			continue
+		if best < 0 or absi(lane - _bot_lane) < absi(best - _bot_lane):
+			best = lane
+	return best
 
 
 func _on_finished(r: Dictionary) -> void:

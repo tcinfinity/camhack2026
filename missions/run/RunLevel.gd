@@ -10,8 +10,12 @@ extends RefCounted
 ##         negative = downhill, 0 = flat. The level length is the sum of lengths.
 ##         The road height follows the slopes; uphill and downhill also change
 ##         the rover's speed (Tuning.RUN_SLOPE_UP_MULT / RUN_SLOPE_DOWN_MULT).
-##     "hazards": [...],   reserved (PR3): {"type", "lane", "at"}
-##     "pickups": [...]    reserved (PR3): {"type", "lane", "at"}
+##     "hazards": [{"type": "rock"|"lava", "lane": n | "lanes": [n, ...], "at": m}, ...],
+##         Rocks: change lane. Lava cracks: jump. Lanes are 0 (left) .. 2 (right).
+##     "pickups": [{"type": "ore", "lane": n, "at": m, "count": 3, "spacing": 6}, ...],
+##         count/spacing (optional) make a row of items along the lane.
+##     "checkpoints": [m, ...]   after a hull breach the run restarts at the last
+##         checkpoint behind the rover. 0 is always one.
 ##   }
 ## Distances ("at", lengths) are metres along the road from the start line.
 ## In --demo only the first Tuning.RUN_LENGTH_DEMO_M metres are driven.
@@ -20,6 +24,7 @@ var name := ""
 var segments: Array[Dictionary] = []   # {start, length, slope, height} (height at start)
 var hazards: Array = []
 var pickups: Array = []
+var checkpoints: Array[float] = [0.0]
 var length := 0.0
 
 var _end_height := 0.0
@@ -45,6 +50,10 @@ static func load_file(path: String) -> RunLevel:
 		level._end_height += slope * seg_length
 	level.hazards = data.get("hazards", [])
 	level.pickups = data.get("pickups", [])
+	for cp: Variant in data.get("checkpoints", []):
+		if float(cp) > 0.0:
+			level.checkpoints.append(float(cp))
+	level.checkpoints.sort()
 	return level
 
 
@@ -82,3 +91,12 @@ static func speed_mult(slope: float) -> float:
 	if slope < -Tuning.RUN_SLOPE_EPS:
 		return Tuning.RUN_SLOPE_DOWN_MULT
 	return 1.0
+
+
+## The last checkpoint at or behind `distance`.
+func checkpoint_before(distance: float) -> float:
+	var best := 0.0
+	for cp in checkpoints:
+		if cp <= distance:
+			best = cp
+	return best
