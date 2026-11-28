@@ -32,7 +32,17 @@ const DASH := 6.0
 var feed: Node = null
 var _tracks := {}  # handle -> {node, kind, label, opts, alpha, grow}
 var _next := 1
-var _chip_rects: Array[Rect2] = []  # chips drawn this frame, for decluttering
+var _chip_rects: Array[Rect2] = []  # labels placed this frame, for decluttering
+var _targets: Array[Rect2] = []     # bracket boxes drawn this frame: labels keep off them
+var _pending: Array[Dictionary] = []  # labels waiting for the placement pass
+## The displayed craft (HUD's telemetry anchor): labels keep off it and its tag.
+var avoid: Node3D = null
+var _avoid_id := 0
+var _avoid_aabb := AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE)
+var _avoid_age := 0.0
+## How often the craft's bounds are re-measured (meshes show and hide, as the
+## rocket's plume does at liftoff).
+const BOUNDS_REFRESH_S := 0.5
 
 
 func _init() -> void:
@@ -115,8 +125,11 @@ func advance(delta: float) -> void:
 func _draw() -> void:
 	draw_set_transform(-position)  # draw in HUD coordinates, clipped to the feed
 	_chip_rects.clear()
+	_targets.clear()
+	_pending.clear()
 	if feed == null or not is_instance_valid(feed) or feed.camera() == null:
 		return
+	# Brackets first, so every label can be placed clear of every target.
 	for h: int in _tracks:
 		var t: Dictionary = _tracks[h]
 		var node: Node3D = t["node"]
@@ -129,10 +142,12 @@ func _draw() -> void:
 			var raw := _box(node, extent, 0.0)
 			var box := _box(node, extent)
 			_brackets(box.grow(box.size.x * (t["grow"] - 1.0) * 0.5), Color(color, t["alpha"]))
+			_targets.append(box)
 			if minf(raw.size.x, raw.size.y) >= CHIP_MIN_BOX:
 				_chip(box, t["label"], color, t["alpha"])
 		if t["opts"].get("edge_arrow", false) and t["alpha"] <= 0.01 and _off_frame_ahead(node):
 			_edge_arrow(node.global_position, color)
+	_place_labels()
 
 
 func _draw_falling_rock(t: Dictionary, rock: Node3D, color: Color) -> void:
@@ -162,6 +177,7 @@ func _draw_falling_rock(t: Dictionary, rock: Node3D, color: Color) -> void:
 	_ellipse(c, Vector2(rx, ry), Color(color, a))
 	var box := Rect2(c - Vector2(rx, ry) - Vector2(6.0, 6.0), Vector2(rx, ry) * 2.0 + Vector2(12.0, 12.0))
 	_brackets(box, Color(color, a))
+	_targets.append(box)
 	var lane: int = t["opts"].get("lane", 0)
 	var left := maxf(float(t["opts"].get("impact_at", Link.now)) - Link.now, 0.0)
 	var title := "IMPACT · LANE %d" % lane if lane > 0 else "IMPACT"
@@ -230,6 +246,8 @@ func _brackets(r: Rect2, color: Color) -> void:
 
 ## Dashed leader from the box's top-right corner to a label stack: the label in
 ## spaced caps, the value under it. Splits "LABEL · VALUE" when no value is given.
+## Queues a label stack for `box`: the label in spaced caps, the value under it.
+## Splits "LABEL · VALUE" when no value is given. Drawn by _place_labels().
 func _chip(box: Rect2, text: String, color: Color, alpha: float, sub := "", sub_size := VALUE_FONT) -> void:
 	if text == "" or alpha <= 0.01:
 		return
@@ -238,39 +256,150 @@ func _chip(box: Rect2, text: String, color: Color, alpha: float, sub := "", sub_
 		if parts.size() > 1:
 			text = parts[0]
 			sub = HudStyle.sentence(parts[1])
+	_pending.append({"box": box, "text": text.to_upper(), "color": color, "alpha": alpha,
+			"sub": sub, "sub_size": sub_size})
+
+
+## Places each queued label where it covers no target, no other label and not
+## the displayed craft, then draws it with its dashed leader.
+func _place_labels() -> void:
+	var occupied: Array[Rect2] = []
+	for r in _targets:
+		occupied.append(r.grow(4.0))
+	var craft := _craft_rect()
+	if craft.has_area():
+		occupied.append(craft.grow_individual(6.0, 6.0, 6.0, 40.0))  # and its telemetry tag
 	var caps := HudStyle.font("caps_bold", HudStyle.LABEL)
-	var value_font := HudStyle.font("mono" if sub_size > VALUE_FONT else "label")
-	var tw := caps.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, HudStyle.LABEL).x
-	var sw := value_font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x if sub != "" else 0.0
-	var w := maxf(tw, sw)
-	var h := 16.0 + (sub_size + 4.0 if sub != "" else 0.0)
-	var start := Vector2(box.end.x, box.position.y)
-	var at := start + LEADER
-	var rect := Rect2(at + Vector2(6.0, -12.0), Vector2(w, h))
-	var left := rect.end.x > _frame().end.x - 8.0  # flip to the left near the right edge
-	if left:
-		start = box.position
-		at = start + Vector2(-LEADER.x, LEADER.y)
-		rect.position.x = at.x - 6.0 - w
-	# Declutter: move up past labels already drawn this frame.
-	for i in 6:
-		var hit := false
-		for other in _chip_rects:
-			if other.grow(4.0).intersects(rect):
-				hit = true
+	for item in layout_labels(_pending, occupied, _frame()):
+		var color: Color = item["color"]
+		var alpha: float = item["alpha"]
+		var rect: Rect2 = item["rect"]
+		var w := rect.size.x
+		_chip_rects.append(rect)
+		_dashed(item["start"], item["end"], Color(color, 0.75 * alpha), 1.0, 3.0)
+		var align := HORIZONTAL_ALIGNMENT_RIGHT if item["left"] else HORIZONTAL_ALIGNMENT_LEFT
+		HudStyle.draw_text(self, caps, Vector2(rect.position.x, rect.position.y + 12.0), item["text"], HudStyle.LABEL,
+				Color(color, alpha), align, w, HudStyle.TRACK_SHADOW)
+		if item["sub"] != "":
+			var sub_size: int = item["sub_size"]
+			HudStyle.draw_text(self, _value_font(sub_size), Vector2(rect.position.x, rect.position.y + 14.0 + sub_size),
+					item["sub"], sub_size, Color(HudStyle.TEXT, alpha), align, w, HudStyle.TRACK_SHADOW)
+
+
+## Where each label goes (no drawing, so tests can check it). For each label in
+## `labels` ({box, text, sub, sub_size, ...}) tries right of its box, left,
+## below right, below left, taking the first spot inside `frame` (less the inset
+## on the right, so labels flip left before the edge) that misses `occupied` and
+## the labels placed before it; with none free, the side that fits is moved up
+## past what it hits. Returns the labels with rect, start, end and left added.
+static func layout_labels(labels: Array[Dictionary], occupied: Array[Rect2], frame: Rect2) -> Array[Dictionary]:
+	var caps := HudStyle.font("caps_bold", HudStyle.LABEL)
+	var inside := frame.grow_individual(-12.0, -8.0, -HudStyle.INSET, -8.0)
+	var taken := occupied.duplicate()
+	var out: Array[Dictionary] = []
+	for p in labels:
+		var box: Rect2 = p["box"]
+		var sub: String = p["sub"]
+		var sub_size: int = p["sub_size"]
+		var w := maxf(caps.get_string_size(p["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, HudStyle.LABEL).x,
+				_value_font(sub_size).get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x if sub != "" else 0.0)
+		var h := 16.0 + (sub_size + 4.0 if sub != "" else 0.0)
+		# [leader start, leader end, label on the left?] for each candidate spot.
+		var spots := [
+			[Vector2(box.end.x, box.position.y), Vector2(box.end.x, box.position.y) + LEADER, false],
+			[box.position, box.position + Vector2(-LEADER.x, LEADER.y), true],
+			[box.end, box.end + Vector2(LEADER.x, -LEADER.y), false],
+			[Vector2(box.position.x, box.end.y), Vector2(box.position.x, box.end.y) + Vector2(-LEADER.x, -LEADER.y), true],
+		]
+		var pick := -1
+		var rect := Rect2()
+		for i in spots.size():
+			var r := _label_rect(spots[i][1], w, h, spots[i][2])
+			if inside.encloses(r) and not _hits(r, taken):
+				pick = i
+				rect = r
 				break
-		if not hit:
-			break
-		rect.position.y -= rect.size.y + 6.0
-		at.y -= rect.size.y + 6.0
-	_chip_rects.append(rect)
-	_dashed(start, at, Color(color, 0.75 * alpha), 1.0, 3.0)
-	var align := HORIZONTAL_ALIGNMENT_RIGHT if left else HORIZONTAL_ALIGNMENT_LEFT
-	HudStyle.draw_text(self, caps, Vector2(rect.position.x, rect.position.y + 12.0), text, HudStyle.LABEL,
-			Color(color, alpha), align, w, HudStyle.TRACK_SHADOW)
-	if sub != "":
-		HudStyle.draw_text(self, value_font, Vector2(rect.position.x, rect.position.y + 14.0 + sub_size),
-				sub, sub_size, Color(HudStyle.TEXT, alpha), align, w, HudStyle.TRACK_SHADOW)
+		var end: Vector2
+		if pick >= 0:
+			end = spots[pick][1]
+		else:  # nowhere free: the side that fits the frame, moved up past what it hits
+			pick = 0 if inside.encloses(_label_rect(spots[0][1], w, h, false)) else 1
+			end = spots[pick][1]
+			rect = _label_rect(end, w, h, spots[pick][2])
+			for i in 8:
+				if not _hits(rect, taken):
+					break
+				rect.position.y -= rect.size.y + 8.0
+			end.y = rect.position.y + 12.0
+		taken.append(rect.grow(4.0))
+		var item := p.duplicate()
+		item["rect"] = rect
+		item["start"] = spots[pick][0]
+		item["end"] = end
+		item["left"] = spots[pick][2]
+		out.append(item)
+	return out
+
+
+static func _value_font(sub_size: int) -> Font:
+	return HudStyle.font("mono" if sub_size > VALUE_FONT else "label")
+
+
+## The label rect for a leader ending at `at`: beside it, caps line level with it.
+static func _label_rect(at: Vector2, w: float, h: float, left: bool) -> Rect2:
+	return Rect2(Vector2(at.x - 6.0 - w if left else at.x + 6.0, at.y - 12.0), Vector2(w, h))
+
+
+static func _hits(r: Rect2, occupied: Array[Rect2]) -> bool:
+	for o in occupied:
+		if o.intersects(r):
+			return true
+	return false
+
+
+## Screen rect of the displayed craft (its meshes' bounds), or an empty rect.
+func _craft_rect() -> Rect2:
+	if avoid == null or not is_instance_valid(avoid) or not avoid.is_inside_tree() or feed.is_behind(avoid.global_position):
+		return Rect2()
+	_avoid_age += get_process_delta_time()
+	if avoid.get_instance_id() != _avoid_id or _avoid_age > BOUNDS_REFRESH_S:
+		_avoid_id = avoid.get_instance_id()
+		_avoid_age = 0.0
+		_avoid_aabb = local_bounds(avoid)
+	var cam: Camera3D = feed.camera()
+	var pts := PackedVector2Array()
+	for i in 8:
+		var p := avoid.global_transform * _avoid_aabb.get_endpoint(i)
+		if not cam.is_position_behind(p):
+			pts.append(feed.project(p))
+	if pts.is_empty():
+		return Rect2()
+	var r := Rect2(pts[0], Vector2.ZERO)
+	for p in pts:
+		r = r.expand(p)
+	return r
+
+
+## Bounds of a node's visible meshes in its own space, capped at 8 m a side so
+## a large attached effect cannot blank out the whole screen; a 1 m cube when it
+## has none.
+static func local_bounds(node: Node3D) -> AABB:
+	var out := AABB()
+	var found := false
+	var to_local := node.global_transform.affine_inverse()
+	var meshes: Array[Node] = node.find_children("*", "MeshInstance3D", true, false)
+	if node is MeshInstance3D:
+		meshes.append(node)
+	for m: MeshInstance3D in meshes:
+		if not m.is_visible_in_tree():
+			continue  # e.g. the exhaust plume while the rocket sits on the pad
+		var b := (to_local * m.global_transform) * m.get_aabb()
+		out = b if not found else out.merge(b)
+		found = true
+	if not found:
+		return AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE)
+	var size := out.size.min(Vector3(8.0, 8.0, 8.0))
+	return AABB(out.get_center() - size * 0.5, size)
 
 
 ## A thin chevron on the frame edge pointing at an off-screen object.
