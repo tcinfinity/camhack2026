@@ -182,3 +182,19 @@ func test_a_bot_with_no_program_below_the_shadow_is_lost_with_its_cargo() -> voi
 	if results.size() == 1:
 		check_eq(results[0]["reason"], "destroyed", "lost")
 		check_eq(results[0]["ore"], 0, "nothing came home")
+
+
+func test_dig_news_sits_in_the_header_clear_of_the_rig_and_the_map() -> void:
+	mission.editor().upload()
+	_until(func() -> bool: return "rare" in Link.displayed_state().get("echo_log", []), 120.0)
+	var view: Control = mission.view()
+	check_eq(view.news_head, "ECHO PROBE · RARE ORE", "the reveal is announced")
+	check(HUD._notes._notes.is_empty(), "not as a HUD chip, which lands on the derrick")
+	var area: Rect2 = view.news_rect()
+	var rig: Rect2 = view.rig_rect()
+	var map := Rect2(view.ORIGIN, Vector2(25, 18) * view.TILE)
+	check(not area.intersects(rig), "clear of the derrick: %s / %s" % [area, rig])
+	check(not area.intersects(map), "clear of the map")
+	check(area.end.x <= 1600.0 - HudStyle.INSET - Tuning.HUD_DIG_EDITOR_WIDTH, "left of the editor")
+	view._process(10.0)
+	check_eq(view.news_head, "", "and it goes away")
