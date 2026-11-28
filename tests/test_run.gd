@@ -442,6 +442,19 @@ func test_markers_are_gone_before_the_rover_reaches_them() -> void:
 		% [Tuning.RUN_MARKER_GONE_M, worst])
 
 
+func test_objective_follows_the_displayed_rover() -> void:
+	_start()
+	var obj: Node = HUD._objective
+	check_eq(obj._text.text, "Reach the mine entrance", "objective text")
+	check_near(obj._progress, 0.0, 0.001, "nothing done at the start")
+	_tick(10.0)
+	var shown: float = Link.displayed_state()["distance"]
+	check_near(obj._progress, shown / run._end, 0.003, "progress = displayed distance / course")
+	check_eq(obj._detail.text, run.remaining_text(run._end - shown), "remaining")
+	check_eq(load("res://missions/run/Run.gd").remaining_text(1840.0), "1.8 km remaining", "km")
+	check_eq(load("res://missions/run/Run.gd").remaining_text(463.0), "460 m remaining", "metres")
+
+
 func test_course_items_expand_from_the_level() -> void:
 	var items := RunCourse.expand({"type": "ore", "lane": 2, "at": 10, "count": 3, "spacing": 5})
 	check_eq(items.size(), 3, "a row of three")

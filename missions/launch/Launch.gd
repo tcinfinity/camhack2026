@@ -39,6 +39,9 @@ var _shown_misses := 0
 var _hits := 0                # hits Earth has seen, over all restarts
 var _shown_hull := Tuning.HULL_MAX
 var _restart_in := -1.0
+var _objective_text := ""
+var _objective_detail := ""
+var _objective_progress := -2.0
 var _shake := 0.0
 var _helper_on := false
 var _helper_track := -1
@@ -70,6 +73,7 @@ func _ready() -> void:
 	HUD.set_mode("launch")
 	HUD.set_hints("SPACE hold to throttle")
 	HUD.set_telemetry_anchor(_tag_anchor)
+	_update_objective(Tuning.HULL_MAX)
 	Audio.music("launch")
 	var skip := GameState.arg_value("--launch-phase")
 	if skip in ["climb", "field"]:
@@ -254,6 +258,34 @@ func _process(delta: float) -> void:
 	_update_helper()
 	_draw_displayed(delta)
 	HUD.set_status({"hull": hull, "hull_max": Tuning.HULL_MAX})
+	_update_objective(hull)
+
+
+## Top-right objective (HUD.set_objective): what to do in this phase and how far
+## through it Earth is. Re-sent only when what it shows changes.
+func _update_objective(hull: int) -> void:
+	var text := ""
+	var progress := -1.0
+	match _phase:
+		"liftoff":
+			text = "Lift off: let go in the green"
+		"climb":
+			text = "Climb out through the debris"
+			progress = clampf(_phase_t / _climb_s, 0.0, 1.0)
+		"field":
+			text = "Cross the asteroid field"
+			progress = clampf(_phase_t / _field_s, 0.0, 1.0)
+		_:
+			text = "Clear of the field"
+			progress = 1.0
+	var detail := "Hull %d / %d" % [hull, Tuning.HULL_MAX]
+	if text == _objective_text and detail == _objective_detail \
+			and absf(progress - _objective_progress) < 0.002:
+		return
+	_objective_text = text
+	_objective_detail = detail
+	_objective_progress = progress
+	HUD.set_objective("LAUNCH", text, progress, detail)
 
 
 ## Hits and hull breach, as Earth sees them in telemetry.
