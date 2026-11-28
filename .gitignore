@@ -1,0 +1,21 @@
+# Godot 4
+.godot/
+*.tmp
+*.translation
+
+# Export builds
+build/
+export/
+export_presets.cfg
+*.exe
+*.pck
+*.dmg
+*.app/
+*.x86_64
+
+# Local scratch
+out/
+*.log
+.DS_Store
+
+# KEEP: *.import, *.uid, project.godot

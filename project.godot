@@ -1,0 +1,39 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+
+config_version=5
+
+[application]
+
+config/name="Last Signal"
+config/description="CamHack 2026 - Out of Sync. You see the past, you control the future."
+run/main_scene="res://Main.tscn"
+config/features=PackedStringArray("4.6", "Forward Plus")
+
+[autoload]
+
+Tuning="*res://autoload/Tuning.gd"
+Strings="*res://autoload/Strings.gd"
+Controls="*res://autoload/Controls.gd"
+GameState="*res://autoload/GameState.gd"
+Link="*res://autoload/Link.gd"
+Audio="*res://autoload/Audio.gd"
+HUD="*res://hud/HUD.tscn"
+Debug="*res://autoload/Debug.gd"
+
+[debug]
+
+gdscript/warnings/untyped_declaration=0
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=1
+anti_aliasing/quality/msaa_3d=0
