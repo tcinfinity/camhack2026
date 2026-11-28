@@ -16,6 +16,13 @@ var _t := 0.0
 var _next_send := 0.2
 var _sent := 0
 var _rover: Node3D
+var _world: Node3D
+var _passing: Node3D       # hazard rock that drives past the camera
+var _pickup: Node3D
+var _falling: Node3D
+var _shadow: Node3D
+var _fall_start := 1.0
+var _fall_handle := 0
 
 
 func _ready() -> void:
@@ -28,6 +35,8 @@ func _ready() -> void:
 	HUD.set_telemetry_anchor(_rover)
 	Audio.music(_mode)
 	_script_alerts()
+	if _mode == "run":
+		_build_tracked()
 	match _mode:
 		"run":
 			HUD.set_hints("W/S speed · A/D lane · SPACE jump\nE use power-up")
@@ -60,6 +69,8 @@ func get_true_state() -> Dictionary:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _passing != null:
+		_move_tracked()
 	_rover.rotation.y = sin(_t * 0.6) * 0.3
 	if _t >= _next_send:
 		_next_send = _t + (0.8 if _mode != "mining" else 2.2)
@@ -109,11 +120,68 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			Link.ramp_delay(1.0 if Link.delay > 2.0 else 3.5, 4.0)
 
 
+## Objects for the tracker: one passes the camera, one falls, one is off-screen.
+func _build_tracked() -> void:
+	var rock_mesh := SphereMesh.new()
+	rock_mesh.radial_segments = 6
+	rock_mesh.rings = 3
+	_passing = LowPoly.part(rock_mesh, Color("4e2617"))
+	_passing.scale = Vector3(1.4, 1.0, 1.2)
+	_world.add_child(_passing)
+	HUD.track(_passing, "hazard", "ROCK · LANE 1", {"size": Vector3(1.4, 1.0, 1.2), "edge_arrow": true})
+
+	var crystal := PrismMesh.new()
+	crystal.size = Vector3(0.5, 0.9, 0.5)
+	_pickup = LowPoly.part(crystal, Color("5ce1e6"), Vector3.ZERO, 0.6)
+	_world.add_child(_pickup)
+	HUD.track(_pickup, "pickup", "ORE ×1", {"size": Vector3(0.6, 0.9, 0.6)})
+
+	var boost := LowPoly.part(crystal, Color("7cffb0"), Vector3(-6.0, 0.45, -18.0), 0.6)
+	_world.add_child(boost)
+	HUD.track(boost, "powerup", "SHIELD", {"size": Vector3(0.6, 0.9, 0.6)})
+
+	var aside := LowPoly.part(rock_mesh, Color("4e2617"), Vector3(-30.0, 0.5, -8.0))
+	_world.add_child(aside)
+	HUD.track(aside, "hazard", "DEBRIS", {"edge_arrow": true})
+
+	_falling = LowPoly.part(rock_mesh, Color("4e2617"))
+	_world.add_child(_falling)
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.5
+	disc.bottom_radius = 0.5
+	disc.height = 0.02
+	disc.radial_segments = 12
+	_shadow = LowPoly.part(disc, Color("2a120a"), Vector3(2.4, 0.03, -12.0))
+	_world.add_child(_shadow)
+
+
+func _move_tracked() -> void:
+	# Passing rock: 16 m/s down lane 1, every 6 s; at t = 3 s it is just in front.
+	var z := -50.0 + 16.0 * fmod(_t, 6.0)
+	_passing.position = Vector3(-2.4, 0.5, z)
+	_pickup.position = Vector3(0.0, 0.5, -40.0 + 10.0 * fmod(_t, 6.0))
+	_pickup.rotation.y = _t * 2.0
+	# Falling rock: 3.5 s from the sky into lane 3, then again 1 s later.
+	var fall := 3.5
+	if _t >= _fall_start + fall + 1.0 or _fall_handle == 0:
+		if _fall_handle != 0:
+			_fall_start = _t
+		HUD.untrack(_fall_handle)
+		_fall_handle = HUD.track(_falling, "falling_rock", "",
+				{"shadow": _shadow, "lane": 3, "impact_at": Link.now + (_fall_start + fall - _t)})
+	var k := clampf((_t - _fall_start) / fall, 0.0, 1.0)
+	_falling.position = Vector3(2.4, lerpf(7.0, 0.5, k * k), -12.0)
+	_falling.visible = k < 1.0
+	var r := lerpf(0.6, 2.6, k)
+	_shadow.scale = Vector3(r, 1.0, r)
+
+
 func _build_world() -> void:
 	var feed := FeedView.new()
 	add_child(feed)
 	var root := Node3D.new()
 	feed.world.add_child(root)
+	_world = root
 	root.add_child(MarsEnvironment.new())
 	var ground := PlaneMesh.new()
 	ground.size = Vector2(600.0, 600.0)
