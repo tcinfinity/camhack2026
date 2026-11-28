@@ -9,6 +9,9 @@ extends Mission
 ## endless prospecting (RunEndless), picked by RunState.kind when the flow began
 ## a run, or by --run-kind=prospect [--site=<id>] [--run-seed=<n>] standalone.
 ##
+## Prospecting adds cargo (RunCargo): B sends BANK, R sends RETURN, and the run
+## ends when Earth sees the rover reach extraction, lose its hull or run flat.
+##
 ## Extra flags (after `--`): --run-level=01 picks levels/run_<id>.json,
 ## --run-start=<metres> starts further along the road, --run-send=jump,lane_left
 ## sends those commands one every Tuning.RUN_CAPTURE_SEND_S, --run-powerup=<kind> starts
@@ -66,6 +69,10 @@ var _camera_upgraded := false   # Mk I -> Mk II happens once per mission, kept a
 var _restart_in := -1.0
 var _endless: RunEndless      # null on the authored story run
 var _stats := {}              # Loadout.stats() on prospecting runs
+var _cargo: RunCargo          # null on the authored story run
+var _bank_sent := false
+var _return_sent := false
+var _battery_warned := false
 var _hull_max := Tuning.HULL_MAX
 var _objective_detail := ""
 var _objective_progress := -2.0       # counting down to a checkpoint restart
@@ -90,7 +97,8 @@ func _ready() -> void:
 	Link.command_arrived.connect(_on_command_arrived)
 	HUD.clear()
 	HUD.set_mode("run")
-	HUD.set_hints("W/S speed · A/D lane · SPACE jump\nE use power-up")
+	HUD.set_hints("W/S speed · A/D lane · SPACE jump\nE use power-up"
+		+ ("" if _endless == null else " · B bank · R return"))
 	HUD.set_telemetry_anchor(_rover_view)
 	var start := clampf(float(GameState.arg_value("--run-start", "0")), 0.0, _end)
 	_start_at(start, Tuning.RUN_DELAY_START if _endless == null else RunGenerator.delay_at(start))
@@ -129,6 +137,7 @@ func _on_chunk_added(chunk: Dictionary) -> void:
 		if RunLevel.speed_mult(slope) != RunLevel.speed_mult(prev):
 			_slope_changes.append({"at": segs[-1]["start"], "from": prev, "to": slope})
 	_add_storms(chunk.get("events", []))
+	_cargo.add_chunk(chunk)
 
 
 func _add_storms(events: Array) -> void:
@@ -139,10 +148,13 @@ func _add_storms(events: Array) -> void:
 
 ## The run is over (prospecting): the rover is lost or came back.
 func _end_prospect(reason: String) -> void:
+	if _finished:
+		return
 	var result := RunState.finish(reason)
 	if reason != "returned":
 		Loadout.on_craft_lost()
-	result.merge({"hits": _hits, "time": _elapsed, "ore": GameState.ore})
+	result.merge({"hits": _hits, "time": _elapsed, "ore": GameState.ore,
+		"pad_banks": _cargo.pad_banks})
 	finish(result)
 
 
@@ -156,7 +168,12 @@ func _start_at(distance: float, delay: float) -> void:
 	_rover.speed_step = mini(Tuning.RUN_START_STEP, _level.top_step)
 	_rover.speed = Tuning.RUN_SPEEDS[_rover.speed_step]
 	_rover.shield = int(_stats.get("shield", 0)) > 0
-	_start_state = _rover.get_true_state()
+	if _endless != null:
+		_rover.battery_max = float(_stats.get("battery", 60))
+		_rover.battery = _rover.battery_max
+		if int(_stats.get("recall", 0)) > 0:
+			_rover.return_m = Tuning.RUN_RETURN_RECALL_M
+	_start_state = get_true_state()
 	_shown_hull = _rover.hull
 	_restart_in = -1.0
 	_predictor_left = 0.0
@@ -226,6 +243,9 @@ func _build_world() -> void:
 		_sky.build(_level, _end)
 	else:
 		_endless.attach(road, _course, world.get_node("Sky"), dressing, -ROAD_BEHIND_M, near)
+		_cargo = RunCargo.new()
+		world.add_child(_cargo)
+		_cargo.build(_level)
 	_sky.eruption_started.connect(_on_eruption_started)
 	_volcano = world.get_node("Volcano")
 	_volcano.scale = Tuning.RUN_VOLCANO_SCALE
@@ -249,6 +269,16 @@ func _build_world() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _finished or _level == null or _restart_in >= 0.0:
 		return
+	var key := event as InputEventKey
+	if _cargo != null and key != null and key.pressed and not key.echo \
+			and key.physical_keycode in [KEY_B, KEY_R]:
+		if key.physical_keycode == KEY_B:
+			_send_bank()
+		else:
+			_send_return()
+		if is_inside_tree():
+			get_viewport().set_input_as_handled()
+		return
 	for action: String in INPUT_COMMANDS:
 		if event.is_action_pressed(action):
 			if action == "use_powerup":
@@ -269,11 +299,37 @@ func _send_use_powerup() -> void:
 		"label": "USE " + title.trim_suffix(" READY")})
 
 
+func _send_bank() -> void:
+	_bank_sent = true
+	Link.send({"type": "bank", "label": "Bank cargo"})
+
+
+func _send_return() -> void:
+	if _return_sent:
+		return
+	_return_sent = true
+	Link.send({"type": "return", "label": "Return"})
+	Link.radio("run_return")
+
+
+## --demo: if nobody has, Houston banks at the first pad and then calls the
+## rover home, so the demo run takes about 40 s and always shows one bank.
+func _demo_calls(shown_d: float) -> void:
+	var first: float = _level.pads[0] if not _level.pads.is_empty() else INF
+	if not _bank_sent and shown_d >= first - Tuning.RUN_DEMO_BANK_BEFORE_M:
+		_send_bank()
+	if shown_d >= first + Tuning.RUN_DEMO_RETURN_AFTER_M:
+		_send_return()
+
+
 func _physics_process(delta: float) -> void:
 	var from := _rover.distance
 	_rover.step(delta)
 	_course.collide(_rover, from)
 	_sky.tick(_rover)
+	if _cargo != null and RunState.active:
+		_cargo.collide(_rover, from)
+		RunState.add_distance(_rover.distance - from)
 
 
 func _process(delta: float) -> void:
@@ -284,6 +340,13 @@ func _process(delta: float) -> void:
 	var shown_d := float(shown["distance"])
 	if _endless != null:
 		_endless.update(delta, _rover.distance, shown_d)
+		_cargo.update_view(delta, shown)
+		_cargo.prune(shown_d - Tuning.RUN_BEHIND_M)
+		_watch_battery(shown)
+		if int(shown.get("return_at", -1)) >= 0:
+			_markers.end_distance = int(shown["return_at"])
+		if GameState.demo_mode and _restart_in < 0.0:
+			_demo_calls(shown_d)
 	_draw_displayed(delta)
 	_guides.update(float(shown["distance"]))
 	_markers.update(shown)
@@ -309,10 +372,15 @@ func _process(delta: float) -> void:
 		_restart_in -= delta
 		if _restart_in < 0.0:
 			if _endless != null:
-				_end_prospect("destroyed")
+				_end_prospect("battery" if _rover.flat() and not _rover.wrecked else "destroyed")
 				return
 			_start_at(_level.checkpoint_before(_rover.distance), Link.base_delay)
 			HUD.notify("CHECKPOINT", "info", 3.0, "hull restored · link re-established")
+		return
+	var return_at := int(shown.get("return_at", -1))
+	if return_at >= 0 and shown_d >= return_at - 0.05 and int(shown["hull"]) > 0:
+		GameState.hull = _rover.hull
+		_end_prospect("returned")
 		return
 	if shown_d >= _end - 0.05:
 		GameState.hull = _rover.hull
@@ -419,7 +487,24 @@ func hazards() -> Array[Dictionary]:
 
 ## Link calls this for every downlink snapshot.
 func get_true_state() -> Dictionary:
-	return _rover.get_true_state()
+	var state := _rover.get_true_state()
+	if _endless != null:
+		state["unbanked"] = RunState.unbanked
+		state["banked"] = RunState.banked
+	return state
+
+
+## Earth hears about the battery like everything else: one delay late.
+func _watch_battery(shown: Dictionary) -> void:
+	var left := float(shown.get("battery", 1.0))
+	if left <= 0.0 and _restart_in < 0.0:
+		_restart_in = Tuning.RUN_RESTART_S
+		HUD.banner("BATTERY EMPTY · UNBANKED CARGO GONE", "critical", Tuning.RUN_RESTART_S)
+		Audio.sfx("alarm")
+	elif left <= Tuning.RUN_BATTERY_LOW and not _battery_warned:
+		_battery_warned = true
+		HUD.notify("BATTERY LOW", "hazard", 4.0, "bank or return (R)")
+		Audio.sfx("alarm")
 
 
 func _on_command_arrived(cmd: Dictionary) -> void:
@@ -532,9 +617,12 @@ func _draw_displayed(delta: float) -> void:
 func _update_objective(shown_d: float) -> void:
 	if _endless != null:
 		var far := relay_text(shown_d)
-		if far != _objective_detail:
-			_objective_detail = far
-			HUD.set_objective("PROSPECTING", "Bank at the uplink pads", -1.0, far)
+		var pad := _cargo.next_pad(shown_d)
+		var text := "Bank at the uplink pads" if pad < 0.0 \
+			else "Uplink pad in %d m" % (ceili(pad / 10.0) * 10)
+		if far + text != _objective_detail:
+			_objective_detail = far + text
+			HUD.set_objective("PROSPECTING", text, -1.0, far)
 		return
 	var progress := clampf(shown_d / maxf(_end, 1.0), 0.0, 1.0)
 	var detail := remaining_text(_end - shown_d)
@@ -562,6 +650,11 @@ static func relay_text(metres: float) -> String:
 
 ## Status panel, from the DISPLAYED state (what Earth knows).
 func _update_status(shown: Dictionary) -> void:
+	HUD.set_status(status_values(shown))
+
+
+## The HUD.set_status values for a displayed state.
+func status_values(shown: Dictionary) -> Dictionary:
 	var d := float(shown["distance"])
 	var slope := _level.slope_at(d)
 	var status := {
@@ -576,7 +669,12 @@ func _update_status(shown: Dictionary) -> void:
 		"shield_armed": bool(shown.get("shield", false)),   # new key: see PR, routed to Worker A
 	}
 	status.merge(slope_status(slope))
-	HUD.set_status(status)
+	if _endless != null:
+		status["unbanked"] = int(shown.get("unbanked", 0))
+		status["banked"] = int(shown.get("banked", 0))
+		status["cargo_max"] = RunState.cargo_max
+		status["battery"] = float(shown.get("battery", 1.0))
+	return status
 
 
 ## {slope_label, slope_effect} for the status panel.

@@ -82,6 +82,8 @@ func predict(displayed: Dictionary, seen_at: float) -> Dictionary:
 
 
 func _on_command_sent(entry: Dictionary) -> void:
+	if entry["cmd"].get("type") in ["bank", "return"]:
+		return   # nothing happens at a spot on the road: no marker
 	_sent.append({"id": entry["id"], "cmd": entry["cmd"], "arrive_at": entry["arrive_at"]})
 
 
