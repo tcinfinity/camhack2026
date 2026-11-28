@@ -1,0 +1,458 @@
+class_name Globe
+extends Control
+## M6.5 site select (CB-001 §5.1, CONTRACTS §10): a rotating holographic Mars
+## over a dark mission-control backdrop, a pin per mining site with its name,
+## danger (1-5), resource tier and state, a briefing card for available sites,
+## then `launch(site_id)`. Drag to rotate, scroll to zoom a little. Text uses
+## the HUD style (hud/HudStyle.gd, read only). Owner: A.
+##
+## Run alone: tools/godot.sh --path . res://scenes/Globe.tscn
+## Capture:   ... -- --capture=out/globe.png --capture-after=2 [--globe-select=deep_canyon]
+##            [--globe-explored=deep_canyon]
+
+signal launch(site_id: String)
+
+const SHADER := preload("res://fx/hologram_globe.gdshader")
+const BG_TOP := Color("0a0f1a")
+const BG_BOTTOM := Color("03050a")
+const SPIN := 0.07            # idle rotation, rad/s
+const DRAG_RAD_PER_PX := 0.006
+const ZOOM_MIN := 4.2
+const ZOOM_MAX := 5.8
+const PIN_PICK_PX := 34.0
+const STATE_TEXT := {"locked": "LOCKED", "available": "AVAILABLE", "explored": "EXPLORED", "depleted": "DEPLETED"}
+
+var sites: Array[Dictionary] = []
+var selected := ""             # site id whose briefing is open
+var hovered := ""
+var _view: SubViewport
+var _screen: TextureRect
+var _cam: Camera3D
+var _pivot: Node3D
+var _mat: ShaderMaterial
+var _pins := {}                # id -> Node3D (the pin head)
+var _overlay: Control
+var _brief: VBoxContainer
+var _yaw := 0.0
+var _pitch := 0.0
+var _zoom := 4.9
+var _dragging := false
+var _drag_moved := 0.0
+var _turn: Tween
+var _t := 0.0
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sites = SiteCatalog.all()
+	_build_backdrop()
+	_build_world()
+	_build_overlay()
+	_build_briefing()
+	GameState.site_changed.connect(func(_id: String) -> void: _refresh_states())
+	_refresh_states()
+	_face(_first_open_site(), 0.0)
+	resized.connect(_fit)
+	_fit()
+	var explored := GameState.arg_value("--globe-explored")  # captures: show the glow
+	if explored != "":
+		GameState.set_site_state(explored, "explored")
+		GameState.set_site_explored(explored, 0.7)
+	var pre := GameState.arg_value("--globe-select")
+	if pre != "":
+		select(pre)
+
+
+## Opens the briefing for an available or explored site and turns it to face
+## the camera. Returns false for locked or depleted sites.
+func select(site_id: String) -> bool:
+	if _state(site_id) not in ["available", "explored"] or not _site(site_id).get("playable", true):
+		return false
+	selected = site_id
+	_face(site_id, 0.6)
+	_fill_briefing(_site(site_id))
+	_brief.visible = true
+	Audio.sfx("click")
+	return true
+
+
+## LAUNCH on the briefing card.
+func confirm() -> void:
+	if selected == "":
+		return
+	Audio.sfx("upload")
+	launch.emit(selected)
+
+
+func close_briefing() -> void:
+	selected = ""
+	_brief.visible = false
+
+
+## Screen position of a site's pin (overlay coordinates) and whether it faces us.
+func pin_screen(site_id: String) -> Dictionary:
+	var head: Node3D = _pins.get(site_id)
+	if head == null or _cam == null:
+		return {"pos": Vector2.ZERO, "front": false}
+	var p := head.global_position
+	var normal := (p - _pivot.global_position).normalized()
+	var front := normal.dot((_cam.global_position - p).normalized()) > -0.3  # limb pins count
+	var scale := size / Vector2(_view.size) if _view.size.x > 0 else Vector2.ONE
+	return {"pos": _cam.unproject_position(p) * scale, "front": front}
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if not _dragging and selected == "" and (_turn == null or not _turn.is_running()):
+		_yaw += SPIN * delta
+	_pivot.rotation = Vector3(_pitch, _yaw, 0.0)
+	_cam.position = Vector3(0.0, 0.0, _zoom)
+	for id: String in _pins:
+		var head: Node3D = _pins[id]
+		if _state(id) == "available":
+			head.scale = Vector3.ONE * (1.0 + 0.15 * sin(_t * 4.0))
+	_overlay.queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb != null:
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_dragging = true
+				_drag_moved = 0.0
+			else:
+				_dragging = false
+				if _drag_moved < 6.0:
+					_click(mb.position)
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_zoom = clampf(_zoom - 0.1, ZOOM_MIN, ZOOM_MAX)
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom = clampf(_zoom + 0.1, ZOOM_MIN, ZOOM_MAX)
+		return
+	var mm := event as InputEventMouseMotion
+	if mm != null:
+		if _dragging:
+			_drag_moved += mm.relative.length()
+			_yaw += mm.relative.x * DRAG_RAD_PER_PX
+			_pitch = clampf(_pitch + mm.relative.y * DRAG_RAD_PER_PX, -1.1, 1.1)
+		hovered = _pin_at(mm.position)
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if hovered != "" else Control.CURSOR_ARROW
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if selected != "" and (event.is_action_pressed("primary") or event.is_action_pressed("ui_accept")):
+		get_viewport().set_input_as_handled()
+		confirm()
+	elif selected != "" and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close_briefing()
+
+
+func _click(at: Vector2) -> void:
+	var id := _pin_at(at)
+	if id != "":
+		select(id)
+
+
+func _pin_at(at: Vector2) -> String:
+	var best := ""
+	var best_d := PIN_PICK_PX
+	for s in sites:
+		var ps := pin_screen(s["id"])
+		if not ps["front"]:
+			continue
+		var d: float = (ps["pos"] as Vector2).distance_to(at)
+		if d < best_d:
+			best_d = d
+			best = s["id"]
+	return best
+
+
+## Turns the globe so a site faces the camera.
+func _face(site_id: String, seconds: float) -> void:
+	var d := SiteCatalog.direction(_site(site_id))
+	var yaw := -atan2(d.x, d.z)
+	var pitch := asin(clampf(d.y, -1.0, 1.0))
+	yaw = _yaw + wrapf(yaw - _yaw, -PI, PI)
+	if seconds <= 0.0:
+		_yaw = yaw
+		_pitch = pitch
+		return
+	if _turn != null:
+		_turn.kill()
+	_turn = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_turn.tween_property(self, "_yaw", yaw, seconds)
+	_turn.tween_property(self, "_pitch", pitch, seconds)
+
+
+func _site(id: String) -> Dictionary:
+	for s in sites:
+		if s["id"] == id:
+			return s
+	return {}
+
+
+func _state(id: String) -> String:
+	return GameState.site_state(id)
+
+
+func _first_open_site() -> String:
+	for s in sites:
+		if _state(s["id"]) in ["available", "explored"]:
+			return s["id"]
+	return sites[0]["id"]
+
+
+func _state_color(state: String) -> Color:
+	match state:
+		"available":
+			return HudStyle.CYAN
+		"explored":
+			return HudStyle.AMBER
+		"depleted":
+			return Color(HudStyle.TEXT_DIM, 0.45)
+	return Color(HudStyle.TEXT_DIM, 0.6)
+
+
+# --- building -------------------------------------------------------------------
+
+func _build_backdrop() -> void:
+	var bg := TextureRect.new()
+	var grad := Gradient.new()
+	grad.set_color(0, BG_TOP)
+	grad.set_color(1, BG_BOTTOM)
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill_from = Vector2(0.5, 0.0)
+	tex.fill_to = Vector2(0.5, 1.0)
+	bg.texture = tex
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	var grid := Control.new()
+	grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grid.draw.connect(func() -> void:
+		var c := Color(HudStyle.CYAN, 0.045)
+		var step := 48.0
+		var x := fmod(grid.size.x * 0.5, step)
+		while x < grid.size.x:
+			grid.draw_line(Vector2(x, 0.0), Vector2(x, grid.size.y), c, 1.0)
+			x += step
+		var y := fmod(grid.size.y * 0.5, step)
+		while y < grid.size.y:
+			grid.draw_line(Vector2(0.0, y), Vector2(grid.size.x, y), c, 1.0)
+			y += step)
+	add_child(grid)
+
+
+func _build_world() -> void:
+	_view = SubViewport.new()
+	_view.transparent_bg = true
+	_view.own_world_3d = true
+	_view.msaa_3d = Viewport.MSAA_4X
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_view)
+	_screen = TextureRect.new()
+	_screen.texture = _view.get_texture()
+	_screen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_screen)
+
+	var root := Node3D.new()
+	_view.add_child(root)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_CLEAR_COLOR
+	env.environment.glow_enabled = true
+	env.environment.glow_intensity = 0.5
+	env.environment.glow_bloom = 0.04
+	env.environment.glow_hdr_threshold = 0.8
+	root.add_child(env)
+	_cam = Camera3D.new()
+	_cam.fov = 34.0
+	_cam.position = Vector3(0.0, 0.0, _zoom)
+	root.add_child(_cam)
+	_cam.current = true
+
+	_pivot = Node3D.new()
+	root.add_child(_pivot)
+	var sphere := SphereMesh.new()
+	sphere.radius = 1.0
+	sphere.height = 2.0
+	sphere.radial_segments = 96
+	sphere.rings = 48
+	_mat = ShaderMaterial.new()
+	_mat.shader = SHADER
+	var globe := MeshInstance3D.new()
+	globe.mesh = sphere
+	globe.material_override = _mat
+	_pivot.add_child(globe)
+
+	var stalk := CylinderMesh.new()
+	stalk.top_radius = 0.004
+	stalk.bottom_radius = 0.004
+	stalk.height = 0.14
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.014
+	head_mesh.height = 0.028
+	for s in sites:
+		var dir := SiteCatalog.direction(s)
+		var base := Node3D.new()
+		_pivot.add_child(base)
+		base.position = dir
+		base.look_at_from_position(dir, dir * 2.0, Vector3.UP if absf(dir.y) < 0.99 else Vector3.FORWARD)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var st := MeshInstance3D.new()
+		st.mesh = stalk
+		st.material_override = mat
+		st.rotation_degrees.x = 90.0
+		st.position = Vector3(0.0, 0.0, -0.07)
+		base.add_child(st)
+		var head := MeshInstance3D.new()
+		head.mesh = head_mesh
+		head.material_override = mat
+		head.position = Vector3(0.0, 0.0, -0.14)
+		base.add_child(head)
+		_pins[s["id"]] = head
+
+
+func _build_overlay() -> void:
+	_overlay = Control.new()
+	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.draw.connect(_draw_overlay)
+	add_child(_overlay)
+	var title := VBoxContainer.new()
+	title.position = Vector2(HudStyle.INSET, HudStyle.INSET - 8.0)
+	title.add_theme_constant_override("separation", 2)
+	title.add_child(HudStyle.text("Mars · Site select", 13, HudStyle.AMBER, "caps"))
+	title.add_child(HudStyle.text("Choose a mining site", 30, HudStyle.TEXT, "bold"))
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(title)
+	var hint := HudStyle.text("Drag to rotate · scroll to zoom · click a site", 12, HudStyle.TEXT_DIM, "caps")
+	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	hint.position = Vector2(HudStyle.INSET, -HudStyle.INSET)
+	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(hint)
+
+
+func _build_briefing() -> void:
+	_brief = VBoxContainer.new()
+	_brief.add_theme_constant_override("separation", 8)
+	_brief.custom_minimum_size.x = 380.0
+	_brief.visible = false
+	add_child(_brief)
+
+
+func _fit() -> void:
+	_view.size = Vector2i(size.round()) if size.x > 0.0 else Vector2i(1600, 900)
+	_brief.position = Vector2(size.x - HudStyle.INSET - 380.0, size.y * 0.28)
+
+
+func _refresh_states() -> void:
+	var dirs: Array[Vector4] = []
+	var glow: Array[float] = []
+	var dim: Array[float] = []
+	for s in sites:
+		var id: String = s["id"]
+		var st := _state(id)
+		var d := SiteCatalog.direction(s)
+		dirs.append(Vector4(d.x, d.y, d.z, 0.0))
+		glow.append(maxf(GameState.site_explored(id), 0.6) if st == "explored" else GameState.site_explored(id))
+		dim.append(1.0 if st in ["locked", "depleted"] else 0.0)
+		var head: MeshInstance3D = _pins[id]
+		var col := _state_color(st)
+		(head.material_override as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b) * (1.6 if st != "locked" else 0.7)
+		head.scale = Vector3.ONE
+	_mat.set_shader_parameter("site_dir", dirs)
+	_mat.set_shader_parameter("site_glow", glow)
+	_mat.set_shader_parameter("site_dim", dim)
+
+
+func _fill_briefing(s: Dictionary) -> void:
+	for c in _brief.get_children():
+		c.queue_free()
+	var add := func(n: Control) -> void: _brief.add_child(n)
+	add.call(HudStyle.text("Briefing · danger %d / 5" % s["danger"], 12, HudStyle.AMBER, "caps"))
+	add.call(HudStyle.text(s["name"], 34, HudStyle.TEXT, "bold"))
+	var rows := [
+		["Resources", ", ".join(s.get("resources", [])) + "  ·  tier %s" % ["I", "II", "III"][int(s["resource_tier"]) - 1]],
+		["Known hazards", ", ".join(s.get("hazards", []))],
+		["Camera", "Mk %s or better" % ["I", "II", "III", "IV"][clampi(int(s.get("camera_tier", 1)), 1, 4) - 1]],
+		["Upgrades", ", ".join(s.get("upgrades", [])) if not (s.get("upgrades", []) as Array).is_empty() else "none needed"],
+	]
+	if _state(s["id"]) == "explored":
+		rows.append(["Explored", "%d%%" % roundi(GameState.site_explored(s["id"]) * 100.0)])
+	for r: Array in rows:
+		var row := VBoxContainer.new()
+		row.add_theme_constant_override("separation", 0)
+		row.add_child(HudStyle.text(r[0], 11, HudStyle.TEXT_DIM, "caps"))
+		var v := HudStyle.text(r[1], 17, HudStyle.TEXT, "label")
+		v.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.custom_minimum_size.x = 380.0
+		row.add_child(v)
+		add.call(row)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 28)
+	buttons.add_child(_text_button("Launch · space", HudStyle.CYAN, confirm))
+	buttons.add_child(_text_button("Back · esc", HudStyle.TEXT_DIM, close_briefing))
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 10.0
+	add.call(gap)
+	add.call(buttons)
+
+
+## A boxless text button: spaced caps with a thin underline.
+func _text_button(text: String, color: Color, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = text.to_upper()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", HudStyle.font("caps_bold", 14))
+	b.add_theme_font_size_override("font_size", 14)
+	for st: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(st, color if st == "font_color" else color.lightened(0.25))
+	for sb: String in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(sb, StyleBoxEmpty.new())
+	b.draw.connect(func() -> void: b.draw_line(Vector2(0, b.size.y - 2), Vector2(b.size.x, b.size.y - 2), Color(color, 0.8), 1.0))
+	b.pressed.connect(action)
+	return b
+
+
+func _draw_overlay() -> void:
+	var o := _overlay
+	for s in sites:
+		var id: String = s["id"]
+		var ps := pin_screen(id)
+		if not ps["front"]:
+			continue
+		var st := _state(id)
+		var col := _state_color(st)
+		var a: float = 1.0 if (id == hovered or id == selected) else 0.85
+		var p: Vector2 = ps["pos"]
+		# Leader from the pin to a label stack up and to the right.
+		var at := p + Vector2(26.0, -34.0)
+		HudStyle.draw_rule(o, p + Vector2(4.0, -4.0), at + Vector2(-4.0, 6.0), Color(col, 0.7 * a))
+		var f_name := HudStyle.font("caps_bold", 15)
+		var f_small := HudStyle.font("caps", 11)
+		HudStyle.draw_text(o, f_name, at, s["name"], 15, Color(col, a))
+		# Danger pips: 5 small diamonds, filled up to the level.
+		for i in 5:
+			var c := at + Vector2(5.0 + i * 11.0, 12.0)
+			var on: bool = i < int(s["danger"])
+			var pts := PackedVector2Array([c + Vector2(0, -4), c + Vector2(4, 0), c + Vector2(0, 4), c + Vector2(-4, 0)])
+			if on:
+				o.draw_colored_polygon(pts, Color(HudStyle.RED if s["danger"] >= 4 else HudStyle.AMBER, a))
+			else:
+				pts.append(pts[0])
+				o.draw_polyline(pts, Color(HudStyle.TEXT_DIM, 0.5 * a), 1.0, true)
+		var tier_txt := "RES %s" % ["I", "II", "III"][int(s["resource_tier"]) - 1]
+		HudStyle.draw_text(o, f_small, at + Vector2(62.0, 16.0), tier_txt, 11, Color(HudStyle.TEXT_DIM, a))
+		HudStyle.draw_text(o, f_small, at + Vector2(0.0, 32.0), STATE_TEXT.get(st, st.to_upper()), 11, Color(col, a))
+		if id == hovered and st == "locked" and str(s.get("unlock", "")) != "":
+			HudStyle.draw_text(o, HudStyle.font("label"), at + Vector2(0.0, 50.0), str(s["unlock"]), 14, HudStyle.TEXT)
