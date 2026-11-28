@@ -229,8 +229,8 @@ func _show_globe() -> void:
 	var globe: Globe = load("res://scenes/Globe.tscn").instantiate()
 	_screen = globe
 	_screens.add_child(globe)
-	globe.launch.connect(func(site_id: String) -> void:
-		_site = site_id
+	globe.launch.connect(func(site_id: String, _kind: String) -> void:
+		_site = site_id  # the current flow runs the missions in order either way
 		_next(), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	if _autoplay:
 		var tree := get_tree()
