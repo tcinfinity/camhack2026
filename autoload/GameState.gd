@@ -22,6 +22,8 @@ var flags := {
 }
 ## Last result dictionary per mission id, as passed to Mission.finish().
 var results := {}
+## Story flags kept in the save (CB-002): e.g. "landed", "story_run_done".
+var story := {}
 ## Camera tier 1-4 (Mk I-IV), CB-001 §1. Mission sets it from Tuning on entering the tree.
 var camera_tier := 1: set = _set_camera_tier
 ## Mining sites, CB-001 §5: id -> {"state": one of SITE_STATES, "explored": 0..1}.
