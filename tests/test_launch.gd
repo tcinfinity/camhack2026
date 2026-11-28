@@ -92,6 +92,25 @@ func test_rock_crossing_the_true_rocket_hits_it() -> void:
 	field.free()
 
 
+func test_close_rock_blocks_glitches_far_rock_does_not() -> void:
+	_start()
+	_liftoff()
+	var glitch: Node = launch._feed.glitch
+	var far := {"node": Node3D.new(), "pos": Vector3(Tuning.LAUNCH_BOX.x, 0.0, -20.0),
+		"radius": 0.5, "track": -1, "crossed": false}
+	launch._field.add_child(far["node"])
+	launch._field.rocks.append(far)
+	_tick(DT)
+	check(glitch.can_glitch() or glitch._banner_final_second(), "a far rock does not block")
+	var near := far.duplicate()
+	near["node"] = Node3D.new()
+	near["pos"] = Vector3(0.0, 0.0, -20.0)   # 0.6 s out, straight at the rocket
+	launch._field.add_child(near["node"])
+	launch._field.rocks.append(near)
+	_tick(DT)
+	check(not glitch.can_glitch(), "a close rock under 1 s away blocks glitches")
+
+
 func test_helper_turns_off_when_the_radio_line_arrives() -> void:
 	GameState.demo_mode = true
 	bot = true

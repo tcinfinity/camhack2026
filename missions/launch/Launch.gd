@@ -24,6 +24,7 @@ const STAR_COUNT := 160
 const CAM_LIFTOFF_POS := Vector3(3.2, 1.6, 8.0)
 const CAM_LIFTOFF_LOOK := Vector3(0.0, 2.8, 0.0)
 const HELPER_SIZE := Vector2(2.6, 2.6)
+const GAUGE_OFFSET := Vector2(200.0, -190.0)   # from the screen centre (1600x900 reference)
 const HELPER_LABEL := "est. true position (tutorial only)"
 const NEXT_LINE := "Next stop: Mars. Delay: 2 seconds."
 
@@ -112,8 +113,16 @@ func _build_world() -> void:
 	overlay.layer = 5
 	add_child(overlay)
 	_gauge = ThrottleGauge.new()
-	_gauge.position = Vector2(1000.0, 260.0)
 	overlay.add_child(_gauge)
+	_place_gauge()
+	get_viewport().size_changed.connect(_place_gauge)
+
+
+## The gauge sits right of the rocket, measured from the screen centre so it
+## stays beside it on any aspect ratio.
+func _place_gauge() -> void:
+	var view := get_viewport().get_visible_rect().size
+	_gauge.position = Vector2(view.x * 0.5 + GAUGE_OFFSET.x, view.y * 0.5 + GAUGE_OFFSET.y)
 
 
 func _environment() -> WorldEnvironment:
@@ -207,7 +216,8 @@ func _process(delta: float) -> void:
 		if _restart_in < 0.0:
 			_restart()
 	_field.update_view()
-	if _field.next_arrival_in() <= Tuning.GLITCH_HAZARD_GUARD:
+	var shown_pos: Vector3 = shown.get("position", Vector3.ZERO)
+	if _field.next_arrival_in(Vector2(shown_pos.x, shown_pos.y)) <= Tuning.GLITCH_HAZARD_GUARD:
 		_feed.suppress_glitch(Tuning.GLITCH_HAZARD_GUARD)
 	_update_helper()
 	_draw_displayed(delta)

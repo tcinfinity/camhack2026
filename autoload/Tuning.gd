@@ -54,6 +54,7 @@ const LAUNCH_PREDICTOR_OFF_BEFORE := 10.0   # radio line this long before the fi
 const LAUNCH_PREDICTOR_OFF_BEFORE_DEMO := 5.0
 const LAUNCH_RESTART_S := 2.0          # banner time before a checkpoint restart
 const LAUNCH_SHAKE_S := 0.35
+const LAUNCH_GLITCH_NEAR_M := 2.0      # rocks passing this close to the displayed rocket block glitches
 const LAUNCH_SHAKE_M := 0.3
 
 # --- Run (B) ----------------------------------------------------------------
