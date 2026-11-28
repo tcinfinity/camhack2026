@@ -37,8 +37,13 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
+## Blocks new glitches for `seconds` and ends a running one at once, so no
+## glitch overlaps the last second before a hazard reaches the craft.
 func suppress(seconds: float) -> void:
 	_suppressed_until = maxf(_suppressed_until, Link.now + seconds)
+	if active != "":
+		_stop()
+		_schedule()
 
 
 ## Glitches now if fairness allows; `force` (debug F6) ignores the guards.

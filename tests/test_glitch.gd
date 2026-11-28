@@ -85,3 +85,15 @@ func test_reconnect_after_blackout_is_a_shift_not_a_freeze() -> void:
 		check_eq(_g.active, "shift", "reconnect glitch")
 		check_eq(_feed.world.render_target_update_mode, SubViewport.UPDATE_ALWAYS, "feed live")
 		_run(Tuning.GLITCH_DURATION_MAX + 0.05)
+
+
+func test_suppress_ends_a_running_glitch_at_once() -> void:
+	for kind: String in GlitchFX.KINDS:
+		_g.trigger(true, kind)
+		check_eq(_g.active, kind, "%s running" % kind)
+		_feed.suppress_glitch(Tuning.GLITCH_HAZARD_GUARD)
+		check_eq(_g.active, "", "%s ended by suppress" % kind)
+		check_eq(_feed._post.get_shader_parameter("glitch_band"), Vector2(-1.0, -1.0), "band reset")
+		check_eq(_feed._post.get_shader_parameter("glitch_repeat"), 0.0, "repeat reset")
+		check_eq(_feed.world.render_target_update_mode, SubViewport.UPDATE_ALWAYS, "%s: feed live" % kind)
+		_run(Tuning.GLITCH_HAZARD_GUARD + 0.05)
