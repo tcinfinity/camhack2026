@@ -296,8 +296,9 @@ func _refresh() -> void:
 	for key: String in _values:
 		if KEY_ROW.has(key) and KEY_ROW[key] not in show:
 			show.append(KEY_ROW[key])
-	# A run that carries cargo counts that instead of the old ore score.
-	if "cargo" in show and not _values.has("ore"):
+	# A run that carries cargo counts that instead of the old ore score, which
+	# stays 0 there even though the Run still sends it.
+	if "cargo" in show:
 		show.erase("ore")
 	for row_name: String in _rows:
 		_rows[row_name].visible = row_name in show

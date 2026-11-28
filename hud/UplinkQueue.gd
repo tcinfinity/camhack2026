@@ -19,6 +19,8 @@ const COMMANDS := {
 	"lane_right": ["right", "Lane right"],
 	"jump": ["jump", "Jump"],
 	"use_powerup": ["powerup", "Use power-up"],
+	"bank": ["bank", "Bank cargo"],
+	"return": ["retreat", "Return"],
 	"forward": ["forward", "Forward"],
 	"turn_left": ["turn_left", "Turn left"],
 	"turn_right": ["turn_right", "Turn right"],
