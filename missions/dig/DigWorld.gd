@@ -18,7 +18,8 @@ extends RefCounted
 ##   echoes          [{"x", "y", "contents": "rare"|"void"|"gas"}]: dense echoes; the
 ##                   contents stay "unknown" until probed or dug
 ##   cargo_max, hull, drill_tier (1..3), battery (capacity, 1 = standard),
-##   shadow_m (radio shadow depth), time_scale (demo: < 1 is quicker)
+##   shadow_m (radio shadow depth), time_scale (demo: < 1 is quicker),
+##   consumables {id: count} (data/consumables.json; echo_probe works now)
 ##
 ## Movement: headings are up / right / down / left. turn_up and turn_down step between
 ## vertical and the current horizontal direction; turn_left and turn_right pick that
@@ -46,6 +47,7 @@ var cargo := {}   # resource -> units on board (unbanked)
 var cargo_max := 12
 var banked := {}  # resource -> units safe at the surface
 var shadow_m := 0.0
+var consumables := {}
 var lost := false
 var lost_reason := ""  # "" | "magma" | "gas" | "battery"
 ## The last action was blocked (the edge, the sky, hard rock for forward).
@@ -58,6 +60,7 @@ var _drill_speed := 1.0
 var _capacity := 1.0
 var _time_scale := 1.0
 var _action := {}  # {type, t, total, target}
+var _queued: Array[Dictionary] = []  # events from instant things (use), for advance()
 var _ping_t := 0.0
 
 
@@ -72,6 +75,7 @@ func _init(def: Dictionary) -> void:
 	_drill_speed = Tuning.DIG_DRILL_SPEED[tier - 1]
 	_time_scale = float(def.get("time_scale", 1.0))
 	shadow_m = float(def.get("shadow_m", Tuning.RADIO_SHADOW_M))
+	consumables = def.get("consumables", {}).duplicate()
 	var strata: Array = def.get("strata", Tuning.DIG_STRATA)
 	for y in height:
 		var kind := _kind_at(strata, y * Tuning.DIG_TILE_M)
@@ -166,6 +170,8 @@ func check(cond: String) -> bool:
 			return cargo_total() >= cargo_max
 		"signal_lost":
 			return in_shadow()
+		"in_danger_zone":
+			return false  # dig hazards come with CB2-12
 		"at_base":
 			return at_shaft()
 		"battery_low":
@@ -197,7 +203,7 @@ func act(op: String) -> bool:
 			if tile(pos)["n"] > 0 and cargo_total() < cargo_max:
 				_start("extract", Tuning.DIG_EXTRACT_S, pos)
 			else:
-				last_blocked = true
+				_blocked()
 		"return_to_shaft":
 			var next := _step_home()
 			if next == pos:
@@ -208,17 +214,38 @@ func act(op: String) -> bool:
 					horizontal = heading
 				_start("move", Tuning.DIG_MOVE_S, next)
 		"wait":
+			_drain(Tuning.DIG_COST_WAIT)
 			_start("wait", Tuning.DIG_WAIT_S, pos)
+		"brace":
+			_start("brace", Tuning.DIG_BRACE_S, pos)
 	return not lost
+
+
+## Uses one consumable (from a program block, or by hand while the link is up).
+## Only the echo probe does anything yet; others are not spent. Returns false (and
+## sets last_blocked) if none is carried or there is nothing to use it on.
+func use(item: String) -> bool:
+	last_blocked = false
+	if int(consumables.get(item, 0)) <= 0 or item != "echo_probe":
+		last_blocked = true
+		return false
+	var found := probe_echo()
+	if found == "":
+		last_blocked = true
+		return false
+	consumables[item] = int(consumables[item]) - 1
+	_queued.append({"type": "echo", "contents": found})
+	return true
 
 
 # --- Time -------------------------------------------------------------------------
 
 ## Advances the current action and the sonar. Returns events:
 ## {"type": "ping", "new": n} | "dug" {pos} | "moved" {pos} | "extracted" {res, n} |
-## "banked" {cargo} | "explosion" {pos} | "lost" {reason}.
+## "banked" {cargo} | "explosion" {pos} | "echo" {contents} | "lost" {reason}.
 func advance(dt: float) -> Array[Dictionary]:
-	var events: Array[Dictionary] = []
+	var events: Array[Dictionary] = _queued
+	_queued = []
 	if lost:
 		return events
 	_ping_t += dt
@@ -226,6 +253,8 @@ func advance(dt: float) -> Array[Dictionary]:
 		_ping_t -= Tuning.DIG_SONAR_PERIOD_S
 		events.append({"type": "ping", "new": ping()})
 	if _action.is_empty():
+		if charge <= 0.0:
+			_lose("battery", events)
 		return events
 	var type: String = _action["type"]
 	var used := minf(dt, _action["total"] - _action["t"])
@@ -326,7 +355,7 @@ func _map(p: Vector2i) -> int:
 func _go(target: Vector2i, drill: bool) -> void:
 	var t := tile(target)
 	if t["kind"] == "bedrock":
-		last_blocked = true
+		_blocked()
 		return
 	if t["dug"]:
 		_start("move", Tuning.DIG_MOVE_S, target)
@@ -335,10 +364,16 @@ func _go(target: Vector2i, drill: bool) -> void:
 		_lose("magma", [] as Array[Dictionary])
 		return
 	if t["kind"] in HARD and not drill:
-		last_blocked = true
+		_blocked()
 		return
 	var seconds: float = Tuning.DIG_TIME_S.get(t["kind"], 4.0) * _drill_speed
 	_start("dig", seconds, target)
+
+
+## A refused move or extract: a little battery, so a program that keeps trying ends.
+func _blocked() -> void:
+	last_blocked = true
+	_drain(Tuning.DIG_COST_BLOCKED)
 
 
 func _start(type: String, seconds: float, target: Vector2i) -> void:
