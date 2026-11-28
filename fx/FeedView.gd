@@ -9,6 +9,8 @@ extends Control
 ##   feed.world.add_child(my_3d_root)   # must contain a current Camera3D
 
 const POST_SHADER := preload("res://fx/ps1_post.gdshader")
+## Bars around the feed on windows that are not 16:9 (the HUD panel colour, opaque).
+const BAR_COLOR := Color(6 / 255.0, 10 / 255.0, 18 / 255.0, 1.0)
 
 ## Add the mission's 3D scene (with its Camera3D) under this viewport.
 var world: SubViewport
@@ -28,9 +30,14 @@ func _init() -> void:
 	world.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	world.msaa_3d = Viewport.MSAA_DISABLED
 	add_child(world)
+	var bars := ColorRect.new()
+	bars.name = "Bars"
+	bars.color = BAR_COLOR
+	bars.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bars)
 	_rect = TextureRect.new()
 	_rect.name = "Screen"
-	_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_rect.stretch_mode = TextureRect.STRETCH_SCALE
 	_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -44,6 +51,23 @@ func _init() -> void:
 	glitch.name = "GlitchFX"
 	glitch.setup(_post, world)
 	add_child(glitch)
+	resized.connect(_fit)
+
+
+## The feed keeps 16:9 with square pixels: the largest 16:9 rect centred in
+## this control, with bars (letterbox or pillarbox) around it. On a 16:9
+## window it fills the control exactly, as before.
+func _feed_rect() -> Rect2:
+	var aspect := float(Tuning.FEED_SIZE.x) / Tuning.FEED_SIZE.y
+	var w := minf(size.x, size.y * aspect)
+	var h := w / aspect
+	return Rect2(((size - Vector2(w, h)) * 0.5).round(), Vector2(w, h).round())
+
+
+func _fit() -> void:
+	var r := _feed_rect()
+	_rect.position = r.position
+	_rect.size = r.size
 
 
 func _enter_tree() -> void:
@@ -85,7 +109,8 @@ func project(world_pos: Vector3) -> Vector2:
 	var cam := camera()
 	if cam == null:
 		return Vector2.ZERO
-	return cam.unproject_position(world_pos) / Vector2(world.size) * size
+	var r := _feed_rect()
+	return r.position + cam.unproject_position(world_pos) / Vector2(world.size) * r.size
 
 
 func is_behind(world_pos: Vector3) -> bool:
