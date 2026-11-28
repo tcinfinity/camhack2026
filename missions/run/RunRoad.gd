@@ -5,7 +5,9 @@ extends RefCounted
 ## (packed-dirt track with bumps, ruts, dust drifts and a soft edge, CB-001 §3).
 ## No painted lines: lanes read from RunLaneGuides.
 ##
-## The mesh is cached per level and range: tests and checkpoint restarts reuse it.
+## Meshes are cached per level and range, so restarts and later runs reuse them.
+## Run streams the road in chunks (RunRoadStream): arrays() is pure and
+## thread-safe, so chunks are computed on worker threads in parallel.
 
 const SLICE_M := 1.0          # grid spacing along the road
 const FINE_M := 0.3           # grid spacing across the track and its edge
@@ -17,27 +19,55 @@ const GROUND_XS: Array[float] = [8.5, 10.5, 13.0, 17.0, 22.0, 28.0, 34.0, 40.0, 
 	110.0, 140.0, 200.0, 400.0]
 
 static var _cache := {}
+static var _material: StandardMaterial3D
 
 
-## Road from distance `from` to distance `to` (metres along the road).
+## Drops every cached mesh (tests and probes measure the cold path with it).
+static func clear_cache() -> void:
+	_cache.clear()
+
+
+## Road from distance `from` to distance `to` (metres along the road), built
+## now on the calling thread (tests and small pieces; Run uses RunRoadStream).
 static func build(from: float, to: float, level: RunLevel) -> MeshInstance3D:
-	var key := "%s|%.1f|%.1f|%.1f" % [level.name, level.length, from, to]
-	if not _cache.has(key):
-		_cache[key] = _mesh(from, to, level)
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.roughness = 1.0
+	var mesh := cached(from, to, level)
+	if mesh == null:
+		mesh = commit(key(from, to, level), arrays(from, to, level))
+	return instance(mesh)
+
+
+static func key(from: float, to: float, level: RunLevel) -> String:
+	return "%s|%.1f|%.1f|%.1f" % [level.name, level.length, from, to]
+
+
+static func cached(from: float, to: float, level: RunLevel) -> ArrayMesh:
+	return _cache.get(key(from, to, level))
+
+
+## Turns computed arrays into a mesh and caches it (main thread).
+static func commit(k: String, mesh_arrays: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh_arrays)
+	_cache[k] = mesh
+	return mesh
+
+
+static func instance(mesh: Mesh) -> MeshInstance3D:
+	if _material == null:
+		_material = StandardMaterial3D.new()
+		_material.vertex_color_use_as_albedo = true
+		_material.vertex_color_is_srgb = true
+		_material.roughness = 1.0
 	var road := MeshInstance3D.new()
 	road.name = "Road"
-	road.mesh = _cache[key]
-	road.material_override = material
+	road.mesh = mesh
+	road.material_override = _material
 	return road
 
 
 ## x of every grid column, left to right.
-static func columns() -> Array[float]:
-	var xs: Array[float] = []
+static func columns() -> PackedFloat32Array:
+	var xs := PackedFloat32Array()
 	for gx in range(GROUND_XS.size() - 1, -1, -1):
 		xs.append(-GROUND_XS[gx])
 	var n := ceili(FINE_REACH_M / FINE_M)
@@ -48,50 +78,64 @@ static func columns() -> Array[float]:
 	return xs
 
 
-static func _mesh(from: float, to: float, level: RunLevel) -> ArrayMesh:
+## The mesh arrays for [from, to]: pure and thread-safe (RunTerrain.warm_up()
+## must have run on the main thread). One extra row is computed on each side
+## for the normals, so neighbouring chunks meet without a crease.
+static func arrays(from: float, to: float, level: RunLevel) -> Array:
 	var xs := columns()
 	var cols := xs.size()
+	var ruts := PackedFloat32Array()
+	ruts.resize(cols)
+	for c in cols:
+		ruts[c] = RunTerrain.rut(xs[c])
 	var first := floori(from / SLICE_M)
 	var rows := ceili(to / SLICE_M) - first + 1
+	var all_rows := rows + 2
 	var heights := PackedFloat32Array()
-	heights.resize(rows * cols)
+	heights.resize(all_rows * cols)
+	var all_colours := PackedColorArray()
+	all_colours.resize(all_rows * cols)
+	for r in all_rows:
+		RunTerrain.fill_row(level, (first + r - 1) * SLICE_M, xs, ruts, heights, all_colours, r * cols)
 	var verts := PackedVector3Array()
 	verts.resize(rows * cols)
+	var normals := PackedVector3Array()
+	normals.resize(rows * cols)
 	var colours := PackedColorArray()
 	colours.resize(rows * cols)
 	for r in rows:
 		var d := (first + r) * SLICE_M
-		for c in cols:
-			var h := RunTerrain.height(level, xs[c], d)
-			heights[r * cols + c] = h
-			verts[r * cols + c] = Vector3(xs[c], h, -d)
-			colours[r * cols + c] = RunTerrain.colour(xs[c], d)
-	var normals := PackedVector3Array()
-	normals.resize(rows * cols)
-	for r in rows:
+		var hr := (r + 1) * cols   # this row in the padded height grid
 		for c in cols:
 			var c0 := maxi(c - 1, 0)
 			var c1 := mini(c + 1, cols - 1)
-			var r0 := maxi(r - 1, 0)
-			var r1 := mini(r + 1, rows - 1)
-			var dhdx := (heights[r * cols + c1] - heights[r * cols + c0]) / (xs[c1] - xs[c0])
+			var dhdx := (heights[hr + c1] - heights[hr + c0]) / (xs[c1] - xs[c0])
 			# rows go along +d, which is -z
-			var dhdd := (heights[r1 * cols + c] - heights[r0 * cols + c]) / ((r1 - r0) * SLICE_M)
-			normals[r * cols + c] = Vector3(-dhdx, 1.0, dhdd).normalized()
+			var dhdd := (heights[hr + cols + c] - heights[hr - cols + c]) / (2.0 * SLICE_M)
+			var i := r * cols + c
+			verts[i] = Vector3(xs[c], heights[hr + c], -d)
+			normals[i] = Vector3(-dhdx, 1.0, dhdd).normalized()
+			colours[i] = all_colours[hr + c]
 	var indices := PackedInt32Array()
+	indices.resize((rows - 1) * (cols - 1) * 6)
+	var k := 0
 	for r in rows - 1:
 		for c in cols - 1:
 			var a := r * cols + c
 			var b := a + 1
 			var d0 := a + cols
 			var e := d0 + 1
-			indices.append_array([a, d0, e, a, e, b])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colours
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+			indices[k] = a
+			indices[k + 1] = d0
+			indices[k + 2] = e
+			indices[k + 3] = a
+			indices[k + 4] = e
+			indices[k + 5] = b
+			k += 6
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = verts
+	out[Mesh.ARRAY_NORMAL] = normals
+	out[Mesh.ARRAY_COLOR] = colours
+	out[Mesh.ARRAY_INDEX] = indices
+	return out
