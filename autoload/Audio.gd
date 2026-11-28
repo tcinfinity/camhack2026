@@ -1,13 +1,220 @@
 extends Node
-## Audio facade. STUB: every call is a no-op until Worker A implements it.
-## See docs/CONTRACTS.md §Audio.
+## Audio facade with generated placeholder tones. See docs/CONTRACTS.md §Audio.
+## Owner: A.
+##
+## Buses (created in code so project.godot stays untouched):
+##   Radio - band-pass + light distortion; radio lines play here
+##   Music - a delay whose time and feedback grow with Link.delay, so the music
+##           drifts out of sync as the delay grows
+##   SFX
+## Swap points for recorded audio: put a file path in SFX_FILES / MUSIC_FILES
+## (or "audio" in story/radio.json) and it is used instead of the tone.
+
+const MIX_RATE := 22050
+const SFX_FILES := {}    # id -> "res://audio/....ogg"
+const MUSIC_FILES := {}  # track -> "res://audio/....ogg"
+const MUSIC_ROOTS := {"launch": 220.0, "run": 196.0, "mining": 174.6}
+const SFX_VOICES := 8
+const MUSIC_DB := -14.0
+
+var _sfx: Dictionary = {}   # id -> AudioStream
+var _players: Array[AudioStreamPlayer] = []
+var _next_player := 0
+var _music: AudioStreamPlayer
+var _radio: AudioStreamPlayer
+var _music_track := ""
+var _music_delay: AudioEffectDelay
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_make_buses()
+	for i in SFX_VOICES:
+		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
+		add_child(p)
+		_players.append(p)
+	_music = AudioStreamPlayer.new()
+	_music.bus = "Music"
+	_music.volume_db = MUSIC_DB
+	add_child(_music)
+	_radio = AudioStreamPlayer.new()
+	_radio.bus = "Radio"
+	add_child(_radio)
+	Link.delay_changed.connect(_on_delay_changed)
+	Link.radio_arrived.connect(_on_radio_arrived)
+	_on_delay_changed(Link.delay)
+
 
 ## Plays a one-shot placeholder sound. ids: "alarm", "packet", "impact", "pickup",
 ## "powerup", "upload", "click".
-func sfx(_id: String) -> void:
-	pass
+func sfx(id: String) -> void:
+	if _silent():
+		return
+	var stream := _sfx_stream(id)
+	if stream == null:
+		push_warning("Audio.sfx: unknown id '%s'" % id)
+		return
+	var p := _players[_next_player]
+	_next_player = (_next_player + 1) % _players.size()
+	p.stream = stream
+	p.play()
 
 
 ## Starts looping music for a mission ("launch", "run", "mining", "" to stop).
-func music(_track: String) -> void:
-	pass
+func music(track: String) -> void:
+	if track == _music_track:
+		return
+	_music_track = track
+	_music.stop()
+	if track == "" or _silent():
+		return
+	if MUSIC_FILES.has(track):
+		_music.stream = load(MUSIC_FILES[track])
+	else:
+		_music.stream = _music_loop(MUSIC_ROOTS.get(track, 196.0))
+	_music.play()
+
+
+func _on_radio_arrived(line_id: String, _lateness: float) -> void:
+	if _silent():
+		return
+	var path := RadioLines.audio(line_id)
+	if path != "" and ResourceLoader.exists(path):
+		_radio.stream = load(path)
+	else:
+		_radio.stream = _sfx_stream("radio")
+	_radio.play()
+
+
+## Headless runs (tests, CI) have no listener, and a stream still playing at
+## quit leaks, so nothing is played there.
+func _silent() -> bool:
+	return AudioServer.get_driver_name() == "Dummy"
+
+
+func _on_delay_changed(d: float) -> void:
+	if _music_delay == null:
+		return
+	var ms := clampf(d * 90.0, 0.0, 1400.0)
+	_music_delay.tap1_active = d > 0.05
+	_music_delay.tap1_delay_ms = ms
+	_music_delay.feedback_active = d > 0.05
+	_music_delay.feedback_delay_ms = maxf(ms, 1.0)
+	_music_delay.feedback_level_db = lerpf(-30.0, -7.0, clampf(d / 5.0, 0.0, 1.0))
+
+
+func _make_buses() -> void:
+	for bus_name: String in ["Radio", "Music", "SFX"]:
+		if AudioServer.get_bus_index(bus_name) != -1:
+			continue
+		var idx := AudioServer.bus_count
+		AudioServer.add_bus(idx)
+		AudioServer.set_bus_name(idx, bus_name)
+		AudioServer.set_bus_send(idx, "Master")
+		match bus_name:
+			"Radio":
+				var band := AudioEffectBandPassFilter.new()
+				band.cutoff_hz = 1700.0
+				band.resonance = 0.6
+				AudioServer.add_bus_effect(idx, band)
+				var dist := AudioEffectDistortion.new()
+				dist.mode = AudioEffectDistortion.MODE_LOFI
+				dist.drive = 0.25
+				AudioServer.add_bus_effect(idx, dist)
+			"Music":
+				_music_delay = AudioEffectDelay.new()
+				_music_delay.dry = 1.0
+				_music_delay.tap1_level_db = -8.0
+				_music_delay.tap2_active = false
+				AudioServer.add_bus_effect(idx, _music_delay)
+
+
+func _sfx_stream(id: String) -> AudioStream:
+	if _sfx.has(id):
+		return _sfx[id]
+	var stream: AudioStream = null
+	if SFX_FILES.has(id):
+		stream = load(SFX_FILES[id])
+	else:
+		match id:
+			"alarm":
+				stream = _wav([[880.0, 0.11, 0.5], [0.0, 0.04, 0.0], [660.0, 0.11, 0.5],
+						[0.0, 0.04, 0.0], [880.0, 0.11, 0.5], [0.0, 0.04, 0.0], [660.0, 0.11, 0.5]], "square")
+			"packet":
+				stream = _wav([[1600.0, 0.035, 0.25]], "sine")
+			"click":
+				stream = _wav([[2200.0, 0.015, 0.3]], "square")
+			"impact":
+				stream = _wav([[0.0, 0.35, 0.8]], "noise")
+			"pickup":
+				stream = _wav([[660.0, 0.06, 0.4], [990.0, 0.1, 0.4]], "sine")
+			"powerup":
+				stream = _wav([[523.0, 0.06, 0.4], [659.0, 0.06, 0.4], [784.0, 0.06, 0.4], [1046.0, 0.14, 0.4]], "sine")
+			"upload":
+				stream = _wav([[400.0, 0.08, 0.35], [600.0, 0.08, 0.35], [900.0, 0.08, 0.35], [1200.0, 0.12, 0.35]], "square")
+			"radio":
+				stream = _wav([[0.0, 0.07, 0.3], [1200.0, 0.05, 0.2]], "noise")
+	if stream != null:
+		_sfx[id] = stream
+	return stream
+
+
+## notes: [[freq_hz (0 = rest or noise), seconds, volume 0..1], ...]
+func _wav(notes: Array, wave: String) -> AudioStreamWAV:
+	var data := PackedByteArray()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	for n: Array in notes:
+		var freq: float = n[0]
+		var frames := int(n[1] * MIX_RATE)
+		var vol: float = n[2]
+		var start := data.size()
+		data.resize(start + frames * 2)
+		for i in frames:
+			var t := float(i) / MIX_RATE
+			var env := minf(1.0, minf(i / 80.0, (frames - i) / 200.0))
+			var s := 0.0
+			if wave == "noise" and freq == 0.0:
+				s = rng.randf_range(-1.0, 1.0) * (1.0 - float(i) / frames)
+			elif freq > 0.0:
+				var ph := fmod(t * freq, 1.0)
+				s = (1.0 if ph < 0.5 else -1.0) * 0.6 if wave == "square" else sin(TAU * ph)
+			data.encode_s16(start + i * 2, int(clampf(s * vol * env, -1.0, 1.0) * 32000.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = MIX_RATE
+	wav.stereo = false
+	wav.data = data
+	return wav
+
+
+## An 8-second soft arpeggio loop on `root` Hz.
+func _music_loop(root: float) -> AudioStreamWAV:
+	var steps := [0, 7, 12, 15, 12, 7, 3, 10]
+	var notes := []
+	for bar in 4:
+		var shift: int = [0, -2, -4, -5][bar]
+		for s: int in steps:
+			notes.append([root * pow(2.0, (s + shift) / 12.0), 0.25, 0.35])
+	var wav := _wav(notes, "sine")
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = wav.data.size() / 2
+	return wav
+
+
+
+## A stream still playing when the engine shuts down leaks (Godot 4.6), and
+## stopping in _exit_tree is too late, so stop on the window close request.
+## Debug's --capture stops the music itself before it quits.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_stop_all()
+
+
+## Stops music, radio and every sound effect.
+func _stop_all() -> void:
+	_music_track = ""
+	for p: AudioStreamPlayer in _players + [_music, _radio]:
+		p.stop()

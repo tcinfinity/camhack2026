@@ -2,26 +2,32 @@ extends CanvasLayer
 ## Shared HUD. See docs/CONTRACTS.md §HUD. Owner: A.
 ##
 ## Built in code from the components beside this file. Done: frame, link panel,
-## uplink queue, status panel. STUB until later PRs: notifications, banner and
-## radio show as plain text; tracks, telemetry tag and loss-of-signal are no-ops.
+## uplink queue, status panel, notifications, banner, radio subtitles, telemetry
+## tag. STUB until later PRs: tracks are no-ops; loss of signal is one text line.
 
 const LinkPanelScript := preload("res://hud/LinkPanel.gd")
 const UplinkQueueScript := preload("res://hud/UplinkQueue.gd")
 const StatusPanelScript := preload("res://hud/StatusPanel.gd")
 const HudFrameScript := preload("res://hud/HudFrame.gd")
+const NotificationsScript := preload("res://hud/Notifications.gd")
+const BannerScript := preload("res://hud/Banner.gd")
+const RadioSubtitleScript := preload("res://hud/RadioSubtitle.gd")
+const TelemetryTagScript := preload("res://hud/TelemetryTag.gd")
 const SIDE_PANELS_TOP := 330.0
 
 var _feed: Node = null
 var _mode := ""
 var _status := {}
-var _banner_text := ""
-var _notes: Array[String] = []
-var _radio_text := ""
 var _tracks := {}
 var _next_handle := 1
 var _root: Control
 var _queue: Control
 var _status_panel: Control
+var _notes: Control
+var _banner: Control
+var _radio: Control
+var _telemetry: Control
+var _program_name := ""
 
 @onready var _label: Label = $StubLabel
 
@@ -36,16 +42,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not visible:
 		return
-	var lines := PackedStringArray()
-	if Link.is_blackout():
-		lines.append("LOSS OF SIGNAL %.0f" % Link.blackout_remaining())
-	if _banner_text != "":
-		lines.append("!! " + _banner_text)
-	for n in _notes:
-		lines.append("> " + n)
-	if _radio_text != "":
-		lines.append(_radio_text)
-	_label.text = "\n".join(lines)
+	_label.text = "LOSS OF SIGNAL %.0f s · ROVER RUNNING %s" % [
+		Link.blackout_remaining(), _program_name] if Link.is_blackout() else ""
 
 
 ## "" hides the HUD. "launch" | "run" | "mining" pick which panels show.
@@ -60,8 +58,9 @@ func set_mode(mode: String) -> void:
 func clear() -> void:
 	_tracks.clear()
 	_notes.clear()
-	_banner_text = ""
-	_radio_text = ""
+	_banner.clear()
+	_radio.clear()
+	_telemetry.anchor = null
 	_status = {}
 	_status_panel.clear()
 	_queue.set_hints("")
@@ -70,6 +69,7 @@ func clear() -> void:
 ## Called by FeedView. The HUD projects tracked nodes through feed.project().
 func set_feed(feed: Node) -> void:
 	_feed = feed
+	_telemetry.feed = feed
 
 
 ## Merges into the status panel. Keys: see CONTRACTS.md.
@@ -99,40 +99,34 @@ func untrack(handle: int) -> void:
 	_tracks.erase(handle)
 
 
-func notify(text: String, _kind := "info", seconds := 3.0, subtext := "") -> void:
-	var line := text if subtext == "" else "%s · %s" % [text, subtext]
-	_notes.append(line)
-	if _notes.size() > Tuning.NOTIFY_MAX:
-		_notes.pop_front()
-	get_tree().create_timer(seconds).timeout.connect(func() -> void: _notes.erase(line))
+## Slides in under the link panel, holds for `seconds`, slides out. Max 3.
+## kinds: info, hazard, powerup, pickup, delay.
+func notify(text: String, kind := "info", seconds := 3.0, subtext := "") -> void:
+	_notes.add(text, kind, seconds, subtext)
 
 
-func banner(text: String, _level := "warning", countdown := -1.0) -> void:
-	_banner_text = text
-	if countdown > 0.0:
-		get_tree().create_timer(countdown).timeout.connect(
-			func() -> void:
-				if _banner_text == text:
-					_banner_text = ""
-		)
+## Wide warning band. levels: warning < danger < critical; a lower level never
+## replaces a higher one. countdown > 0 counts down and removes itself.
+func banner(text: String, level := "warning", countdown := -1.0) -> void:
+	_banner.show_banner(text, level, countdown)
 
 
 func clear_banner() -> void:
-	_banner_text = ""
+	_banner.hide_banner()
 
 
 ## The node the TELEMETRY T-x.x s chip hangs under (the displayed craft).
-func set_telemetry_anchor(_node: Node3D) -> void:
-	pass
+func set_telemetry_anchor(node: Node3D) -> void:
+	_telemetry.anchor = node
 
 
 ## Name shown on the loss-of-signal card ("ROVER RUNNING <name>").
-func set_program_name(_program_name: String) -> void:
-	pass
+func set_program_name(program_name: String) -> void:
+	_program_name = program_name
 
 
 func _on_radio_arrived(line_id: String, lateness: float) -> void:
-	_radio_text = "%s · +%.1f s  %s" % [Strings.MISSION_CONTROL, lateness, line_id]
+	_radio.show_line(RadioLines.text(line_id), lateness)
 
 
 func _build() -> void:
@@ -158,7 +152,19 @@ func _build() -> void:
 	_status_panel.minimum_size_changed.connect(_place_status, CONNECT_DEFERRED)
 	_root.resized.connect(_place_status)
 
-	_label.position = Vector2(HudStyle.INSET, 120.0)
+	_telemetry = TelemetryTagScript.new()
+	_root.add_child(_telemetry)
+	_notes = NotificationsScript.new()
+	_root.add_child(_notes)
+	_radio = RadioSubtitleScript.new()
+	_root.add_child(_radio)
+	_banner = BannerScript.new()
+	_root.add_child(_banner)
+	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_KEEP_SIZE)
+	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_banner.position.y = _banner.TOP
+
+	_label.position = Vector2(HudStyle.INSET, 210.0)
 	_label.add_theme_font_override("font", HudStyle.font("label"))
 	HudStyle.ignore_mouse(_root)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
