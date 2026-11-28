@@ -313,6 +313,13 @@ const DIG_SONAR_RADIUS := 3        # tiles mapped around the bot by a ping
 const DIG_SONAR_PERIOD_S := 4.0
 const DIG_PROBE_RADIUS := 6.0      # tiles the echo probe reaches
 const DIG_ECHO_RARE_UNITS := 3     # rare ore inside a "rare" dense echo
+const DIG_SONAR_PERIOD_DEMO_S := 2.0
+const DIG_TIME_SCALE_DEMO := 0.25  # --demo: every action this much of its time
+const DIG_LINK_AT_SHADOW := 0.25   # link strength just above the radio shadow (1 at the rig)
+const DIG_BATTERY_UNITS := 60.0    # Loadout battery that is one DigWorld charge (the Scrap Bot)
+const DIG_RESULT_HOLD_S := 2.0     # Earth sees the end this long before the results
+const DIG_STRANDED_S := 6.0        # below the shadow with no program for this long: lost
+const DIG_AUTOPLAY_AFTER_S := 3.0  # --autoplay uploads the level's program then
 
 # --- Sieving (C) ------------------------------------------------------------
 const REFINERY_MULT: Array[float] = [1.0, 1.25, 1.5, 1.8]  # yield multiplier by refinery tier 0..3

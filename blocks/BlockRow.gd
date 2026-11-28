@@ -18,12 +18,25 @@ const COND_ITEMS := [
 	["eruption warning", "eruption_warning", false], ["no eruption warning", "eruption_warning", true],
 	["debris overhead", "debris_overhead", false], ["no debris overhead", "debris_overhead", true],
 ]
+## Dig condition dropdown entries (CONTRACTS §13).
+const DIG_COND_ITEMS := [
+	["gas ahead", "gas_ahead", false], ["no gas ahead", "gas_ahead", true],
+	["hard rock ahead", "hard_rock_ahead", false], ["no hard rock ahead", "hard_rock_ahead", true],
+	["ore here", "ore_here", false], ["no ore here", "ore_here", true],
+	["cargo full", "cargo_full", false], ["cargo not full", "cargo_full", true],
+	["signal lost", "signal_lost", false], ["signal ok", "signal_lost", true],
+	["at shaft", "at_base", false], ["not at shaft", "at_base", true],
+]
+const ITEM_NAMES := {"echo_probe": "echo probe", "deep_sonar": "deep sonar",
+	"brace_kit": "brace kit", "cooling_pack": "cooling pack", "signal_buoy": "signal buoy"}
 const NAMES := {
+	"turn_up": "TURN UP", "turn_down": "TURN DOWN", "extract": "EXTRACT", "brace": "BRACE TUNNEL",
+	"return_to_shaft": "RETURN TO SHAFT", "use": "USE",
 	"forward": "FORWARD", "turn_left": "TURN LEFT", "turn_right": "TURN RIGHT",
 	"drill": "DRILL", "wait": "WAIT", "move_to_safe_tile": "MOVE TO SAFE TILE", "repeat": "REPEAT", "repeat_until": "REPEAT UNTIL",
 	"if": "IF",
 }
-const UNITS := {"forward": "tiles", "wait": "steps", "repeat": "times"}
+const UNITS := {"forward": "tiles", "drill": "tiles", "wait": "steps", "repeat": "times"}
 
 var editor: Node  # BlockEditor
 var path: Array = []
@@ -52,8 +65,16 @@ func _init(owner_editor: Node, block_path: Array, data: Dictionary) -> void:
 	row.add_child(name_label)
 	if block.has("n"):
 		_add_stepper(row)
+	if block.has("item"):
+		row.add_child(_pill(ITEM_NAMES.get(block["item"], str(block["item"]))))
 	if block.has("cond"):
-		_add_condition(row)
+		var items: Array = DIG_COND_ITEMS if editor.kind == "dig" else COND_ITEMS
+		if block["cond"] is String and items.any(func(i: Array) -> bool: return i[1] == block["cond"]):
+			_add_condition(row, items)
+		else:
+			# Numbered and "any" conditions show as written; change them by replacing the block.
+			var text := cond_text(block["cond"])
+			row.add_child(_pill("not " + text if block.get("not", false) else text))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -66,6 +87,38 @@ func _init(owner_editor: Node, block_path: Array, data: Dictionary) -> void:
 
 static func accent_color(op: String) -> Color:
 	return HudStyle.CYAN if op in ProgramModel.ACTIONS else HudStyle.TEXT
+
+
+## A condition in words, including the dig forms with a number and "any".
+static func cond_text(cond: Variant) -> String:
+	if not cond is Dictionary:
+		return str(cond).replace("_", " ")
+	if cond.has("any"):
+		return " or ".join(PackedStringArray((cond["any"] as Array).map(cond_text)))
+	var text: String
+	match str(cond.get("cond", "")):
+		"depth_gt":
+			text = "depth > %d m" % int(cond.get("n", 0))
+		"battery_lt":
+			text = "battery < %d%%" % int(cond.get("n", 0))
+		var cond_name:
+			text = cond_name.replace("_", " ")
+	return "not " + text if cond.get("not", false) else text
+
+
+func _pill(text: String) -> Control:
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var sb := HudStyle.panel(Color(HudStyle.CYAN, 0.55), Color(HudStyle.CYAN, 0.06), 8.0)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 9
+	sb.content_margin_right = 9
+	sb.content_margin_top = 0
+	sb.content_margin_bottom = 0
+	p.add_theme_stylebox_override("panel", sb)
+	p.add_child(HudStyle.label(text, 13, HudStyle.TEXT, "label"))
+	return p
 
 
 func _add_stepper(row: HBoxContainer) -> void:
@@ -87,20 +140,20 @@ func _add_stepper(row: HBoxContainer) -> void:
 	row.add_child(unit)
 
 
-func _add_condition(row: HBoxContainer) -> void:
+func _add_condition(row: HBoxContainer, items: Array) -> void:
 	var pick := OptionButton.new()
 	pick.focus_mode = Control.FOCUS_NONE
 	pick.fit_to_longest_item = true
 	BlockEditor.style_dropdown(pick)
 	var selected := 0
-	for i in COND_ITEMS.size():
-		pick.add_item(COND_ITEMS[i][0], i)
-		if COND_ITEMS[i][1] == block["cond"] and COND_ITEMS[i][2] == bool(block.get("not", false)):
+	for i in items.size():
+		pick.add_item(items[i][0], i)
+		if items[i][1] == block["cond"] and items[i][2] == bool(block.get("not", false)):
 			selected = i
 	pick.select(selected)
 	pick.item_selected.connect(func(i: int) -> void:
-		block["cond"] = COND_ITEMS[i][1]
-		if COND_ITEMS[i][2]:
+		block["cond"] = items[i][1]
+		if items[i][2]:
 			block["not"] = true
 		else:
 			block.erase("not")
