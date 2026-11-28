@@ -9,6 +9,8 @@ signal skip_mission
 signal ghost_toggled(on: bool)
 signal spawn_falling_rock
 
+const DOWNLINK_STEPS: Array[float] = [1.0, 0.5, 0.0]
+
 var show_ghost := false
 
 
@@ -39,6 +41,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			get_tree().call_group("feed_view", "force_glitch")
 		KEY_F7:
 			spawn_falling_rock.emit()
+		KEY_F8:
+			_cycle_downlink_scale()
 
 
 func _capture_later(path: String, after: float) -> void:
@@ -55,3 +59,12 @@ func _capture_later(path: String, after: float) -> void:
 	Audio.music("")
 	await get_tree().create_timer(0.1).timeout
 	get_tree().quit(0 if err == OK else 1)
+
+
+## F8: telemetry delay 1.0 -> 0.5 -> 0.0 (live video) of the command delay, to
+## compare in play. Not saved; the next mission sets it from Tuning again.
+func _cycle_downlink_scale() -> void:
+	var i := DOWNLINK_STEPS.find(Link.downlink_scale)
+	Link.downlink_scale = DOWNLINK_STEPS[(i + 1) % DOWNLINK_STEPS.size()]
+	var what := "live video" if Link.downlink_scale == 0.0 else "telemetry %.0f%% of Δt" % (Link.downlink_scale * 100.0)
+	HUD.notify("DOWNLINK ×%.1f" % Link.downlink_scale, "delay", 2.5, what)

@@ -32,6 +32,10 @@ var delay: float                 # effective one-way delay (s) = base_delay * de
                                  # Assigning sets the base delay and cancels a running ramp. Changes emit delay_changed.
 var base_delay: float            # read-only: the delay before delay_scale (what ramp_delay moves)
 var delay_scale: float           # default 1.0; e.g. 0.5 for signal boost. A running ramp continues underneath. reset() sets 1.0
+var downlink_scale: float        # default 1.0; telemetry snapshots and radio lines arrive after delay * downlink_scale
+                                 # (0 = live video, only commands delayed). Uplink, landing_distance and in-flight
+                                 # commands are unaffected. reset() does NOT change it; Mission._enter_tree sets it
+                                 # from Tuning.DOWNLINK_SCALE[<mission id from the scene path>]; Main sets 1.0 between missions.
 var now: float
 var link_time: float
 var history: Array[Dictionary]   # every true-state snapshot this run, each with "t"
@@ -167,7 +171,8 @@ func pick(normal: Variant, demo: Variant) -> Variant
 signal skip_mission                 # F1 (Main handles it)
 signal ghost_toggled(on: bool)      # F5; also Debug.show_ghost
 signal spawn_falling_rock           # F7 (run mission listens)
-# F2/F3 change Link.delay by 0.5; F4 calls Link.blackout; F6 calls force_glitch on group "feed_view"
+# F2/F3 change Link.delay by 0.5; F4 calls Link.blackout; F6 calls force_glitch on group "feed_view";
+# F8 cycles Link.downlink_scale 1.0 / 0.5 / 0.0 (with a HUD notification)
 
 # Audio (placeholder tones)
 func sfx(id: String) -> void        # "alarm" "packet" "impact" "pickup" "powerup" "upload" "click"

@@ -5,6 +5,9 @@ extends Node
 # --- Link -------------------------------------------------------------------
 const SNAPSHOT_HZ := 10.0
 const BANDWIDTH_BYTES_PER_S := 400.0  # program upload: transit = delay + size / this
+## Link.downlink_scale per mission (set by Mission on entering the tree).
+## 1.0 = telemetry as late as commands; 0.0 = live video, only commands late.
+const DOWNLINK_SCALE := {"launch": 1.0, "run": 1.0, "mining": 1.0}
 
 # --- Feed / FX --------------------------------------------------------------
 const FEED_SIZE := Vector2i(320, 180)
