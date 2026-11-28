@@ -32,7 +32,8 @@ func apply(cmd: Dictionary) -> void:
 		"lane_right":
 			lane = mini(lane + 1, Tuning.RUN_LANES - 1)
 		"speed_up":
-			speed_step = mini(speed_step + 1, Tuning.RUN_SPEEDS.size() - 1)
+			var top := Tuning.RUN_SPEEDS.size() - 1 if level == null else level.top_step
+			speed_step = mini(speed_step + 1, top)
 		"slow_down":
 			speed_step = maxi(speed_step - 1, 0)
 		"jump":
