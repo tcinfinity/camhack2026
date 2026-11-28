@@ -84,9 +84,19 @@ const RUN_STORM_FADE_MPS := 45.0       # metres of fog distance per second while
 # --- Mining (C) -------------------------------------------------------------
 const MINING_DELAY := 5.0
 const MINING_STEP_S := 0.5
+# 4c conjunction. The countdown starts at the first upload, or at BLACKOUT_AT - WARN
+# if there is none. WARN is under 10 s so the planted rock still lands ahead of a rover
+# that started at the upload (uplink 5 s + 11 tiles at 2 tiles/s).
 const MINING_BLACKOUT_AT := 40.0
-const MINING_BLACKOUT_WARN := 10.0
+const MINING_BLACKOUT_AT_DEMO := 25.0
+const MINING_BLACKOUT_WARN := 8.0
+const MINING_BLACKOUT_WARN_DEMO := 6.0
 const MINING_BLACKOUT_DURATION := 30.0
+const MINING_BLACKOUT_DURATION_DEMO := 20.0
+const MINING_ROCKFALL_AFTER := 0.5  # seconds into the blackout
+const MINING_ROCKFALL_DROP_HEIGHT := 7.0  # metres; the drop Earth sees when the link returns
+const MINING_ROCKFALL_DROP_S := 0.45
+const MINING_ROCKFALL_TRACK_S := 6.0  # hazard brackets on the new rocks
 const MINING_COST_MOVE := 0.01  # battery (0..1) per action
 const MINING_COST_TURN := 0.005
 const MINING_COST_DRILL := 0.02

@@ -29,6 +29,7 @@ var ghost: Node3D
 
 var _grid: GridMap
 var _deposits := {}  # cell index (x + y * SIZE) -> Node3D
+var _fallen := {}  # cell index -> Node3D: rocks from the rockfall, as Earth has seen them
 var _level_root: Node3D
 
 
@@ -59,6 +60,7 @@ func build(world: MiningWorld) -> void:
 	_level_root = Node3D.new()
 	add_child(_level_root)
 	_deposits.clear()
+	_fallen.clear()
 	_grid = GridMap.new()
 	_grid.mesh_library = _make_library()
 	_grid.cell_size = Vector3.ONE
@@ -94,6 +96,32 @@ func set_rock(p: Vector2i) -> void:
 
 ## Draws the rover and the drilled deposits from a telemetry state
 ## (keys: position, rotation, drilled).
+## A rockfall rock Earth has just seen: it drops in from above. Returns the rock node
+## (for HUD tracking), or null if a rock is already shown there.
+func drop_rock(p: Vector2i) -> Node3D:
+	if is_rock_shown(p):
+		return null
+	var rock := MeshInstance3D.new()
+	rock.mesh = _grid.mesh_library.get_item_mesh(ITEM_ROCK)
+	rock.rotation.y = (p.x * 3 + p.y * 5) * 0.9
+	var rest := cell_to_world(p)  # rock meshes sit with their base at y = 0
+	rock.position = rest + Vector3(0.0, Tuning.MINING_ROCKFALL_DROP_HEIGHT, 0.0)
+	_level_root.add_child(rock)
+	_fallen[p.x + p.y * MiningWorld.SIZE] = rock
+	var deposit: Node3D = _deposits.get(p.x + p.y * MiningWorld.SIZE)
+	if deposit != null:
+		deposit.visible = false
+	var tween := rock.create_tween()
+	tween.tween_property(rock, "position", rest, Tuning.MINING_ROCKFALL_DROP_S) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	return rock
+
+
+func is_rock_shown(p: Vector2i) -> bool:
+	return _fallen.has(p.x + p.y * MiningWorld.SIZE) \
+		or _grid.get_cell_item(Vector3i(p.x, 0, p.y)) == ITEM_ROCK
+
+
 func show_state(state: Dictionary) -> void:
 	_pose(rover, state)
 	var drilled: Array = state.get("drilled", [])
