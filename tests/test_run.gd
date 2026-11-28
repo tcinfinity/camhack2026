@@ -266,12 +266,18 @@ func test_pilot_accessors() -> void:
 func test_road_has_no_painted_lines() -> void:
 	var level := RunLevel.load_file("res://levels/run_01.json")
 	var road := RunRoad.build(0.0, 30.0, level)
-	var colours: PackedColorArray = road.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var arrays: Array = road.mesh.surface_get_arrays(0)
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	road.free()
+	var near := Tuning.RUN_LANES * Tuning.RUN_LANE_WIDTH * 0.5 + 2.0   # the track and its edge
 	# No paint: every colour is a blend of dirt, ruts, dust and ground, so none
 	# is lighter than the dust or darker than a rut.
 	var odd := []
-	for c in colours:
+	for i in colours.size():
+		if absf(verts[i].x) > near:
+			continue
+		var c := colours[i]
 		var ok := c.get_luminance() <= RunTerrain.GROUND_LIGHT.get_luminance() + 0.01 \
 			and c.get_luminance() >= RunTerrain.RUT.get_luminance() - 0.01
 		if not ok and odd.size() < 3:
@@ -298,6 +304,24 @@ func test_bumps_are_visual_only() -> void:
 	var pos: Vector3 = Link.displayed_state()["position"]
 	check_near(run._rover_view.position.y, pos.y + RunTerrain.bump(pos.x, -pos.z), 0.0001,
 		"the drawn rover rides on them")
+
+
+func test_terrain_dunes_and_canyon_walls_stay_off_the_road() -> void:
+	var level := RunLevel.load_file("res://levels/run_01.json")
+	for i in 50:
+		var d := 17.0 * i
+		check_eq(RunTerrain.dune(Tuning.RUN_CRATE_X, d), 0.0, "flat where crates stand")
+		check_eq(RunTerrain.wall(Tuning.RUN_DUNE_FROM_X, d), 0.0, "no wall near the road")
+	var tallest := 0.0
+	var steps := {}
+	for i in 200:
+		var w := RunTerrain.wall(60.0 + i * 0.25, 300.0)
+		tallest = maxf(tallest, w)
+		steps[snappedf(w, 0.5)] = true
+	check(tallest > 20.0 and tallest <= Tuning.RUN_WALL_MAX_M + 0.01, "canyon wall %.1f m" % tallest)
+	check(steps.size() >= 5, "terraced: %d levels" % steps.size())
+	check_near(RunTerrain.height(level, 0.0, 300.0) - RunTerrain.bump(0.0, 300.0),
+		level.height_at(300.0), 0.0001, "the road itself keeps the authored profile")
 
 
 func test_road_mesh_is_cached() -> void:
