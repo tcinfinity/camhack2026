@@ -21,8 +21,20 @@ func _remove() -> void:
 
 
 func test_tests_and_autoplay_never_write_the_players_save() -> void:
-	check_eq(SaveGame.dir, SaveGame.SCRATCH_DIR, "scratch folder under headless")
+	# One folder per process: every worktree shares user://, so a fixed folder let
+	# one test run delete or overwrite another's slot.
+	check_eq(SaveGame.dir, "user://saves_test_%d" % OS.get_process_id(), "this process's folder")
 	check(not SaveGame.path(1).begins_with(SaveGame.DIR + "/"), "not the player's folder")
+
+
+func test_a_scratch_folder_starts_empty_and_is_removed_on_exit() -> void:
+	SaveGame.autosave()  # stands in for a killed process whose id is reused
+	var other: Node = load("res://autoload/SaveGame.gd").new()
+	tree.root.add_child(other)
+	check(not other.has_slot(SaveGame.AUTO_SLOT), "leftover slot cleared at start")
+	other.autosave()
+	other.free()
+	check(not DirAccess.dir_exists_absolute(SaveGame.dir), "folder removed on exit")
 
 
 func test_save_and_load_round_trip_everything() -> void:

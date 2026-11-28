@@ -4,14 +4,15 @@ extends Node
 ## GameState's lasting values. Autosave happens at the hub and after each run or
 ## dig (Main calls autosave()).
 ##
-## Tests, CI, --autoplay and --capture write to a separate folder, so they never
-## overwrite a player's save.
+## Tests, CI, --autoplay and --capture write to a separate folder per process
+## (user://saves_test_<pid>/, removed on exit), so they never overwrite a player's
+## save or each other's: every worktree on a machine shares user://.
 
 signal saved(slot: int)
 
 const VERSION := 2
 const DIR := "user://saves"
-const SCRATCH_DIR := "user://saves_auto"
+const SCRATCH_PREFIX := "user://saves_test_"
 const AUTO_SLOT := 1  # one autosave slot for now
 
 var dir := DIR
@@ -21,7 +22,21 @@ var _new_sites := {}  # GameState.sites as a new game starts
 func _ready() -> void:
 	_new_sites = GameState.sites.duplicate(true)
 	if DisplayServer.get_name() == "headless" or GameState.has_arg("--autoplay") or GameState.has_arg("--capture"):
-		dir = SCRATCH_DIR
+		dir = SCRATCH_PREFIX + str(OS.get_process_id())
+		_remove_scratch()  # left by a killed process that had this id
+
+
+func _exit_tree() -> void:
+	_remove_scratch()
+
+
+## Deletes this process's scratch folder. Never touches the player's saves.
+func _remove_scratch() -> void:
+	if not dir.begins_with(SCRATCH_PREFIX) or not DirAccess.dir_exists_absolute(dir):
+		return
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(f))
+	DirAccess.remove_absolute(dir)
 
 
 func path(slot: int) -> String:
