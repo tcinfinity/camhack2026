@@ -26,3 +26,6 @@ Date · decision · reason. Newest at the bottom.
 | 2026-11-28 | The post shader's dither spans two 15-bit steps and scanlines are halved. | Matches the visible checker grain of `docs/design/04-feed-only-ps1.png`. |
 | 2026-11-28 | `--capture` uses `RenderingServer.force_draw`. | Godot stops drawing when its window is occluded, so awaiting a frame could hang forever. |
 | 2026-11-28 | Interpreter: empty battery ends as `done` with `stop_reason` "battery"; the crashed block stays highlighted; `repeat_until` can run zero times. | Fills gaps in the program contract; chosen by Worker C and approved. |
+| 2026-11-28 | Placeholder audio uses pre-generated `AudioStreamWAV` tones, not `AudioStreamGenerator`. Buses are created in code. | Simpler, no per-frame buffer feeding, and `project.godot` stays untouched. Swap points for recorded audio exist. |
+| 2026-11-28 | Falling rocks and lava bombs are timed to land when the TRUE rover would arrive at its current speed; sky hazards within 6 s of a checkpoint restart are skipped. | Makes "slow down to let it land in front of you" work and keeps restarts fair. |
+| 2026-11-28 | Stay on Godot 4.6.1 for now. | Upgrading mid-build would conflict with every open branch and risk the tuned look; revisit once the demo path is complete. |
