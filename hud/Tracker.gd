@@ -31,7 +31,11 @@ var _chip_rects: Array[Rect2] = []  # chips drawn this frame, for decluttering
 
 
 func _init() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Sized to the feed rect each frame (see _fit_to_feed) and clipped to it, so
+	# nothing draws over letterbox bars. Drawing stays in HUD coordinates via
+	# draw_set_transform(-position).
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -66,8 +70,23 @@ func count() -> int:
 
 
 func _process(delta: float) -> void:
+	_fit_to_feed()
 	advance(delta)
 	queue_redraw()
+
+
+## The feed's 16:9 rect in HUD space (FeedView fills the HUD from its origin);
+## the whole parent when there is no feed.
+func _fit_to_feed() -> void:
+	var r := Rect2(Vector2.ZERO, get_parent_control().size if get_parent_control() != null else size)
+	if feed != null and is_instance_valid(feed) and feed.has_method("_feed_rect"):
+		r = feed._feed_rect()
+	position = r.position
+	size = r.size
+
+
+func _frame() -> Rect2:
+	return Rect2(position, size)
 
 
 ## Drops freed nodes and eases each track's alpha towards visible / hidden.
@@ -89,6 +108,7 @@ func advance(delta: float) -> void:
 
 
 func _draw() -> void:
+	draw_set_transform(-position)  # draw in HUD coordinates, clipped to the feed
 	_chip_rects.clear()
 	if feed == null or not is_instance_valid(feed) or feed.camera() == null:
 		return
@@ -181,7 +201,7 @@ func _on_screen(t: Dictionary) -> bool:
 			return false
 	if feed.is_behind(node.global_position):
 		return false
-	return Rect2(Vector2.ZERO, size).intersects(_box(node, t["opts"].get("size", Vector3.ONE)))
+	return _frame().intersects(_box(node, t["opts"].get("size", Vector3.ONE)))
 
 
 ## In front of the camera but outside the frame: worth an edge arrow. Objects
@@ -190,7 +210,7 @@ func _off_frame_ahead(node: Node3D) -> bool:
 	if feed.is_behind(node.global_position):
 		return false
 	var p: Vector2 = feed.project(node.global_position)
-	return not Rect2(Vector2.ZERO, size).has_point(p)
+	return not _frame().has_point(p)
 
 
 func _brackets(r: Rect2, color: Color) -> void:
@@ -215,7 +235,7 @@ func _chip(box: Rect2, text: String, color: Color, alpha: float, sub := "") -> v
 	var w := maxf(tw, sw) + 20.0
 	var h := 24.0 if sub == "" else 42.0
 	var rect := Rect2(at - Vector2(0.0, h * 0.5), Vector2(w, h))
-	if rect.end.x > size.x - 8.0:  # flip to the left near the right edge
+	if rect.end.x > _frame().end.x - 8.0:  # flip to the left near the right edge
 		at = Vector2(box.position.x, box.position.y) + Vector2(-LEADER.x, LEADER.y)
 		rect.position.x = at.x - w
 	# Declutter: move up past chips already drawn this frame.
@@ -243,12 +263,12 @@ func _chip(box: Rect2, text: String, color: Color, alpha: float, sub := "") -> v
 
 ## A triangle on the screen edge pointing at an off-screen (or behind) object.
 func _edge_arrow(world: Vector3, color: Color) -> void:
-	var centre := size * 0.5
+	var centre := _frame().get_center()
 	var dir: Vector2 = feed.project(world) - centre
 	if dir.length() < 1.0:
 		dir = Vector2.DOWN
 	dir = dir.normalized()
-	var half := centre - Vector2(ARROW_MARGIN, ARROW_MARGIN)
+	var half := size * 0.5 - Vector2(ARROW_MARGIN, ARROW_MARGIN)
 	var k := minf(absf(half.x / dir.x) if dir.x != 0.0 else INF, absf(half.y / dir.y) if dir.y != 0.0 else INF)
 	var tip := centre + dir * k
 	var side := Vector2(-dir.y, dir.x)
