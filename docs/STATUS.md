@@ -1,50 +1,56 @@
 # Status — Last Signal
 
-Updated: 2026-11-28 (after PRs #1–#71; 290 tests on main; Godot 4.7.2; tag demo-v0.4)
+Updated: 2026-11-28 (CB-002 adopted; 328 tests on the contracts branch; Godot 4.7.2)
 
 ## Milestones
 
-Change brief CB-001 (approved 2026-11-28) adds the rows marked CB. The demo path comes first; cut order if time runs short: CB-5b → CB-1b → the rest.
+CB-002 (approved 2026-11-28) re-plans everything not yet started around a new demo path. `demo-v0.5` is the fallback build (old flow). Rows marked ★ are on the 3-minute demo path.
 
-| # | Milestone | Owner | PRs | State |
-|---|---|---|---|---|
-| M0–M6 | Original demo path | A, B, C | #2–#49 | done by tests, bots and captures; not played by hand |
-| CB-0 | CB-001 contracts, stubs, fonts, design refs | Lead | #50 | done |
-| CB-1a (M2.5) | Camera tiers Mk I–IV, lighting rig, sky, F8 | A | #53, #56, #61, #70 | done by tests and captures (Run at Mk I, II, IV seen; Mk III not looked at) |
-| CB-1b | Tier extras: Mk III polish, heat haze, camera upgrade branch, Echo fakes | A | – | not started; second to cut |
-| CB-3 | Dirt road, lane guides, terrain, canyon walls, Mk IV-ready models, Run Mk I→II | B | #52, #55, #60, #62, #67 | done by tests and captures. Left: falling-rock shadow on bumps and volcano position (review #66) |
-| CB-4 | HUD restyle to 06/07 | D | #58, #69 | link block, in-flight rows, status, radio, banner, notifications, tracker, telemetry tag done. Left: objective block, loss-of-signal restyle |
-| CB-5a | Mining hazards, `abort` / `retreat`, sensor blocks, sites, Deep Canyon | C | #54, #57, #59, #63, #68 | done; acceptance (survive a quake with no input) met by test |
-| CB-5b | Second playable site | C | – | not started; first to cut |
-| M6.5 | Holographic globe, Title → Globe → missions | A | #65, #71 | done: in the flow, Deep Canyon marked explored after Mining |
-| M7 | Upgrade shop, boss (Solkin encounter merged, flag off) | – | #29 | not planned |
+| # | Milestone | Owner | State |
+|---|---|---|---|
+| M0–M6, CB-001 | Delay engine, HUD, camera tiers, Run, Launch tutorial, top-down Mining, globe, flow | A–D | done by tests and captures (PRs #2–#86); Timothy has started playtesting |
+| CB2-0 | CB-002 contracts, stubs (Economy, Loadout, RunState, SiteRegistry, SaveGame, HUD.teach, Link command states), data tables | Lead | this PR |
+| CB2-1 ★ | Link command states hardened; splash (New Game · Load) and one autosave slot; new flow: splash → launch → landing → hub → loadout → run or dig → results → hub | A | next for A |
+| CB2-2 ★ | HUD: command status light, `HUD.teach` pause-and-teach overlay, BANKED / UNBANKED and cargo, dig status keys | D | next for D |
+| CB2-3 ★ | Earth launch: pad at dawn, countdown, hold Space, fire and smoke, short cut to orbit, TMI burn with gauge | E (new) | starts once CB2-0 merges |
+| CB2-4 ★ | Tutorial field slowed to half speed and density, delay 0.2 → 1.0 s, four teach beats, status light in use | B | next for B (small) |
+| CB2-5 ★ | Dust-storm landing: nose camera, flames, tilt, throttle, cutoff under 0.8 s delay; soft, hard and crash outcomes | E | after CB2-3 |
+| CB2-6 ★ | Prospecting runs: endless chunk generation with a difficulty curve, scooping and rich patches, cargo bar, uplink pads, `bank` and `return`, unbanked loss with the explicit warnings | B | after CB2-4 |
+| CB2-7 ★ | Loadout screen (Scrap Bot always free, cost, risk warning) and results screen with sieving breakdown and yield tables | D (screens), C (yields) | after CB2-2 |
+| CB2-8 ★ | Deep dig per image 10: side-on grid, strata, sonar-only visibility, radio shadow at 80 m, real dig times, editor restyle and new blocks, simulate on mapped area, echo probe | C | next for C |
+| CB2-9 | Story run: the authored run shortened to ~60 s with the Solkin encounter on, introducing scooping and banking | B | after CB2-6 |
+| CB2-10 | Site discovery by distance with pity timer, "?" on the globe, unlock by total distance | B (rolls), A (globe) | after CB2-6 |
+| CB2-11 | Upgrades at the hub (Comms, Autonomy, Sensors, Materials, Refinery, dig branches); chassis beyond Prospector; modules | A, D | last |
+| CB2-12 | Dig extras: other consumables, ×2 speed, hazards (gas, cave-in, heat, magma), dig upgrades | C | after CB2-8 |
+| CB2-13 | Launch extras: staging and max-Q beats, Mars orbit insertion, entry cutscene; load slots and settings | E, A | last |
 
-Tags: `demo-v0.1` … `demo-v0.4` (`64867ea`: CB-001 look, restyled HUD, globe in the flow; automated demo 126.7 s, no errors).
+Dropped behind CB-002: CB-001 tier extras (CB-1b) and the second top-down mining site (CB-5b). The top-down Mining mission stays in the repo, off the demo path.
+
+Cut order if time runs short: CB2-10, then CB2-11, then CB2-13, then CB2-12, then CB2-9 (the demo can go straight to a prospecting run).
+
+Tags: `demo-v0.1` … `demo-v0.5` (`5df8bf1`, old flow).
 
 ## Blockers
 
-None. Nobody has played the game by hand yet; Timothy's playtest is still the gate for feel.
-
-Open question for Timothy: the packet strip. Green/red dots (his request) or cyan/amber arrowheads (CB-001, image 06)? Dots stay until he says.
+None. Open questions for Timothy: status-light colours (CB-002 asks to confirm at the first playtest); the packet strip (dots or arrowheads); whether Run at 1.0 → 1.6 s is the right difficulty.
 
 ## Next 3 tasks per worker
 
-- **A:** (1) Fixes from the playtest. (2) CB-1b extras if time allows. (3) README and DEMO_SCRIPT refresh for the globe and tiers.
-- **B:** (1) Falling-rock shadow above the bumps; volcano off the road axis (review #66). (2) Launch under the new lighting if time allows. (3) Fixes from the playtest.
-- **C:** (1) Fixes from the playtest in Mining. (2) CB-5b second site only if asked. (3) Free for reviews.
-- **D:** (1) `HUD.set_objective` block. (2) Loss-of-signal screen restyle. (3) Then released.
+- **A:** (1) Link command states with tests. (2) Splash and autosave. (3) New flow with the hub.
+- **B:** (1) Slow tutorial field with teach beats. (2) Endless runs: chunks, scooping, pads, banking. (3) Story run.
+- **C:** (1) Deep-dig world and sonar reveal. (2) Dig editor restyle, new blocks, simulate. (3) Yield tables and echo probe.
+- **D:** (1) Status light. (2) `HUD.teach` overlay. (3) Banked / unbanked counters, then loadout and results screens.
+- **E:** (1) Earth launch pad, countdown, fire and smoke. (2) Cut to orbit and TMI burn. (3) Dust-storm landing.
 
-## Demo-path checklist (`--demo`)
+## Demo-path checklist (`--demo`, CB-002, about 3 minutes)
 
-Checked by the automated run (`tools/godot.sh --path . -- --demo --autoplay`), not yet by a person.
-
-- [x] Title → Launch starts
-- [x] Launch completable, true-position helper turns off with the radio line
-- [x] Story card → Run
-- [x] Run completable in ~40 s (demo), markers on the road, falling rock dodgeable
-- [x] Story card → Mining
-- [x] Program upload works, late highlight visible
-- [x] Blackout: banner, LOS screen, rockfall; `if rock ahead` survives, blind program crashes
-- [x] End card, no errors in the log
-- [x] Whole run about 2 minutes (126.7 s with the globe; CB-001 allows 2–2.5 minutes)
+- [ ] Splash → New Game goes to the pad
+- [ ] Countdown, hold Space, fire and smoke, cut to orbit, TMI burn
+- [ ] Slow tutorial with at least one teach beat; status light cycles red → yellow → green
+- [ ] Dust-storm landing with the nose camera; soft, hard and crash outcomes
+- [ ] Hub (globe) → loadout with the Scrap Bot free and the unbanked warning
+- [ ] Surface run: scooping, one bank at an uplink pad, UNBANKED and BANKED counters
+- [ ] Results screen with the sieving breakdown
+- [ ] Deep dig: upload, blind stretch below 80 m, echo-probe reveal
+- [ ] Whole run about 3 minutes, no errors in the log
 - [ ] Played start to finish by a person

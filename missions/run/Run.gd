@@ -59,7 +59,9 @@ var _hits := 0                # hits Earth has seen, over all restarts
 var _shown_hull := Tuning.HULL_MAX
 var _shake := 0.0
 var _camera_upgraded := false   # Mk I -> Mk II happens once per mission, kept across restarts
-var _restart_in := -1.0       # counting down to a checkpoint restart
+var _restart_in := -1.0
+var _objective_detail := ""
+var _objective_progress := -2.0       # counting down to a checkpoint restart
 ## Slope changes ahead: {at, from, to}; each is announced once.
 var _slope_changes: Array[Dictionary] = []
 var _next_slope_change := 0
@@ -81,6 +83,7 @@ func _ready() -> void:
 	HUD.set_telemetry_anchor(_rover_view)
 	_start_at(clampf(float(GameState.arg_value("--run-start", "0")), 0.0, _end),
 		Tuning.RUN_DELAY_START)
+	_update_objective(float(_start_state["distance"]))
 	_rover.pick_powerup(GameState.arg_value("--run-powerup"))
 	Link.radio("run_start")
 	Audio.music("run")
@@ -127,7 +130,12 @@ func _build_world() -> void:
 	add_child(_feed)
 	var world: Node3D = WORLD.instantiate()
 	_feed.world.add_child(world)
-	world.add_child(RunRoad.build(-ROAD_BEHIND_M, _end + ROAD_BEYOND_M, _level))
+	var road := RunRoadStream.new()
+	road.name = "Road"
+	world.add_child(road)
+	var near := clampf(float(GameState.arg_value("--run-start", "0")), 0.0, _end)
+	road.start(_level, -ROAD_BEHIND_M, _end + ROAD_BEYOND_M, near - ROAD_BEHIND_M,
+		near + Tuning.RUN_ROAD_NEAR_M)
 	_rover_view = world.get_node("Rover")
 	_camera = world.get_node("Camera")
 	_camera.fov = Tuning.RUN_CAM_FOV
@@ -207,6 +215,7 @@ func _process(delta: float) -> void:
 	_guides.update(float(shown["distance"]))
 	_markers.update(shown)
 	_update_status(shown)
+	_update_objective(shown_d)
 	_announce_slopes(shown)
 	_watch_hull(int(shown["hull"]))
 	_sky.update_view()
@@ -438,6 +447,26 @@ func _draw_displayed(delta: float) -> void:
 		_shake = maxf(_shake - delta, 0.0)
 		var k := _shake / Tuning.RUN_SHAKE_S * Tuning.RUN_SHAKE_M
 		_camera.position += Vector3(randf_range(-k, k), randf_range(-k, k), 0.0)
+
+
+## Top-right objective (HUD.set_objective): progress along the course as Earth
+## sees it. Re-sent only when what it shows changes.
+func _update_objective(shown_d: float) -> void:
+	var progress := clampf(shown_d / maxf(_end, 1.0), 0.0, 1.0)
+	var detail := remaining_text(_end - shown_d)
+	if detail == _objective_detail and absf(progress - _objective_progress) < 0.002:
+		return
+	_objective_detail = detail
+	_objective_progress = progress
+	HUD.set_objective("RUN TO THE MINE", "Reach the mine entrance", progress, detail)
+
+
+## 1840 -> "1.8 km remaining", 460 -> "460 m remaining" (metres to the nearest 10).
+static func remaining_text(metres: float) -> String:
+	metres = maxf(metres, 0.0)
+	if metres >= 1000.0:
+		return "%.1f km remaining" % (metres / 1000.0)
+	return "%d m remaining" % (roundi(metres / 10.0) * 10)
 
 
 ## Status panel, from the DISPLAYED state (what Earth knows).

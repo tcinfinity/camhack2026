@@ -442,6 +442,36 @@ func test_markers_are_gone_before_the_rover_reaches_them() -> void:
 		% [Tuning.RUN_MARKER_GONE_M, worst])
 
 
+func test_objective_follows_the_displayed_rover() -> void:
+	_start()
+	var obj: Node = HUD._objective
+	check_eq(obj._text.text, "Reach the mine entrance", "objective text")
+	check_near(obj._progress, 0.0, 0.001, "nothing done at the start")
+	_tick(10.0)
+	var shown: float = Link.displayed_state()["distance"]
+	check_near(obj._progress, shown / run._end, 0.003, "progress = displayed distance / course")
+	check_eq(obj._detail.text, run.remaining_text(run._end - shown), "remaining")
+	check_eq(load("res://missions/run/Run.gd").remaining_text(1840.0), "1.8 km remaining", "km")
+	check_eq(load("res://missions/run/Run.gd").remaining_text(463.0), "460 m remaining", "metres")
+func test_every_checkpoint_leaves_room_to_react_at_the_highest_delay() -> void:
+	# After a restart the rover runs at the start step; a command sent at once lands
+	# 2 * v * delay ahead (downhill at worst). The next road hazard must lie beyond
+	# that with time to spare.
+	var level := RunLevel.load_file("res://levels/run_01.json")
+	var v := Tuning.RUN_SPEEDS[Tuning.RUN_START_STEP] * Tuning.RUN_SLOPE_DOWN_MULT
+	var landing := 2.0 * v * Tuning.RUN_DELAY_END
+	for cp in level.checkpoints:
+		var next := INF
+		for entry: Dictionary in level.hazards:
+			for item in RunCourse.expand(entry):
+				if item["at"] > cp:
+					next = minf(next, item["at"])
+		if next == INF:
+			continue
+		check(next - cp >= landing + 20.0, "checkpoint %.0f m: next hazard %.0f m ahead, landing %.0f m"
+			% [cp, next - cp, landing])
+
+
 func test_course_items_expand_from_the_level() -> void:
 	var items := RunCourse.expand({"type": "ore", "lane": 2, "at": 10, "count": 3, "spacing": 5})
 	check_eq(items.size(), 3, "a row of three")
@@ -480,10 +510,16 @@ func test_jump_clears_lava() -> void:
 
 func test_collected_ore_is_credited_when_earth_sees_it() -> void:
 	_start()
-	_press("move_left")   # run_01: three crystals in the left lane from 60 m
-	while run._rover.distance < 80.0:
+	_press("move_left")   # run_01: three crystals in the left lane at 60, 66, 72 m
+	while run._rover.distance < 73.0:   # the TRUE rover has collected all three
 		_tick(DT)
-	check_eq(GameState.ore, 0, "not credited before Earth sees it")
+	var shown: float = Link.displayed_state()["distance"]
+	var seen := 0
+	for at: float in [60.0, 66.0, 72.0]:
+		if at < shown:
+			seen += 1
+	check(seen < 3, "the displayed rover is still behind the last crystal")
+	check_eq(GameState.ore, seen, "only crystals Earth has seen collected are credited")
 	_tick(Link.delay + 0.5)
 	check_eq(GameState.ore, 3, "three crystals credited")
 

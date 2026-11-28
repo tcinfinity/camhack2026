@@ -13,8 +13,10 @@ Put this folder in the repo at `docs/design/`. Agents: open these images before 
 | 07-cam-mk4-hud-minimal.png | Camera Mk IV feed + the same HUD | Source of truth for the top-tier look |
 | 08-feed-only-cam-mk2.png | Mk II feed with no HUD | Target for the Mk II pipeline |
 | 09-feed-only-cam-mk4.png | Mk IV feed with no HUD (natural bumpy road, light shafts, haze) | Target for lighting, terrain and road |
+| 10-deep-dig.png | Deep dig: side-on sonar map, radio shadow at 80 m, program editor | **Source of truth for the deep-dig mode** (CB-002) |
 
 Notes:
+- Change brief `docs/change-briefs/CB-002.md` introduced 10 and moves the programming mode underground; the top-down mining screens in earlier captures are no longer on the demo path.
 - Change brief `docs/change-briefs/CB-001.md` introduced 06–09: camera tiers Mk I–IV, the panel-free HUD, and the natural dirt road with projected lane guides.
 - HUD fonts from CB-001: Barlow Condensed (labels) and Barlow (sentences), in `hud/fonts/`. Chakra Petch and JetBrains Mono are retired once the restyle lands.
 - The road has no painted lines at any tier, Mk I included; lanes read from the rover's subtle projected cyan guides.

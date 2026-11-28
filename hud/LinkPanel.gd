@@ -9,6 +9,8 @@ const WIDTH := 430.0
 
 var _earth: Label
 var _last: Label
+var _tier_row: HBoxContainer
+var _blocked: Label  # replaces the tier row while the Sun blocks the link
 var _tier_name: Label
 var _tier_label: Label
 var _delta: Label
@@ -30,10 +32,13 @@ func _init() -> void:
 	clocks.add_child(_last)
 	add_child(clocks)
 
-	add_child(PacketStrip.new())
+	var strip := PacketStrip.new()
+	strip.blocked_label = false  # shown below, inside the block
+	add_child(strip)
 
 	# Camera tier badge: thin outlined name, then the resolution label.
-	var tier := HBoxContainer.new()
+	_tier_row = HBoxContainer.new()
+	var tier := _tier_row
 	tier.add_theme_constant_override("separation", 12)
 	var badge := PanelContainer.new()
 	var box := StyleBoxFlat.new()
@@ -51,6 +56,9 @@ func _init() -> void:
 	_tier_label = HudStyle.text("", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
 	tier.add_child(_tier_label)
 	add_child(tier)
+	_blocked = HudStyle.text("LINK BLOCKED BY THE SUN", HudStyle.LABEL, HudStyle.RED, "caps_bold")
+	_blocked.visible = false
+	add_child(_blocked)
 
 	var delay := HBoxContainer.new()
 	delay.add_theme_constant_override("separation", 12)
@@ -79,7 +87,10 @@ func _process(_dt: float) -> void:
 	_earth.text = "EARTH " + HudStyle.clock(earth)
 	# Frozen during a blackout, because displayed_age() keeps counting up.
 	_last.text = "SIGNAL " + HudStyle.clock(earth - Link.displayed_age())
-	if Link.is_blackout():
+	var dark := Link.is_blackout()
+	_blocked.visible = dark
+	_tier_row.visible = not dark
+	if dark:
 		# The picture's age replaces the delay, in red, counting up.
 		_delta.text = "%.1fs" % Link.displayed_age()
 		HudStyle.recolor(_delta, HudStyle.RED)

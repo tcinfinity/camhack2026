@@ -2,6 +2,7 @@
 	"id": "4b",
 	"title": "REPEAT",
 	"hint": "Three deposits, evenly spaced. Use a repeat block.",
+	"objective": "Drill all three deposits, then return to base.",
 	"rows": [
 		"............",
 		"......#.....",

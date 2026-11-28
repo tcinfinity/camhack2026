@@ -8,6 +8,8 @@ extends Node
 
 signal command_sent(entry: Dictionary)
 signal command_arrived(cmd: Dictionary)
+## CB-002: telemetry showing the command's effect has reached Earth.
+signal command_confirmed(cmd: Dictionary)
 signal delay_changed(new_delay: float)
 signal radio_arrived(line_id: String, lateness: float)
 signal blackout_started(duration: float)
@@ -23,6 +25,10 @@ var base_delay: float:
 ## Multiplies the base delay, e.g. 0.5 for the signal-boost power-up. A running
 ## ramp continues underneath. reset() puts it back to 1.0.
 var delay_scale := 1.0: set = set_delay_scale
+## Difficulty / dev multiplier on top of everything (dev panel, - and = keys):
+## effective delay = base_delay * delay_scale * dev_scale. NOT reset by
+## reset(); it persists across missions. 1.0 = the game as designed.
+var dev_scale := 1.0: set = set_dev_scale
 ## Multiplies the DOWNLINK delay only: telemetry snapshots and radio lines arrive
 ## after delay * downlink_scale (0 = live video, only commands are delayed;
 ## 1 = normal). Uplink, landing_distance and in-flight commands are unaffected.
@@ -40,6 +46,8 @@ var _uplink: Array[Dictionary] = []
 var _downlink: Array[Dictionary] = []
 var _radio: Array[Dictionary] = []
 var _arrived: Array[Dictionary] = []  # the two newest arrived snapshots
+var _awaiting: Array[Dictionary] = []   # received by the craft, confirmation not back yet
+var _confirmed: Array[Dictionary] = []  # confirmed, still listed for a moment
 var _next_id := 1
 var _snapshot_timer := 0.0
 var _blackout_remaining := 0.0
@@ -67,6 +75,8 @@ func reset(new_delay := 0.0) -> void:
 	_downlink.clear()
 	_radio.clear()
 	_arrived.clear()
+	_awaiting.clear()
+	_confirmed.clear()
 	history.clear()
 	now = 0.0
 	link_time = 0.0
@@ -111,8 +121,15 @@ func set_delay_scale(v: float) -> void:
 	_apply_delay()
 
 
+func set_dev_scale(v: float) -> void:
+	if is_nan(v):
+		return
+	dev_scale = maxf(v, 0.0)
+	_apply_delay()
+
+
 func _apply_delay() -> void:
-	var effective := _base_delay * delay_scale
+	var effective := _base_delay * delay_scale * dev_scale
 	if is_equal_approx(effective, _effective_delay):
 		return
 	_effective_delay = effective
@@ -170,6 +187,30 @@ func in_flight_commands() -> Array[Dictionary]:
 	for e in _uplink:
 		out.append(_describe(e))
 	return out
+
+
+## CB-002 command status: every command not yet forgotten, oldest first, as
+## {id, cmd, state, sent_at, arrive_at}. state: "sent" (not yet at the craft),
+## "received" (executing; confirmation not back), "confirmed" (what Earth sees
+## now includes its effect; listed for Tuning.COMMAND_CONFIRMED_SHOW_S).
+func command_states() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for group: Array in [[_confirmed, "confirmed"], [_awaiting, "received"], [_uplink, "sent"]]:
+		for e: Dictionary in group[0]:
+			out.append({"id": e["id"], "cmd": e["cmd"], "state": group[1],
+				"sent_at": e["sent_at"], "arrive_at": e["arrive_at"]})
+	return out
+
+
+## Summary for the status light: "idle" | "sent" | "received" | "confirmed".
+func command_status() -> String:
+	if not _uplink.is_empty():
+		return "sent"
+	if not _awaiting.is_empty():
+		return "received"
+	if not _confirmed.is_empty():
+		return "confirmed"
+	return "idle"
 
 
 ## For the HUD strip: {kind: "up"|"down", what: "cmd"|"telemetry"|"radio", progress, id}.
@@ -280,7 +321,18 @@ func advance(dt: float) -> void:
 		return
 	while not _uplink.is_empty() and _uplink[0]["arrive_at"] <= link_time:
 		var e: Dictionary = _uplink.pop_front()
+		# Confirmed once a snapshot taken after the arrival is back on Earth.
+		e["received_at"] = link_time
+		e["confirm_at"] = link_time + _effective_delay * downlink_scale + 1.0 / Tuning.SNAPSHOT_HZ
+		_awaiting.append(e)
 		command_arrived.emit(e["cmd"])
+	while not _awaiting.is_empty() and _awaiting[0]["confirm_at"] <= link_time:
+		var c: Dictionary = _awaiting.pop_front()
+		c["confirmed_now"] = now
+		_confirmed.append(c)
+		command_confirmed.emit(c["cmd"])
+	while not _confirmed.is_empty() and now - float(_confirmed[0]["confirmed_now"]) > Tuning.COMMAND_CONFIRMED_SHOW_S:
+		_confirmed.pop_front()
 	while not _downlink.is_empty() and _downlink[0]["arrive_at"] <= link_time:
 		_arrived.append(_downlink.pop_front())
 		if _arrived.size() > 2:

@@ -45,10 +45,17 @@ static func dune(x: float, d: float) -> float:
 ## Terraced canyon wall: flat ledges with steep risers, starting at a wandering
 ## distance from the road on each side.
 static func wall(x: float, d: float) -> float:
+	return _terrace(absf(x), wall_foot(d, x > 0.0))
+
+
+## Where the canyon wall starts (|x|) at distance d on the right or left side.
+static func wall_foot(d: float, right: bool) -> float:
 	_init_noise()
-	var foot := Tuning.RUN_WALL_X + Tuning.RUN_WALL_WANDER_M * _walls.get_noise_1d(
-		d + (0.0 if x > 0.0 else 700.0))
-	var rise := (absf(x) - foot) * Tuning.RUN_WALL_RISE
+	return Tuning.RUN_WALL_X + Tuning.RUN_WALL_WANDER_M * _walls.get_noise_1d(d + (0.0 if right else 700.0))
+
+
+static func _terrace(ax: float, foot: float) -> float:
+	var rise := (ax - foot) * Tuning.RUN_WALL_RISE
 	if rise <= 0.0:
 		return 0.0
 	var step := Tuning.RUN_TERRACE_M
@@ -75,10 +82,18 @@ static func rut(x: float) -> float:
 
 ## 1 on the track, 0 on the open ground, with a soft wandering edge between.
 static func road_share(x: float, d: float) -> float:
+	return _share(absf(x), edge(d, x > 0.0))
+
+
+## The track's (wandering) edge |x| at distance d on the right or left side.
+static func edge(d: float, right: bool) -> float:
 	_init_noise()
 	var half := Tuning.RUN_LANES * Tuning.RUN_LANE_WIDTH * 0.5
-	var edge := half + 0.3 + EDGE_WANDER_M * _edge.get_noise_1d(d * (1.0 if x > 0.0 else -1.0))
-	return 1.0 - smoothstep(edge - EDGE_BLEND_M * 0.5, edge + EDGE_BLEND_M * 0.5, absf(x))
+	return half + 0.3 + EDGE_WANDER_M * _edge.get_noise_1d(d * (1.0 if right else -1.0))
+
+
+static func _share(ax: float, edge_x: float) -> float:
+	return 1.0 - smoothstep(edge_x - EDGE_BLEND_M * 0.5, edge_x + EDGE_BLEND_M * 0.5, ax)
 
 
 static func colour(x: float, d: float) -> Color:
@@ -93,6 +108,45 @@ static func colour(x: float, d: float) -> Color:
 		var band := floori((w + 0.6 * _ground.get_noise_1d(d * 0.5)) / Tuning.RUN_STRATA_M)
 		ground = ground.lerp(STRATA[posmod(band, STRATA.size())], smoothstep(0.0, 2.0, w))
 	return ground.lerp(road, road_share(x, d))
+
+
+## Fast path for meshing: heights and colours of one grid row at distance d,
+## written to `heights` / `colours` from index `at`. Per-column and per-row terms
+## are computed once; the result matches height() and colour() exactly.
+## `ruts` is rut(x) per column (it depends on x only). Thread-safe once
+## warm_up() has run on the main thread.
+static func fill_row(level: RunLevel, d: float, xs: PackedFloat32Array,
+		ruts: PackedFloat32Array, heights: PackedFloat32Array, colours: PackedColorArray,
+		at: int) -> void:
+	var base := level.height_at(d)
+	var edges := [edge(d, false), edge(d, true)]
+	var feet := [wall_foot(d, false), wall_foot(d, true)]
+	var wave := 0.6 * _ground.get_noise_1d(d * 0.5)
+	for c in xs.size():
+		var x := xs[c]
+		var ax := absf(x)
+		var side := 1 if x > 0.0 else 0
+		var share := _share(ax, edges[side])
+		var h := Tuning.RUN_BUMP_M * _bumps.get_noise_2d(x, d) - RUT_DEPTH_M * ruts[c] * share
+		if ax > Tuning.RUN_DUNE_FROM_X:
+			h += dune(x, d)
+		var w := _terrace(ax, feet[side])
+		h += w
+		var col := GROUND_DARK.lerp(GROUND_LIGHT, 0.5 + 0.5 * _ground.get_noise_2d(x, d))
+		if w > 0.0:
+			var band := floori((w + wave) / Tuning.RUN_STRATA_M)
+			col = col.lerp(STRATA[posmod(band, STRATA.size())], smoothstep(0.0, 2.0, w))
+		if share > 0.0:
+			var road := DIRT.lerp(RUT, ruts[c] * 0.45)
+			var drift := smoothstep(0.2, 0.55, _dust.get_noise_2d(x * 0.35, d))
+			col = col.lerp(road.lerp(DUST, drift * 0.7), share)
+		heights[at + c] = base + h
+		colours[at + c] = col
+
+
+## Creates the noise generators. Call on the main thread before meshing on workers.
+static func warm_up() -> void:
+	_init_noise()
 
 
 static func _init_noise() -> void:

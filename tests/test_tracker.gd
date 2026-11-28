@@ -114,3 +114,27 @@ func test_old_feed_leaving_does_not_unregister_the_new_one() -> void:
 	check(HUD._feed == fresh, "HUD keeps the new feed")
 	fresh.free()
 	check(HUD._feed == null, "the registered feed clears itself")
+
+
+## PR #74 findings 5 and 6: label stacks keep off each other, their targets and
+## the right edge.
+func test_labels_keep_off_targets_each_other_and_the_edge() -> void:
+	var frame := Rect2(0.0, 0.0, 1600.0, 900.0)
+	var a := Rect2(780.0, 400.0, 30.0, 30.0)
+	var b := Rect2(790.0, 420.0, 30.0, 30.0)   # a second lava bomb right next to the first
+	var edge := Rect2(1480.0, 300.0, 40.0, 40.0)  # near the right edge
+	var labels: Array[Dictionary] = []
+	for box: Rect2 in [a, b, edge]:
+		labels.append({"box": box, "text": "LAVA BOMB · LANE 1".split(" · ")[0], "sub": "0.8s", "sub_size": 26,
+				"color": HudStyle.RED, "alpha": 1.0})
+	var occupied: Array[Rect2] = [a.grow(4.0), b.grow(4.0), edge.grow(4.0)]
+	var placed = HUD._tracker.layout_labels(labels, occupied, frame)
+	for i in placed.size():
+		var r: Rect2 = placed[i]["rect"]
+		for box: Rect2 in [a, b, edge]:
+			check(not r.intersects(box), "label %d clear of every target" % i)
+		for j in range(i + 1, placed.size()):
+			check(not r.intersects(placed[j]["rect"]), "labels %d and %d do not overlap" % [i, j])
+		check(r.end.x <= frame.end.x - HudStyle.INSET, "label %d ends before the right inset" % i)
+	check(placed[2]["left"], "the label near the right edge flips left")
+

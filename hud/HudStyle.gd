@@ -29,12 +29,21 @@ const LABEL := 18
 const SMALL := 15
 ## Feed edge to HUD text (and to the block editor and other side panels).
 const INSET := 48.0
-## Soft text shadow: (outline size in px at 14 px text, alpha) per layer.
-const SHADOW_LAYERS: Array[Vector2] = [Vector2(2, 0.3), Vector2(5, 0.16), Vector2(9, 0.08), Vector2(14, 0.04)]
+## Soft text shadow: (outline size in px at 14 px text, alpha) per layer. Wide
+## and gently falling off, so it reads as one blurred shadow, not an outline.
+const SHADOW_LAYERS: Array[Vector2] = [Vector2(3, 0.14), Vector2(6, 0.12), Vector2(10, 0.09),
+		Vector2(15, 0.06), Vector2(21, 0.04)]
+## No layer gets darker than this however strong the shadow: a stronger shadow
+## deepens the whole blur instead of turning the innermost layer into a hard rim
+## (which made small caps look outlined at 1512x982).
+const SHADOW_LAYER_MAX := 0.3
 ## Letter spacing of the caps labels, as a fraction of the font size (0.2 em).
 const CAPS_SPACING := 0.2
 ## Shadow multiplier for floating caps labels (review #66 finding 3).
 const CAPS_SHADOW := 1.6
+## Tracked-object label stacks: red and amber labels over pale sand and sky
+## need more than the link block, which sits on a steadier background.
+const TRACK_SHADOW := 2.4
 const TITLE_SPACING := 0.14
 
 const _FONTS := {
@@ -117,7 +126,7 @@ static func panel(border := BORDER, bg := PANEL_BG, margin := 14.0) -> StyleBoxF
 
 ## Gives a label the soft dark shadow so it reads over bright sky and dark rock.
 ## Godot has no shadow blur, so the shadow is a stack of widening, fainter
-## outlines (1 px down), which reads as a soft 8 px blur. The label then takes
+## outlines (1 px down), which reads as a soft blur. The label then takes
 ## its look from label_settings: change its colour with recolor().
 static func floating(l: Label, strength := 1.0) -> Label:
 	var ls := LabelSettings.new()
@@ -130,7 +139,7 @@ static func floating(l: Label, strength := 1.0) -> Label:
 		ls.add_stacked_shadow()
 		ls.set_stacked_shadow_offset(i, Vector2(0.0, 1.0))
 		ls.set_stacked_shadow_outline_size(i, roundi(layer.x * spread))
-		ls.set_stacked_shadow_color(i, Color(SHADOW, minf(layer.y * strength, 1.0)))
+		ls.set_stacked_shadow_color(i, Color(SHADOW, _layer_alpha(layer, strength)))
 	l.label_settings = ls
 	return l
 
@@ -139,6 +148,10 @@ static func floating(l: Label, strength := 1.0) -> Label:
 static func sentence(s: String) -> String:
 	var low := s.to_lower()
 	return low.left(1).to_upper() + low.substr(1)
+
+
+static func _layer_alpha(layer: Vector2, strength: float) -> float:
+	return minf(layer.y * strength, SHADOW_LAYER_MAX)
 
 
 ## Sets a label's text colour, floating or not.
@@ -167,14 +180,15 @@ static func draw_text(ci: CanvasItem, f: Font, pos: Vector2, content: String, si
 	var spread := clampf(size / 14.0, 1.0, 2.2)
 	for layer: Vector2 in SHADOW_LAYERS:
 		ci.draw_string_outline(f, pos + Vector2(0.0, 1.0), content, align, width, size,
-				roundi(layer.x * spread), Color(SHADOW, minf(layer.y * strength, 1.0) * color.a))
+				roundi(layer.x * spread), Color(SHADOW, _layer_alpha(layer, strength) * color.a))
 	ci.draw_string(f, pos, content, align, width, size, color)
 
 
-## A thin line with a soft shadow under it, for _draw() code.
+## A thin line with a soft shadow under it, for _draw() code. Antialiased, so
+## a 1 px line still shows when the HUD is scaled (0.945 at 1512x982).
 static func draw_rule(ci: CanvasItem, from: Vector2, to: Vector2, color: Color, width := 1.0) -> void:
 	ci.draw_line(from + Vector2(0.0, 1.0), to + Vector2(0.0, 1.0), Color(SHADOW, 0.35 * color.a), width + 2.0)
-	ci.draw_line(from, to, color, width)
+	ci.draw_line(from, to, color, width, true)
 
 
 ## Colour for a track / notification kind.
@@ -204,7 +218,8 @@ static func earth_now() -> float:
 			+ fmod(Time.get_unix_time_from_system(), 1.0)
 
 
-## hh:mm:ss.s for a time of day in seconds.
+## hh:mm:ss.s for a time of day in seconds. Truncated to tenths first, so
+## 59.96 s reads 59.9, not 60.0.
 static func clock(seconds: float) -> String:
-	var s := fposmod(seconds, 86400.0)
+	var s := floorf(fposmod(seconds, 86400.0) * 10.0) / 10.0
 	return "%02d:%02d:%04.1f" % [int(s / 3600.0), int(fmod(s, 3600.0) / 60.0), fmod(s, 60.0)]

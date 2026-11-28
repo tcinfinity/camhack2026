@@ -35,9 +35,17 @@ tools/check.sh                                # import + tests + headless boot (
 | F8 | cycle the camera tier Mk I → IV |
 | F9 | cycle the return delay ×1.0 / ×0.5 / ×0.0 |
 
+**Without the Fn row (MacBook):** these work alongside the F keys, everywhere (title, globe, cards, missions) and never reach the Mining editor.
+
+| Key | Action |
+|---|---|
+| ` (US) or § (UK), the key left of 1 | open / close the **dev panel** (mouse): delay slider, return delay, camera Mk I–IV, skip mission, trigger blackout, refill hull, force glitch, and a status line |
+| − / = | lower / raise the **delay multiplier** by 0.1 (×0.0 to ×1.5; a notification shows the new one-way delay). It stays across missions until you change it; ×1.0 is the game as designed |
+| Shift + Enter | skip the current mission or screen (same as F1) |
+
 ## Where things are
 
-- `agent-build-prompt.md`: the product brief. `docs/change-briefs/`: approved changes on top of it (CB-001).
+- `agent-build-prompt.md`: the product brief. `docs/change-briefs/`: approved changes on top of it (CB-001, CB-002).
 - `docs/CONTRACTS.md`: the shared APIs (Link, HUD, FeedView, GameState, command and program formats).
 - `docs/STATUS.md`: milestones, owners, blockers, demo checklist.
 - `DECISIONS.md`: decisions and assumptions.

@@ -86,6 +86,58 @@ func test_banner_clears_the_link_block_and_the_mining_editor() -> void:
 	check(HUD._radio.centre < HUD._editor_left() - HUD._radio.WIDTH * 0.5, "mining: radio line left of the editor")
 
 
+func test_objective_shows_clamps_and_clears() -> void:
+	var o = HUD._objective
+	check(not o.visible, "hidden until a mission sets it")
+	HUD.set_objective("RUN TO THE MINE", "Reach the mine entrance", 1.4, "1.8 km remaining")
+	check(o.visible, "shown")
+	check_eq(o._text.text, "Reach the mine entrance", "objective sentence")
+	check_near(o.progress(), 1.0, 0.0001, "progress clamped to 0..1")
+	HUD.set_objective("RUN TO THE MINE", "Reach the mine entrance")
+	check(not o._line.visible, "no progress line without progress")
+	check(not o._detail.visible, "no detail line without detail")
+	HUD.clear()
+	check(not o.visible, "clear hides it")
+
+
+func test_objective_stays_off_the_banner_and_the_mining_editor() -> void:
+	HUD.set_objective("RUN TO THE MINE", "Reach the mine entrance", 0.4, "1.8 km remaining")
+	HUD.banner("VOLCANO ERUPTION · LANES 2–3", "danger")
+	HUD._place_panels()
+	var o := Rect2(HUD._objective.position, HUD._objective.size)
+	var banner := Rect2(HUD._banner.position, HUD._banner.size)
+	check(o.position.x > HUD._frame.size.x * 0.5, "run: top-right")
+	check(not o.intersects(banner), "run: clear of the banner")
+	HUD.set_mode("mining")
+	HUD.set_objective("MINE · LEVEL 4C", "Collect the ore before the link drops", 0.0, "0 / 1 ore")
+	HUD._place_panels()
+	o = Rect2(HUD._objective.position, HUD._objective.size)
+	var editor := Rect2(HUD._editor_left(), Tuning.MINING_EDITOR_TOP, Tuning.MINING_EDITOR_WIDTH,
+			HUD._frame.size.y - Tuning.MINING_EDITOR_TOP - Tuning.MINING_EDITOR_BOTTOM)
+	check(not o.intersects(editor), "mining: not under the block editor")
+	var link := Rect2(HUD._link_panel.position, HUD._link_panel.get_combined_minimum_size())
+	check(not o.intersects(link), "mining: under the link block, not on it")
+	check(HUD._notes.top >= o.end.y, "mining: notifications start below the objective")
+
+
+func test_clock_never_reads_sixty_seconds() -> void:
+	check_eq(HudStyle.clock(59.96), "00:00:59.9", "truncated, not rounded up to 60.0")
+	check_eq(HudStyle.clock(3600.0 + 61.25), "01:01:01.2", "hh:mm:ss.s")
+
+
+func test_queue_header_names_the_craft_and_mining_notes_wrap() -> void:
+	HUD.set_mode("launch")
+	check_eq(HUD._queue._title.text, "IN FLIGHT TO ROCKET", "launch flies commands to the rocket")
+	HUD.set_mode("run")
+	check_eq(HUD._queue._title.text, "IN FLIGHT TO ROVER", "run and mining to the rover")
+	HUD.set_mode("mining")
+	HUD.notify("LEVEL 4C · CONJUNCTION", "info", 3.0,
+			"We lose the link soon. Whatever it runs must look before it moves.")
+	var note: Control = HUD._notes._notes[-1]["node"]
+	check(note.get_combined_minimum_size().x <= HUD._notes.MAX_W[true] + 20.0,
+			"a long note wraps inside the left column, clear of the board")
+
+
 func test_radio_lines_resolve_from_json() -> void:
 	check_eq(RadioLines.text("launch_predictor_off"), "Telemetry predictor offline. You're on your own.", "text")
 	check_eq(RadioLines.text("no_such_line"), "no_such_line", "unknown id falls back to the id")

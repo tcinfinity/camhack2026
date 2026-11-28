@@ -110,14 +110,15 @@ var _offline: Label
 var _chips := {}  # id -> Chip
 
 
-const TITLE := "IN FLIGHT TO ROVER"
+const TITLE := "IN FLIGHT TO %s"
+var _craft := "ROVER"
 
 
 func _init() -> void:
 	add_theme_constant_override("separation", 8)
 	custom_minimum_size.x = CHIP_SIZE.x
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title = HudStyle.text(TITLE, HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
+	_title = HudStyle.text(TITLE % _craft, HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
 	add_child(_title)
 	_offline = HudStyle.text("Uplink offline: commands held on Earth", 15, HudStyle.RED)
 	_offline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -127,10 +128,17 @@ func _init() -> void:
 	_area = Control.new()
 	_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_area)
-	_hints = HudStyle.text("", HudStyle.SMALL, HudStyle.TEXT_DIM)
+	# Full white with the strong shadow: hints sit over the pale launch pad too.
+	_hints = HudStyle.floating(HudStyle.label("", HudStyle.SMALL, HudStyle.TEXT), HudStyle.TRACK_SHADOW)
 	_hints.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hints.custom_minimum_size.x = CHIP_SIZE.x
 	add_child(_hints)
+
+
+## The craft the commands fly to, for the header: "ROVER", or "ROCKET" in launch.
+func set_craft(noun: String) -> void:
+	_craft = noun
+	_title.text = TITLE % _craft
 
 
 func set_hints(text: String) -> void:
@@ -158,8 +166,8 @@ func _process(delta: float) -> void:
 		chip.target_y = i * (CHIP_SIZE.y + GAP)
 		chip.set_nearest(i == 0)
 		chip.update_from(e)
-	_title.text = TITLE if entries.size() <= MAX_CHIPS \
-			else "%s · +%d" % [TITLE, entries.size() - MAX_CHIPS]
+	_title.text = TITLE % _craft if entries.size() <= MAX_CHIPS \
+			else "%s · +%d" % [TITLE % _craft, entries.size() - MAX_CHIPS]
 
 	var k := minf(delta / SLIDE_S, 1.0)
 	for id: int in _chips.keys():
