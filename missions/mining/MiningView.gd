@@ -266,8 +266,6 @@ func _pose(node: Node3D, state: Dictionary) -> void:
 func _add_environment() -> void:
 	var mars := MarsEnvironment.new()
 	mars.set_visibility(Tuning.MINING_CAM_DISTANCE + 4.0, Tuning.MINING_CAM_DISTANCE + 40.0)
-	mars.sun.shadow_enabled = true
-	mars.sun.light_energy = 1.0
 	add_child(mars)
 	var outside := _box(Vector3(120.0, 0.2, 120.0), LowPoly.material(COL_OUTSIDE))
 	outside.position.y = -0.14
