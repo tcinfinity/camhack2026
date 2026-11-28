@@ -60,7 +60,7 @@ static func remove(program: Array, path: Array) -> Dictionary:
 ## counts positions in that list as it was BEFORE the move (what the user pointed at).
 ## Returns false, changing nothing, if the target is inside the moved block.
 static func move(program: Array, path: Array, to_list: Array, index: int) -> bool:
-	if _starts_with(to_list, path):
+	if starts_with(to_list, path):
 		return false
 	var from_list := path.slice(0, -1)
 	var from_index := int(path[-1])
@@ -83,7 +83,7 @@ static func path_key(path: Array) -> String:
 	return "/".join(parts)
 
 
-static func _starts_with(path: Array, prefix: Array) -> bool:
+static func starts_with(path: Array, prefix: Array) -> bool:
 	if path.size() < prefix.size():
 		return false
 	return path_key(path.slice(0, prefix.size())) == path_key(prefix)

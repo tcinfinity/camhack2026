@@ -1,0 +1,93 @@
+class_name BlockPalette
+extends GridContainer
+## The palette of blocks. Drag a chip into the program (or click it to append); drag a
+## program block back here to delete it.
+
+const OPS: Array[String] = [
+	"forward", "turn_left", "turn_right", "drill", "wait", "repeat", "repeat_until", "if",
+]
+
+var editor: Node  # BlockEditor
+
+var _hover := false
+
+
+func _init(owner_editor: Node) -> void:
+	editor = owner_editor
+	columns = 3
+	add_theme_constant_override("h_separation", 6)
+	add_theme_constant_override("v_separation", 6)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	for op in OPS:
+		add_child(Chip.new(self, op))
+
+
+func _draw() -> void:
+	if _hover:
+		draw_rect(Rect2(Vector2.ZERO, size).grow(3.0), HudStyle.RED, false, 1.0)
+
+
+func _can_drop_data(_at: Vector2, data: Variant) -> bool:
+	var ok: bool = data is Dictionary and data.get("kind", "") == "move"
+	_set_hover(ok)
+	return ok
+
+
+func _drop_data(_at: Vector2, data: Variant) -> void:
+	_set_hover(false)
+	editor.delete_block(data["path"])
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_MOUSE_EXIT or what == NOTIFICATION_DRAG_END:
+		_set_hover(false)
+
+
+func _set_hover(v: bool) -> void:
+	if v != _hover:
+		_hover = v
+		queue_redraw()
+
+
+class Chip:
+	extends PanelContainer
+
+	var palette: BlockPalette
+	var op := ""
+
+	func _init(owner_palette: BlockPalette, block_op: String) -> void:
+		palette = owner_palette
+		op = block_op
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape = Control.CURSOR_DRAG
+		tooltip_text = "Drag into the program, or click to add at the end"
+		var sb := HudStyle.panel(HudStyle.BORDER, Color(HudStyle.PANEL_BG, 0.5), 5.0)
+		sb.content_margin_left = 8
+		add_theme_stylebox_override("panel", sb)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(row)
+		var icon := HudIcon.new(BlockRow.icon_name(op), BlockRow.accent_color(op), 14.0)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(icon)
+		row.add_child(HudStyle.label(BlockRow.NAMES[op], 12, HudStyle.TEXT, "bold"))
+
+	func _get_drag_data(_at: Vector2) -> Variant:
+		if get_viewport().gui_is_dragging():
+			set_drag_preview(BlockEditor.drag_preview(op))
+		return {"kind": "new", "op": op}
+
+	func _gui_input(event: InputEvent) -> void:
+		var mb := event as InputEventMouseButton
+		if mb != null and mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed \
+				and not get_viewport().gui_is_dragging():
+			palette.editor.drop({"kind": "new", "op": op}, [], palette.editor.program.size())
+
+	# Drops over a chip count as drops on the palette.
+	func _can_drop_data(at: Vector2, data: Variant) -> bool:
+		return palette._can_drop_data(at, data)
+
+	func _drop_data(at: Vector2, data: Variant) -> void:
+		palette._drop_data(at, data)

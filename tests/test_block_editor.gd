@@ -1,0 +1,137 @@
+extends "res://tests/TestCase.gd"
+## The block editor UI, headless: rows, drag-and-drop through the same calls Godot makes,
+## upload and the late highlight.
+
+var editor: BlockEditor
+var uploads: Array = []
+
+
+func before() -> void:
+	uploads = []
+	editor = BlockEditor.new()
+	editor.upload_requested.connect(func(p: Array, n: String) -> void: uploads.append([p, n]))
+	tree.root.add_child(editor)
+	editor.set_program([
+		{"op": "forward", "n": 2},
+		{"op": "repeat", "n": 3, "body": [{"op": "drill"}]},
+		{"op": "if", "cond": "rock_ahead", "then": [], "else": [{"op": "turn_left"}]},
+	])
+
+
+func after() -> void:
+	editor.free()
+
+
+func _settle() -> void:
+	await tree.process_frame
+
+
+func _ops(list: Array) -> Array:
+	return list.map(func(b: Dictionary) -> String: return b["op"])
+
+
+func test_builds_a_row_for_every_block_including_nested_ones() -> void:
+	for path: Array in [[0], [1], [1, "body", 0], [2], [2, "else", 0]]:
+		check(editor.row(path) != null, "row for %s" % [path])
+	check(editor.row([2, "then", 0]) == null, "no row in the empty then list")
+
+
+func test_dropping_a_palette_block_inserts_it() -> void:
+	var data := {"kind": "new", "op": "turn_right"}
+	var target := editor.row([1, "body", 0])
+	check(target._can_drop_data(Vector2(5, 2), data), "accepted on the top half")
+	target._drop_data(Vector2(5, 2), data)
+	await _settle()
+	check_eq(_ops(editor.program[1]["body"]), ["turn_right", "drill"], "inserted before")
+	check(editor.row([1, "body", 1]) != null, "rows rebuilt")
+
+
+func test_dropping_on_the_bottom_half_inserts_after() -> void:
+	await _settle()  # containers lay out on the next frame
+	var target := editor.row([0])
+	check(target.size.y > 10.0, "row has a height")
+	target._drop_data(Vector2(5, target.size.y - 2), {"kind": "new", "op": "drill"})
+	await _settle()
+	check_eq(_ops(editor.program), ["forward", "drill", "repeat", "if"], "inserted after")
+
+
+func test_drop_slot_fills_an_empty_body() -> void:
+	var slot := editor.slot([2, "then"])
+	check(slot != null, "slot exists")
+	slot._drop_data(Vector2.ZERO, {"kind": "new", "op": "turn_left"})
+	await _settle()
+	check_eq(_ops(editor.program[2]["then"]), ["turn_left"], "then list")
+
+
+func test_dragging_a_row_moves_the_block() -> void:
+	var data: Variant = editor.row([0])._get_drag_data(Vector2.ZERO)
+	check_eq(data, {"kind": "move", "path": [0]}, "drag data")
+	editor.slot([1, "body"])._drop_data(Vector2.ZERO, data)
+	await _settle()
+	check_eq(_ops(editor.program), ["repeat", "if"], "top level")
+	check_eq(_ops(editor.program[0]["body"]), ["drill", "forward"], "moved into the loop")
+
+
+func test_a_block_cannot_be_dropped_inside_itself() -> void:
+	var data: Variant = editor.row([1])._get_drag_data(Vector2.ZERO)
+	check(not editor.row([1, "body", 0])._can_drop_data(Vector2(5, 2), data), "into own body")
+	check(not editor.slot([1, "body"])._can_drop_data(Vector2.ZERO, data), "own body slot")
+
+
+func test_dropping_a_row_on_the_palette_deletes_it() -> void:
+	var data: Variant = editor.row([1, "body", 0])._get_drag_data(Vector2.ZERO)
+	check(editor.palette._can_drop_data(Vector2.ZERO, data), "palette accepts program blocks")
+	check(not editor.palette._can_drop_data(Vector2.ZERO, {"kind": "new", "op": "drill"}),
+		"palette ignores its own blocks")
+	editor.palette._drop_data(Vector2.ZERO, data)
+	await _settle()
+	check(editor.program[1]["body"].is_empty(), "deleted")
+
+
+func test_delete_button_removes_a_block() -> void:
+	editor.delete_block([0])
+	await _settle()
+	check_eq(_ops(editor.program), ["repeat", "if"], "deleted")
+
+
+func test_upload_sends_a_copy_and_names_programs() -> void:
+	editor.upload()
+	editor.upload()
+	check_eq(uploads.size(), 2, "two uploads")
+	check_eq(uploads[0][0], editor.program, "same content")
+	check(not is_same(uploads[0][0], editor.program), "a copy, so later edits don't leak")
+	check(uploads[0][1] != uploads[1][1], "each upload gets its own name")
+
+
+func test_highlight_follows_telemetry_paths() -> void:
+	editor.upload()
+	editor.show_telemetry([1.0, "body", 0.0], "running")
+	check_eq(editor.row([1, "body", 0]).active, "run", "active row")
+	editor.show_telemetry([2, "else", 0], "running")
+	check_eq(editor.row([1, "body", 0]).active, "", "old row cleared")
+	check_eq(editor.row([2, "else", 0]).active, "run", "new row")
+	editor.show_telemetry([2, "else", 0], "crashed")
+	check_eq(editor.row([2, "else", 0]).active, "crash", "crash")
+	editor.show_telemetry([], "done")
+	check_eq(editor.row([2, "else", 0]).active, "", "cleared when done")
+
+
+func test_no_highlight_once_the_program_is_edited_after_upload() -> void:
+	editor.upload()
+	editor.row([0]).block["n"] = 5
+	editor.edited()
+	editor.show_telemetry([0], "running")
+	check_eq(editor.row([0]).active, "", "paths may not match the edited program")
+
+
+func test_stepper_and_condition_edit_the_block() -> void:
+	var plus: Button = editor.row([0]).find_children("*", "Button", true, false) \
+		.filter(func(b: Button) -> bool: return b.text == "+")[0]
+	plus.pressed.emit()
+	check_eq(editor.program[0]["n"], 3, "n incremented")
+	var pick: OptionButton = editor.row([2]).find_children("*", "OptionButton", true, false)[0]
+	pick.select(1)
+	pick.item_selected.emit(1)
+	check_eq(editor.program[2]["cond"], "rock_ahead", "cond")
+	check_eq(editor.program[2].get("not", false), true, "negated")
+	check_eq(JSON.parse_string(JSON.stringify(editor.program))[2]["not"], true, "survives JSON")
