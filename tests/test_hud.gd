@@ -63,3 +63,15 @@ func test_radio_lines_resolve_from_json() -> void:
 	check_eq(RadioLines.text("launch_predictor_off"), "Telemetry predictor offline. You're on your own.", "text")
 	check_eq(RadioLines.text("no_such_line"), "no_such_line", "unknown id falls back to the id")
 	check_eq(RadioLines.audio("run_start"), "", "no recorded audio yet")
+
+
+
+func test_shield_armed_shows_beside_the_hull_whatever_the_slot_holds() -> void:
+	var panel = HUD._status_panel
+	HUD.set_status({"powerup": "booster", "shield_armed": true, "hull": 2})
+	check(panel._armed.visible, "ARMED shows with a booster in the slot")
+	check(panel._rows["hull"].visible, "hull row visible")
+	HUD.set_status({"shield_armed": false})
+	check(not panel._armed.visible, "hidden once used up")
+	HUD.clear()
+	check(not panel._armed.visible, "clear hides it")
