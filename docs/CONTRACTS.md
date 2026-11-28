@@ -80,6 +80,7 @@ During a blackout, snapshots still go into `history` but are never transmitted. 
 | `throttle` | `on: bool` | launch |
 | `forward`, `turn_left`, `turn_right`, `drill` | | mining (live driving) |
 | `program` | `name: String`, `program: Array` (§5), `size_bytes: int` | mining (upload) |
+| `reply` | `choice: int` (0-based reply index) | run / Solkin encounter (behind `GameState.flags.solkin_encounter`, off) |
 
 Optional on any command: `label: String` overrides the chip text. If `size_bytes` is present, transit = `delay + size_bytes / Tuning.BANDWIDTH_BYTES_PER_S`. Delivery order always matches send order.
 
