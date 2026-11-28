@@ -15,6 +15,7 @@ const LIVE_ACTIONS := {
 }
 
 var _feed: FeedView
+var _editor: BlockEditor
 var _view: MiningView
 var _world: MiningWorld
 var _interp := Interpreter.new()
@@ -38,6 +39,7 @@ func _ready() -> void:
 	add_child(_feed)
 	_view = MiningView.new()
 	_feed.world.add_child(_view)
+	_add_editor()
 	Link.command_arrived.connect(_on_command_arrived)
 	var first: int = Tuning.pick(0, Tuning.MINING_DEMO_START_LEVEL)
 	var wanted := Tuning.MINING_LEVELS.find(GameState.arg_value("--level"))
@@ -62,12 +64,31 @@ func _start_level(index: int) -> void:
 	Link.set_craft(self)
 	HUD.clear()
 	HUD.set_mode("mining")
-	HUD.set_hints("W forward · A/D turn · SPACE drill")
+	HUD.set_hints("W/A/D drive · SPACE drill")
 	HUD.set_telemetry_anchor(_view.rover)
 	HUD.set_program_name("")
 	HUD.notify("LEVEL %s · %s" % [str(_level.get("id", "")).to_upper(), _level.get("title", "")],
 		"info", 6.0, _level.get("hint", ""))
 	_view.build(_world)
+	if _editor.program.is_empty() and _level.has("starter"):
+		_editor.set_program(_level["starter"])
+
+
+## The block editor fills the right third, under the link panel and above the radio line.
+func _add_editor() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 5  # above the feed, below the HUD (10)
+	add_child(layer)
+	_editor = BlockEditor.new()
+	_editor.anchor_left = 1.0
+	_editor.anchor_right = 1.0
+	_editor.anchor_bottom = 1.0
+	_editor.offset_left = -HudStyle.INSET - Tuning.MINING_EDITOR_WIDTH
+	_editor.offset_right = -HudStyle.INSET
+	_editor.offset_top = Tuning.MINING_EDITOR_TOP
+	_editor.offset_bottom = -Tuning.MINING_EDITOR_BOTTOM
+	_editor.upload_requested.connect(upload)
+	layer.add_child(_editor)
 
 
 func level_id() -> String:
@@ -134,7 +155,8 @@ func _physics_process(delta: float) -> void:
 	if _autoplay_timer >= 0.0:
 		_autoplay_timer -= delta
 		if _autoplay_timer < 0.0:
-			upload(_level.get("solution", []), "SOLUTION %s" % str(_level.get("id", "")).to_upper())
+			_editor.set_program(_level.get("solution", []))
+			_editor.upload()
 	_step_timer += delta
 	if _step_timer >= Tuning.MINING_STEP_S:
 		_step_timer -= Tuning.MINING_STEP_S
@@ -205,6 +227,7 @@ func _process(_delta: float) -> void:
 		}
 	_view.show_state(seen)
 	_view.show_ghost(get_true_state(), Debug.show_ghost)
+	_editor.show_telemetry(seen.get("active_block", []), seen.get("program_state", "idle"))
 	var hull: int = seen.get("hull", _world.hull)
 	if hull < _shown_hull:
 		HUD.notify("COLLISION", "hazard", 3.0, "hull −%d" % (_shown_hull - hull))
