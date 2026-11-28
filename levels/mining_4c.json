@@ -4,122 +4,65 @@
 	"hint": "We lose the link soon. Whatever it runs must look before it moves.",
 	"rows": [
 		"............",
+		"..#....#....",
+		"............",
+		".iiiiiiiiii.",
+		"............",
+		"............",
+		"B..........o",
+		"............",
 		"...#....#...",
-		"............",
-		".#....#.....",
-		"..........#.",
-		"............",
-		".B...i....o.",
-		"............",
+		".#.....#...#",
 		"....#.......",
-		".......#...#",
-		"..#.........",
 		"............"
 	],
 	"facing": "E",
-	"goal": 2,
+	"goal": 1,
 	"battery": 1.0,
+	"return_to_base": false,
 	"rockfall": [
 		[
-			3,
-			6
-		],
-		[
-			8,
-			6
+			2,
+			8
 		],
 		[
 			6,
+			10
+		],
+		[
+			10,
 			8
+		],
+		[
+			5,
+			1
 		]
 	],
-	"solution": [
+	"rockfall_ahead": 2,
+	"starter": [
 		{
-			"op": "repeat",
-			"n": 2,
+			"op": "repeat_until",
+			"cond": "ore_here",
 			"body": [
 				{
-					"op": "repeat_until",
-					"cond": "ore_here",
-					"body": [
-						{
-							"op": "if",
-							"cond": "rock_ahead",
-							"then": [
-								{
-									"op": "turn_left"
-								},
-								{
-									"op": "forward",
-									"n": 1
-								},
-								{
-									"op": "turn_right"
-								},
-								{
-									"op": "forward",
-									"n": 2
-								},
-								{
-									"op": "turn_right"
-								},
-								{
-									"op": "forward",
-									"n": 1
-								},
-								{
-									"op": "turn_left"
-								}
-							],
-							"else": [
-								{
-									"op": "forward",
-									"n": 1
-								}
-							]
-						}
-					]
-				},
-				{
-					"op": "drill"
+					"op": "forward",
+					"n": 1
 				}
 			]
 		},
 		{
-			"op": "turn_left"
-		},
-		{
-			"op": "turn_left"
-		},
+			"op": "drill"
+		}
+	],
+	"solution": [
 		{
 			"op": "repeat_until",
-			"cond": "at_base",
+			"cond": "ore_here",
 			"body": [
 				{
 					"op": "if",
 					"cond": "rock_ahead",
 					"then": [
-						{
-							"op": "turn_left"
-						},
-						{
-							"op": "forward",
-							"n": 1
-						},
-						{
-							"op": "turn_right"
-						},
-						{
-							"op": "forward",
-							"n": 2
-						},
-						{
-							"op": "turn_right"
-						},
-						{
-							"op": "forward",
-							"n": 1
-						},
 						{
 							"op": "turn_left"
 						}
@@ -132,6 +75,9 @@
 					]
 				}
 			]
+		},
+		{
+			"op": "drill"
 		}
 	]
 }

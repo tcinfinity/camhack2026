@@ -25,12 +25,14 @@ func after() -> void:
 	Link.reset(0.0)
 	Link.auto_step = true
 	GameState.reset()
+	GameState.demo_mode = false
 
 
 func _run(seconds: float) -> void:
 	for i in int(seconds / DT):
 		Link.advance(DT)
 		mission._physics_process(DT)
+		mission._process(DT)
 
 
 func test_program_does_nothing_until_the_upload_arrives() -> void:
@@ -59,14 +61,14 @@ func test_solutions_carry_the_mission_from_4a_to_the_end() -> void:
 	for id: String in Tuning.MINING_LEVELS:
 		check_eq(mission.level_id(), id, "level")
 		mission.upload(MiningWorld.load_level(id)["solution"], "TEST")
-		_run(45.0)
+		_run(60.0)
 	check_eq(results.size(), 1, "finished once")
 	if results.size() == 1:
-		check_eq(results[0]["ore"], 6, "ore in the result")
+		check_eq(results[0]["ore"], 5, "ore in the result")
 		check_eq(results[0]["hits"], 0, "no crashes")
-	check_eq(GameState.ore, 6, "ore banked")
+	check_eq(GameState.ore, 5, "ore banked")
 	_run(5.0)
-	check_eq(GameState.ore, 6, "nothing more happens after the finish")
+	check_eq(GameState.ore, 5, "nothing more happens after the finish")
 
 
 func test_crash_drops_queued_live_commands() -> void:
@@ -89,3 +91,120 @@ func test_empty_hull_restarts_the_level() -> void:
 	_run(Tuning.MINING_DELAY + Tuning.MINING_RESULT_HOLD_S)
 	check_eq(mission.level_id(), "4a", "same level")
 	check_eq(mission.get_true_state()["hull"], Tuning.HULL_MAX, "hull restored by the restart")
+
+
+# --- 4c: solar conjunction and rockfall --------------------------------------
+# 4c: base at the west end of row 6, ore at the east end, an ice vein along row 3.
+# The blind starter drives east until it is on a deposit. The fixed program wraps the
+# move in `if rock_ahead {turn_left} else {forward 1}`, so at the planted rock it turns
+# north and drills the vein instead.
+
+func _4c(key: String) -> Array:
+	return MiningWorld.load_level("4c")[key]
+
+
+func _decorative_cells() -> Array:
+	var out: Array = []
+	for c: Array in _4c("rockfall"):
+		out.append(Vector2i(c[0], c[1]))
+	return out
+
+
+## Seconds from an upload until the rockfall has landed on Mars.
+func _until_rockfall() -> float:
+	return Tuning.MINING_BLACKOUT_WARN + Tuning.MINING_ROCKFALL_AFTER + 0.2
+
+
+func test_4c_starter_is_the_blind_program() -> void:
+	mission.start_level("4c")
+	check_eq(mission.editor().program, _4c("starter"), "editor loaded with the starter")
+
+
+func test_4c_upload_starts_the_conjunction_countdown() -> void:
+	mission.start_level("4c")
+	_run(2.0)
+	check(not Link.is_blackout(), "no blackout before any upload")
+	mission.upload(_4c("starter"), "TEST")
+	_run(Tuning.MINING_BLACKOUT_WARN - 0.2)
+	check(not Link.is_blackout(), "still counting down")
+	_run(0.4)
+	check(Link.is_blackout(), "blackout after the countdown")
+	check_near(Link.blackout_remaining(), Tuning.MINING_BLACKOUT_DURATION, 0.5, "duration")
+
+
+func test_4c_countdown_also_starts_on_its_own() -> void:
+	mission.start_level("4c")
+	_run(Tuning.MINING_BLACKOUT_AT + 0.2)
+	check(Link.is_blackout(), "blackout at the scheduled time without an upload")
+
+
+func test_4c_rock_is_placed_ahead_of_the_rover() -> void:
+	mission.start_level("4c")
+	mission.upload(_4c("starter"), "TEST")
+	var w: MiningWorld = mission.world()
+	for i in int(_until_rockfall() / DT):
+		_run(DT)
+		if not mission.get_true_state()["fallen"].is_empty():
+			break
+	var planted: int = mission.get_true_state()["fallen"][0]
+	var ahead := int(MiningWorld.load_level("4c")["rockfall_ahead"])
+	check_eq(planted, (w.pos + MiningWorld.DIRS[w.dir] * ahead).x
+		+ (w.pos + MiningWorld.DIRS[w.dir] * ahead).y * MiningWorld.SIZE,
+		"the first rock lands %d tiles ahead of the rover" % ahead)
+	check(w.pos.x > 0, "the rover was already driving")
+
+
+func test_4c_rockfall_is_seen_only_once_telemetry_is_back() -> void:
+	mission.start_level("4c")
+	mission.upload(_4c("starter"), "TEST")
+	_run(_until_rockfall())
+	check(Link.is_blackout(), "still dark")
+	var fallen: Array = mission.get_true_state()["fallen"]
+	check(fallen.size() >= 2, "rocks have fallen on Mars")
+	for cell: int in fallen:
+		var p := Vector2i(cell % MiningWorld.SIZE, cell / MiningWorld.SIZE)
+		check(not mission.view().is_rock_shown(p), "Earth can't see %s yet" % p)
+	_run(Link.blackout_remaining() + Tuning.MINING_DELAY + 0.5)
+	for cell: int in fallen:
+		var p := Vector2i(cell % MiningWorld.SIZE, cell / MiningWorld.SIZE)
+		check(mission.view().is_rock_shown(p), "%s shown once telemetry is back" % p)
+
+
+func test_4c_rockfall_never_lands_on_the_rover() -> void:
+	mission.start_level("4c")
+	var cell: Vector2i = _decorative_cells()[0]
+	mission.world().pos = cell
+	mission.upload([{"op": "wait", "n": 1}], "TEST")
+	_run(_until_rockfall())
+	check(mission.world().tile(cell) != MiningWorld.ROCK, "the rover's tile stays clear")
+
+
+func test_4c_blind_program_crashes_into_the_rockfall() -> void:
+	mission.start_level("4c")
+	mission.upload(_4c("starter"), "BLIND")
+	_run(Tuning.MINING_BLACKOUT_WARN + Tuning.MINING_BLACKOUT_DURATION + 15.0)
+	check(mission.world().hull < Tuning.HULL_MAX, "crashed")
+	check(results.is_empty(), "did not finish the mission")
+
+
+func test_4c_if_rock_ahead_program_survives_the_rockfall() -> void:
+	var finished_in_blackout: Array = []
+	mission.finished.connect(func(_r: Dictionary) -> void: finished_in_blackout.append(Link.is_blackout()))
+	mission.start_level("4c")
+	mission.upload(_4c("solution"), "IF ROCK AHEAD")
+	_run(Tuning.MINING_BLACKOUT_WARN + Tuning.MINING_BLACKOUT_DURATION + 15.0)
+	check(not mission.get_true_state()["fallen"].is_empty(), "the rockfall happened")
+	check_eq(results.size(), 1, "mission finished")
+	if results.size() == 1:
+		check_eq(results[0]["hits"], 0, "no crashes")
+		check_eq(finished_in_blackout, [false], "the win was shown after the link returned")
+
+
+func test_4c_fits_the_demo_budget() -> void:
+	# Demo: presenter edits for ~10 s, uploads, and the level must end within ~50 s.
+	GameState.demo_mode = true
+	mission.start_level("4c")
+	_run(10.0)
+	mission.upload(_4c("solution"), "DEMO")
+	_run(40.0)
+	check_eq(results.size(), 1, "finished within 50 s of the level starting")

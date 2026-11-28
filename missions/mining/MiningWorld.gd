@@ -10,8 +10,11 @@ extends RefCounted
 ##                       the rover starts on it)
 ##   facing            "N" | "E" | "S" | "W": the rover's start heading
 ##   goal              deposits (ore or ice) to drill before returning to the base pad
+##   return_to_base    optional, default true; false wins as soon as the goal is drilled
 ##   battery           start charge, 0..1
-##   rockfall          optional [[x, y], ...]: tiles that turn to rock during the blackout
+##   rockfall          optional [[x, y], ...]: tiles that turn to rock during the blackout;
+##                     its presence schedules the solar conjunction (see Mining.gd)
+##   rockfall_ahead    optional: also plant a rock this many tiles ahead of the rover
 ##   starter           optional program loaded into an empty block editor
 ##   solution          a program (docs/CONTRACTS.md §5) that wins the level; used by the
 ##                     tests and by --autoplay
@@ -36,6 +39,7 @@ var hull := 0
 var charge := 1.0
 var ore := 0
 var goal := 1
+var must_return := true
 ## Cells whose deposit has been drilled, as x + y * SIZE, in drilling order.
 var drilled: Array = []
 
@@ -60,6 +64,7 @@ func _init(level: Dictionary) -> void:
 				pos = Vector2i(x, y)
 	dir = maxi("NESW".find(str(level.get("facing", "E"))), 0)
 	goal = int(level.get("goal", 1))
+	must_return = bool(level.get("return_to_base", true))
 	charge = float(level.get("battery", 1.0))
 	hull = Tuning.HULL_MAX
 
@@ -81,7 +86,7 @@ func ahead() -> Vector2i:
 
 
 func is_won() -> bool:
-	return ore >= goal and tile(pos) == BASE
+	return ore >= goal and (tile(pos) == BASE or not must_return)
 
 
 # --- The interface the interpreter uses --------------------------------------
