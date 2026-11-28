@@ -44,7 +44,7 @@ func apply(cmd: Dictionary) -> void:
 
 ## Fills the slot if it is empty. Returns true if it was taken.
 func pick_powerup(kind: String) -> bool:
-	if powerup != "":
+	if powerup != "" or kind == "":
 		return false
 	powerup = kind
 	return true
@@ -143,6 +143,7 @@ static func from_state(state: Dictionary, road: RunLevel, end: float) -> RunRove
 	r.x = pos.x
 	r.hull = int(state.get("hull", r.hull))
 	r.powerup = str(state.get("powerup", ""))
+	r.shield = bool(state.get("shield", false))
 	return r
 
 

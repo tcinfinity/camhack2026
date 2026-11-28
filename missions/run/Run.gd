@@ -7,7 +7,8 @@ extends Mission
 ##
 ## Extra flags (after `--`): --run-level=01 picks levels/run_<id>.json,
 ## --run-start=<metres> starts further along the road, --run-send=jump,lane_left
-## sends those commands one every Tuning.RUN_CAPTURE_SEND_S (both for captures).
+## sends those commands one every Tuning.RUN_CAPTURE_SEND_S, --run-powerup=<kind> starts
+## with that power-up in the slot (all for captures).
 
 const WORLD := preload("res://missions/run/RunWorld.tscn")
 const LEVEL_PATH := "res://levels/run_%s.json"
@@ -76,6 +77,7 @@ func _ready() -> void:
 	HUD.set_telemetry_anchor(_rover_view)
 	_start_at(clampf(float(GameState.arg_value("--run-start", "0")), 0.0, _end),
 		Tuning.RUN_DELAY_START)
+	_rover.pick_powerup(GameState.arg_value("--run-powerup"))
 	Link.radio("run_start")
 	Audio.music("run")
 	_send_scripted(GameState.arg_value("--run-send"))
@@ -267,6 +269,11 @@ func _on_command_arrived(cmd: Dictionary) -> void:
 		_rover.apply(cmd)
 		return
 	match _rover.use_powerup():
+		"shield":
+			HUD.notify("SHIELD ARMED", "powerup", 3.0, "absorbs the next impact")
+		"booster":
+			HUD.notify("BOOSTER", "powerup", 3.0,
+				"+%d%% speed for %.0f s" % [roundi((Tuning.RUN_BOOST_MULT - 1.0) * 100.0), Tuning.RUN_BOOST_S])
 		"predictor":
 			_predictor_left = Tuning.RUN_PREDICTOR_S
 			HUD.notify("PREDICTOR ONLINE", "powerup", 3.0, "est. true position shown")

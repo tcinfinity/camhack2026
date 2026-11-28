@@ -44,6 +44,8 @@ func build(level: RunLevel, end: float) -> void:
 		for item in expand(entry):
 			if item["at"] >= end - Tuning.RUN_ITEM_END_GAP_M or not SCENES.has(item["type"]):
 				continue
+			if item["type"] == "powerup" and not GameState.flag("powerups"):
+				continue
 			item["view"] = _make_view(item)
 			items.append(item)
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
@@ -86,7 +88,7 @@ func collide(rover: RunRover, from: float) -> void:
 			"ore", "crate":
 				item["hit"] = true
 			"powerup":
-				if GameState.flag("powerups") and rover.pick_powerup(item["power"]):
+				if rover.pick_powerup(item["power"]):
 					item["hit"] = true
 			"lava":
 				if not rover.airborne():

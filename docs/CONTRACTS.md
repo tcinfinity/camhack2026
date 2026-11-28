@@ -62,7 +62,7 @@ func advance(dt: float) -> void
 4. Each frame, draw the craft from `Link.displayed_state()`. If it is `{}`, draw the craft at its start pose.
 5. Hazards and pickups are drawn live.
 
-**True-state snapshot** (`get_true_state()`): a flat Dictionary. Floats, `Vector2` and `Vector3` are interpolated; a float under the key `rotation` uses `lerp_angle`; everything else takes the newest value. Link adds `t`. Standard keys (use those that apply): `position: Vector3`, `rotation: float` (yaw, radians), `velocity: Vector3`, `hull: int`, `battery: float` (0..1), `lane: int`, `speed: float`, `speed_step: int`, `distance: float` (runner: metres along the road), `active_block: Array` (mining: path of the running block, see §5), `program_state: String` (`"idle"|"running"|"done"|"crashed"`).
+**True-state snapshot** (`get_true_state()`): a flat Dictionary. Floats, `Vector2` and `Vector3` are interpolated; a float under the key `rotation` uses `lerp_angle`; everything else takes the newest value. Link adds `t`. Standard keys (use those that apply): `position: Vector3`, `rotation: float` (yaw, radians), `velocity: Vector3`, `hull: int`, `battery: float` (0..1), `lane: int`, `speed: float`, `speed_step: int`, `distance: float` (runner: metres along the road), `powerup: String` (runner: the slot, `""|"shield"|"booster"|"predictor"|"signal_boost"`), `shield: bool` (runner: a used shield is waiting to absorb the next hit), `active_block: Array` (mining: path of the running block, see §5), `program_state: String` (`"idle"|"running"|"done"|"crashed"`).
 
 During a blackout, snapshots still go into `history` but are never transmitted. Commands sent during a blackout are held and continue their transit when it ends.
 

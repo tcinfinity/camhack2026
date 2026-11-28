@@ -413,3 +413,126 @@ func _free_lane(item: Dictionary) -> int:
 func _on_finished(r: Dictionary) -> void:
 	result = r
 	done = true
+
+
+# --- Power-ups -------------------------------------------------------------
+
+func _rover() -> RunRover:
+	return RunRover.new()
+
+
+func _send_and_arrive(cmd: Dictionary) -> void:
+	Link.send(cmd)
+	_tick(Link.delay + 0.1)
+
+
+func test_powerup_fills_only_an_empty_slot() -> void:
+	var r := _rover()
+	check(r.pick_powerup("shield"), "empty slot takes it")
+	check(not r.pick_powerup("booster"), "full slot refuses")
+	check_eq(r.powerup, "shield", "slot keeps the first")
+	check_eq(r.use_powerup(), "shield", "use returns the kind")
+	check_eq(r.powerup, "", "slot empty after use")
+	check_eq(r.use_powerup(), "", "using an empty slot does nothing")
+
+
+func test_shield_absorbs_one_hit() -> void:
+	var r := _rover()
+	r.pick_powerup("shield")
+	r.use_powerup()
+	r.damage()
+	check_eq(r.hull, Tuning.HULL_MAX, "first hit absorbed")
+	check(not r.shield, "shield spent")
+	r.damage()
+	check_eq(r.hull, Tuning.HULL_MAX - 1, "second hit lands")
+
+
+func test_booster_is_a_short_speed_burst() -> void:
+	var r := _rover()
+	var base := r.target_speed()
+	r.pick_powerup("booster")
+	r.use_powerup()
+	check_near(r.target_speed(), base * Tuning.RUN_BOOST_MULT, 0.01, "boosted")
+	for i in roundi((Tuning.RUN_BOOST_S + 0.1) / DT):
+		r.step(DT)
+	check_near(r.target_speed() / Tuning.RUN_SPEEDS[r.speed_step],
+		r.level.speed_mult_at(r.distance) if r.level != null else 1.0, 0.01, "back to normal")
+
+
+func test_power_up_is_used_through_the_link() -> void:
+	_start()
+	run._rover.pick_powerup("booster")
+	_press("use_powerup")
+	check_eq(Link.in_flight_commands()[0]["cmd"]["type"], "use_powerup", "sent as a command")
+	_tick(Link.delay - 0.2)
+	check_eq(run._rover.powerup, "booster", "not used before it arrives")
+	_tick(0.4)
+	check_eq(run._rover.powerup, "", "used on arrival")
+	check(run._rover.boost_left > 0.0, "booster running")
+
+
+func test_signal_boost_halves_the_delay_for_5_s() -> void:
+	_start()
+	var base := Link.delay
+	run._rover.pick_powerup("signal_boost")
+	_send_and_arrive({"type": "use_powerup"})
+	check_near(Link.delay_scale, Tuning.RUN_SIGNAL_BOOST_SCALE, 0.001, "scale while boosted")
+	check_near(Link.delay, base * Tuning.RUN_SIGNAL_BOOST_SCALE, 0.05, "delay halved")
+	_tick(Tuning.RUN_SIGNAL_BOOST_S + 0.2)
+	check_near(Link.delay_scale, 1.0, 0.001, "scale restored")
+
+
+func test_predictor_shows_the_true_rover_for_5_s() -> void:
+	_start()
+	run._rover.pick_powerup("predictor")
+	_send_and_arrive({"type": "use_powerup"})
+	check(run._ghost.visible, "ghost shown")
+	check_near(run._ghost.position.z, run._rover.get_true_state()["position"].z, 0.5,
+		"ghost at the TRUE position")
+	_tick(Tuning.RUN_PREDICTOR_S + 0.2)
+	check(not run._ghost.visible, "ghost hidden again")
+
+
+func test_level_has_each_power_up_in_a_lane_tracked_as_powerup() -> void:
+	_start()
+	var kinds: Array[String] = []
+	for item: Dictionary in run._course.items:
+		if item["type"] == "powerup":
+			kinds.append(item["power"])
+			check_eq(item["kind"], "powerup", "track kind")
+			check_eq(item["lanes"].size(), 1, "in one lane")
+	kinds.sort()
+	check_eq(kinds, ["booster", "predictor", "shield", "signal_boost"] as Array[String], "all four")
+
+
+func test_driving_through_a_crystal_fills_the_slot_and_earth_sees_it_late() -> void:
+	_start()
+	var crystal: Dictionary = {}
+	for item: Dictionary in run._course.items:
+		if item["type"] == "powerup" and (crystal.is_empty() or item["at"] < crystal["at"]):
+			crystal = item
+	run._rover.lane = crystal["lanes"][0]
+	run._rover.distance = crystal["at"] - 1.0
+	_tick(0.2)
+	check_eq(run._rover.powerup, crystal["power"], "slot filled on Mars")
+	check_eq(str(Link.displayed_state().get("powerup", "")), "", "Earth doesn't know yet")
+	_tick(Link.delay + 0.3)
+	check_eq(str(Link.displayed_state().get("powerup", "")), crystal["power"], "Earth sees it")
+
+
+func test_power_ups_are_absent_when_the_flag_is_off() -> void:
+	GameState.flags["powerups"] = false
+	_start()
+	var any := false
+	for item: Dictionary in run._course.items:
+		any = any or item["type"] == "powerup"
+	GameState.flags["powerups"] = true
+	check(not any, "no crystals on the road")
+
+
+func test_shield_survives_a_checkpoint_restore() -> void:
+	var r := _rover()
+	r.pick_powerup("shield")
+	r.use_powerup()
+	var copy := RunRover.from_state(r.get_true_state(), r.level, r.end_distance)
+	check(copy.shield, "shield carried over")
