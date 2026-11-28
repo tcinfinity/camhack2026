@@ -18,6 +18,10 @@ var _pinned_tier := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_pinned_tier = int(GameState.arg_value("--camera-tier", "0"))
+	var series := GameState.arg_value("--capture-times")
+	if series != "":
+		_capture_series(GameState.arg_value("--capture", "out/capture.png"), series)
+		return
 	var path := GameState.arg_value("--capture")
 	if path != "":
 		_capture_later(path, float(GameState.arg_value("--capture-after", "3.0")))
@@ -54,6 +58,28 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_cycle_camera_tier()
 		KEY_F9:
 			_cycle_downlink_scale()
+
+
+## --capture=out/demo.png --capture-times=8.5,30,61 saves out/demo-008.5.png,
+## out/demo-030.0.png ... from ONE run (seconds after start), then quits.
+func _capture_series(path: String, times_csv: String) -> void:
+	var times: Array[float] = []
+	for t in times_csv.split(",", false):
+		times.append(float(t))
+	times.sort()
+	var start := Time.get_ticks_msec() / 1000.0
+	var stem := path.get_basename()
+	var ok := true
+	for t in times:
+		var wait := t - (Time.get_ticks_msec() / 1000.0 - start)
+		if wait > 0.0:
+			await get_tree().create_timer(wait, true, false, true).timeout
+		RenderingServer.force_draw(false)
+		RenderingServer.force_draw(false)
+		ok = get_viewport().get_texture().get_image().save_png("%s-%05.1f.png" % [stem, t]) == OK and ok
+	Audio.music("")
+	await get_tree().create_timer(0.1).timeout
+	get_tree().quit(0 if ok else 1)
 
 
 func _capture_later(path: String, after: float) -> void:

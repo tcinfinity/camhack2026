@@ -1,0 +1,13 @@
+DEMO step intro              game    2.5 s  wall    2.5 s
+DEMO step globe              game    3.8 s  wall    3.8 s
+DEMO step launch             game   26.1 s  wall   26.2 s
+DEMO step card:after_launch  game    6.0 s  wall    6.0 s
+DEMO step run                game   42.7 s  wall   44.2 s
+DEMO step card:after_run     game    6.0 s  wall    6.0 s
+DEMO step mining             game   33.5 s  wall   33.6 s
+DEMO step card:after_mining  game    6.0 s  wall    6.1 s
+DEMO result launch  {"hits":0,"next":"Next stop: Mars. Delay: 2 seconds.","time":26.1205353333328,"title":"LAUNCH COMPLETE"}
+DEMO result run     {"hits":0,"ore":4,"time":42.7069713333318}
+DEMO result mining  {"hits":0,"ore":1,"time":33.516666666666}
+DEMO site deep_canyon explored 1.00
+DEMO total game 126.6 s  wall 128.3 s
