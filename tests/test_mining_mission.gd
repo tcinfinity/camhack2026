@@ -480,3 +480,20 @@ func test_level_hazards_are_never_warned_during_a_blackout() -> void:
 	check(mission.hazards().pending().is_empty(), "held while the link is down")
 	_run(5.0)
 	check_eq(mission.hazards().pending().size(), 1, "warned once the link is back")
+
+
+# --- Layout (#66 finding 5) -------------------------------------------------------
+
+func test_editor_lays_out_in_the_feed_frame_on_a_16_10_window() -> void:
+	var feed: FeedView = mission.find_children("*", "FeedView", true, false)[0]
+	feed.set_anchors_preset(Control.PRESET_TOP_LEFT)  # so the test can size it like a window
+	for window: Vector2 in [Vector2(1600, 900), Vector2(1600, 1039)]:
+		feed.size = window  # what a 1600x900 / 1512x982 window gives (canvas_items, expand)
+		mission._fit_editor()
+		var frame := feed._feed_rect()
+		var r: Rect2 = mission.editor().get_global_rect()
+		check_near(r.position.y, frame.position.y + Tuning.MINING_EDITOR_TOP, 0.5,
+			"top below the link block, in the 16:9 frame (%s)" % window)
+		check_near(r.end.y, frame.end.y - Tuning.MINING_EDITOR_BOTTOM, 0.5,
+			"bottom above the radio line, in the frame (%s)" % window)
+		check_near(r.end.x, frame.end.x - HudStyle.INSET, 0.5, "right inset (%s)" % window)
