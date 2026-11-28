@@ -1,13 +1,13 @@
 extends Control
-## Non-urgent info chips: slide in from the right under the link panel, hold,
-## slide out. Max Tuning.NOTIFY_MAX; a new one pushes the oldest out. Owner: A.
+## Non-urgent notes: slide in from the right, hold, slide out. Max
+## Tuning.NOTIFY_MAX; a new one pushes the oldest out. Owner: A (restyle: D).
 ##
 ## This control ends at the inset and clips, so chips slide in from behind the
 ## inset line and never draw past the corner brackets. In mining the right third
 ## belongs to the block editor, so the stack moves to the left (set_left).
 
 const TOP := 216.0  # under the link block (left) and the objective (right)
-const GAP := 8.0
+const GAP := 14.0
 
 var _left := false
 
@@ -31,23 +31,30 @@ func set_left(left: bool) -> void:
 		chip.position.x = _away(chip)
 
 
+## Design 06: a 2 px accent bar in the kind's colour, then the label (spaced
+## caps), the line (`subtext`) and an optional subline (after a newline in
+## `subtext`). No box.
 func add(text: String, kind: String, seconds: float, subtext: String) -> void:
 	var color := HudStyle.kind_color(kind)
 	var chip := PanelContainer.new()
-	chip.add_theme_stylebox_override("panel",
-			HudStyle.panel(Color(color, 0.7), HudStyle.PANEL_BG, 0.0))
-	var margin := MarginContainer.new()
-	for side: String in ["left", "right"]:
-		margin.add_theme_constant_override("margin_" + side, 12)
-	for side: String in ["top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 6)
-	chip.add_child(margin)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	margin.add_child(row)
-	row.add_child(HudStyle.label(text, 15, color, "bold"))
-	if subtext != "":
-		row.add_child(HudStyle.label("·  " + subtext, 14, HudStyle.TEXT))
+	var bar := StyleBoxFlat.new()
+	bar.draw_center = false
+	bar.border_color = color
+	bar.border_width_left = 2
+	bar.content_margin_left = 14.0
+	bar.content_margin_right = 2.0
+	bar.content_margin_top = 1.0
+	bar.content_margin_bottom = 3.0
+	chip.add_theme_stylebox_override("panel", bar)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	chip.add_child(box)
+	box.add_child(HudStyle.text(text, HudStyle.LABEL, color, "caps_bold"))
+	var lines := subtext.split("\n", false, 1)
+	if lines.size() > 0:
+		box.add_child(HudStyle.text(lines[0], 17, HudStyle.TEXT))
+	if lines.size() > 1:
+		box.add_child(HudStyle.text(lines[1], HudStyle.SMALL, HudStyle.TEXT_DIM))
 	HudStyle.ignore_mouse(chip)
 	add_child(chip)
 	chip.size = chip.get_combined_minimum_size()
