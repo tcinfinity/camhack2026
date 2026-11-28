@@ -6,10 +6,16 @@ extends Control
 ## inset line and never draw past the corner brackets. In mining the right third
 ## belongs to the block editor, so the stack moves to the left (set_left).
 
-const TOP := 216.0  # under the link block (left) and the objective (right)
+const TOP := 216.0  # default top, under the link block (left) and the objective (right)
 const GAP := 14.0
+## Lines wrap at this width: the left column in mining ends before the board,
+## and on the right a long line would reach into the road.
+const MAX_W := {false: 440.0, true: 330.0}
 
 var _left := false
+## Where the stack starts; HUD moves it down in mining when the objective sits
+## above it.
+var top := TOP
 
 var _notes: Array[Dictionary] = []  # {node, ttl, leaving}
 
@@ -49,22 +55,33 @@ func add(text: String, kind: String, seconds: float, subtext: String) -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 0)
 	chip.add_child(box)
-	box.add_child(HudStyle.text(text, HudStyle.LABEL, color, "caps_bold"))
+	box.add_child(_text(text, HudStyle.LABEL, color, "caps_bold"))
 	var lines := subtext.split("\n", false, 1)
 	if lines.size() > 0:
-		box.add_child(HudStyle.text(lines[0], 17, HudStyle.TEXT))
+		box.add_child(_text(lines[0], 17, HudStyle.TEXT))
 	if lines.size() > 1:
-		box.add_child(HudStyle.text(lines[1], HudStyle.SMALL, HudStyle.TEXT_DIM))
+		box.add_child(_text(lines[1], HudStyle.SMALL, HudStyle.TEXT))
 	HudStyle.ignore_mouse(chip)
 	add_child(chip)
 	chip.size = chip.get_combined_minimum_size()
-	chip.position = Vector2(_away(chip), TOP + _live_count() * (chip.size.y + GAP))
+	chip.position = Vector2(_away(chip), top + _live_count() * (chip.size.y + GAP))
 	_notes.append({"node": chip, "ttl": maxf(seconds, 0.3), "leaving": false, "t": 0.0})
 	while _live_count() > Tuning.NOTIFY_MAX:
 		for n in _notes:
 			if not n["leaving"]:
 				n["leaving"] = true
 				break
+
+
+## Floating text with the strong shadow (notes sit over bright canyon walls and
+## sky), wrapped when wider than the column.
+func _text(content: String, font_size: int, color: Color, kind := "label") -> Label:
+	var l := HudStyle.floating(HudStyle.label(content, font_size, color, kind), HudStyle.TRACK_SHADOW)
+	var max_w: float = MAX_W[_left]
+	if l.get_combined_minimum_size().x > max_w:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = max_w
+	return l
 
 
 func clear() -> void:
@@ -83,7 +100,7 @@ func _process(delta: float) -> void:
 
 
 func advance(delta: float) -> void:
-	var y := TOP
+	var y := top
 	var k := minf(delta / Tuning.NOTIFY_SLIDE_S, 1.0)
 	for n in _notes.duplicate():
 		var chip: Control = n["node"]

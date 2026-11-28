@@ -35,6 +35,9 @@ const SHADOW_LAYERS: Array[Vector2] = [Vector2(2, 0.3), Vector2(5, 0.16), Vector
 const CAPS_SPACING := 0.2
 ## Shadow multiplier for floating caps labels (review #66 finding 3).
 const CAPS_SHADOW := 1.6
+## Tracked-object label stacks: red and amber labels over pale sand and sky
+## need more than the link block, which sits on a steadier background.
+const TRACK_SHADOW := 2.4
 const TITLE_SPACING := 0.14
 
 const _FONTS := {
@@ -171,10 +174,11 @@ static func draw_text(ci: CanvasItem, f: Font, pos: Vector2, content: String, si
 	ci.draw_string(f, pos, content, align, width, size, color)
 
 
-## A thin line with a soft shadow under it, for _draw() code.
+## A thin line with a soft shadow under it, for _draw() code. Antialiased, so
+## a 1 px line still shows when the HUD is scaled (0.945 at 1512x982).
 static func draw_rule(ci: CanvasItem, from: Vector2, to: Vector2, color: Color, width := 1.0) -> void:
 	ci.draw_line(from + Vector2(0.0, 1.0), to + Vector2(0.0, 1.0), Color(SHADOW, 0.35 * color.a), width + 2.0)
-	ci.draw_line(from, to, color, width)
+	ci.draw_line(from, to, color, width, true)
 
 
 ## Colour for a track / notification kind.
@@ -204,7 +208,8 @@ static func earth_now() -> float:
 			+ fmod(Time.get_unix_time_from_system(), 1.0)
 
 
-## hh:mm:ss.s for a time of day in seconds.
+## hh:mm:ss.s for a time of day in seconds. Truncated to tenths first, so
+## 59.96 s reads 59.9, not 60.0.
 static func clock(seconds: float) -> String:
-	var s := fposmod(seconds, 86400.0)
+	var s := floorf(fposmod(seconds, 86400.0) * 10.0) / 10.0
 	return "%02d:%02d:%04.1f" % [int(s / 3600.0), int(fmod(s, 3600.0) / 60.0), fmod(s, 60.0)]

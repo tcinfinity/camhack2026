@@ -20,6 +20,10 @@ const TELEMETRY_EVERY := 4
 const SUN := Color("ffcf4a")
 const BLOCKED := HudStyle.RED
 
+## Draws LINK BLOCKED BY THE SUN after the Mars dot in a blackout. The link
+## block turns it off and shows the words in its own layout instead.
+var blocked_label := true
+
 
 func _init() -> void:
 	custom_minimum_size = Vector2(240.0, 16.0)
@@ -52,20 +56,22 @@ func _draw() -> void:
 		draw_circle(Vector2(x, y - DOT_OFFSET if up else y + DOT_OFFSET), DOT_RADIUS, UP if up else DOWN, true, -1.0, true)
 
 
-## Loss of signal: a dashed line cut in the middle by the Sun, with its glow,
-## and LINK BLOCKED BY THE SUN after the Mars dot.
+## Loss of signal: a dashed line cut in the middle by the Sun, with its glow.
 func _draw_blocked(left: float, right: float, y: float) -> void:
 	var mid := (left + right) * 0.5
 	var gap := 16.0
 	for seg: Array in [[left, mid - gap], [mid + gap, right]]:
 		var x: float = seg[0]
 		while x < seg[1]:
-			draw_line(Vector2(x, y), Vector2(minf(x + 5.0, seg[1]), y), Color(LINE, 0.7), 1.0)
+			draw_line(Vector2(x, y), Vector2(minf(x + 5.0, seg[1]), y), Color(HudStyle.TEXT, 0.6), 1.2, true)
+			# 0.6: readable over a dark frozen frame. Antialiased, or a 1 px line can
+			# fall between pixel rows at 1512x982 and vanish.
 			x += 9.0
 	var pulse := 0.5 + 0.5 * sin(Link.now * 3.0)
 	draw_circle(Vector2(mid, y), 11.0 + 2.0 * pulse, Color(SUN, 0.14))
 	draw_arc(Vector2(mid, y), 9.5, PI * 0.6, PI * 1.4, 16, Color(SUN, 0.55), 1.0, true)
 	draw_arc(Vector2(mid, y), 9.5, -PI * 0.4, PI * 0.4, 16, Color(SUN, 0.55), 1.0, true)
 	draw_circle(Vector2(mid, y), 6.0, SUN)
-	var font := HudStyle.font("caps", 11)
-	HudStyle.draw_text(self, font, Vector2(size.x + 12.0, y + 4.0), "LINK BLOCKED BY THE SUN", 11, BLOCKED)
+	if blocked_label:
+		var font := HudStyle.font("caps", 11)
+		HudStyle.draw_text(self, font, Vector2(size.x + 12.0, y + 4.0), "LINK BLOCKED BY THE SUN", 11, BLOCKED)

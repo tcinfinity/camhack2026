@@ -1,5 +1,5 @@
 extends Node
-## Fires every HUD component over a simple Mars feed. Grows with each HUD PR.
+## Fires every HUD component over a simple Mars feed, objective included.
 ##
 ## Run:     tools/godot.sh --path . res://hud/test/HudDemo.tscn [-- --mode=mining]
 ## Keys:    1 notification · 2 banner (random level) · 3 radio line · 4 delay ramp
@@ -122,6 +122,17 @@ func _process(delta: float) -> void:
 			})
 		_:
 			HUD.set_status({"hull": hull})
+	# The objective, with the kind of values each mission passes (see HUD.set_objective).
+	var share := fmod(_t / 40.0, 1.0)
+	match _mode:
+		"run":
+			HUD.set_objective("RUN TO THE MINE", "Reach the mine entrance", 0.35 + 0.6 * share,
+					"%.1f km remaining" % (2.8 * (0.65 - 0.6 * share)))
+		"mining":
+			HUD.set_objective("MINE · LEVEL 4C", "Collect the ore before the link drops",
+					int(_t / 2.0) / 20.0, "%d / 20 ore" % int(_t / 2.0))
+		_:
+			HUD.set_objective("LAUNCH", "Reach orbit through the debris", share, "%d%% to orbit" % roundi(share * 100.0))
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
