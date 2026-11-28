@@ -488,3 +488,45 @@ func test_reset_restores_delay_scale() -> void:
 func test_delay_scale_never_negative() -> void:
 	Link.delay_scale = -1.0
 	check_near(Link.delay, 0.0, 0.0001, "clamped to 0")
+
+
+# --- nudge_delay (debug F2/F3) -----------------------------------------------------
+
+func test_nudge_shifts_a_running_ramp_without_cancelling_it() -> void:
+	Link.ramp_delay(4.0, 4.0)  # 2.0 -> 4.0
+	_step(1.0)                  # base about 2.5
+	Link.nudge_delay(0.5)
+	check_near(Link.delay, 3.0, 0.02, "shifted now")
+	_step(1.0)
+	check_near(Link.delay, 3.5, 0.02, "still ramping, 0.5 higher")
+	_step(2.1)
+	check_near(Link.delay, 4.5, 0.0001, "ends 0.5 above the old target")
+
+
+func test_nudge_without_a_ramp_and_clamping() -> void:
+	Link.nudge_delay(-0.5)
+	check_near(Link.delay, 1.5, 0.0001, "down 0.5")
+	Link.nudge_delay(-5.0)
+	check_near(Link.delay, 0.0, 0.0001, "never below 0")
+	Link.ramp_delay(1.0, 2.0)
+	Link.nudge_delay(-3.0)
+	_step(2.1)
+	check_near(Link.delay, 0.0, 0.0001, "ramp endpoints clamp at 0 too")
+
+
+func test_nudge_respects_delay_scale() -> void:
+	Link.delay_scale = 0.5
+	Link.nudge_delay(1.0)
+	check_near(Link.base_delay, 3.0, 0.0001, "base moves")
+	check_near(Link.delay, 1.5, 0.0001, "effective is base * scale")
+
+
+func test_debug_f3_during_a_ramp_keeps_ramping() -> void:
+	Link.ramp_delay(4.0, 4.0)
+	_step(1.0)
+	var key := InputEventKey.new()
+	key.keycode = KEY_F3
+	key.pressed = true
+	Debug._unhandled_key_input(key)
+	_step(3.1)
+	check_near(Link.delay, 4.5, 0.0001, "issue #35 finding 5: F3 no longer cancels the ramp")

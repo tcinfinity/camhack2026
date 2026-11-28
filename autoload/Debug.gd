@@ -29,9 +29,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_F1:
 			skip_mission.emit()
 		KEY_F2:
-			Link.delay = Link.base_delay - 0.5
+			Link.nudge_delay(-0.5)  # keeps a running ramp going
 		KEY_F3:
-			Link.delay = Link.base_delay + 0.5
+			Link.nudge_delay(0.5)
 		KEY_F4:
 			Link.blackout(Tuning.MINING_BLACKOUT_DURATION)
 		KEY_F5:
