@@ -2,7 +2,8 @@ extends VBoxContainer
 ## Bottom-left (design 06): one row per in-flight command, with icon, label, a
 ## thin progress line and the seconds remaining. The row nearest arrival is the
 ## brightest; rows slide out when their command arrives. Control hints sit under
-## the rows. Reads Link.in_flight_commands() by itself. Owner: A (restyle: D).
+## the rows, the command status light above them. Reads Link.in_flight_commands()
+## by itself. Owner: A (restyle: D).
 
 const CHIP_SIZE := Vector2(300.0, 34.0)
 const GAP := 6.0
@@ -103,6 +104,9 @@ class Chip:
 		return look
 
 
+const StatusLightScript := preload("res://hud/StatusLight.gd")
+
+var status_light: Control  # CB-002 command status light, above the rows
 var _title: Label
 var _area: Control
 var _hints: Label
@@ -120,6 +124,8 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title = HudStyle.text(TITLE % _craft, HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
 	add_child(_title)
+	status_light = StatusLightScript.new()
+	add_child(status_light)
 	_offline = HudStyle.text("Uplink offline: commands held on Earth", 15, HudStyle.RED)
 	_offline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_offline.custom_minimum_size.x = CHIP_SIZE.x
