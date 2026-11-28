@@ -6,7 +6,8 @@ extends RefCounted
 ## A block path alternates index and child-list name: [1, "body", 0].
 ## A list path is a block path followed by a child-list name: [1, "body"]; [] is the top level.
 
-const ACTIONS: Array[String] = ["forward", "turn_left", "turn_right", "drill", "wait", "move_to_safe_tile"]
+const ACTIONS: Array[String] = ["forward", "turn_left", "turn_right", "drill", "wait", "move_to_safe_tile",
+	"turn_up", "turn_down", "extract", "brace", "return_to_shaft", "use"]
 const CONTROLS: Array[String] = ["repeat", "repeat_until", "if"]
 const CONDITIONS: Array[String] = ["rock_ahead", "ore_here", "battery_low", "at_base",
 	"quake_warning", "eruption_warning", "debris_overhead", "in_danger_zone"]
@@ -24,6 +25,8 @@ static func new_block(op: String) -> Dictionary:
 			return {"op": op, "cond": "at_base", "body": []}
 		"if":
 			return {"op": op, "cond": "rock_ahead", "then": [], "else": []}
+		"use":
+			return {"op": op, "item": "echo_probe"}
 	return {"op": op}
 
 

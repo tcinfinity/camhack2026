@@ -14,7 +14,12 @@ extends PanelContainer
 signal upload_requested(program: Array, program_name: String)
 ## "abort" | "retreat" (CB-001 §5.3): the mission sends it through Link.
 signal interrupt_requested(type: String)
+## Dig editor only (CB-002 §5.2): dry-run the program, or use a consumable by hand.
+signal simulate_requested
+signal consumable_requested(item: String)
 
+## "" (mining) or "dig".
+var kind := ""
 var program: Array = []
 var palette: BlockPalette
 
@@ -24,6 +29,7 @@ var _name_label: Label
 var _footer: Label
 var _state_label: Label
 var _upload_button: Button
+var _probe_button: Button
 var _interrupts := {}  # "abort" | "retreat" -> Button
 var _rows := {}  # ProgramModel.path_key(block path) -> BlockRow
 var _slots := {}  # ProgramModel.path_key(list path) -> DropSlot
@@ -33,7 +39,8 @@ var _matches_upload := false
 var _active_key := ""
 
 
-func _init() -> void:
+func _init(editor_kind := "") -> void:
+	kind = editor_kind
 	add_theme_stylebox_override("panel", HudStyle.panel())
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
@@ -52,7 +59,7 @@ func _init() -> void:
 	clear.pressed.connect(func() -> void: set_program([]))
 	head.add_child(clear)
 
-	palette = BlockPalette.new(self)
+	palette = BlockPalette.new(self, BlockPalette.DIG_OPS if kind == "dig" else BlockPalette.OPS)
 	col.add_child(palette)
 	col.add_child(HudStyle.label("drag blocks below · drag back to the palette to delete", 11,
 		HudStyle.TEXT_DIM, "label"))
@@ -77,6 +84,21 @@ func _init() -> void:
 		b.pressed.connect(func() -> void: interrupt_requested.emit(type))
 		stop_row.add_child(b)
 		_interrupts[type] = b
+	if kind == "dig":
+		# Below the shadow nothing reaches the bot, so no interrupts: a dry run and,
+		# while the link is up, consumables by hand.
+		stop_row.visible = false
+		var dig_row := HBoxContainer.new()
+		dig_row.add_theme_constant_override("separation", 8)
+		col.add_child(dig_row)
+		var sim := _make_plain_button("SIMULATE ON MAPPED AREA", HudStyle.TEXT)
+		sim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sim.pressed.connect(func() -> void: simulate_requested.emit())
+		dig_row.add_child(sim)
+		_probe_button = _make_plain_button("", HudStyle.AMBER)
+		_probe_button.pressed.connect(func() -> void: consumable_requested.emit("echo_probe"))
+		dig_row.add_child(_probe_button)
+		set_probes(0)
 
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 10)
@@ -126,7 +148,7 @@ func drop(data: Dictionary, list_path: Array, index: int) -> void:
 	if not accepts(data, list_path):
 		return
 	if data["kind"] == "new":
-		ProgramModel.insert(program, list_path, index, ProgramModel.new_block(data["op"]))
+		ProgramModel.insert(program, list_path, index, _new_block(data["op"]))
 	else:
 		ProgramModel.move(program, data["path"], list_path, index)
 	_changed()
@@ -135,6 +157,37 @@ func drop(data: Dictionary, list_path: Array, index: int) -> void:
 func delete_block(path: Array) -> void:
 	ProgramModel.remove(program, path)
 	_changed()
+
+
+func _new_block(op: String) -> Dictionary:
+	var block := ProgramModel.new_block(op)
+	if kind != "dig":
+		return block
+	match op:
+		"drill":
+			block["n"] = 1
+		"if":
+			block["cond"] = "gas_ahead"
+		"repeat_until":
+			block["cond"] = "cargo_full"
+	return block
+
+
+## Dig: echo probes left to use by hand.
+func set_probes(count: int) -> void:
+	if _probe_button != null:
+		_probe_button.text = "ECHO PROBE ×%d" % count
+		_probe_button.disabled = count <= 0
+
+
+## Dig: the line under the program while the dry run or the link has news.
+func show_note(text: String, color := HudStyle.TEXT_DIM) -> void:
+	_state_label.text = text
+	_state_label.add_theme_color_override("font_color", color)
+
+
+func version_name(upload_number: int) -> String:
+	return "DIG_DEEP v%d" % upload_number if kind == "dig" else "PRG-%02d" % upload_number
 
 
 ## Rows call this after editing a value in place (n, condition).
@@ -147,7 +200,7 @@ func edited() -> void:
 
 func upload() -> void:
 	_uploads += 1
-	var program_name := "PRG-%02d" % _uploads
+	var program_name := version_name(_uploads)
 	_uploaded_json = JSON.stringify(program)
 	_matches_upload = true
 	upload_requested.emit(program.duplicate(true), program_name)
@@ -163,6 +216,7 @@ func interrupt_button(type: String) -> Button:
 ## program_name from telemetry: "RETREAT" and "ABORTED" are named on the state line.
 func show_telemetry(active_path: Array, state: String, program_name := "") -> void:
 	var key := ProgramModel.path_key(active_path)
+	var craft := "BOT" if kind == "dig" else "ROVER"
 	var mode := ""
 	if _matches_upload and not active_path.is_empty():
 		mode = "crash" if state == "crashed" else ("run" if state == "running" else "")
@@ -184,10 +238,10 @@ func show_telemetry(active_path: Array, state: String, program_name := "") -> vo
 		"ABORTED":
 			_state_label.text = "PROGRAM ABORTED"
 		"running":
-			_state_label.text = "ROVER RUNNING · T−%.1f s" % Link.displayed_age() if _matches_upload \
-				else "ROVER RUNNING AN OLDER UPLOAD"
+			_state_label.text = "%s RUNNING · T−%.1f s" % [craft, Link.displayed_age()] if _matches_upload \
+				else "%s RUNNING AN OLDER UPLOAD" % craft
 		"crashed":
-			_state_label.text = "ROVER CRASHED · program stopped"
+			_state_label.text = "%s CRASHED · program stopped" % craft
 		"done":
 			_state_label.text = "PROGRAM FINISHED"
 		_:
@@ -252,7 +306,7 @@ func _update_footer() -> void:
 	var bytes := JSON.stringify(program).length()
 	var transit := Link.delay + bytes / Tuning.BANDWIDTH_BYTES_PER_S
 	_footer.text = "%d B · uplink ≈ %.1f s" % [bytes, transit]
-	_name_label.text = "PRG-%02d" % (_uploads if _matches_upload else _uploads + 1)
+	_name_label.text = version_name(_uploads if _matches_upload else _uploads + 1)
 	_name_label.add_theme_color_override("font_color",
 		HudStyle.CYAN if _matches_upload else HudStyle.TEXT)
 	if _uploads > 0 and not _matches_upload:
@@ -277,6 +331,22 @@ func _make_upload_button() -> Button:
 			Color(HudStyle.CYAN, alphas[state]), 8.0)
 		b.add_theme_stylebox_override(state, sb)
 	b.icon = null
+	return b
+
+
+func _make_plain_button(text: String, color: Color) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(140, 30)
+	b.add_theme_font_override("font", HudStyle.font("bold"))
+	b.add_theme_font_size_override("font_size", 13)
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(state, color)
+	b.add_theme_color_override("font_disabled_color", Color(HudStyle.TEXT_DIM, 0.4))
+	var alphas := {"normal": 0.05, "hover": 0.16, "pressed": 0.28, "disabled": 0.0}
+	for state: String in alphas:
+		b.add_theme_stylebox_override(state, HudStyle.panel(Color(color, 0.6), Color(color, alphas[state]), 4.0))
 	return b
 
 
