@@ -168,6 +168,31 @@ const EARTH_TMI_COAST_DEMO_S := 2.0
 const EARTH_SHAKE_M := 0.5           # camera shake at full thrust on the pad
 const EARTH_FADE_IN_S := 0.6         # the tutorial fades in after the Earth part
 
+# Mars dust-storm landing (CB-002 §1.4). Metres, seconds, radians.
+const LANDING_START_ALT_M := 110.0
+const LANDING_START_ALT_DEMO_M := 50.0
+const LANDING_START_DRIFT := Vector2(1.6, -0.9)  # m/s: right, screen-up
+const LANDING_GRAVITY := 3.71         # Mars, once the engines are cut
+const LANDING_VY_MIN := -10.0         # descent rate at throttle 0 ...
+const LANDING_VY_MAX := 1.0           # ... and at throttle 1
+const LANDING_START_LEVEL := 0.36     # about -6 m/s
+const LANDING_LEVEL_RATE := 0.25      # throttle share per second held
+const LANDING_VY_ACCEL := 3.0         # how fast the descent rate follows the throttle
+const LANDING_TILT_RATE := 0.21       # rad/s while a WASD key is held (12 deg/s)
+const LANDING_TILT_MAX := 0.42        # 24 deg
+const LANDING_SELF_LEVEL := 0.12      # 1/s the tilt bleeds off by itself
+const LANDING_TILT_ACCEL := 3.7       # sideways m/s^2 per sin(tilt)
+const LANDING_DRAG := 0.03            # 1/s on the drift
+const LANDING_WIND := 0.28            # m/s^2 of the strongest gust
+const LANDING_GUST_TILT := 0.045      # rad/s a gust can roll the lander
+# Touchdown limits: [descent m/s, drift m/s, tilt rad]. Beyond "hard" is a crash.
+const LANDING_SOFT := Vector3(3.8, 1.5, 0.17)
+const LANDING_HARD := Vector3(6.5, 4.0, 0.36)
+const LANDING_HARD_DAMAGE := 1        # hull lost in a hard landing
+const LANDING_OUTCOME_S := 4.0        # the result on screen before moving on
+const LANDING_OUTCOME_DEMO_S := 2.0
+const LANDING_RETRY_S := 3.0          # banner after a crash, then from the descent start
+
 # --- Run (B) ----------------------------------------------------------------
 const RUN_DELAY_START := 1.0          # playtest (Timothy): 1.5 -> 2.5 s was too hard
 const RUN_DELAY_END := 1.6
