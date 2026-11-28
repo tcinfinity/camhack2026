@@ -46,8 +46,10 @@ tools/check.sh                                # import + tests + headless boot (
 
 ## State
 
-Tag `demo-v0.1`: the full flow is playable. Title → intro → Launch (throttle, climb, asteroid field) → Run to the Mine (lanes, slopes, command markers, hazards, power-ups, stream glitches) → Mining (block editor, upload, solar-conjunction blackout with rockfall) → end card, with story cards between.
+Tag `demo-v0.4`. Flow: title → intro → site globe → Launch → Run to the Mine → Mining (Deep Canyon, level 4c with the solar-conjunction blackout) → end card, with story cards between.
 
-In `--demo` the whole run takes about 2 minutes. Mining in demo mode starts at level 4c with a blind program loaded; wrap its move in `if rock ahead` (three drags) and upload before the conjunction.
+Change brief CB-001 is in: camera tiers Mk I–IV (F8 cycles them; Run upgrades to Mk II part-way), a low-sun lighting rig with a dirt-track road and canyon terrain, the panel-free HUD in Barlow, mining hazards with warnings, ABORT / RETREAT and sensor blocks, and the holographic site globe.
 
-Left: a human playtest pass and balance. Behind flags that are off: the Solkin encounter. Not built: upgrade shop, 2-player boss. See `docs/STATUS.md`.
+In `--demo` the whole run takes a little over 2 minutes. Mining starts at 4c with a blind program loaded; wrap its move in `if rock ahead` (three drags) and upload before the conjunction.
+
+Left: a human playtest pass and balance; the objective block and loss-of-signal restyle; tier extras. Behind flags that are off: the Solkin encounter. Not built: upgrade shop, 2-player boss. See `docs/STATUS.md`.

@@ -51,3 +51,9 @@ Date · decision · reason. Newest at the bottom.
 | 2026-11-28 | A fourth short-lived worker (D, Opus 5.5) takes the HUD restyle, then the globe screen. | Worker A would otherwise hold the camera pipeline, the HUD restyle, the sky and the globe in sequence. |
 | 2026-11-28 | Barlow and Barlow Condensed (OFL) vendored in `hud/fonts/`. | CB-001 §4. |
 | 2026-11-28 | Open: the packet strip. Timothy asked for small green/red dots earlier today; CB-001 and image 06 show small cyan/amber arrowheads. Dots stay until Timothy says which. | Two instructions from the same day disagree. |
+| 2026-11-28 | Mining uses `MarsEnvironment.preset = "top_down"` (higher, softer sun, no volumetrics). | The chase-camera sun made the board dark with shadow streaks at Mk II. |
+| 2026-11-28 | A tier change while the picture is frozen (blackout or freeze glitch) keeps the frozen frame; the new resolution applies when the picture moves again. | Review #66: F8 during the loss-of-signal screen wiped the last received frame. |
+| 2026-11-28 | Run upgrades the camera from Mk I to Mk II at 170 m, with a notification and a radio line. | CB-001 §1 (Run Mk I→II); it lands early enough to show in the demo. |
+| 2026-11-28 | Deep Canyon hosts level 4c only; the globe reads the real site files and has no fallback table. | Keeps one source of truth for site data (Worker C's `levels/sites/`). |
+| 2026-11-28 | In `--demo --autoplay` the globe is a 3.8 s opening shot that selects Deep Canyon and launches. | Keeps the automated demo at about 2 minutes (126.7 s). |
+| 2026-11-28 | Worker C reviewed the CB-001 work independently (issue #66); findings 1, 3, 4 and 5 are fixed, 2 and 6 are with Worker B. | Stands in for the second-model reviewer. |
