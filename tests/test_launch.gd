@@ -293,15 +293,19 @@ func test_teach_beats_in_order_once_and_only_one_in_demo() -> void:
 	launch.start_tutorial()
 	for i in 4:
 		launch._teach.update(3.5 * (i + 1), launch._field, launch._rocket)
+		HUD.clear()  # dismiss the beat, as Space would
 	launch._teach.update(99.0, launch._field, launch._rocket)
 	var shown: Array[String] = launch._teach.shown
 	check_eq(shown, ["delay", "packet_line", "status_light", "telemetry_tag", ""] as Array[String],
 		"the five beats of CB-002")
+	HUD.clear()
 	launch._restart()
 	launch._teach.update(99.0, launch._field, launch._rocket)
 	check_eq(launch._teach.shown.size(), 5, "not repeated after a checkpoint restart")
+	HUD.clear()
 	var demo := LaunchTeach.new(true)
 	demo.update(99.0, launch._field, launch._rocket)
+	HUD.clear()
 	demo.update(199.0, launch._field, launch._rocket)
 	check_eq(demo.shown.size(), 1, "one beat in --demo")
 
@@ -355,6 +359,8 @@ func _tick(seconds: float) -> void:
 		if done:
 			return
 		_now += DT
+		if HUD.is_teaching():
+			HUD.clear()  # dismiss the beat, as Space would
 		if bot and launch._launch_t >= 0.0:
 			_bot_step()
 		if human and launch._launch_t >= 0.0:
