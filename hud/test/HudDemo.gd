@@ -140,9 +140,9 @@ func _build_tracked() -> void:
 	_world.add_child(boost)
 	HUD.track(boost, "powerup", "SHIELD", {"size": Vector3(0.6, 0.9, 0.6)})
 
-	var behind := LowPoly.part(rock_mesh, Color("4e2617"), Vector3(-9.0, 0.5, 9.0))
-	_world.add_child(behind)
-	HUD.track(behind, "hazard", "DEBRIS", {"edge_arrow": true})
+	var aside := LowPoly.part(rock_mesh, Color("4e2617"), Vector3(-30.0, 0.5, -8.0))
+	_world.add_child(aside)
+	HUD.track(aside, "hazard", "DEBRIS", {"edge_arrow": true})
 
 	_falling = LowPoly.part(rock_mesh, Color("4e2617"))
 	_world.add_child(_falling)
@@ -170,7 +170,7 @@ func _move_tracked() -> void:
 		_fall_handle = HUD.track(_falling, "falling_rock", "",
 				{"shadow": _shadow, "lane": 3, "impact_at": Link.now + (_fall_start + fall - _t)})
 	var k := clampf((_t - _fall_start) / fall, 0.0, 1.0)
-	_falling.position = Vector3(2.4, lerpf(14.0, 0.5, k * k), -12.0)
+	_falling.position = Vector3(2.4, lerpf(7.0, 0.5, k * k), -12.0)
 	_falling.visible = k < 1.0
 	var r := lerpf(0.6, 2.6, k)
 	_shadow.scale = Vector3(r, 1.0, r)
