@@ -59,7 +59,7 @@ func advance(dt: float) -> void
 4. Each frame, draw the craft from `Link.displayed_state()`. If it is `{}`, draw the craft at its start pose.
 5. Hazards and pickups are drawn live.
 
-**True-state snapshot** (`get_true_state()`): a flat Dictionary. Floats, `Vector2` and `Vector3` are interpolated; a float under the key `rotation` uses `lerp_angle`; everything else takes the newest value. Link adds `t`. Standard keys (use those that apply): `position: Vector3`, `rotation: float` (yaw, radians), `velocity: Vector3`, `hull: int`, `battery: float` (0..1), `lane: int`, `speed: float`, `distance: float` (runner: metres along the road), `active_block: Array` (mining: path of the running block, see §5), `program_state: String` (`"idle"|"running"|"done"|"crashed"`).
+**True-state snapshot** (`get_true_state()`): a flat Dictionary. Floats, `Vector2` and `Vector3` are interpolated; a float under the key `rotation` uses `lerp_angle`; everything else takes the newest value. Link adds `t`. Standard keys (use those that apply): `position: Vector3`, `rotation: float` (yaw, radians), `velocity: Vector3`, `hull: int`, `battery: float` (0..1), `lane: int`, `speed: float`, `speed_step: int`, `distance: float` (runner: metres along the road), `active_block: Array` (mining: path of the running block, see §5), `program_state: String` (`"idle"|"running"|"done"|"crashed"`).
 
 During a blackout, snapshots still go into `history` but are never transmitted. Commands sent during a blackout are held and continue their transit when it ends.
 
@@ -122,6 +122,20 @@ func project(world_pos: Vector3) -> Vector2   # world -> HUD/screen coordinates
 func is_behind(world_pos: Vector3) -> bool
 func suppress_glitch(seconds: float) -> void  # call when a hazard is ≤ 1 s from the craft
 func force_glitch() -> void
+```
+
+Helpers shipped with the pipeline (use them rather than rolling your own):
+
+```gdscript
+# MarsEnvironment (res://fx/MarsEnvironment.gd): sky gradient, depth fog, sun, ambient.
+feed.world.add_child(MarsEnvironment.new())
+var fog_begin: float; var fog_end: float       # metres; tween these for the dust storm
+func set_visibility(begin: float, end: float) -> void
+
+# LowPoly (res://fx/LowPoly.gd): flat-shaded parts.
+static func flat(mesh: Mesh) -> ArrayMesh                       # deindex so normals are per face
+static func material(color: Color, emission_energy := 0.0) -> StandardMaterial3D
+static func part(mesh: Mesh, color: Color, pos := Vector3.ZERO, emission_energy := 0.0) -> MeshInstance3D
 ```
 
 Crisp 2D UI (block editor, end cards) goes in your own `CanvasLayer` or `Control` on top of the feed, below the HUD (`HUD.layer` is 10).
@@ -189,7 +203,7 @@ Conditions: `rock_ahead`, `ore_here`, `battery_low`, `at_base`. Optional: `"not"
 
 **`size_bytes`** for upload = `JSON.stringify(program).length()`.
 
-`blocks/Interpreter.gd` has no scene or autoload dependencies beyond `Tuning`, takes a world object that answers the conditions and performs actions, and is tested headless in `tests/test_interpreter.gd`.
+`blocks/Interpreter.gd` (`class_name Interpreter`) has no scene or autoload dependencies and is tested headless in `tests/test_interpreter.gd`. The world object implements `check(cond) -> bool`, `act(op) -> bool` (false = crashed) and `battery() -> float`. An empty battery ends the program as `program_state: "done"` (`stop_reason == "battery"`); after a crash `active_block` stays on the block that crashed; `repeat_until` tests its condition before each pass.
 
 ## 6. Mission (`class_name Mission`, `res://missions/Mission.gd`)
 

@@ -18,3 +18,11 @@ Date · decision · reason. Newest at the bottom.
 | 2026-11-28 | Fonts Chakra Petch and JetBrains Mono (OFL) are vendored in `hud/fonts/`. | Downloaded from the Google Fonts repository; licences are beside them. |
 | 2026-11-28 | PR screenshots are committed under `docs/captures/<branch>/`. | The `gh` CLI cannot upload images to a PR body; committed files can be linked and reviewed locally. |
 | 2026-11-28 | Demo-mode target lengths: launch 30 s, run 40 s, mining 50 s. | Fits Launch → Run → Mining plus cards into about 2 minutes. |
+| 2026-11-28 | No Codex reviewer for now; workers are Claude only. A Gemini reviewer may be added later. Until then the lead reviews every PR alone. | Timothy's call: Codex reviews were not expected to be good enough. |
+| 2026-11-28 | Worker agents run in Claude Code auto permission mode with a project allowlist in `.claude/settings.json`. | Approved by Timothy so workers do not stop on routine commands. |
+| 2026-11-28 | Run camera sits low behind the rover (about 11° down), as in `docs/design/01-run-hud-final.png`, not the brief's "about 45°". | The design image is the source of truth for the look, and landing markers 50–60 m ahead must be on screen. |
+| 2026-11-28 | The Run mission finishes when the DISPLAYED rover reaches the mine. `speed_step` is an accepted snapshot key. | The player should see the arrival; the HUD can show the displayed speed step. |
+| 2026-11-28 | Worker agents run on Opus 5.5 at high effort; the lead stays on Fable. | Timothy has limited Fable usage. |
+| 2026-11-28 | The post shader's dither spans two 15-bit steps and scanlines are halved. | Matches the visible checker grain of `docs/design/04-feed-only-ps1.png`. |
+| 2026-11-28 | `--capture` uses `RenderingServer.force_draw`. | Godot stops drawing when its window is occluded, so awaiting a frame could hang forever. |
+| 2026-11-28 | Interpreter: empty battery ends as `done` with `stop_reason` "battery"; the crashed block stays highlighted; `repeat_until` can run zero times. | Fills gaps in the program contract; chosen by Worker C and approved. |
