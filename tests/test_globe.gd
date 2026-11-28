@@ -103,3 +103,23 @@ func test_selected_site_turns_to_face_the_camera() -> void:
 	var ps := _globe.pin_screen("deep_canyon")
 	check(ps["front"], "faces us")
 	check((ps["pos"] as Vector2).distance_to(_globe.size * 0.5) < _globe.size.y * 0.12, "near the centre (%s)" % ps["pos"])
+
+
+func test_labels_do_not_overlap_from_any_angle() -> void:
+	for yaw_step in 12:
+		_globe._yaw = yaw_step * TAU / 12.0
+		_globe._process(0.0)
+		var rects: Array[Rect2] = []
+		var layout: Dictionary = _globe._label_layout()
+		for id: String in layout:
+			rects.append(layout[id]["rect"])
+		for i in rects.size():
+			for j in range(i + 1, rects.size()):
+				check(not rects[i].intersects(rects[j]), "labels overlap at yaw step %d" % yaw_step)
+
+
+func test_ash_ridge_and_plains_of_dust_labels_separate_on_the_default_view() -> void:
+	var layout: Dictionary = _globe._label_layout()
+	if layout.has("ash_ridge") and layout.has("plains_of_dust"):
+		check(not (layout["ash_ridge"]["rect"] as Rect2).grow(Globe.LABEL_GAP - 1.0).intersects(layout["plains_of_dust"]["rect"]),
+				"the two western sites have room between their labels")
