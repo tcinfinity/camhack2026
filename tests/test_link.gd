@@ -440,3 +440,51 @@ func _count_packets(what: String) -> int:
 		if p["what"] == what:
 			n += 1
 	return n
+
+
+# --- delay_scale ------------------------------------------------------------------
+
+func test_delay_scale_multiplies_the_delay() -> void:
+	Link.delay_scale = 0.5
+	check_near(Link.delay, 1.0, 0.0001, "2.0 * 0.5")
+	check_near(Link.base_delay, 2.0, 0.0001, "base unchanged")
+	check_near(delays.back(), 1.0, 0.0001, "delay_changed carries the effective delay")
+	Link.send({"type": "jump"})
+	_step(0.95)
+	check_eq(arrived.size(), 0, "not before the scaled delay")
+	_step(0.1)
+	check_eq(arrived.size(), 1, "arrives after the scaled delay")
+	check_near(Link.landing_distance(10.0), 20.0, 0.0001, "landing distance uses the effective delay")
+
+
+func test_ramp_continues_under_delay_scale() -> void:
+	Link.ramp_delay(4.0, 4.0)
+	_step(1.0)
+	Link.delay_scale = 0.5
+	check_near(Link.delay, 1.25, 0.02, "half of 2.5")
+	_step(1.0)
+	check_near(Link.base_delay, 3.0, 0.02, "base keeps ramping")
+	check_near(Link.delay, 1.5, 0.02, "effective follows")
+	Link.delay_scale = 1.0
+	check_near(Link.delay, 3.0, 0.02, "boost over: back on the ramp")
+	_step(2.1)
+	check_near(Link.delay, 4.0, 0.0001, "ramp finishes")
+
+
+func test_assigning_delay_sets_the_base_under_a_scale() -> void:
+	Link.delay_scale = 0.5
+	Link.delay = 3.0
+	check_near(Link.base_delay, 3.0, 0.0001, "base")
+	check_near(Link.delay, 1.5, 0.0001, "effective")
+
+
+func test_reset_restores_delay_scale() -> void:
+	Link.delay_scale = 0.25
+	Link.reset(2.0)
+	check_near(Link.delay_scale, 1.0, 0.0001, "scale reset")
+	check_near(Link.delay, 2.0, 0.0001, "delay")
+
+
+func test_delay_scale_never_negative() -> void:
+	Link.delay_scale = -1.0
+	check_near(Link.delay, 0.0, 0.0001, "clamped to 0")

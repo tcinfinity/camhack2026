@@ -28,7 +28,10 @@ signal radio_arrived(line_id: String, lateness: float)
 signal blackout_started(duration: float)
 signal blackout_ended
 
-var delay: float                 # one-way delay in seconds; assigning emits delay_changed
+var delay: float                 # effective one-way delay (s) = base_delay * delay_scale; what everything reads.
+                                 # Assigning sets the base delay and cancels a running ramp. Changes emit delay_changed.
+var base_delay: float            # read-only: the delay before delay_scale (what ramp_delay moves)
+var delay_scale: float           # default 1.0; e.g. 0.5 for signal boost. A running ramp continues underneath. reset() sets 1.0
 var now: float
 var link_time: float
 var history: Array[Dictionary]   # every true-state snapshot this run, each with "t"
