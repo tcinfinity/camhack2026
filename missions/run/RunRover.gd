@@ -13,6 +13,8 @@ var jump_height := 0.0
 var hull := Tuning.HULL_MAX
 ## The rover stops here (the mine entrance).
 var end_distance := INF
+## Road profile for height and slope speed. null = flat road.
+var level: RunLevel = null
 
 var _air_time := -1.0        # seconds since take-off; negative on the ground
 
@@ -36,7 +38,7 @@ func step(dt: float) -> void:
 	if arrived():
 		speed = 0.0
 	else:
-		speed = move_toward(speed, Tuning.RUN_SPEEDS[speed_step], Tuning.RUN_ACCEL * dt)
+		speed = move_toward(speed, target_speed(), Tuning.RUN_ACCEL * dt)
 		distance = minf(distance + speed * dt, end_distance)
 	var lateral := Tuning.RUN_LANE_WIDTH / Tuning.RUN_LANE_CHANGE_S
 	x = move_toward(x, lane_x(lane), lateral * dt)
@@ -47,6 +49,16 @@ func step(dt: float) -> void:
 		if k >= 1.0:
 			_air_time = -1.0
 			jump_height = 0.0
+
+
+## Speed of the current step times the slope multiplier under the rover.
+func target_speed() -> float:
+	var mult := 1.0 if level == null else level.speed_mult_at(distance)
+	return Tuning.RUN_SPEEDS[speed_step] * mult
+
+
+func road_height() -> float:
+	return 0.0 if level == null else level.height_at(distance)
 
 
 func arrived() -> bool:
@@ -60,10 +72,26 @@ func airborne() -> bool:
 ## Snapshot for Link. The road runs along -Z, so position.z is -distance.
 func get_true_state() -> Dictionary:
 	return {
-		"position": Vector3(x, jump_height, -distance),
+		"position": Vector3(x, road_height() + jump_height, -distance),
 		"lane": lane, "speed": speed, "speed_step": speed_step,
 		"distance": distance, "hull": hull,
 	}
+
+
+## A rover in the state Earth last saw, for predicting ahead (command markers).
+## Only the keys of a telemetry snapshot are used; a jump in progress is ignored.
+static func from_state(state: Dictionary, road: RunLevel, end: float) -> RunRover:
+	var r := RunRover.new()
+	r.level = road
+	r.end_distance = end
+	r.lane = int(state.get("lane", r.lane))
+	r.speed_step = int(state.get("speed_step", r.speed_step))
+	r.speed = float(state.get("speed", r.speed))
+	r.distance = float(state.get("distance", r.distance))
+	var pos: Vector3 = state.get("position", Vector3.ZERO)
+	r.x = pos.x
+	r.hull = int(state.get("hull", r.hull))
+	return r
 
 
 static func lane_x(lane_index: int) -> float:

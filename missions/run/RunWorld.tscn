@@ -1,38 +1,13 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="PackedScene" path="res://art/rover.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://art/mine_entrance.tscn" id="2"]
-[ext_resource type="Shader" path="res://missions/run/mars_sky.gdshader" id="3"]
-
-[sub_resource type="ShaderMaterial" id="sky_material"]
-shader = ExtResource("3")
-
-[sub_resource type="Sky" id="sky"]
-sky_material = SubResource("sky_material")
-
-[sub_resource type="Environment" id="environment"]
-background_mode = 2
-sky = SubResource("sky")
-ambient_light_source = 2
-ambient_light_color = Color(0.93, 0.74, 0.66, 1)
-ambient_light_energy = 0.42
-fog_enabled = true
-fog_mode = 1
-fog_light_color = Color(0.847, 0.604, 0.486, 1)
-fog_density = 1.0
-fog_sky_affect = 0.0
-fog_depth_begin = 12.0
-fog_depth_end = 180.0
+[ext_resource type="PackedScene" path="res://fx/MarsEnvironment.tscn" id="3"]
+[ext_resource type="Script" path="res://missions/run/RunMarkers.gd" id="4"]
 
 [node name="RunWorld" type="Node3D"]
 
-[node name="Environment" type="WorldEnvironment" parent="."]
-environment = SubResource("environment")
-
-[node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.7474, 0.5309, -0.3995, 0, 0.6013, 0.799, 0.6644, -0.5972, 0.4494, 0, 10, 0)
-light_color = Color(1, 0.93, 0.85, 1)
-light_energy = 0.75
+[node name="MarsEnvironment" parent="." instance=ExtResource("3")]
 
 [node name="Camera" type="Camera3D" parent="."]
 current = true
@@ -41,3 +16,6 @@ far = 600.0
 [node name="Rover" parent="." instance=ExtResource("1")]
 
 [node name="MineEntrance" parent="." instance=ExtResource("2")]
+
+[node name="Markers" type="Node3D" parent="."]
+script = ExtResource("4")
