@@ -1,0 +1,20 @@
+# Decisions
+
+Date · decision · reason. Newest at the bottom.
+
+| Date | Decision | Reason |
+|---|---|---|
+| 2026-11-28 | Godot **4.6.1 stable**, pinned locally and in CI. | It is what is installed on Timothy's machine; CI downloads the same official build. |
+| 2026-11-28 | CI downloads the official Linux binary from the Godot GitHub release instead of using the `barichello/godot-ci` image. | Guarantees the exact version and avoids depending on an image tag existing. |
+| 2026-11-28 | The bootstrap (skeleton, contracts, stubs, CI) was committed straight to `main`. | The repo was empty, so there was nothing to branch from. Everything after it goes through PRs. |
+| 2026-11-28 | `HUD` is an autoload scene, so missions call `HUD.notify(...)` directly. | The brief's API is written as `HUD.track(...)`; one shared instance also keeps the look consistent. |
+| 2026-11-28 | Added `FeedView` (`fx/FeedView.gd`) as the single shared PS1 pipeline, and a `Mission` base class with a `finished` signal. | Workers B and C need the pipeline and the flow hook before Worker A's milestones land. |
+| 2026-11-28 | The lead wrote a working first version of `Link.gd` (not an empty stub) plus five tests. Worker A owns it from here. | Missions cannot be built or felt against a link that never delivers. |
+| 2026-11-28 | Link has two clocks: `now` always advances, `link_time` stops during a blackout. | Holding every queue becomes one rule instead of per-entry bookkeeping. |
+| 2026-11-28 | Snapshots taken during a blackout go into `history` but are never transmitted. | "Nothing is delivered" and the later reveal still has the full record. |
+| 2026-11-28 | `displayed_state()` interpolates from the previous to the newest arrived snapshot, so the picture is up to one snapshot interval (0.1 s) older than `delay`. | Smooth motion with no extrapolation; the extra lag is not noticeable. |
+| 2026-11-28 | Delivery order always equals send order, even if the delay drops or a big program upload is in flight. | The brief requires order to be preserved. |
+| 2026-11-28 | Input actions are registered in code (`Controls.gd`), and only the lead edits `project.godot`. | Avoids merge conflicts in `project.godot` between three workers. |
+| 2026-11-28 | Fonts Chakra Petch and JetBrains Mono (OFL) are vendored in `hud/fonts/`. | Downloaded from the Google Fonts repository; licences are beside them. |
+| 2026-11-28 | PR screenshots are committed under `docs/captures/<branch>/`. | The `gh` CLI cannot upload images to a PR body; committed files can be linked and reviewed locally. |
+| 2026-11-28 | Demo-mode target lengths: launch 30 s, run 40 s, mining 50 s. | Fits Launch → Run → Mining plus cards into about 2 minutes. |
