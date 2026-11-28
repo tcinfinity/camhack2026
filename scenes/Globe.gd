@@ -20,6 +20,7 @@ const DRAG_RAD_PER_PX := 0.006
 const ZOOM_MIN := 4.2
 const ZOOM_MAX := 5.8
 const PIN_PICK_PX := 34.0
+const LABEL_GAP := 14.0
 const STATE_TEXT := {"locked": "LOCKED", "available": "AVAILABLE", "explored": "EXPLORED", "depleted": "DEPLETED"}
 
 var sites: Array[Dictionary] = []
@@ -431,8 +432,63 @@ func _text_button(text: String, color: Color, action: Callable) -> Button:
 	return b
 
 
+## Where each visible pin's label goes: {id: {"at": baseline of the name,
+## "rect": the label's box, "corner": where the leader meets it}}. Labels sit
+## outward, away from the globe's centre (so limb labels hang in the dark
+## space beside it), and each takes the first of its four corners that stays
+## on screen and keeps LABEL_GAP from labels placed before it and from other
+## pins, so sites close together (Ash Ridge, Plains of Dust) don't crowd.
+func _label_layout() -> Dictionary:
+	var f_name := HudStyle.font("caps_bold", 15)
+	var f_small := HudStyle.font("caps", 11)
+	var pins := {}
+	for s in sites:
+		var ps := pin_screen(s["id"])
+		if ps["front"]:
+			pins[s["id"]] = ps["pos"]
+	var order: Array = pins.keys()
+	order.sort_custom(func(a: String, b: String) -> bool: return pins[a].y < pins[b].y)
+	var bounds := Rect2(Vector2.ZERO, _overlay.size).grow(-8.0)
+	if _brief.visible:
+		bounds.end.x = minf(bounds.end.x, _brief.position.x - 16.0)
+	var placed: Array[Rect2] = []
+	var out := {}
+	var centre := _cam.unproject_position(_pivot.global_position) * (_overlay.size / Vector2(_view.size))
+	for id: String in order:
+		var s := _site(id)
+		var p: Vector2 = pins[id]
+		var tier_txt := "RES %s" % ["I", "II", "III"][int(s["resource_tier"]) - 1]
+		var w := maxf(f_name.get_string_size(s["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x,
+				62.0 + f_small.get_string_size(tier_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x) + 4.0
+		var size := Vector2(w, 52.0)
+		var choice := {}
+		var out_dir := (p - centre).normalized() if p.distance_to(centre) > 1.0 else Vector2(1.0, -1.0)
+		var cands: Array = [["ur", Vector2(26.0, -34.0), Vector2(1, -1)], ["dr", Vector2(26.0, 30.0), Vector2(1, 1)],
+				["ul", Vector2(-26.0 - w, -34.0), Vector2(-1, -1)], ["dl", Vector2(-26.0 - w, 30.0), Vector2(-1, 1)]]
+		cands.sort_custom(func(x: Array, y: Array) -> bool:
+			return (x[2] as Vector2).normalized().dot(out_dir) > (y[2] as Vector2).normalized().dot(out_dir))
+		for c: Array in cands:
+			var at: Vector2 = p + c[1]
+			var rect := Rect2(at + Vector2(-2.0, -15.0), size)
+			var ok := bounds.encloses(rect)
+			for r in placed:
+				ok = ok and not r.grow(LABEL_GAP).intersects(rect)
+			for other: String in pins:
+				ok = ok and (other == id or not rect.grow(6.0).has_point(pins[other]))
+			var corner := Vector2(rect.position.x if c[0][1] == "r" else rect.end.x,
+					rect.end.y - 10.0 if c[0][0] == "u" else rect.position.y + 4.0)
+			if ok or choice.is_empty():  # fall back to up-right if nothing fits
+				choice = {"at": at, "rect": rect, "corner": corner}
+			if ok:
+				break
+		placed.append(choice["rect"])
+		out[id] = choice
+	return out
+
+
 func _draw_overlay() -> void:
 	var o := _overlay
+	var layout := _label_layout()
 	for s in sites:
 		var id: String = s["id"]
 		var ps := pin_screen(id)
@@ -442,9 +498,13 @@ func _draw_overlay() -> void:
 		var col := _state_color(st)
 		var a: float = 1.0 if (id == hovered or id == selected) else 0.85
 		var p: Vector2 = ps["pos"]
-		# Leader from the pin to a label stack up and to the right.
-		var at := p + Vector2(26.0, -34.0)
-		HudStyle.draw_rule(o, p + Vector2(4.0, -4.0), at + Vector2(-4.0, 6.0), Color(col, 0.7 * a))
+		# Leader from the pin to its label (placed clear of the others).
+		var lay: Dictionary = layout.get(id, {})
+		if lay.is_empty():
+			continue
+		var at: Vector2 = lay["at"]
+		var corner: Vector2 = lay["corner"]
+		HudStyle.draw_rule(o, p + (corner - p).normalized() * 5.0, corner, Color(col, 0.7 * a))
 		var f_name := HudStyle.font("caps_bold", 15)
 		var f_small := HudStyle.font("caps", 11)
 		HudStyle.draw_text(o, f_name, at, s["name"], 15, Color(col, a))
