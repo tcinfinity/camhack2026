@@ -33,6 +33,7 @@ const LIVE_ACTIONS := {
 
 var _feed: FeedView
 var _editor: BlockEditor
+var _editor_frame: Control  # follows the feed's 16:9 rect, as the HUD does
 var _view: MiningView
 var _world: MiningWorld
 ## Conjunction phase: "" none on this level | "waiting" | "warning" | "dark" | "over"
@@ -155,11 +156,18 @@ func _start_level(index: int, restart := false, data := {}) -> void:
 		_conj = "waiting"
 
 
-## The block editor fills the right third, under the link panel and above the radio line.
+## The block editor fills the right third, under the link panel and above the radio line,
+## inside the feed's 16:9 rect like the HUD (so on a 16:10 screen it stays off the bars
+## and lines up with the HUD blocks).
 func _add_editor() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 5  # above the feed, below the HUD (10)
 	add_child(layer)
+	_editor_frame = Control.new()
+	_editor_frame.name = "EditorFrame"
+	_editor_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_editor_frame)
+	_feed.resized.connect(_fit_editor)
 	_editor = BlockEditor.new()
 	_editor.anchor_left = 1.0
 	_editor.anchor_right = 1.0
@@ -170,7 +178,15 @@ func _add_editor() -> void:
 	_editor.offset_bottom = -Tuning.MINING_EDITOR_BOTTOM
 	_editor.upload_requested.connect(upload)
 	_editor.interrupt_requested.connect(send_interrupt)
-	layer.add_child(_editor)
+	_editor_frame.add_child(_editor)
+	_fit_editor()
+
+
+## Matches the editor's frame to the feed's 16:9 rect (FeedView._feed_rect, as HUD uses).
+func _fit_editor() -> void:
+	var r: Rect2 = _feed._feed_rect()
+	_editor_frame.position = r.position
+	_editor_frame.size = r.size
 
 
 func level_id() -> String:
