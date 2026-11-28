@@ -1,6 +1,6 @@
 extends Node
 ## Save slots as JSON in user://saves/slot_N.json (CB-002 §1.1). See docs/CONTRACTS.md §11.
-## Owner: A. Stores the economy, loadout, prospects, sites, story flags and
+## Owner: A. Stores the economy, loadout and owned craft, prospects, sites, story flags and
 ## GameState's lasting values. Autosave happens at the hub and after each run or
 ## dig (Main calls autosave()).
 ##
@@ -61,6 +61,7 @@ func snapshot() -> Dictionary:
 		"saved_at": Time.get_unix_time_from_system(),
 		"economy": Economy.to_dict(),
 		"loadout": Loadout.to_dict(),
+		"garage": Loadout.garage_dict(),
 		"prospects": SiteRegistry.to_dict(),
 		"sites": GameState.sites.duplicate(true),
 		"camera_tier": GameState.camera_tier,
@@ -73,6 +74,7 @@ func snapshot() -> Dictionary:
 func restore(d: Dictionary) -> void:
 	Economy.from_dict(d.get("economy", {}))
 	Loadout.from_dict(d.get("loadout", {}))
+	Loadout.restore_garage(d.get("garage", {}))
 	SiteRegistry.from_dict(d.get("prospects", {}))
 	GameState.sites = _new_sites.duplicate(true)
 	var sites: Dictionary = d.get("sites", {})
@@ -89,6 +91,7 @@ func restore(d: Dictionary) -> void:
 func new_game() -> void:
 	Economy.reset()
 	Loadout.from_dict({})
+	Loadout.restore_garage({})
 	SiteRegistry.from_dict({})
 	GameState.sites = _new_sites.duplicate(true)
 	GameState.unlocked_missions.assign(["launch"])
