@@ -1,0 +1,49 @@
+extends Node
+## Debug keys and the screenshot capture used to verify visuals.
+## See docs/CONTRACTS.md §Debug.
+##
+## Capture: godot --path . <scene> -- --capture=out.png --capture-after=3.0
+## saves the full window and quits. Needs a real renderer (not --headless).
+
+signal skip_mission
+signal ghost_toggled(on: bool)
+signal spawn_falling_rock
+
+var show_ghost := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var path := GameState.arg_value("--capture")
+	if path != "":
+		_capture_later(path, float(GameState.arg_value("--capture-after", "3.0")))
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	match key.keycode:
+		KEY_F1:
+			skip_mission.emit()
+		KEY_F2:
+			Link.delay = Link.delay - 0.5
+		KEY_F3:
+			Link.delay = Link.delay + 0.5
+		KEY_F4:
+			Link.blackout(Tuning.MINING_BLACKOUT_DURATION)
+		KEY_F5:
+			show_ghost = not show_ghost
+			ghost_toggled.emit(show_ghost)
+		KEY_F6:
+			get_tree().call_group("feed_view", "force_glitch")
+		KEY_F7:
+			spawn_falling_rock.emit()
+
+
+func _capture_later(path: String, after: float) -> void:
+	await get_tree().create_timer(after).timeout
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var err := img.save_png(path)
+	get_tree().quit(0 if err == OK else 1)

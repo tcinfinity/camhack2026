@@ -1,0 +1,264 @@
+extends Node
+## The delay engine. See docs/CONTRACTS.md §Link. Owner: A.
+##
+## Two clocks:
+##   now       - mission time; always advances.
+##   link_time - stops during a blackout. All arrive_at values are in link_time,
+##               so a blackout holds every queue without touching the entries.
+
+signal command_sent(entry: Dictionary)
+signal command_arrived(cmd: Dictionary)
+signal delay_changed(new_delay: float)
+signal radio_arrived(line_id: String, lateness: float)
+signal blackout_started(duration: float)
+signal blackout_ended
+
+var delay := 0.0: set = set_delay
+var now := 0.0
+var link_time := 0.0
+## Every true-state snapshot of this mission run, oldest first. Each has "t" (= now).
+var history: Array[Dictionary] = []
+## Tests set this to false and call advance(dt) themselves.
+var auto_step := true
+
+var _craft: Object = null
+var _uplink: Array[Dictionary] = []
+var _downlink: Array[Dictionary] = []
+var _radio: Array[Dictionary] = []
+var _arrived: Array[Dictionary] = []  # the two newest arrived snapshots
+var _next_id := 1
+var _snapshot_timer := 0.0
+var _blackout_remaining := 0.0
+var _ramp_from := 0.0
+var _ramp_to := 0.0
+var _ramp_time := 0.0
+var _ramp_elapsed := 0.0
+var _last_up_arrive := 0.0
+var _last_down_arrive := 0.0
+
+
+func _physics_process(delta: float) -> void:
+	if auto_step:
+		advance(delta)
+
+
+## Clears all queues, history and clocks. Call at the start of every mission run.
+func reset(new_delay := 0.0) -> void:
+	_craft = null
+	_uplink.clear()
+	_downlink.clear()
+	_radio.clear()
+	_arrived.clear()
+	history.clear()
+	now = 0.0
+	link_time = 0.0
+	_snapshot_timer = 0.0
+	_ramp_time = 0.0
+	_last_up_arrive = 0.0
+	_last_down_arrive = 0.0
+	if _blackout_remaining > 0.0:
+		_blackout_remaining = 0.0
+		blackout_ended.emit()
+	delay = new_delay
+
+
+## The craft must implement `get_true_state() -> Dictionary`.
+func set_craft(craft: Object) -> void:
+	_craft = craft
+	_arrived.clear()
+
+
+func set_delay(v: float) -> void:
+	v = maxf(v, 0.0)
+	if is_equal_approx(v, delay):
+		return
+	delay = v
+	delay_changed.emit(delay)
+
+
+func ramp_delay(to: float, seconds: float) -> void:
+	if seconds <= 0.0:
+		_ramp_time = 0.0
+		delay = to
+		return
+	_ramp_from = delay
+	_ramp_to = to
+	_ramp_time = seconds
+	_ramp_elapsed = 0.0
+
+
+## Queues a command. Returns its id. Transit = delay (+ size_bytes / bandwidth).
+func send(cmd: Dictionary) -> int:
+	var transit := delay
+	if cmd.has("size_bytes"):
+		transit += float(cmd["size_bytes"]) / Tuning.BANDWIDTH_BYTES_PER_S
+	var arrive := maxf(link_time + transit, _last_up_arrive)
+	_last_up_arrive = arrive
+	var entry := {"id": _next_id, "cmd": cmd, "sent_at": link_time, "arrive_at": arrive}
+	_next_id += 1
+	_uplink.append(entry)
+	command_sent.emit(_describe(entry))
+	return entry["id"]
+
+
+## Pending commands, soonest first: {id, cmd, sent_at, arrive_at, remaining, progress}.
+func in_flight_commands() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for e in _uplink:
+		out.append(_describe(e))
+	return out
+
+
+## For the HUD strip: {kind: "up"|"down", what: "cmd"|"telemetry"|"radio", progress, id}.
+func packets_in_flight() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for e in _uplink:
+		out.append({"kind": "up", "what": "cmd", "progress": _progress(e), "id": e["id"]})
+	for e in _downlink:
+		out.append({"kind": "down", "what": "telemetry", "progress": _progress(e), "id": e["id"]})
+	for e in _radio:
+		out.append({"kind": "down", "what": "radio", "progress": _progress(e), "id": e["id"]})
+	return out
+
+
+## Queues a radio line; radio_arrived fires `delay` seconds later.
+func radio(line_id: String) -> void:
+	_radio.append({
+		"id": _next_id, "line_id": line_id, "sent_at": link_time,
+		"arrive_at": link_time + delay, "sent_now": now,
+	})
+	_next_id += 1
+
+
+## What Earth sees: the newest arrived snapshot, interpolated from the one before.
+## Empty until the first snapshot arrives.
+func displayed_state() -> Dictionary:
+	if _arrived.is_empty():
+		return {}
+	if _arrived.size() == 1:
+		return _arrived[0]["state"]
+	var a: Dictionary = _arrived[0]
+	var b: Dictionary = _arrived[1]
+	var span: float = b["arrive_at"] - a["arrive_at"]
+	var alpha := 1.0 if span <= 0.0 else clampf((link_time - b["arrive_at"]) / span, 0.0, 1.0)
+	return _lerp_state(a["state"], b["state"], alpha)
+
+
+## The craft's live state (ghost / tutorial / predictor only).
+func true_state() -> Dictionary:
+	if _craft == null or not is_instance_valid(_craft):
+		return {}
+	return _craft.get_true_state()
+
+
+## Seconds of age of what is on screen (>= delay; grows during a blackout).
+func displayed_age() -> float:
+	if _arrived.is_empty():
+		return delay
+	return now - float(_arrived[-1]["state"].get("t", now))
+
+
+## Metres ahead of the DISPLAYED craft at which a command sent now takes effect.
+func landing_distance(v: float) -> float:
+	return 2.0 * v * delay
+
+
+func blackout(duration: float) -> void:
+	if duration <= 0.0:
+		return
+	var was_active := _blackout_remaining > 0.0
+	_blackout_remaining = duration
+	if not was_active:
+		blackout_started.emit(duration)
+
+
+func is_blackout() -> bool:
+	return _blackout_remaining > 0.0
+
+
+func blackout_remaining() -> float:
+	return _blackout_remaining
+
+
+## Steps the link by dt seconds. Called from _physics_process unless auto_step is off.
+func advance(dt: float) -> void:
+	now += dt
+	if _ramp_time > 0.0:
+		_ramp_elapsed += dt
+		var k := clampf(_ramp_elapsed / _ramp_time, 0.0, 1.0)
+		delay = lerpf(_ramp_from, _ramp_to, k)
+		if k >= 1.0:
+			_ramp_time = 0.0
+
+	var dark := _blackout_remaining > 0.0
+	if dark:
+		_blackout_remaining -= dt
+		if _blackout_remaining <= 0.0:
+			_blackout_remaining = 0.0
+			blackout_ended.emit()
+	else:
+		link_time += dt
+
+	_snapshot_timer -= dt
+	if _snapshot_timer <= 0.0:
+		_snapshot_timer += 1.0 / Tuning.SNAPSHOT_HZ
+		_take_snapshot(dark)
+
+	if dark:
+		return
+	while not _uplink.is_empty() and _uplink[0]["arrive_at"] <= link_time:
+		var e: Dictionary = _uplink.pop_front()
+		command_arrived.emit(e["cmd"])
+	while not _downlink.is_empty() and _downlink[0]["arrive_at"] <= link_time:
+		_arrived.append(_downlink.pop_front())
+		if _arrived.size() > 2:
+			_arrived.pop_front()
+	while not _radio.is_empty() and _radio[0]["arrive_at"] <= link_time:
+		var r: Dictionary = _radio.pop_front()
+		radio_arrived.emit(r["line_id"], now - float(r["sent_now"]))
+
+
+func _take_snapshot(dark: bool) -> void:
+	if _craft == null or not is_instance_valid(_craft):
+		return
+	var state: Dictionary = _craft.get_true_state().duplicate()
+	state["t"] = now
+	history.append(state)
+	if dark:
+		return  # nothing leaves Mars during a blackout; history still records it
+	var arrive := maxf(link_time + delay, _last_down_arrive)
+	_last_down_arrive = arrive
+	_downlink.append({"id": _next_id, "state": state, "sent_at": link_time, "arrive_at": arrive})
+	_next_id += 1
+
+
+func _progress(e: Dictionary) -> float:
+	var span: float = e["arrive_at"] - e["sent_at"]
+	if span <= 0.0:
+		return 1.0
+	return clampf((link_time - e["sent_at"]) / span, 0.0, 1.0)
+
+
+func _describe(e: Dictionary) -> Dictionary:
+	return {
+		"id": e["id"], "cmd": e["cmd"], "sent_at": e["sent_at"], "arrive_at": e["arrive_at"],
+		"remaining": maxf(e["arrive_at"] - link_time, 0.0), "progress": _progress(e),
+	}
+
+
+func _lerp_state(a: Dictionary, b: Dictionary, alpha: float) -> Dictionary:
+	var out := {}
+	for key: String in b:
+		var vb: Variant = b[key]
+		if not a.has(key) or typeof(a[key]) != typeof(vb):
+			out[key] = vb
+			continue
+		var va: Variant = a[key]
+		match typeof(vb):
+			TYPE_FLOAT:
+				out[key] = lerp_angle(va, vb, alpha) if key == "rotation" else lerpf(va, vb, alpha)
+			TYPE_VECTOR2, TYPE_VECTOR3:
+				out[key] = va.lerp(vb, alpha)
+			_:
+				out[key] = vb
+	return out

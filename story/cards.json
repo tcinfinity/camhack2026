@@ -1,0 +1,24 @@
+{
+	"after_launch": {
+		"lines": [
+			"That asteroid field is denser than predicted…",
+			"On approach: a freak dust storm, right over the landing site.",
+			"Next stop: Mars. Delay: 2 seconds."
+		],
+		"image": ""
+	},
+	"after_run": {
+		"lines": [
+			"Strange tracks run beside the road. Not ours.",
+			"On the ridge, for a few frames of old telemetry, something stood and watched."
+		],
+		"image": ""
+	},
+	"after_mining": {
+		"lines": [
+			"The Lumenite crystals trap light and release it later.",
+			"The rockfall during the blackout was placed, not fallen."
+		],
+		"image": ""
+	}
+}
