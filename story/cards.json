@@ -14,6 +14,13 @@
 		],
 		"image": ""
 	},
+	"after_dig": {
+		"lines": [
+			"Eighty metres down, nothing we send arrives.",
+			"Sonar picked up a tunnel nobody on our side drilled."
+		],
+		"image": ""
+	},
 	"after_mining": {
 		"lines": [
 			"The Lumenite crystals trap light and release it later.",

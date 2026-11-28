@@ -1,13 +1,13 @@
 extends "res://tests/TestCase.gd"
-## M6 / M6.5 acceptance: the whole --demo flow (globe opening shot included)
+## The whole --demo flow (launch, hub, loadout, surface run, deep dig)
 ## plays itself (--autoplay) with no errors and fits the demo budget. Runs a child Godot with --fixed-fps 60, so
 ## each frame is exactly 1/60 s of game time but runs as fast as the CPU can;
 ## Main prints DEMO timing lines and quits at the end card (--soak).
 
-const BUDGET_S := 150.0
+const BUDGET_S := 210.0
 
 
-func test_demo_flow_plays_itself_within_150_s() -> void:
+func test_demo_flow_plays_itself_within_210_s() -> void:
 	var out: Array = []
 	var args := PackedStringArray([
 		"--headless", "--fixed-fps", "60", "--path", ProjectSettings.globalize_path("res://"),
@@ -31,7 +31,7 @@ func test_demo_flow_plays_itself_within_150_s() -> void:
 			results[parts[0]] = JSON.parse_string(parts[1])
 	check(total > 0.0, "the run reached the end card")
 	check(total <= BUDGET_S, "demo game time %.1f s <= %.0f s" % [total, BUDGET_S])
-	check_eq(site_line, "DEMO site %s explored 1.00" % Tuning.GLOBE_DEMO_SITE, "the globe's site is explored after Mining")
-	for id: String in ["launch", "run", "mining"]:
+	check_eq(site_line, "DEMO site %s explored 1.00" % Tuning.GLOBE_DEMO_SITE, "the globe's site is explored after the dig")
+	for id: String in ["launch", "run", "dig"]:
 		var r: Variant = results.get(id)
 		check(r is Dictionary and not r.get("skipped", false), "%s completed, not skipped" % id)
