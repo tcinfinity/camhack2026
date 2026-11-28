@@ -37,15 +37,21 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
+## Blocks new glitches for `seconds` and ends a running one at once, so no
+## glitch overlaps the last second before a hazard reaches the craft.
 func suppress(seconds: float) -> void:
 	_suppressed_until = maxf(_suppressed_until, Link.now + seconds)
+	if active != "":
+		_stop()
+		_schedule()
 
 
 ## Glitches now if fairness allows; `force` (debug F6) ignores the guards.
-func trigger(force := false) -> bool:
+## `kind` "" picks one at random.
+func trigger(force := false, kind := "") -> bool:
 	if not force and not can_glitch():
 		return false
-	_start(KINDS[rng.randi() % KINDS.size()])
+	_start(kind if kind in KINDS else KINDS[rng.randi() % KINDS.size()])
 	return true
 
 
