@@ -59,6 +59,18 @@ func test_clear_banner_and_clear() -> void:
 	check(not HUD._banner.is_active(), "clear drops the banner")
 
 
+func test_banner_countdown_follows_the_link_clock() -> void:
+	Link.auto_step = false
+	Link.reset(0.0)
+	HUD.banner("SOLAR CONJUNCTION IN", "critical", 5.0)
+	Link.advance(2.0)  # a mission stepping Link by itself, or a long frame
+	HUD._banner.advance(0.016)
+	check_near(HUD._banner.remaining, 3.0, 0.001, "link time, not frame time")
+	HUD._banner.advance(0.5)  # link clock still: falls back to the frame delta
+	check_near(HUD._banner.remaining, 2.5, 0.001, "frame delta while the link clock is still")
+	Link.auto_step = true
+
+
 func test_radio_lines_resolve_from_json() -> void:
 	check_eq(RadioLines.text("launch_predictor_off"), "Telemetry predictor offline. You're on your own.", "text")
 	check_eq(RadioLines.text("no_such_line"), "no_such_line", "unknown id falls back to the id")
