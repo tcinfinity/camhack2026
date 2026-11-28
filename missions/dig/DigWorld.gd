@@ -1,0 +1,420 @@
+class_name DigWorld
+extends RefCounted
+## The Mars side of a deep dig (CB-002 §5, CONTRACTS §13): a side-on grid of
+## Tuning.DIG_TILE_M tiles and the drill bot in it. Pure logic, no nodes, no autoloads
+## beyond Tuning. Owner: C.
+##
+## Actions take real time: act() starts one, busy() is true until advance(dt) finishes
+## it. It is also the world object blocks/Interpreter.gd drives (check / act / battery):
+## act() returns false only when the bot is lost.
+##
+## Definition (`def` for _init):
+##   width, height   tiles; row 0 is the top, depth of row y = y * DIG_TILE_M
+##   shaft_x         the rig's column; the bot starts at (shaft_x, 0), heading down
+##   strata          [{"kind": "regolith"|"sandstone"|"basalt"|"crust"|"magma", "to_m": m}]
+##                   top down; each band runs to `to_m`
+##   deposits        [{"x", "y", "res": "iron"|"ice"|"lumenite"|"rare", "n": units}]
+##   gas             [[x, y], ...]: gas pockets (sensed by gas_ahead; explode if drilled)
+##   echoes          [{"x", "y", "contents": "rare"|"void"|"gas"}]: dense echoes; the
+##                   contents stay "unknown" until probed or dug
+##   cargo_max, hull, drill_tier (1..3), battery (capacity, 1 = standard),
+##   shadow_m (radio shadow depth), time_scale (demo: < 1 is quicker)
+##
+## Movement: headings are up / right / down / left. turn_up and turn_down step between
+## vertical and the current horizontal direction; turn_left and turn_right pick that
+## direction. `forward` drives open tunnel and digs soft rock; hard rock (basalt, deep
+## crust) stops it (last_blocked) and needs `drill`. Magma loses the bot.
+
+const UP := 0
+const RIGHT := 1
+const DOWN := 2
+const LEFT := 3
+const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+
+const SOFT: Array[String] = ["regolith", "sandstone"]
+const HARD: Array[String] = ["basalt", "crust"]
+
+var width := 0
+var height := 0
+var shaft := Vector2i.ZERO
+var pos := Vector2i.ZERO
+var heading := DOWN
+var horizontal := RIGHT
+var charge := 1.0
+var hull := 3
+var cargo := {}   # resource -> units on board (unbanked)
+var cargo_max := 12
+var banked := {}  # resource -> units safe at the surface
+var shadow_m := 0.0
+var lost := false
+var lost_reason := ""  # "" | "magma" | "gas" | "battery"
+## The last action was blocked (the edge, the sky, hard rock for forward).
+var last_blocked := false
+## The run's cargo book (RunState): scoop() and bank(). May stay null in tests.
+var run_state: Object = null
+
+var _tiles: Array[Dictionary] = []
+var _drill_speed := 1.0
+var _capacity := 1.0
+var _time_scale := 1.0
+var _action := {}  # {type, t, total, target}
+var _ping_t := 0.0
+
+
+func _init(def: Dictionary) -> void:
+	width = int(def.get("width", 25))
+	height = int(def.get("height", 18))
+	shaft = Vector2i(int(def.get("shaft_x", 3)), 0)
+	cargo_max = int(def.get("cargo_max", 12))
+	hull = int(def.get("hull", 3))
+	_capacity = maxf(float(def.get("battery", 1.0)), 0.1)
+	var tier := clampi(int(def.get("drill_tier", 1)), 1, Tuning.DIG_DRILL_SPEED.size())
+	_drill_speed = Tuning.DIG_DRILL_SPEED[tier - 1]
+	_time_scale = float(def.get("time_scale", 1.0))
+	shadow_m = float(def.get("shadow_m", Tuning.RADIO_SHADOW_M))
+	var strata: Array = def.get("strata", Tuning.DIG_STRATA)
+	for y in height:
+		var kind := _kind_at(strata, y * Tuning.DIG_TILE_M)
+		for x in width:
+			_tiles.append({"kind": kind, "res": "", "n": 0, "dug": false, "mapped": false,
+				"gas": false, "echo": "", "contents": ""})
+	for d: Dictionary in def.get("deposits", []):
+		var t := tile(Vector2i(int(d["x"]), int(d["y"])))
+		t["res"] = str(d["res"])
+		t["n"] = int(d["n"])
+	for g: Array in def.get("gas", []):
+		tile(Vector2i(int(g[0]), int(g[1])))["gas"] = true
+	for e: Dictionary in def.get("echoes", []):
+		var t := tile(Vector2i(int(e["x"]), int(e["y"])))
+		t["echo"] = "unknown"
+		t["contents"] = str(e["contents"])
+	pos = shaft
+	dig_open(shaft)
+
+
+## The tile at `p` (a live reference). Outside the grid: bedrock.
+## Keys: kind, res, n, dug, mapped, gas, echo ("" | "unknown" | contents), contents.
+func tile(p: Vector2i) -> Dictionary:
+	if p.x < 0 or p.y < 0 or p.x >= width or p.y >= height:
+		return {"kind": "bedrock", "res": "", "n": 0, "dug": false, "mapped": false,
+			"gas": false, "echo": "", "contents": ""}
+	return _tiles[p.x + p.y * width]
+
+
+func depth_m() -> float:
+	return pos.y * Tuning.DIG_TILE_M
+
+
+## Below the radio shadow no command or upload reaches the bot.
+func in_shadow() -> bool:
+	return depth_m() >= shadow_m
+
+
+func at_shaft() -> bool:
+	return pos == shaft
+
+
+## 0 at the surface, 1 at the magma.
+func heat() -> float:
+	return clampf(float(pos.y) / maxf(height - 1, 1), 0.0, 1.0)
+
+
+func cargo_total() -> int:
+	var n := 0
+	for res: String in cargo:
+		n += cargo[res]
+	return n
+
+
+func busy() -> bool:
+	return not _action.is_empty()
+
+
+## 0..1 of the current action (the dig-progress ring).
+func progress() -> float:
+	if _action.is_empty():
+		return 0.0
+	return clampf(_action["t"] / _action["total"], 0.0, 1.0)
+
+
+## "dig" | "move" | "extract" | "".
+func action_type() -> String:
+	return _action.get("type", "")
+
+
+func ahead() -> Vector2i:
+	return pos + DIRS[heading]
+
+
+# --- The interpreter's interface ------------------------------------------------
+
+func battery() -> float:
+	return charge
+
+
+func check(cond: String) -> bool:
+	match cond:
+		"ore_here":
+			return tile(pos)["n"] > 0
+		"gas_ahead":
+			var t := tile(ahead())
+			return not t["dug"] and (t["gas"] or t["echo"] == "gas")
+		"hard_rock_ahead":
+			var t := tile(ahead())
+			return not t["dug"] and t["kind"] in HARD
+		"cargo_full":
+			return cargo_total() >= cargo_max
+		"signal_lost":
+			return in_shadow()
+		"at_base":
+			return at_shaft()
+		"battery_low":
+			return charge < Tuning.MINING_BATTERY_LOW
+	return false
+
+
+## Starts one action. Returns false if the bot is (now) lost.
+func act(op: String) -> bool:
+	if lost:
+		return false
+	last_blocked = false
+	match op:
+		"turn_up":
+			heading = horizontal if heading == DOWN else UP
+		"turn_down":
+			heading = horizontal if heading == UP else DOWN
+		"turn_left":
+			horizontal = LEFT
+			heading = LEFT
+		"turn_right":
+			horizontal = RIGHT
+			heading = RIGHT
+		"forward":
+			_go(ahead(), false)
+		"drill":
+			_go(ahead(), true)
+		"extract":
+			if tile(pos)["n"] > 0 and cargo_total() < cargo_max:
+				_start("extract", Tuning.DIG_EXTRACT_S, pos)
+			else:
+				last_blocked = true
+		"return_to_shaft":
+			var next := _step_home()
+			if next == pos:
+				last_blocked = not at_shaft()
+			else:
+				heading = DIRS.find(next - pos)
+				if heading == LEFT or heading == RIGHT:
+					horizontal = heading
+				_start("move", Tuning.DIG_MOVE_S, next)
+		"wait":
+			_start("wait", Tuning.DIG_WAIT_S, pos)
+	return not lost
+
+
+# --- Time -------------------------------------------------------------------------
+
+## Advances the current action and the sonar. Returns events:
+## {"type": "ping", "new": n} | "dug" {pos} | "moved" {pos} | "extracted" {res, n} |
+## "banked" {cargo} | "explosion" {pos} | "lost" {reason}.
+func advance(dt: float) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if lost:
+		return events
+	_ping_t += dt
+	if _ping_t >= Tuning.DIG_SONAR_PERIOD_S - 1e-6:
+		_ping_t -= Tuning.DIG_SONAR_PERIOD_S
+		events.append({"type": "ping", "new": ping()})
+	if _action.is_empty():
+		return events
+	var type: String = _action["type"]
+	var used := minf(dt, _action["total"] - _action["t"])
+	_action["t"] += used
+	if type == "dig":
+		_drain(Tuning.DIG_COST_PER_DIG_S * used)
+	if charge <= 0.0:
+		_lose("battery", events)
+		return events
+	if _action["t"] < _action["total"] - 1e-6:
+		return events
+	var target: Vector2i = _action["target"]
+	_action = {}
+	match type:
+		"dig":
+			_finish_dig(target, events)
+		"move":
+			_drain(Tuning.DIG_COST_MOVE)
+			pos = target
+			events.append({"type": "moved", "pos": pos})
+		"extract":
+			_drain(Tuning.DIG_COST_EXTRACT)
+			_extract(events)
+	if lost:
+		return events
+	if charge <= 0.0:
+		_lose("battery", events)
+	elif at_shaft() and cargo_total() > 0:
+		_bank(events)
+	return events
+
+
+# --- Sonar --------------------------------------------------------------------------
+
+## Maps every tile within `radius` tiles of the bot. Returns how many were new.
+## Dense echoes keep their contents hidden.
+func ping(radius := Tuning.DIG_SONAR_RADIUS) -> int:
+	var n := 0
+	for y in range(pos.y - radius, pos.y + radius + 1):
+		for x in range(pos.x - radius, pos.x + radius + 1):
+			var p := Vector2i(x, y)
+			if Vector2(p - pos).length() <= radius + 0.01:
+				n += _map(p)
+	return n
+
+
+## Marks `p` dug (open tunnel) and maps it and its neighbours.
+func dig_open(p: Vector2i) -> void:
+	var t := tile(p)
+	if t["kind"] == "bedrock":
+		return
+	t["dug"] = true
+	_map(p)
+	for d in DIRS:
+		_map(p + d)
+
+
+## Echo probe: reveals the nearest dense echo within the probe's reach (the tile ahead
+## first). Returns its contents, or "" if there is none.
+func probe_echo() -> String:
+	var best := Vector2i(-1, -1)
+	var best_d := Tuning.DIG_PROBE_RADIUS + 0.01
+	if tile(ahead())["echo"] == "unknown":
+		best = ahead()
+	else:
+		for y in height:
+			for x in width:
+				var p := Vector2i(x, y)
+				var d := Vector2(p - pos).length()
+				if tile(p)["echo"] == "unknown" and d <= best_d:
+					best = p
+					best_d = d
+	if best == Vector2i(-1, -1):
+		return ""
+	var t := tile(best)
+	t["echo"] = t["contents"]
+	t["mapped"] = true
+	return t["contents"]
+
+
+# --- Internals ---------------------------------------------------------------------
+
+func _kind_at(strata: Array, depth: float) -> String:
+	for band: Dictionary in strata:
+		if depth < float(band["to_m"]):
+			return str(band["kind"])
+	return str(strata[-1]["kind"])
+
+
+func _map(p: Vector2i) -> int:
+	var t := tile(p)
+	if t["kind"] == "bedrock" or t["mapped"]:
+		return 0
+	t["mapped"] = true
+	return 1
+
+
+func _go(target: Vector2i, drill: bool) -> void:
+	var t := tile(target)
+	if t["kind"] == "bedrock":
+		last_blocked = true
+		return
+	if t["dug"]:
+		_start("move", Tuning.DIG_MOVE_S, target)
+		return
+	if t["kind"] == "magma":
+		_lose("magma", [] as Array[Dictionary])
+		return
+	if t["kind"] in HARD and not drill:
+		last_blocked = true
+		return
+	var seconds: float = Tuning.DIG_TIME_S.get(t["kind"], 4.0) * _drill_speed
+	_start("dig", seconds, target)
+
+
+func _start(type: String, seconds: float, target: Vector2i) -> void:
+	_action = {"type": type, "t": 0.0, "total": maxf(seconds * _time_scale, 0.05), "target": target}
+
+
+func _finish_dig(target: Vector2i, events: Array[Dictionary]) -> void:
+	var t := tile(target)
+	var gas: bool = t["gas"] or t["contents"] == "gas"
+	if t["echo"] != "":
+		t["echo"] = t["contents"]
+		if t["contents"] == "rare":
+			t["res"] = "rare"
+			t["n"] = Tuning.DIG_ECHO_RARE_UNITS
+	dig_open(target)
+	pos = target
+	events.append({"type": "dug", "pos": pos})
+	if gas:
+		t["gas"] = false
+		hull = maxi(hull - 1, 0)
+		events.append({"type": "explosion", "pos": pos})
+		if hull == 0:
+			_lose("gas", events)
+
+
+func _extract(events: Array[Dictionary]) -> void:
+	var t := tile(pos)
+	var take := mini(int(t["n"]), cargo_max - cargo_total())
+	if run_state != null:
+		take = run_state.scoop(take)
+	if take <= 0:
+		return
+	var res: String = t["res"]
+	cargo[res] = int(cargo.get(res, 0)) + take
+	t["n"] -= take
+	events.append({"type": "extracted", "res": res, "n": take})
+
+
+func _bank(events: Array[Dictionary]) -> void:
+	if run_state != null:
+		run_state.bank()
+	var load := cargo.duplicate()
+	for res: String in load:
+		banked[res] = int(banked.get(res, 0)) + load[res]
+	cargo.clear()
+	events.append({"type": "banked", "cargo": load})
+
+
+func _lose(reason: String, events: Array[Dictionary]) -> void:
+	lost = true
+	lost_reason = reason
+	_action = {}
+	events.append({"type": "lost", "reason": reason})
+
+
+## The next tile towards the shaft along open tunnel (breadth-first); pos if there
+## is no way or the bot is already there.
+func _step_home() -> Vector2i:
+	if at_shaft():
+		return pos
+	var came := {pos: pos}
+	var queue: Array[Vector2i] = [pos]
+	while not queue.is_empty() and not came.has(shaft):
+		var p: Vector2i = queue.pop_front()
+		for d in DIRS:
+			var n: Vector2i = p + d
+			if not came.has(n) and tile(n)["dug"]:
+				came[n] = p
+				queue.append(n)
+	if not came.has(shaft):
+		return pos
+	var step := shaft
+	while came[step] != pos:
+		step = came[step]
+	return step
+
+
+func _drain(cost: float) -> void:
+	charge = maxf(charge - cost / _capacity, 0.0)
