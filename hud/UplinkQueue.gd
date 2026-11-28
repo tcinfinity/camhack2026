@@ -43,9 +43,11 @@ class Chip:
 		icon.size = Vector2(22.0, 22.0)
 		add_child(icon)
 		var title := HudStyle.label(look[1], 15, HudStyle.TEXT, "bold")
-		title.position = Vector2(52.0, 5.0)
-		title.size = Vector2(CHIP_SIZE.x - 52.0 - 70.0, 22.0)
+		# clip and ellipsis before size, or the label keeps its full text width.
 		title.clip_text = true
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		title.position = Vector2(52.0, 5.0)
+		title.size = Vector2(CHIP_SIZE.x - 52.0 - 88.0, 22.0)  # stops short of the seconds
 		add_child(title)
 		seconds = HudStyle.label("", 15, HudStyle.CYAN, "mono_bold")
 		seconds.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

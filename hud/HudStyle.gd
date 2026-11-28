@@ -69,8 +69,11 @@ static func panel(border := BORDER, bg := PANEL_BG, margin := 14.0) -> StyleBoxF
 
 ## For text that sits straight on the feed with no panel behind it.
 static func floating(l: Label) -> Label:
-	l.add_theme_constant_override("outline_size", 4)
-	l.add_theme_color_override("font_outline_color", Color(PANEL_BG, 0.55))
+	# A 1 px shadow, not an outline: an outline makes 11-12 px text look hollow.
+	l.add_theme_color_override("font_shadow_color", Color(PANEL_BG, 0.7))
+	l.add_theme_constant_override("shadow_offset_x", 1)
+	l.add_theme_constant_override("shadow_offset_y", 1)
+	l.add_theme_constant_override("shadow_outline_size", 0)
 	return l
 
 

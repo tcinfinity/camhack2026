@@ -35,7 +35,7 @@ func _ready() -> void:
 			HUD.set_hints("WASD steer · SPACE throttle")
 		"mining":
 			HUD.set_hints("Build a program, then UPLOAD")
-			Link.send({"type": "program", "name": "SURVEY-2", "program": [], "size_bytes": 900})
+			Link.send({"type": "program", "name": "SOLUTION 4C", "program": [], "size_bytes": 900})
 
 
 ## Fires each alert component on a timeline so one capture at ~3.2 s shows them all.
