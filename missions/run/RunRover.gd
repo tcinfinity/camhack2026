@@ -39,7 +39,7 @@ func apply(cmd: Dictionary) -> void:
 			if _air_time < 0.0:
 				_air_time = 0.0
 		"use_powerup":
-			use_powerup()
+			use_powerup(str(cmd.get("kind", "")))
 
 
 ## Fills the slot if it is empty. Returns true if it was taken.
@@ -50,9 +50,14 @@ func pick_powerup(kind: String) -> bool:
 	return true
 
 
-## Uses what is in the slot; returns its kind ("" if the slot was empty).
+## Uses the slot if it holds `kind`, the power-up Earth saw there when it sent
+## the command; returns what was used ("" if nothing). A command for a slot that
+## has changed since (or was empty, kind "") does nothing, so an E pressed on an
+## empty slot cannot spend a pickup made while it was in flight.
 ## Shield and booster act on the rover; the mission handles the other two.
-func use_powerup() -> String:
+func use_powerup(kind: String) -> String:
+	if kind == "" or kind != powerup:
+		return ""
 	var used := powerup
 	powerup = ""
 	match used:
@@ -126,6 +131,7 @@ func get_true_state() -> Dictionary:
 		"position": Vector3(x, road_height() + jump_height, -distance),
 		"lane": lane, "speed": speed, "speed_step": speed_step,
 		"distance": distance, "hull": hull, "powerup": powerup, "shield": shield,
+		"boost_left": boost_left,
 	}
 
 
@@ -144,6 +150,7 @@ static func from_state(state: Dictionary, road: RunLevel, end: float) -> RunRove
 	r.hull = int(state.get("hull", r.hull))
 	r.powerup = str(state.get("powerup", ""))
 	r.shield = bool(state.get("shield", false))
+	r.boost_left = float(state.get("boost_left", 0.0))
 	return r
 
 

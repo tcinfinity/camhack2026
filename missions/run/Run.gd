@@ -166,9 +166,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	for action: String in INPUT_COMMANDS:
 		if event.is_action_pressed(action):
-			Link.send({"type": INPUT_COMMANDS[action]})
+			if action == "use_powerup":
+				_send_use_powerup()
+			else:
+				Link.send({"type": INPUT_COMMANDS[action]})
 			get_viewport().set_input_as_handled()
 			return
+
+
+## E: use what Earth sees in the slot. The rover ignores it if the slot holds
+## something else by the time it arrives; with an empty slot nothing is sent.
+func _send_use_powerup() -> void:
+	if _shown_powerup == "":
+		return
+	var title: String = POWERUP_TEXT.get(_shown_powerup, [_shown_powerup.to_upper()])[0]
+	Link.send({"type": "use_powerup", "kind": _shown_powerup,
+		"label": "USE " + title.trim_suffix(" READY")})
 
 
 func _physics_process(delta: float) -> void:
@@ -307,7 +320,7 @@ func _on_command_arrived(cmd: Dictionary) -> void:
 	if cmd.get("type") != "use_powerup":
 		_rover.apply(cmd)
 		return
-	match _rover.use_powerup():
+	match _rover.use_powerup(str(cmd.get("kind", ""))):
 		"shield":
 			HUD.notify("SHIELD ARMED", "powerup", 3.0, "absorbs the next impact")
 		"booster":
@@ -317,8 +330,7 @@ func _on_command_arrived(cmd: Dictionary) -> void:
 			_predictor_left = Tuning.RUN_PREDICTOR_S
 			HUD.notify("PREDICTOR ONLINE", "powerup", 3.0, "est. true position shown")
 		"signal_boost":
-			_signal_boost_left = Tuning.RUN_SIGNAL_BOOST_S
-			Link.delay_scale = Tuning.RUN_SIGNAL_BOOST_SCALE
+			_signal_boost_left = Tuning.RUN_SIGNAL_BOOST_S   # _update_powerups ramps the scale
 			HUD.notify("SIGNAL BOOST", "powerup", 3.0, "delay halved for 5 s")
 
 
@@ -327,17 +339,18 @@ func _update_powerups(shown: Dictionary, delta: float) -> void:
 	var slot := str(shown.get("powerup", ""))
 	if slot != _shown_powerup and slot != "":
 		var text: Array = POWERUP_TEXT.get(slot, [slot.to_upper(), ""])
-		HUD.notify(text[0], "powerup", 3.0, text[1])
+		var sub: String = text[1]
+		if bool(shown.get("shield", false)) and slot != "shield":
+			sub = "shield still armed · " + sub
+		HUD.notify(text[0], "powerup", 3.0, sub)
 		Audio.sfx("powerup")
 	_shown_powerup = slot
 	var shield := bool(shown.get("shield", false))
 	if _shown_shield and not shield and int(shown["hull"]) >= _shown_hull:
 		HUD.notify("SHIELD ABSORBED IMPACT", "powerup", 2.5)
 	_shown_shield = shield
-	if _signal_boost_left > 0.0:
-		_signal_boost_left -= delta
-		if _signal_boost_left <= 0.0:
-			Link.delay_scale = 1.0
+	_signal_boost_left = maxf(_signal_boost_left - delta, 0.0)
+	_ramp_delay_scale(delta)
 	_predictor_left = maxf(_predictor_left - delta, 0.0)
 	var show_ghost := _predictor_left > 0.0 or Debug.show_ghost
 	_ghost.visible = show_ghost
@@ -349,6 +362,18 @@ func _update_powerups(shown: Dictionary, delta: float) -> void:
 	elif _ghost_track >= 0:
 		HUD.untrack(_ghost_track)
 		_ghost_track = -1
+
+
+## Signal boost eases delay_scale in and out. A sudden step bunches the
+## downlink (the displayed rover jumps ~10 m) or starves it (a 0.8 s freeze);
+## changing the delay by at most RUN_SIGNAL_BOOST_RATE seconds per second keeps
+## the picture moving at between 0.6x and 2.5x speed during the ramp.
+func _ramp_delay_scale(delta: float) -> void:
+	var target := Tuning.RUN_SIGNAL_BOOST_SCALE if _signal_boost_left > 0.0 else 1.0
+	if is_equal_approx(Link.delay_scale, target):
+		return
+	var step := Tuning.RUN_SIGNAL_BOOST_RATE * delta / maxf(Link.base_delay, 0.01)
+	Link.delay_scale = move_toward(Link.delay_scale, target, step)
 
 
 ## A see-through copy of the rover for the true position.
@@ -399,6 +424,7 @@ func _update_status(shown: Dictionary) -> void:
 		"ore": GameState.ore,
 		"powerup": str(shown.get("powerup", "")) if str(shown.get("powerup", "")) != "" \
 			else ("shield" if shown.get("shield", false) else ""),
+		"shield_armed": bool(shown.get("shield", false)),   # new key: see PR, routed to Worker A
 	}
 	status.merge(slope_status(slope))
 	HUD.set_status(status)
