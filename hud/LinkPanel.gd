@@ -86,7 +86,18 @@ func _show_tier(tier: int) -> void:
 	_tier_label.text = str(t["label"])
 
 
+## While the shown FeedView has a quality set, the badge names no tier.
+func _show_quality() -> void:
+	var feed: Variant = HUD.get("_feed")
+	if is_instance_valid(feed) and feed is FeedView and feed.quality >= 0.0:
+		_tier_name.text = "CAMERA"
+		_tier_label.text = feed.quality_label
+	elif _tier_name.text == "CAMERA":
+		_show_tier(GameState.camera_tier)
+
+
 func _process(_dt: float) -> void:
+	_show_quality()
 	var earth := HudStyle.earth_now()
 	_earth.text = "EARTH " + HudStyle.clock(earth)
 	# Frozen during a blackout, because displayed_age() keeps counting up.
