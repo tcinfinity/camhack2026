@@ -24,7 +24,7 @@ const BORDER := Color(244 / 255.0, 241 / 255.0, 236 / 255.0, 0.25)
 ## Feed edge to HUD text (and to the block editor and other side panels).
 const INSET := 48.0
 ## Soft text shadow: (outline size in px at 14 px text, alpha) per layer.
-const SHADOW_LAYERS: Array[Vector2] = [Vector2(2, 0.22), Vector2(5, 0.12), Vector2(9, 0.07), Vector2(14, 0.04)]
+const SHADOW_LAYERS: Array[Vector2] = [Vector2(2, 0.3), Vector2(5, 0.16), Vector2(9, 0.08), Vector2(14, 0.04)]
 ## Letter spacing of the caps labels, as a fraction of the font size (0.2 em).
 const CAPS_SPACING := 0.2
 
