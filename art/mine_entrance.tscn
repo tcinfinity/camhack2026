@@ -58,6 +58,9 @@ mesh = SubResource("top_mesh")
 
 [node name="Void" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -9)
+visibility_range_end = 120.0
+visibility_range_end_margin = 30.0
+visibility_range_fade_mode = 1
 mesh = SubResource("void_mesh")
 
 [node name="PostLeft" type="MeshInstance3D" parent="."]
