@@ -1,0 +1,15 @@
+{
+	"name": "Run to the Mine",
+	"segments": [
+		{"length": 120, "slope": 0.0},
+		{"length": 80, "slope": 0.08},
+		{"length": 100, "slope": -0.08},
+		{"length": 180, "slope": 0.0},
+		{"length": 90, "slope": 0.08},
+		{"length": 60, "slope": 0.0},
+		{"length": 120, "slope": -0.08},
+		{"length": 150, "slope": 0.0}
+	],
+	"hazards": [],
+	"pickups": []
+}
