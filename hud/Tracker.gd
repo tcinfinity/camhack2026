@@ -267,10 +267,10 @@ func _chip(box: Rect2, text: String, color: Color, alpha: float, sub := "", sub_
 	_dashed(start, at, Color(color, 0.75 * alpha), 1.0, 3.0)
 	var align := HORIZONTAL_ALIGNMENT_RIGHT if left else HORIZONTAL_ALIGNMENT_LEFT
 	HudStyle.draw_text(self, caps, Vector2(rect.position.x, rect.position.y + 12.0), text, HudStyle.LABEL,
-			Color(color, alpha), align, w)
+			Color(color, alpha), align, w, HudStyle.TRACK_SHADOW)
 	if sub != "":
 		HudStyle.draw_text(self, value_font, Vector2(rect.position.x, rect.position.y + 14.0 + sub_size),
-				sub, sub_size, Color(HudStyle.TEXT, alpha), align, w)
+				sub, sub_size, Color(HudStyle.TEXT, alpha), align, w, HudStyle.TRACK_SHADOW)
 
 
 ## A thin chevron on the frame edge pointing at an off-screen object.
