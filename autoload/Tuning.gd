@@ -62,6 +62,12 @@ const MINING_BATTERY_LOW := 0.25  # the `battery low` condition
 const MINING_LEVELS: Array[String] = ["4a", "4b", "4c"]
 const MINING_DEMO_START_LEVEL := 2  # demo mode starts at 4c
 const MINING_RESULT_HOLD_S := 1.5  # after telemetry shows the result, before the next level
+const MINING_AUTOPLAY_AFTER_S := 1.0  # --autoplay uploads the level's solution after this
+const MINING_CAM_PITCH_DEG := 50.0
+const MINING_CAM_DISTANCE := 20.5
+const MINING_CAM_FOV := 40.0
+const MINING_CAM_TARGET_Z := 0.4
+const MINING_CAM_H_OFFSET := 2.2  # slides the grid left of the block editor
 
 
 ## Picks the demo value when the game runs with --demo.
