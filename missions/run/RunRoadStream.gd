@@ -4,32 +4,46 @@ extends Node3D
 ## the game (#77). Every chunk starts at once on WorkerThreadPool; start() waits
 ## only for the chunks near the start (they run in parallel, so that is about
 ## one chunk's time) and the rest are added in _process as they finish.
-## Chunks are cached (RunRoad), so restarts and later runs are instant.
+## Chunks are cached (RunRoad), so restarts and later runs are instant. Endless
+## runs add_range() as the road grows (uncached) and prune() what is behind.
 
-var _level: RunLevel
-var _pending: Array[Dictionary] = []   # {task, key, out: Array}
+var _pending: Array[Dictionary] = []   # {task, key, to, out: Array}
 
 
 ## Builds [from, to]; chunks overlapping [near_from, near_to] are ready on return.
-func start(level: RunLevel, from: float, to: float, near_from: float, near_to: float) -> void:
-	_level = level
+func start(level: RunLevel, from: float, to: float, near_from: float, near_to: float,
+		cache := true) -> void:
 	RunTerrain.warm_up()   # noise generators exist before any worker reads them
 	var near: Array[Dictionary] = []
 	var c0 := from
-	while c0 < to:
+	while c0 < to - 0.001:
 		var c1 := minf(c0 + Tuning.RUN_ROAD_CHUNK_M, to)
-		var mesh := RunRoad.cached(c0, c1, level)
-		if mesh != null:
-			add_child(RunRoad.instance(mesh))
-		else:
-			var job := {"key": RunRoad.key(c0, c1, level), "out": []}
-			job["task"] = WorkerThreadPool.add_task(_compute.bind(job["out"], c0, c1, level))
-			_pending.append(job)
-			if c1 > near_from and c0 < near_to:
-				near.append(job)
+		var job := add_range(level, c0, c1, cache)
+		if not job.is_empty() and c1 > near_from and c0 < near_to:
+			near.append(job)
 		c0 = c1
 	for job in near:
 		_finish(job)
+
+
+## One stretch of road. `level` must not change while it is built (pass a
+## road_snapshot() if it is still growing). Returns the pending job, or {} if a
+## cached mesh was used.
+func add_range(level: RunLevel, from: float, to: float, cache := true) -> Dictionary:
+	if cache and RunRoad.cached(from, to, level) != null:
+		_add(RunRoad.cached(from, to, level), to)
+		return {}
+	var job := {"key": RunRoad.key(from, to, level) if cache else "", "to": to, "out": []}
+	job["task"] = WorkerThreadPool.add_task(_compute.bind(job["out"], from, to, level))
+	_pending.append(job)
+	return job
+
+
+## Frees road that ends before `before` metres (endless runs).
+func prune(before: float) -> void:
+	for child in get_children():
+		if child.get_meta("to", INF) < before:
+			child.queue_free()
 
 
 func pending() -> int:
@@ -56,4 +70,10 @@ func _finish(job: Dictionary) -> void:
 		return
 	WorkerThreadPool.wait_for_task_completion(job["task"])
 	_pending.erase(job)
-	add_child(RunRoad.instance(RunRoad.commit(job["key"], job["out"][0])))
+	_add(RunRoad.commit(job["key"], job["out"][0]), job["to"])
+
+
+func _add(mesh: ArrayMesh, to: float) -> void:
+	var piece := RunRoad.instance(mesh)
+	piece.set_meta("to", to)
+	add_child(piece)

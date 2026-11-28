@@ -1,16 +1,18 @@
 class_name Globe
 extends Control
-## M6.5 site select (CB-001 §5.1, CONTRACTS §10): a rotating holographic Mars
-## over a dark mission-control backdrop, a pin per mining site with its name,
-## danger (1-5), resource tier and state, a briefing card for available sites,
-## then `launch(site_id)`. Drag to rotate, scroll to zoom a little. Text uses
-## the HUD style (hud/HudStyle.gd, read only). Owner: A.
+## The base hub (CB-001 §5.1, CB-002 §4): a rotating holographic Mars over a
+## dark mission-control backdrop; a pin per site with name, danger, resource
+## tier, state and explored %; "?" prospects with their survey progress; the
+## resource panel; a briefing card offering a surface run or, where a deposit
+## is known, a deep dig, then `launch(site_id, kind)`. Drag to rotate, scroll
+## to zoom a little. Text uses the HUD style (read only). Owner: A.
 ##
 ## Run alone: tools/godot.sh --path . res://scenes/Globe.tscn
 ## Capture:   ... -- --capture=out/globe.png --capture-after=2 [--globe-select=deep_canyon]
-##            [--globe-explored=deep_canyon]
+##            [--globe-explored=deep_canyon] [--globe-deposit=deep_canyon] [--globe-prospect=ash_ridge]
 
-signal launch(site_id: String)
+## kind: "run" (surface run) or "dig" (deep dig).
+signal launch(site_id: String, kind: String)
 
 const SHADER := preload("res://fx/hologram_globe.gdshader")
 const BG_TOP := Color("0a0f1a")
@@ -20,11 +22,13 @@ const DRAG_RAD_PER_PX := 0.006
 const ZOOM_MIN := 4.2
 const ZOOM_MAX := 5.8
 const PIN_PICK_PX := 34.0
+const RESOURCE_NAMES := {"iron": "Iron", "ice": "Ice", "lumenite": "Lumenite", "rare": "Rare ore"}
 const LABEL_GAP := 14.0
 const STATE_TEXT := {"locked": "LOCKED", "available": "AVAILABLE", "explored": "EXPLORED", "depleted": "DEPLETED"}
 
 var sites: Array[Dictionary] = []
 var selected := ""             # site id whose briefing is open
+var _resources: Label
 var hovered := ""
 var _view: SubViewport
 var _screen: TextureRect
@@ -52,6 +56,10 @@ func _ready() -> void:
 	_build_briefing()
 	GameState.site_changed.connect(func(_id: String) -> void: _refresh_states())
 	_refresh_states()
+	Economy.changed.connect(_refresh_resources)
+	SiteRegistry.prospect_detected.connect(func(_id: String) -> void: _refresh_states())
+	SiteRegistry.progress_changed.connect(func(_id: String) -> void: _refresh_states())
+	_refresh_resources()
 	_face(_first_open_site(), 0.0)
 	resized.connect(_fit)
 	_fit()
@@ -59,6 +67,14 @@ func _ready() -> void:
 	if explored != "":
 		GameState.set_site_state(explored, "explored")
 		GameState.set_site_explored(explored, 0.7)
+	var deposit := GameState.arg_value("--globe-deposit")  # captures: hub states
+	if deposit != "":
+		GameState.story["deposits"] = [deposit]
+		Economy.earn({"iron": 42, "ice": 17, "lumenite": 6, "rare": 1})
+	var prospect := GameState.arg_value("--globe-prospect")
+	if prospect != "":
+		SiteRegistry.from_dict({prospect: {"found": true, "progress_m": 2000.0, "target_m": 5000.0}})
+		_refresh_states()
 	var pre := GameState.arg_value("--globe-select")
 	if pre != "":
 		select(pre)
@@ -77,19 +93,30 @@ func select(site_id: String) -> bool:
 	return true
 
 
-## LAUNCH on the briefing card.
-func confirm() -> void:
-	if selected == "":
+## LAUNCH on the briefing card: a surface run, or a deep dig where known.
+func confirm(kind := "run") -> void:
+	if selected == "" or (kind == "dig" and not has_deposit(selected)):
 		return
 	Audio.sfx("upload")
-	launch.emit(selected)
+	launch.emit(selected, kind)
+
+
+## A deep deposit found at this site (by runs or surveys), kept in the save as
+## GameState.story["deposits"].
+static func has_deposit(site_id: String) -> bool:
+	return site_id in (GameState.story.get("deposits", []) as Array)
+
+
+## True once a run has found this locked site but it is not yet surveyed.
+func _is_prospect(site_id: String) -> bool:
+	return _state(site_id) == "locked" and SiteRegistry.is_found(site_id)
 
 
 ## F1 (Main.skip): launch the open briefing, or the first open site.
-func proceed() -> void:
+func proceed(kind := "run") -> void:
 	if selected == "" and not select(_first_open_site()):
 		return
-	confirm()
+	confirm(kind)
 
 
 func close_briefing() -> void:
@@ -152,6 +179,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if selected != "" and (event.is_action_pressed("primary") or event.is_action_pressed("ui_accept")):
 		get_viewport().set_input_as_handled()
 		confirm()
+	elif selected != "" and event is InputEventKey and event.pressed and not event.echo \
+			and (event as InputEventKey).physical_keycode == KEY_G:
+		get_viewport().set_input_as_handled()
+		confirm("dig")
 	elif selected != "" and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		close_briefing()
@@ -338,8 +369,14 @@ func _build_overlay() -> void:
 	var title := VBoxContainer.new()
 	title.position = Vector2(HudStyle.INSET, HudStyle.INSET - 8.0)
 	title.add_theme_constant_override("separation", 2)
-	title.add_child(HudStyle.text("Mars · Site select", 13, HudStyle.AMBER, "caps"))
-	title.add_child(HudStyle.text("Choose a mining site", 30, HudStyle.TEXT, "bold"))
+	title.add_child(HudStyle.text("Mars · Base", 13, HudStyle.AMBER, "caps"))
+	title.add_child(HudStyle.text("Choose a site", 30, HudStyle.TEXT, "bold"))
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 14.0
+	title.add_child(gap)
+	title.add_child(HudStyle.text("In store", 11, HudStyle.TEXT_DIM, "caps"))
+	_resources = HudStyle.text("", 17, HudStyle.TEXT, "mono")
+	title.add_child(_resources)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(title)
 	var hint := HudStyle.text("Drag to rotate · scroll to zoom · click a site", 12, HudStyle.TEXT_DIM, "caps")
@@ -362,6 +399,13 @@ func _fit() -> void:
 	_brief.position = Vector2(size.x - HudStyle.INSET - 380.0, size.y * 0.28)
 
 
+func _refresh_resources() -> void:
+	var parts := PackedStringArray()
+	for r: String in Economy.RESOURCES:
+		parts.append("%s %d" % [RESOURCE_NAMES.get(r, r.capitalize()), Economy.amount(r)])
+	_resources.text = "   ".join(parts)
+
+
 func _refresh_states() -> void:
 	var dirs: Array[Vector4] = []
 	var glow: Array[float] = []
@@ -372,10 +416,10 @@ func _refresh_states() -> void:
 		var d := SiteCatalog.direction(s)
 		dirs.append(Vector4(d.x, d.y, d.z, 0.0))
 		glow.append(maxf(GameState.site_explored(id), 0.6) if st == "explored" else GameState.site_explored(id))
-		dim.append(1.0 if st in ["locked", "depleted"] else 0.0)
+		dim.append(1.0 if st in ["locked", "depleted"] and not _is_prospect(id) else 0.0)
 		var head: MeshInstance3D = _pins[id]
-		var col := _state_color(st)
-		(head.material_override as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b) * (1.6 if st != "locked" else 0.7)
+		var col := HudStyle.AMBER if _is_prospect(id) else _state_color(st)
+		(head.material_override as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b) * (1.6 if st != "locked" or _is_prospect(id) else 0.7)
 		head.scale = Vector3.ONE
 	_mat.set_shader_parameter("site_dir", dirs)
 	_mat.set_shader_parameter("site_glow", glow)
@@ -407,11 +451,15 @@ func _fill_briefing(s: Dictionary) -> void:
 		add.call(row)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 28)
-	buttons.add_child(_text_button("Launch · space", HudStyle.CYAN, confirm))
+	buttons.add_child(_text_button("Surface run · space", HudStyle.CYAN, confirm.bind("run")))
+	if has_deposit(s["id"]):
+		buttons.add_child(_text_button("Deep dig · G", HudStyle.AMBER, confirm.bind("dig")))
 	buttons.add_child(_text_button("Back · esc", HudStyle.TEXT_DIM, close_briefing))
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 10.0
 	add.call(gap)
+	if not has_deposit(s["id"]):
+		add.call(HudStyle.text("Deep dig: no deposit found here yet", 12, HudStyle.TEXT_DIM, "caps"))
 	add.call(buttons)
 
 
@@ -458,7 +506,7 @@ func _label_layout() -> Dictionary:
 		var s := _site(id)
 		var p: Vector2 = pins[id]
 		var tier_txt := "RES %s" % ["I", "II", "III"][int(s["resource_tier"]) - 1]
-		var w := maxf(f_name.get_string_size(s["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x,
+		var w := maxf(f_name.get_string_size(_pin_name(s), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x,
 				62.0 + f_small.get_string_size(tier_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x) + 4.0
 		var size := Vector2(w, 52.0)
 		var choice := {}
@@ -495,7 +543,8 @@ func _draw_overlay() -> void:
 		if not ps["front"]:
 			continue
 		var st := _state(id)
-		var col := _state_color(st)
+		var prospect := _is_prospect(id)
+		var col := HudStyle.AMBER if prospect else _state_color(st)
 		var a: float = 1.0 if (id == hovered or id == selected) else 0.85
 		var p: Vector2 = ps["pos"]
 		# Leader from the pin to its label (placed clear of the others).
@@ -507,7 +556,10 @@ func _draw_overlay() -> void:
 		HudStyle.draw_rule(o, p + (corner - p).normalized() * 5.0, corner, Color(col, 0.7 * a))
 		var f_name := HudStyle.font("caps_bold", 15)
 		var f_small := HudStyle.font("caps", 11)
-		HudStyle.draw_text(o, f_name, at, s["name"], 15, Color(col, a))
+		HudStyle.draw_text(o, f_name, at, _pin_name(s), 15, Color(col, a))
+		if prospect:
+			_draw_survey(at, id, a)
+			continue
 		# Danger pips: 5 small diamonds, filled up to the level.
 		for i in 5:
 			var c := at + Vector2(5.0 + i * 11.0, 12.0)
@@ -520,6 +572,24 @@ func _draw_overlay() -> void:
 				o.draw_polyline(pts, Color(HudStyle.TEXT_DIM, 0.5 * a), 1.0, true)
 		var tier_txt := "RES %s" % ["I", "II", "III"][int(s["resource_tier"]) - 1]
 		HudStyle.draw_text(o, f_small, at + Vector2(62.0, 16.0), tier_txt, 11, Color(HudStyle.TEXT_DIM, a))
-		HudStyle.draw_text(o, f_small, at + Vector2(0.0, 32.0), STATE_TEXT.get(st, st.to_upper()), 11, Color(col, a))
+		var state_text: String = STATE_TEXT.get(st, st.to_upper())
+		var explored := GameState.site_explored(id)
+		if explored > 0.0 and st != "locked":
+			state_text += " · %d%%" % roundi(explored * 100.0)
+		HudStyle.draw_text(o, f_small, at + Vector2(0.0, 32.0), state_text, 11, Color(col, a))
 		if id == hovered and st == "locked" and str(s.get("unlock", "")) != "":
 			HudStyle.draw_text(o, HudStyle.font("label"), at + Vector2(0.0, 50.0), str(s["unlock"]), 14, HudStyle.TEXT)
+
+
+## A found but unsurveyed site is only a "?" until it unlocks.
+func _pin_name(s: Dictionary) -> String:
+	return "? Prospect" if _is_prospect(s["id"]) else str(s["name"])
+
+
+## "SURVEY 40%" with a thin progress line under the "?".
+func _draw_survey(at: Vector2, site_id: String, a: float) -> void:
+	var k := SiteRegistry.unlock_progress(site_id)
+	var f := HudStyle.font("caps", 11)
+	HudStyle.draw_text(_overlay, f, at + Vector2(0.0, 16.0), "SURVEY %d%%" % roundi(k * 100.0), 11, Color(HudStyle.AMBER, a))
+	_overlay.draw_line(at + Vector2(0.0, 24.0), at + Vector2(90.0, 24.0), Color(HudStyle.TEXT, 0.15), 2.0)
+	_overlay.draw_line(at + Vector2(0.0, 24.0), at + Vector2(90.0 * k, 24.0), Color(HudStyle.AMBER, a), 2.0)

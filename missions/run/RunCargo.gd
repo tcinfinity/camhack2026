@@ -1,0 +1,186 @@
+class_name RunCargo
+extends Node3D
+## Prospecting cargo on the road (CB-002 §2.2): rich soil patches, uplink pads
+## and the extraction pad.
+##
+## Like RunCourse there are two sides:
+## - Mars: collide() scoops under the TRUE rover and banks at pads, through
+##   RunState. Scooping and banking follow RunState the moment they happen.
+## - Earth: update_view() runs on the DISPLAYED telemetry: it launches the
+##   canister, says what happened and brackets the pads.
+##
+## A pad sits in lane RUN_PAD_LANE: driving over it banks by itself, and a
+## rover that has had BANK (bank_armed) banks there from any lane.
+
+## Canisters launched from pads (banking on return is not counted).
+var pad_banks := 0
+
+var _level: RunLevel
+var _patches: Array[Dictionary] = []   # {lane, at, length, view, glints}
+## {at, view, track, banked (amount sent from Mars, -1 until passed), seen}
+var _pads: Array[Dictionary] = []
+var _canisters: Array[Dictionary] = []  # {node, age}
+var _extraction: Node3D
+var _extraction_track := -1
+var _scoop_fraction := 0.0
+var _was_full := false
+var _clock := 0.0
+
+
+func build(level: RunLevel) -> void:
+	_level = level
+	add_chunk({"patches": level.patches, "pads": level.pads})
+
+
+## The road grew (endless runs).
+func add_chunk(chunk: Dictionary) -> void:
+	for p: Dictionary in chunk.get("patches", []):
+		var patch := {"lane": int(p["lane"]), "at": float(p["at"]), "length": float(p["length"])}
+		var view := RunCargoArt.patch(_level, patch["lane"], patch["at"], patch["length"])
+		add_child(view)
+		patch["view"] = view
+		_patches.append(patch)
+	for at: float in chunk.get("pads", []):
+		var view := _place(RunCargoArt.pad(), at)
+		_pads.append({"at": at, "view": view, "track": -1, "banked": -1, "seen": false})
+
+
+## Mars side: the TRUE rover moved from distance `from` to rover.distance.
+func collide(rover: RunRover, from: float) -> void:
+	if not RunState.active or rover.dead() or rover.distance <= from:
+		return
+	_scoop(rover, from)
+	for pad in _pads:
+		if pad["banked"] >= 0 or pad["at"] <= from or pad["at"] > rover.distance:
+			continue
+		pad["banked"] = 0
+		if rover.bank_armed or rover.occupied_lane() == Tuning.RUN_PAD_LANE:
+			rover.bank_armed = false
+			pad["banked"] = RunState.bank()
+			if pad["banked"] > 0:
+				pad_banks += 1
+
+
+## Earth side, once per frame, from the displayed telemetry.
+func update_view(delta: float, shown: Dictionary) -> void:
+	_clock += delta
+	var d := float(shown.get("distance", 0.0))
+	for patch in _patches:
+		if patch["at"] - d < Tuning.RUN_TRACK_RANGE_M:
+			RunCargoArt.glint(patch["view"], _clock)
+	for pad in _pads:
+		var ahead: float = pad["at"] - d
+		if ahead < 0.0:
+			if not pad["seen"]:
+				pad["seen"] = true
+				_untrack(pad)
+				_report_pad(pad, shown)
+		elif ahead <= Tuning.RUN_TRACK_RANGE_M and pad["track"] < 0 and not pad["seen"]:
+			pad["track"] = HUD.track(pad["view"], "pickup",
+				"UPLINK PAD · LANE %d" % (Tuning.RUN_PAD_LANE + 1),
+				{"size": RunCargoArt.PAD_SIZE, "edge_arrow": false})
+	_update_full(shown)
+	_update_extraction(shown)
+	_update_canisters(delta)
+
+
+## Distance to the next pad ahead of `d`, or -1 if none is generated yet.
+func next_pad(d: float) -> float:
+	for pad in _pads:
+		if pad["at"] >= d:
+			return pad["at"] - d
+	return -1.0
+
+
+## Frees what the displayed rover has left behind.
+func prune(before: float) -> void:
+	while not _patches.is_empty() and _patches[0]["at"] + _patches[0]["length"] < before:
+		_patches.pop_front()["view"].queue_free()
+	while not _pads.is_empty() and _pads[0]["at"] < before:
+		var pad: Dictionary = _pads.pop_front()
+		_untrack(pad)
+		pad["view"].queue_free()
+
+
+func _exit_tree() -> void:
+	for pad in _pads:
+		_untrack(pad)
+	if _extraction_track >= 0:
+		HUD.untrack(_extraction_track)
+		_extraction_track = -1
+
+
+func _scoop(rover: RunRover, from: float) -> void:
+	if rover.airborne():
+		return
+	var lane := rover.occupied_lane()
+	var rich := 0.0
+	for patch in _patches:
+		if patch["lane"] == lane:
+			rich += maxf(minf(rover.distance, patch["at"] + patch["length"])
+				- maxf(from, patch["at"]), 0.0)
+	_scoop_fraction += (rover.distance - from) * Tuning.RUN_SCOOP_PER_M \
+		+ rich * Tuning.RUN_SCOOP_RICH_PER_M
+	var whole := int(_scoop_fraction)
+	if whole > 0:
+		_scoop_fraction -= whole   # what does not fit stays on the ground
+		RunState.scoop(whole)
+
+
+## Earth sees the rover cross a pad.
+func _report_pad(pad: Dictionary, shown: Dictionary) -> void:
+	if pad["banked"] > 0:
+		_launch_canister(pad["at"])
+		HUD.notify("CANISTER LAUNCHED", "pickup", 3.0, "%d regolith safe in orbit" % pad["banked"])
+		Audio.sfx("upload")
+	elif int(shown.get("unbanked", 0)) > 0:
+		HUD.notify("UPLINK PAD MISSED", "hazard", 3.0, "cargo still on board")
+
+
+func _update_full(shown: Dictionary) -> void:
+	var full := shown.has("unbanked") and int(shown["unbanked"]) >= RunState.cargo_max \
+		and RunState.cargo_max > 0
+	if full and not _was_full:
+		HUD.notify("HOLD FULL", "info", 3.0, "bank at an uplink pad")
+	_was_full = full
+
+
+func _update_extraction(shown: Dictionary) -> void:
+	var at := int(shown.get("return_at", -1))
+	if at < 0 or _extraction != null:
+		return
+	_extraction = _place(RunCargoArt.extraction(), at)
+	_extraction_track = HUD.track(_extraction, "pickup", "EXTRACTION",
+		{"size": RunCargoArt.PAD_SIZE})
+	HUD.notify("RETURNING", "info", 3.0, "extraction in %d m" % maxi(at - int(shown["distance"]), 0))
+
+
+func _launch_canister(at: float) -> void:
+	var node := _place(RunCargoArt.canister(), at)
+	node.position.x = RunRover.lane_x(Tuning.RUN_PAD_LANE)
+	_canisters.append({"node": node, "age": 0.0})
+
+
+func _update_canisters(delta: float) -> void:
+	for i in range(_canisters.size() - 1, -1, -1):
+		var c := _canisters[i]
+		c["age"] += delta
+		var node: Node3D = c["node"]
+		node.position += Vector3(0.0, Tuning.RUN_CANISTER_UP_MPS, -Tuning.RUN_CANISTER_AHEAD_MPS) \
+			* delta
+		if c["age"] >= Tuning.RUN_CANISTER_S:
+			node.queue_free()
+			_canisters.remove_at(i)
+
+
+func _place(node: Node3D, at: float) -> Node3D:
+	node.position = Vector3(0.0, _level.height_at(at), -at)
+	node.rotation.x = atan(_level.slope_at(at))
+	add_child(node)
+	return node
+
+
+func _untrack(pad: Dictionary) -> void:
+	if pad["track"] >= 0:
+		HUD.untrack(pad["track"])
+		pad["track"] = -1

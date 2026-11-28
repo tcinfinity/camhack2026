@@ -330,10 +330,12 @@ var modules: Array[String]                    # ids from data/modules.json
 var consumables: Dictionary                   # id -> count (digs), ids from data/consumables.json
 func table(name: String) -> Dictionary        # "chassis" | "modules" | "consumables" (res://data/<name>.json)
 func set_chassis(id: String) -> void; func toggle_module(id: String) -> void; func set_consumable(id: String, count: int) -> void
-func cost() -> Dictionary
+func cost() -> Dictionary                     # what is still to pay: owned chassis, modules and consumables are free (#113)
 func stats() -> Dictionary                    # hull, cargo, battery, speed_max, camera_tier, shield, sensors, recall …
-func buy() -> bool                            # Economy.spend(cost())
-func on_craft_lost() -> void                  # modules and consumables gone; chassis back to the Scrap Bot
+func buy() -> bool                            # Economy.spend(cost()), then the loadout is owned (the "garage")
+func on_craft_lost() -> void                  # chassis, fitted modules and carried consumables leave the garage; chassis back to the Scrap Bot
+func use_up(used: Dictionary) -> void         # consumables spent on a dig the bot survived (id -> count)
+func garage_dict() -> Dictionary; func restore_garage(d: Dictionary) -> void   # saved as `garage`; older saves load with nothing owned
 
 # RunState (owner B): cargo and distance of the run or dig in progress
 signal changed; signal banked_cargo(amount: int); signal ended(result: Dictionary)
@@ -356,9 +358,13 @@ func roll_discovery(from_site: String, run_distance_before: float, run_distance_
 func add_survey_distance(metres: float) -> void
 func unlock_progress(site_id: String) -> float   # 0..1
 
-# SaveGame (owner A): user://saves/slot_N.json
+# SaveGame (owner A): user://saves/slot_N.json (headless, --autoplay, --capture: user://saves_auto/)
+signal saved(slot: int)
+const AUTO_SLOT := 1
 func has_slot(slot: int) -> bool; func save(slot: int) -> bool; func load_slot(slot: int) -> bool
+func autosave() -> bool; func new_game() -> void; func slot_info(slot: int) -> Dictionary
 func snapshot() -> Dictionary; func restore(d: Dictionary) -> void
+# GameState.story: Dictionary — story flags kept in the save (e.g. "landed", "story_run_done")
 ```
 
 Rules that every owner must keep:

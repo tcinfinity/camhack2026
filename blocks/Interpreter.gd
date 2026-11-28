@@ -7,12 +7,22 @@ extends RefCounted
 ## The world is any object with:
 ##   check(cond: String) -> bool   "rock_ahead" | "ore_here" | "battery_low" | "at_base" |
 ##                                 "quake_warning" | "eruption_warning" | "debris_overhead" |
-##                                 "in_danger_zone"
+##                                 "in_danger_zone"; digs add "gas_ahead" |
+##                                 "hard_rock_ahead" | "signal_lost" | "cargo_full"
 ##   act(op: String) -> bool       "forward" | "turn_left" | "turn_right" | "drill" | "wait" |
 ##                                 "move_to_safe_tile"; one tile / one turn / one step.
-##                                 false means it crashed.
+##                                 false means it crashed. Digs add "turn_up" |
+##                                 "turn_down" | "extract" | "brace" | "return_to_shaft"
 ##   battery() -> float            the program stops when this is <= 0
 ## The world drains its own battery inside act().
+##
+## Dig conditions and ops (CONTRACTS §13) use more of the world:
+##   depth_m() -> float            for {"cond": "depth_gt", "n": metres}
+##                                 {"cond": "battery_lt", "n": percent} reads battery()
+##   at_shaft() -> bool            return_to_shaft repeats until it is true (or the world
+##                                 sets last_blocked), no time if already there
+##   use(item: String) -> bool     {"op": "use", "item": id}; false = not used
+## A block's "cond" may be a string, such a dictionary, or {"any": [cond, ...]}.
 ##
 ## `forward n` and `wait n` take n steps. Control blocks (repeat, repeat_until, if) take
 ## no time. `repeat_until` checks its condition before every pass, so it can run zero times.
@@ -23,7 +33,12 @@ extends RefCounted
 ## what stops a loop with no actions in it (e.g. an empty repeat_until) from hanging.
 const MAX_CONTROL_OPS_PER_STEP := 256
 
-const ACTIONS: Array[String] = ["forward", "turn_left", "turn_right", "drill", "wait", "move_to_safe_tile"]
+const ACTIONS: Array[String] = ["forward", "turn_left", "turn_right", "drill", "wait",
+	"move_to_safe_tile", "turn_up", "turn_down", "return_to_shaft", "extract", "brace", "use"]
+## Ops repeated "n" times (n defaults to 1).
+const COUNTED: Array[String] = ["forward", "drill", "wait"]
+## return_to_shaft gives up after this many steps (no route can be longer).
+const RETURN_MAX_STEPS := 200
 ## move_to_safe_tile repeats (one step per tile or turn) while check("in_danger_zone")
 ## holds, at most this many steps; it takes no time when the rover is already safe.
 const SAFE_MAX_STEPS := 40
@@ -48,6 +63,20 @@ func load_program(program: Array, world: Object) -> void:
 	active_path = []
 	stop_reason = ""
 	state = "running"
+
+
+## A copy that carries on from here against another world (the dig's dry run).
+## Program lists and blocks are shared (they are only read); positions are copied.
+func fork(world: Object) -> Interpreter:
+	var copy := Interpreter.new()
+	copy._world = world
+	for frame in _frames:
+		copy._frames.append(frame.duplicate())
+	copy._pending = _pending.duplicate()
+	copy.state = state
+	copy.stop_reason = stop_reason
+	copy.active_path = active_path.duplicate()
+	return copy
 
 
 func stop() -> void:
@@ -89,13 +118,19 @@ func _finish(new_state: String, reason: String) -> void:
 
 func _act() -> String:
 	var op: String = _pending["op"]
+	var item: String = _pending.get("item", "")
 	active_path = _pending["path"]
 	_pending["left"] -= 1
 	if _pending["left"] <= 0:
 		_pending = {}
-	if not _world.act(op):
+	if op == "use":
+		if _world.has_method("use"):
+			_world.use(item)
+	elif not _world.act(op):
 		_finish("crashed", "crash")
 	elif op == "move_to_safe_tile" and _safe_done():
+		_pending = {}
+	elif op == "return_to_shaft" and (_world.at_shaft() or _world.get("last_blocked") == true):
 		_pending = {}
 	return op
 
@@ -125,13 +160,18 @@ func _advance(frame: Dictionary) -> void:
 	var path: Array = base + [i]
 	var op: String = block.get("op", "")
 	match op:
-		"forward", "wait":
+		"forward", "drill", "wait":
 			var n := int(block.get("n", 1))
 			if n >= 1:
 				_pending = {"op": op, "left": n, "path": path}
 		"move_to_safe_tile":
 			if _world.check("in_danger_zone"):
 				_pending = {"op": op, "left": SAFE_MAX_STEPS, "path": path}
+		"return_to_shaft":
+			if _world.has_method("at_shaft") and not _world.at_shaft():
+				_pending = {"op": op, "left": RETURN_MAX_STEPS, "path": path}
+		"use":
+			_pending = {"op": op, "left": 1, "path": path, "item": str(block.get("item", ""))}
 		"repeat":
 			var n := int(block.get("n", 1))
 			if n >= 1:
@@ -160,5 +200,22 @@ func _push(block: Dictionary, child: String, path: Array, left: int) -> void:
 
 
 func _cond(block: Dictionary) -> bool:
-	var value: bool = _world.check(block.get("cond", ""))
-	return value != bool(block.get("not", false))
+	return _eval(block.get("cond", "")) != bool(block.get("not", false))
+
+
+func _eval(cond: Variant) -> bool:
+	if not cond is Dictionary:
+		return _world.check(str(cond))
+	var value := false
+	if cond.has("any"):
+		value = (cond["any"] as Array).any(func(c: Variant) -> bool: return _eval(c))
+	else:
+		var n := float(cond.get("n", 0))
+		match str(cond.get("cond", "")):
+			"depth_gt":
+				value = _world.has_method("depth_m") and _world.depth_m() > n
+			"battery_lt":
+				value = _world.battery() * 100.0 < n
+			var name:
+				value = _world.check(name)
+	return value != bool(cond.get("not", false))

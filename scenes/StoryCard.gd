@@ -196,6 +196,10 @@ static func stats_text(result: Dictionary) -> String:
 		parts.append("HITS %d" % int(result["hits"]))
 	if result.has("ore"):
 		parts.append("ORE %d" % int(result["ore"]))
+	if result.has("banked"):
+		parts.append("BANKED %d" % int(result["banked"]))
+	if int(result.get("lost", 0)) > 0:
+		parts.append("LOST %d" % int(result["lost"]))
 	return " · ".join(parts)
 
 

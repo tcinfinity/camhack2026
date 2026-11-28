@@ -66,15 +66,33 @@ const GLITCH_DURATION_MIN := 0.1
 const GLITCH_DURATION_MAX := 0.4
 const GLITCH_HAZARD_GUARD := 1.0
 
+# --- HUD pause-and-teach (D) ---------------------------------------------------
+const TEACH_AUTOPLAY_S := 1.5  # --autoplay: a beat continues by itself after this
+const TEACH_MIN_S := 0.35      # a Space pressed sooner than this is ignored
+
+# --- HUD (D) -------------------------------------------------------------------
+## Deep-dig program editor, right side (HUD space, 1600x900; design 10). The HUD
+## keeps clear of it; Dig should lay its editor out with the same width.
+const HUD_DIG_EDITOR_WIDTH := 620.0
+
+# --- Loadout and results screens (D) -------------------------------------------
+const LOADOUT_CONSUMABLE_SLOTS := 3
+const LOADOUT_DRIVE_S_PER_BATTERY := 1.0  # "battery" stat -> seconds, for the estimate
+const LOADOUT_AUTO_S := 2.5               # --autoplay: the screen presses Launch
+const RESULTS_SIEVE_S := 1.8
+const RESULTS_SEPARATE_S := 2.0
+const RESULTS_AUTO_CONTINUE_S := 2.5      # --autoplay: on the breakdown this long
+
 # --- Flow / story (A) --------------------------------------------------------
 const CARD_LINE_REVEAL_S := 0.7       # story card lines appear one by one
 const CARD_AUTO_CONTINUE_DEMO_S := 6.0  # --demo: cards continue by themselves
 const INTRO_CARD_S := 5.0             # intro title card when there is no video
 const INTRO_CARD_DEMO_S := 2.5
-const TITLE_AUTO_START_S := 3.0       # --autoplay: the title starts by itself
+const SPLASH_AUTO_S := 2.5            # --autoplay: the splash presses New Game
 const GLOBE_AUTO_SELECT_S := 2.0      # --autoplay: the globe opens Deep Canyon's briefing...
 const GLOBE_AUTO_LAUNCH_S := 1.8      # ...and launches it this much later
 const GLOBE_DEMO_SITE := "deep_canyon"  # the playable site (CB-001 §5.2 demo scope)
+const PROSPECT_DEMO_END_S := 45.0     # --autoplay: a prospect run still going then returns
 
 # --- HUD --------------------------------------------------------------------
 const NOTIFY_SLIDE_S := 0.2
@@ -84,8 +102,9 @@ const NOTIFY_MAX := 3
 const HULL_MAX := 3
 
 # --- Launch (B) -------------------------------------------------------------
-const LAUNCH_DELAY_CLIMB := 0.3
-const LAUNCH_DELAY_FIELD := 0.6
+const LAUNCH_DELAY_CLIMB := 0.2        # CB-002: the tutorial ramps 0.2 -> 1.0 s through the field
+const LAUNCH_DELAY_FIELD := 1.0        # delay at the end of the field
+const LAUNCH_FIELD_RAMP_SHARE := 0.85  # the delay reaches it this far through the field
 const LAUNCH_THROTTLE_FILL_S := 1.8    # holding Space fills the throttle from 0 to 1 in this time
 const LAUNCH_GREEN_MIN := 0.68         # release between these to lift off
 const LAUNCH_GREEN_MAX := 0.86
@@ -93,7 +112,7 @@ const LAUNCH_GREEN_GRACE := 0.03       # a release this far outside the drawn ba
 const LAUNCH_PITCH_S := 2.5            # after liftoff the rocket pitches over and the camera moves behind
 const LAUNCH_CLIMB_S := 12.0           # climb out (debris, delay 0 -> 0.3)
 const LAUNCH_CLIMB_DEMO_S := 6.0
-const LAUNCH_FIELD_S := 40.0           # asteroid field (delay 0.3 -> 0.6)
+const LAUNCH_FIELD_S := 40.0           # asteroid field (delay 0.2 -> 1.0)
 const LAUNCH_FIELD_DEMO_S := 18.0
 const LAUNCH_BOX := Vector2(6.0, 3.5)  # the rocket moves within +-x, +-y
 const LAUNCH_STEER_SPEED := 8.0        # m/s
@@ -105,10 +124,13 @@ const LAUNCH_ALTITUDE_ACCEL := 9.0     # m/s^2 the ground drops away after lifto
 const LAUNCH_TAG_BELOW_M := 1.4        # telemetry tag anchor this far below the rocket (clear of the flame)
 const LAUNCH_TAG_SIDE_M := 1.9         # ... and this far to its side while it stands on the pad
 const LAUNCH_ROCKET_RADIUS := 0.6      # hit radius of the rocket seen from behind
-const LAUNCH_SPAWN_Z := 90.0           # rocks appear this far ahead and fly at the camera
-const LAUNCH_ROCK_SPEED := 26.0        # m/s towards the rocket (3.5 s from spawn)
-const LAUNCH_DEBRIS_EVERY := 1.3       # seconds between debris pieces in the climb
-const LAUNCH_ASTEROID_EVERY := 1.0     # seconds between asteroids in the field
+const LAUNCH_SPAWN_Z := 65.0           # rocks appear this far ahead and fly at the camera
+const LAUNCH_ROCK_SPEED := 13.0        # m/s towards the rocket (5 s from spawn; CB-002: half speed)
+const LAUNCH_DEBRIS_EVERY := 2.6       # seconds between debris pieces in the climb
+const LAUNCH_ASTEROID_EVERY := 2.0     # seconds between asteroids in the field (CB-002: half density)
+const LAUNCH_EASY_ROCK_M := 75.0       # the tutorial's easy asteroid starts this far out (5.8 s)
+const LAUNCH_EASY_ROCK_SIZE := 1.4
+const LAUNCH_EASY_ROCK_CALM_S := 6.0   # random asteroids start this long after it appears
 const LAUNCH_AIM_SHARE := 0.35         # share of rocks aimed near the TRUE rocket
 const LAUNCH_AIM_SPREAD := 2.2         # metres of scatter around that aim point
 const LAUNCH_DEBRIS_SIZE := Vector2(0.8, 1.3)
@@ -119,6 +141,57 @@ const LAUNCH_RESTART_S := 2.0          # banner time before a checkpoint restart
 const LAUNCH_SHAKE_S := 0.35
 const LAUNCH_GLITCH_NEAR_M := 2.0      # rocks passing this close to the displayed rocket block glitches
 const LAUNCH_SHAKE_M := 0.3
+
+# --- Earth launch and landing (E) ------------------------------------------
+const EARTH_COUNT_S := 20.0          # the countdown starts at T-minus this
+const EARTH_COUNT_DEMO_S := 6.0
+const EARTH_PROMPT_AT_S := 10.0      # "Hold SPACE to launch" from T-minus this
+const EARTH_IGNITION_AT_S := 3.0     # engines light; the count holds here until SPACE is held
+const EARTH_RECYCLE_S := 6.0         # SPACE let go during ignition: back to T-minus this
+const EARTH_ENGINE_SPOOL_S := 2.2    # ignition to full thrust
+const EARTH_ACCEL := 3.2             # m/s^2 after liftoff
+const EARTH_ACCEL_DEMO := 7.0        # the demo clears the tower sooner
+# Seconds after liftoff of each event of the cut to orbit. "high": cut from the
+# pad to the high cameras; "upper": second camera on the second stage; "end": the
+# cut stops and the trans-Mars injection prompt shows.
+const EARTH_BEATS := {"tower": 4.0, "roll": 7.0, "high": 10.0, "maxq": 14.0, "meco": 21.0,
+		"sep": 23.0, "ses": 25.5, "upper": 29.0, "seco": 38.0, "orbit": 41.0, "end": 48.0}
+const EARTH_BEATS_DEMO := {"tower": 3.6, "roll": 2.5, "high": 4.5, "maxq": 5.0, "meco": 6.0,
+		"sep": 6.6, "ses": 7.3, "upper": 7.9, "seco": 9.1, "orbit": 9.7, "end": 10.8}
+# Trans-Mars injection: SPACE burns; the gauge is a share of the planned speed.
+const EARTH_TMI_BURN_S := 7.0         # holding SPACE to reach the planned speed (1.0)
+const EARTH_TMI_BURN_DEMO_S := 3.0
+const EARTH_TMI_GREEN := Vector2(0.92, 1.08)  # release in here
+const EARTH_TMI_MAX := 1.2            # the computer cuts the engine here
+const EARTH_TMI_COAST_S := 4.0        # watching the Earth fall away
+const EARTH_TMI_COAST_DEMO_S := 2.0
+const EARTH_SHAKE_M := 0.5           # camera shake at full thrust on the pad
+const EARTH_FADE_IN_S := 0.6         # the tutorial fades in after the Earth part
+
+# Mars dust-storm landing (CB-002 §1.4). Metres, seconds, radians.
+const LANDING_START_ALT_M := 110.0
+const LANDING_START_ALT_DEMO_M := 50.0
+const LANDING_START_DRIFT := Vector2(1.6, -0.9)  # m/s: right, screen-up
+const LANDING_GRAVITY := 3.71         # Mars, once the engines are cut
+const LANDING_VY_MIN := -10.0         # descent rate at throttle 0 ...
+const LANDING_VY_MAX := 1.0           # ... and at throttle 1
+const LANDING_START_LEVEL := 0.36     # about -6 m/s
+const LANDING_LEVEL_RATE := 0.25      # throttle share per second held
+const LANDING_VY_ACCEL := 3.0         # how fast the descent rate follows the throttle
+const LANDING_TILT_RATE := 0.21       # rad/s while a WASD key is held (12 deg/s)
+const LANDING_TILT_MAX := 0.42        # 24 deg
+const LANDING_SELF_LEVEL := 0.12      # 1/s the tilt bleeds off by itself
+const LANDING_TILT_ACCEL := 3.7       # sideways m/s^2 per sin(tilt)
+const LANDING_DRAG := 0.03            # 1/s on the drift
+const LANDING_WIND := 0.28            # m/s^2 of the strongest gust
+const LANDING_GUST_TILT := 0.045      # rad/s a gust can roll the lander
+# Touchdown limits: [descent m/s, drift m/s, tilt rad]. Beyond "hard" is a crash.
+const LANDING_SOFT := Vector3(3.8, 1.5, 0.17)
+const LANDING_HARD := Vector3(6.5, 4.0, 0.36)
+const LANDING_HARD_DAMAGE := 1        # hull lost in a hard landing
+const LANDING_OUTCOME_S := 4.0        # the result on screen before moving on
+const LANDING_OUTCOME_DEMO_S := 2.0
+const LANDING_RETRY_S := 3.0          # banner after a crash, then from the descent start
 
 # --- Run (B) ----------------------------------------------------------------
 const RUN_DELAY_START := 1.0          # playtest (Timothy): 1.5 -> 2.5 s was too hard
@@ -161,6 +234,33 @@ const RUN_WALL_MAX_M := 36.0
 const RUN_STRATA_M := 1.6              # height of one rock band on the walls
 const RUN_CAMERA_UPGRADE_AT := 170.0   # the camera goes Mk I -> Mk II when the displayed rover passes this
 const RUN_CAMERA_UPGRADE_TIER := 2
+# CB-002 endless prospecting runs
+const RUN_TIER_M := 400.0              # a harder chunk pool every this far (three tiers)
+const RUN_CHUNK_EDGE_M := 15.0         # road hazards stay this far from chunk joints
+const RUN_HEIGHT_LIMIT_M := 8.0        # slopes flip to keep the road near its start height
+const RUN_SPEED_GROWTH_PER_KM := 0.12  # speed multiplier grows by this per km
+const RUN_SPEED_MULT_MAX := 1.35
+const RUN_RELAY_DELAY := true          # delay grows with distance from the relay
+const RUN_RELAY_DELAY_PER_KM := 0.3
+const RUN_RELAY_DELAY_MAX := 2.0
+const RUN_AHEAD_M := 300.0             # the road is generated this far ahead of the TRUE rover
+const RUN_BEHIND_M := 60.0             # and freed this far behind the displayed one
+const RUN_DELAY_UPDATE_S := 2.0        # the delay follows the distance this often
+const RUN_DEMO_SEED := 11              # --demo prospecting always drives the same road
+const RUN_DEMO_PAD_M := 220.0          # --demo: the first uplink pad comes this soon
+const RUN_DEMO_BANK_BEFORE_M := 60.0   # --demo: Houston sends BANK this far before the first pad ...
+const RUN_DEMO_RETURN_AFTER_M := 20.0  # ... and RETURN this far past it, if the player has not
+const RUN_SCOOP_PER_M := 0.01          # regolith scooped per metre of soil
+const RUN_SCOOP_RICH_PER_M := 0.12     # extra per metre on a rich patch
+const RUN_PAD_LANE := 1                # uplink pads sit in this lane; BANK reaches from any lane
+const RUN_PAD_LENGTH_M := 6.0
+const RUN_BATTERY_PER_S := 0.5         # Loadout "battery" units used per second
+const RUN_BATTERY_LOW := 0.25          # share left at which Earth is warned
+const RUN_RETURN_M := 160.0            # RETURN: extraction this far beyond where the command lands
+const RUN_RETURN_RECALL_M := 60.0      # ... with the recall booster
+const RUN_CANISTER_S := 2.0            # a banked canister climbs out of sight in this long
+const RUN_CANISTER_UP_MPS := 9.0
+const RUN_CANISTER_AHEAD_MPS := 22.0   # faster than the rover, so the launch stays in view
 const RUN_ROAD_CHUNK_M := 60.0         # the road is built in chunks of this length on worker threads
 const RUN_ROAD_NEAR_M := 100.0         # chunks this far ahead of the start are ready before the Run shows
 const RUN_GUIDE_START_M := 2.0         # lane guides: lit from this far ahead of the displayed rover
@@ -252,6 +352,37 @@ const MINING_EDITOR_BOTTOM := 100.0  # clears the radio subtitle (bottom centre)
 const MINING_QUAKE_STUN_STEPS := 4  # steps a rover caught in a quake loses
 const MINING_QUAKE_SHAKE_S := 3.0  # the grid shakes over the last seconds before a quake
 const MINING_QUAKE_SHAKE_M := 0.12
+
+# --- Dig (C) -----------------------------------------------------------------
+const DIG_STRATA: Array = [
+	{"kind": "regolith", "to_m": 16}, {"kind": "sandstone", "to_m": 64},
+	{"kind": "basalt", "to_m": 104}, {"kind": "crust", "to_m": 128}, {"kind": "magma", "to_m": 144},
+]
+const DIG_TIME_S := {"regolith": 2.0, "sandstone": 4.0, "basalt": 7.0, "crust": 10.0}  # per tile, drill tier 1
+const DIG_DRILL_SPEED: Array[float] = [1.0, 0.65, 0.45]  # time multiplier by drill tier 1..3
+const DIG_MOVE_S := 0.6      # one tile of open tunnel
+const DIG_EXTRACT_S := 1.5
+const DIG_WAIT_S := 1.0
+const DIG_BRACE_S := 2.0
+const DIG_COST_WAIT := 0.002
+const DIG_COST_BLOCKED := 0.004
+const DIG_COST_PER_DIG_S := 0.006  # battery (0..1) per second of digging
+const DIG_COST_MOVE := 0.005
+const DIG_COST_EXTRACT := 0.01
+const DIG_SONAR_RADIUS := 3        # tiles mapped around the bot by a ping
+const DIG_SONAR_PERIOD_S := 4.0
+const DIG_PROBE_RADIUS := 6.0      # tiles the echo probe reaches
+const DIG_ECHO_RARE_UNITS := 3     # rare ore inside a "rare" dense echo
+const DIG_SONAR_PERIOD_DEMO_S := 2.0
+const DIG_TIME_SCALE_DEMO := 0.25  # --demo: every action this much of its time
+const DIG_LINK_AT_SHADOW := 0.25   # link strength just above the radio shadow (1 at the rig)
+const DIG_BATTERY_UNITS := 60.0    # Loadout battery that is one DigWorld charge (the Scrap Bot)
+const DIG_RESULT_HOLD_S := 2.0     # Earth sees the end this long before the results
+const DIG_STRANDED_S := 6.0        # below the shadow with no program for this long: lost
+const DIG_AUTOPLAY_AFTER_S := 3.0  # --autoplay uploads the level's program then
+
+# --- Sieving (C) ------------------------------------------------------------
+const REFINERY_MULT: Array[float] = [1.0, 1.25, 1.5, 1.8]  # yield multiplier by refinery tier 0..3
 
 
 ## Picks the demo value when the game runs with --demo.

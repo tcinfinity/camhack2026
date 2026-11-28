@@ -24,14 +24,19 @@ const SHADOW := preload("res://art/shadow.tscn")
 const GLOW := Color("ff5b5b")
 
 var items: Array[Dictionary] = []
+var _groups := 0   # eruption numbering, for one banner each
 var _level: RunLevel
 var _erupted := {}   # group -> true once its banner went up
 
 
 func build(level: RunLevel, end: float) -> void:
 	_level = level
-	var group := 0
-	for e: Dictionary in level.events:
+	add_events(level.events, end)
+
+
+## Adds level events (endless runs add them as the road grows).
+func add_events(events: Array, end := INF) -> void:
+	for e: Dictionary in events:
 		var at := float(e.get("at", 0.0))
 		if at >= end - Tuning.RUN_ITEM_END_GAP_M:
 			continue
@@ -39,10 +44,19 @@ func build(level: RunLevel, end: float) -> void:
 			"falling_rock":
 				items.append(_item("falling_rock", int(e.get("lane", -1)), at, 0))
 			"eruption":
-				group += 1
+				_groups += 1
 				for lane: Variant in e.get("lanes", [1]):
-					items.append(_item("lava_bomb", int(lane), at, group))
+					items.append(_item("lava_bomb", int(lane), at, _groups))
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
+
+
+## Frees finished sky hazards further back than `before` metres (endless runs).
+func prune(before: float) -> void:
+	for i in range(items.size() - 1, -1, -1):
+		var item := items[i]
+		if item["at"] < before and item["state"] == DONE:
+			_clear_views(item)
+			items.remove_at(i)
 
 
 ## Debug F7: a falling rock that lands where the TRUE rover will be.

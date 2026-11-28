@@ -31,6 +31,13 @@ extends RefCounted
 ## In --demo only the first Tuning.RUN_LENGTH_DEMO_M metres are driven.
 
 var name := ""
+## Highest speed step available (Loadout "speed_max" - 1 on prospecting runs).
+var top_step := Tuning.RUN_SPEEDS.size() - 1
+## True for a generated road: it also gets faster with distance.
+var is_endless := false
+## Endless runs: rich soil {lane, at, length} and uplink pad distances.
+var patches: Array = []
+var pads: Array[float] = []
 var segments: Array[Dictionary] = []   # {start, length, slope, height} (height at start)
 var hazards: Array = []
 var pickups: Array = []
@@ -82,9 +89,12 @@ func slope_at(distance: float) -> float:
 	return segment_at(distance).get("slope", 0.0)
 
 
-## Speed multiplier from the slope at `distance`.
+## Speed multiplier at `distance`: the slope, and on endless runs the distance.
 func speed_mult_at(distance: float) -> float:
-	return speed_mult(slope_at(distance))
+	var mult := speed_mult(slope_at(distance))
+	if is_endless:
+		mult *= RunGenerator.speed_mult(distance)
+	return mult
 
 
 ## {} outside the road.
@@ -103,6 +113,39 @@ static func speed_mult(slope: float) -> float:
 	if slope < -Tuning.RUN_SLOPE_EPS:
 		return Tuning.RUN_SLOPE_DOWN_MULT
 	return 1.0
+
+
+## An empty level that RunGenerator chunks are appended to (endless runs).
+static func endless(level_name: String) -> RunLevel:
+	var level := RunLevel.new()
+	level.name = level_name
+	level.is_endless = true
+	return level
+
+
+## Adds a generated chunk at the end of the road (see RunGenerator.next_chunk).
+func append_chunk(chunk: Dictionary) -> void:
+	var slope := float(chunk["slope"])
+	var seg_length := float(chunk["length"])
+	segments.append({"start": length, "length": seg_length, "slope": slope, "height": _end_height})
+	length += seg_length
+	_end_height += slope * seg_length
+	hazards.append_array(chunk.get("hazards", []))
+	events.append_array(chunk.get("events", []))
+	patches.append_array(chunk.get("patches", []))
+	for pad: float in chunk.get("pads", []):
+		pads.append(pad)
+
+
+## A copy whose road profile is safe to read from a worker thread while this
+## level keeps growing.
+func road_snapshot() -> RunLevel:
+	var copy := RunLevel.new()
+	copy.name = name
+	copy.segments = segments.duplicate(true)
+	copy.length = length
+	copy._end_height = _end_height
+	return copy
 
 
 ## The last checkpoint at or behind `distance`.
