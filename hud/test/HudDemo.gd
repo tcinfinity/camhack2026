@@ -113,6 +113,7 @@ func _process(delta: float) -> void:
 				"slope_effect": "speed −20% · commands land closer" if uphill else "speed +25% · commands land further",
 				"powerup": POWERUPS[int(_t / 5.0) % POWERUPS.size()],
 				"hull": hull, "hull_max": 3, "ore": 12 + int(_t / 2.0),
+				"shield_armed": fmod(_t, 10.0) < 6.0,
 			})
 		"mining":
 			HUD.set_status({

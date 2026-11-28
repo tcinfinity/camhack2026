@@ -109,7 +109,7 @@ func set_program_name(program_name: String) -> void   # for the loss-of-signal c
 func set_feed(feed: Node) -> void       # called by FeedView, not by missions
 ```
 
-- **`set_status` keys** (all optional): `speed: float` (km/h shown), `speed_step: int`, `speed_steps: int`, `slope_label: String` ("UPHILL +8%"), `slope_effect: String`, `slope: float` (−1..1 for the icon), `powerup: String` (`""|"shield"|"booster"|"predictor"|"signal_boost"`), `hull: int`, `hull_max: int`, `ore: int`, `ore_goal: int`, `battery: float` (0..1, mining).
+- **`set_status` keys** (all optional): `speed: float` (km/h shown), `speed_step: int`, `speed_steps: int`, `slope_label: String` ("UPHILL +8%"), `slope_effect: String`, `slope: float` (−1..1 for the icon), `powerup: String` (`""|"shield"|"booster"|"predictor"|"signal_boost"`), `hull: int`, `hull_max: int`, `shield_armed: bool` (a used shield is waiting to absorb the next hit; shown beside the hull even when the slot holds another power-up), `ore: int`, `ore_goal: int`, `battery: float` (0..1, mining).
 - **`track` kinds:** `hazard` (red), `powerup` (green), `pickup` (amber), `info` (white), `falling_rock`.
 - **`track` opts:** `size: Vector3` (world-space box for the brackets, default 1 m cube), `edge_arrow: bool` (show an edge arrow when off-screen).
 - **`falling_rock`:** `node` is the rock in the sky. opts: `shadow: Node3D` (required), `lane: int`, `impact_at: float` (a `Link.now` timestamp). The HUD draws the dashed line, the shadow ellipse and `IMPACT · LANE n` with the countdown.

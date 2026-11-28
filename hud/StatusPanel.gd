@@ -14,7 +14,7 @@ const MODE_ROWS := {
 const KEY_ROW := {
 	"speed": "speed", "speed_step": "speed", "speed_steps": "speed",
 	"slope": "slope", "slope_label": "slope", "slope_effect": "slope",
-	"powerup": "powerup", "hull": "hull", "hull_max": "hull",
+	"powerup": "powerup", "hull": "hull", "hull_max": "hull", "shield_armed": "hull",
 	"ore": "ore", "ore_goal": "ore", "battery": "battery",
 }
 ## powerup id -> [title, description]
@@ -90,6 +90,7 @@ var _power_icon: HudIcon
 var _power_title: Label
 var _power_text: Label
 var _hull_bar: SegBar
+var _armed: HBoxContainer  # green shield glyph + ARMED beside the hull segments
 var _ore: Label
 var _battery_bar: SegBar
 var _battery: Label
@@ -165,6 +166,19 @@ func _init() -> void:
 
 	_hull_bar = SegBar.new(10.0, 92.0)
 	var hull := _row(null, "HULL")
+	# An armed shield (used, waiting to absorb the next hit) shows here, so it is
+	# visible even when the power-up slot holds something else.
+	_armed = HBoxContainer.new()
+	_armed.add_theme_constant_override("separation", 4)
+	var glyph := HudIcon.new("shield", HudStyle.GREEN, 13.0)
+	glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_armed.add_child(glyph)
+	_armed.add_child(HudStyle.label("ARMED", 11, HudStyle.GREEN, "caps"))
+	_armed.visible = false
+	hull.add_child(_armed)
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 6.0
+	hull.add_child(gap)
 	hull.add_child(_hull_bar)
 	_add("hull", box, hull)
 
@@ -234,6 +248,7 @@ func _refresh() -> void:
 	_power_text.text = info[1]
 
 	var hull: int = _values.get("hull", Tuning.HULL_MAX)
+	_armed.visible = bool(_values.get("shield_armed", false))
 	_hull_bar.set_value(hull, _values.get("hull_max", Tuning.HULL_MAX), HudStyle.RED if hull <= 1 else HudStyle.TEXT)
 	var goal: int = _values.get("ore_goal", 0)
 	_ore.text = "%d / %d" % [_values.get("ore", 0), goal] if goal > 0 else "%d" % _values.get("ore", 0)
