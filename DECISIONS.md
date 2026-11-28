@@ -38,3 +38,8 @@ Date · decision · reason. Newest at the bottom.
 | 2026-11-28 | Launch asteroid field eased (slower, fewer, less aimed rocks). | It is the tutorial; a simulated slow-reacting player now takes 0 hits in demo length. |
 | 2026-11-28 | The Solkin encounter adds a `reply` command type and stays behind `solkin_encounter` (off). | Stretch content must not risk the demo path. |
 | 2026-11-28 | Upgraded to Godot **4.7.2 stable** (local and CI). It is installed beside 4.6.1 at `~/Applications/Godot-4.7.2.app`; `tools/godot.sh` prefers it. | Timothy asked for the latest version once the demo path was complete. All 180 tests pass on it, the import changed no files, and Run, Mining, Launch, pipeline and title captures match 4.6.1. |
+| 2026-11-28 | Packet strip shows small dots: green uplink, red downlink. | Timothy: the cyan arrowheads looked too much like ore. Only the strip changed. |
+| 2026-11-28 | `Tuning.DOWNLINK_SCALE` per mission (0 = live video, 1 = delayed telemetry), all 1.0 for now; F8 cycles it while playing. | Timothy wants to decide by playtesting Run whether the return delay helps. |
+| 2026-11-28 | The feed keeps 16:9 with bars on other window shapes. | The demo runs on Timothy's 16:10 MacBook screen. |
+| 2026-11-28 | Worker C reviewed Run independently (issue #35); findings fixed in #39 and #40. Same review under way for Launch and the flow. | Stands in for the second-model reviewer. |
+| 2026-11-28 | Signal boost eases `delay_scale` in and out; `use_powerup` carries the `kind` Earth saw; the snapshot carries `boost_left`. | Review findings: markers were wrong during a booster, the picture jumped and froze, and E on an empty slot spent a later pickup. |
