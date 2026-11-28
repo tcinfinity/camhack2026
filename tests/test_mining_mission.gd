@@ -497,3 +497,40 @@ func test_editor_lays_out_in_the_feed_frame_on_a_16_10_window() -> void:
 		check_near(r.end.y, frame.end.y - Tuning.MINING_EDITOR_BOTTOM, 0.5,
 			"bottom above the radio line, in the frame (%s)" % window)
 		check_near(r.end.x, frame.end.x - HudStyle.INSET, 0.5, "right inset (%s)" % window)
+
+
+# --- Objective (CB-001 §4, HUD.set_objective) --------------------------------------
+
+func _objective() -> Array:
+	var o: Variant = HUD._objective
+	return [o._title.text, o._text.text, o.progress(), o._detail.text]
+
+
+func test_4c_objective_names_the_site_and_counts_down_to_the_conjunction() -> void:
+	mission.start_level("4c")
+	_run(0.1)
+	mission._process(0.0)
+	var o := _objective()
+	check_eq(o[0], "MINE · DEEP CANYON", "title")
+	check_eq(o[1], MiningWorld.load_level("4c")["objective"], "the level's goal sentence")
+	check_near(o[2], 0.0, 0.001, "nothing drilled yet")
+	var left := Tuning.MINING_BLACKOUT_AT - 0.1
+	check_eq(o[3], "conjunction in %d:%02d" % [int(left) / 60, ceili(left) % 60], "conjunction countdown")
+	mission.upload(_4c("solution"), "TEST")  # starts the countdown early
+	_run(1.1)  # 6.9 s left: shows 0:07
+	mission._process(0.0)
+	check_eq(_objective()[3], "conjunction in 0:%02d" % ceili(Tuning.MINING_BLACKOUT_WARN - 1.0), "follows the countdown")
+
+
+func test_objective_counts_ore_as_earth_sees_it() -> void:
+	mission.start_level("4b")
+	mission._process(0.0)
+	check_eq(_objective()[0], "MINE · " + str(MiningWorld.load_level("4b")["title"]), "no site: the level title")
+	check_eq(_objective()[3], "0 / 3 ore", "detail")
+	mission.upload(MiningWorld.load_level("4b")["solution"], "TEST")
+	_run(Tuning.MINING_DELAY + 5.0)  # the first deposit is drilled on Mars ...
+	check(mission.world().ore >= 1, "drilled on Mars")
+	mission._process(0.0)
+	var seen := int(Link.displayed_state().get("ore", 0))
+	check_eq(_objective()[3], "%d / 3 ore" % seen, "... and the objective shows what Earth has seen")
+	check_near(_objective()[2], seen / 3.0, 0.001, "progress line")

@@ -2,6 +2,7 @@
 	"id": "4a",
 	"title": "FIRST UPLOAD",
 	"hint": "Drive to the ore, drill, come home. One program, one upload.",
+	"objective": "Drill the ore, then drive back to base.",
 	"rows": [
 		"............",
 		"..#......#..",

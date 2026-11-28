@@ -5,6 +5,7 @@ extends RefCounted
 ##
 ## Level file format (levels/mining_<id>.json):
 ##   id, title, hint   strings for the HUD
+##   objective         the goal sentence for the HUD objective block
 ##   rows              12 strings of 12 characters, north row first:
 ##                       '.' ground   '#' rock   'o' ore   'i' ice   'B' base pad (exactly one;
 ##                       the rover starts on it)
