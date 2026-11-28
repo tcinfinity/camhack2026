@@ -105,6 +105,10 @@ func update_view(shown: float) -> int:
 	var ore := 0
 	for item in items:
 		if item["seen"]:
+			# Once the displayed rover is past it, hide it before the camera (behind
+			# the rover) reaches it: up close it would fill the bottom of the frame.
+			if item["at"] - shown < -Tuning.RUN_ITEM_HIDE_BEHIND_M and item["view"].visible:
+				item["view"].visible = false
 			continue
 		var ahead: float = item["at"] - shown
 		if ahead < 0.0:

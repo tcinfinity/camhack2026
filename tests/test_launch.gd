@@ -237,6 +237,19 @@ func test_pilot_accessors() -> void:
 	check(launch._field.rocks[0]["pos"] != Vector3(99, 99, 99), "copies, not the live rocks")
 
 
+func test_telemetry_tag_hangs_clear_of_the_rocket() -> void:
+	_start()
+	_tick(0.2)
+	var a: Vector3 = launch._tag_anchor.position
+	var r: Vector3 = launch._rocket_view.position
+	check(absf(a.x - r.x) >= 1.5, "beside the rocket on the pad")
+	_liftoff()
+	_tick(Tuning.LAUNCH_PITCH_S + 0.5)
+	a = launch._tag_anchor.position
+	r = launch._rocket_view.position
+	check(r.y - a.y >= 1.2, "below the rocket in flight")
+
+
 func _climb_s() -> float:
 	return Tuning.pick(Tuning.LAUNCH_CLIMB_S, Tuning.LAUNCH_CLIMB_DEMO_S)
 
