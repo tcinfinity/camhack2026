@@ -53,7 +53,9 @@ func update(displayed: Dictionary) -> void:
 		view.position = Vector3(land["x"], level.height_at(d) + LIFT, -d)
 		view.rotation.x = atan(level.slope_at(d))
 		var fade := clampf((d - shown) / Tuning.RUN_MARKER_FADE_M, 0.0, 1.0)
-		(view.material_override as StandardMaterial3D).albedo_color.a = fade
+		var pulse := 0.5 + 0.5 * sin(Link.now * TAU * Tuning.RUN_MARKER_PULSE_HZ)
+		var alpha := fade * lerpf(Tuning.RUN_MARKER_PULSE_MIN, 1.0, pulse)
+		(view.material_override as StandardMaterial3D).albedo_color = Color(CYAN, alpha)
 	for id: int in _views.keys():
 		if not keep.has(id):
 			_views[id].queue_free()
@@ -97,14 +99,15 @@ func _make_view(type: String) -> MeshInstance3D:
 	return view
 
 
-## Chevrons standing on the road, leaning back towards the camera so they read
-## at 320x180. Pointing up on screen means forward.
+## A big flat chevron on the road plus a thin vertical beam, so a marker reads
+## as a line on the road and never as an object (crystals share the cyan).
+## Pointing away from the camera means forward.
 func _mesh_for(type: String) -> Mesh:
 	if _meshes.has(type):
 		return _meshes[type]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.BACK)
+	st.set_normal(Vector3.UP)
 	match type:
 		"slow_down":
 			_chevron(st, Vector2.DOWN, 0.0)
@@ -113,30 +116,43 @@ func _mesh_for(type: String) -> Mesh:
 		"lane_right":
 			_chevron(st, Vector2.RIGHT, 0.0)
 		"jump":
-			_chevron(st, Vector2.UP, -0.3)
-			_chevron(st, Vector2.UP, 0.3)
+			_chevron(st, Vector2.UP, -0.55)
+			_chevron(st, Vector2.UP, 0.55)
 		_:
 			_chevron(st, Vector2.UP, 0.0)
+	_beam(st)
 	var mesh := st.commit()
 	_meshes[type] = mesh
 	return mesh
 
 
-## One chevron pointing along `dir` (screen-style: UP is +y), shifted by `offset`
-## along dir. Drawn in a plane that leans back by MARKER_LEAN from upright.
+## One chevron on the road, pointing along `dir` (Vector2.UP = forward), shifted
+## by `offset` along dir. It is tilted up by RUN_MARKER_TILT so it is more than a
+## pixel tall at 320x180.
 func _chevron(st: SurfaceTool, dir: Vector2, offset: float) -> void:
-	const HALF_WIDTH := 0.8
-	const DEPTH := 0.6
-	const THICK := 0.35
-	const CENTRE := 0.75      # height of the chevron's centre above the road
-	dir = Vector2(dir.x, -dir.y)  # Vector2.UP is (0, -1); flip to +y
+	const HALF_WIDTH := 1.15
+	const DEPTH := 1.3
+	const THICK := 0.5
+	dir = Vector2(dir.x, -dir.y)  # Vector2.UP is (0, -1); flip so forward is +y
 	var side := Vector2(-dir.y, dir.x)
 	var tip := dir * (DEPTH * 0.5 + offset)
 	var arms: Array[Vector2] = [
 		tip - dir * DEPTH + side * HALF_WIDTH, tip - dir * DEPTH - side * HALF_WIDTH,
 	]
-	var lean := Basis(Vector3.RIGHT, -Tuning.RUN_MARKER_LEAN)
+	var tilt := Basis(Vector3.RIGHT, Tuning.RUN_MARKER_TILT)
+	var lift := Vector3(0.0, (DEPTH + THICK) * 0.5 * sin(Tuning.RUN_MARKER_TILT), 0.0)
 	for arm in arms:
 		var quad: Array[Vector2] = [tip, arm, arm - dir * THICK, tip - dir * THICK]
 		for i: int in [0, 1, 2, 0, 2, 3]:
-			st.add_vertex(lean * Vector3(quad[i].x, quad[i].y + CENTRE, 0.0))
+			st.add_vertex(tilt * Vector3(quad[i].x, 0.0, -quad[i].y) + lift)
+
+
+## A thin upright beam at the marker, facing the camera.
+func _beam(st: SurfaceTool) -> void:
+	const HALF := 0.07
+	var h := Tuning.RUN_MARKER_BEAM_M
+	var quad: Array[Vector3] = [
+		Vector3(-HALF, 0.0, 0.0), Vector3(HALF, 0.0, 0.0), Vector3(HALF, h, 0.0), Vector3(-HALF, h, 0.0),
+	]
+	for i: int in [0, 1, 2, 0, 2, 3]:
+		st.add_vertex(quad[i])
