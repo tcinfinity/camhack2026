@@ -23,6 +23,11 @@ var base_delay: float:
 ## Multiplies the base delay, e.g. 0.5 for the signal-boost power-up. A running
 ## ramp continues underneath. reset() puts it back to 1.0.
 var delay_scale := 1.0: set = set_delay_scale
+## Multiplies the DOWNLINK delay only: telemetry snapshots and radio lines arrive
+## after delay * downlink_scale (0 = live video, only commands are delayed;
+## 1 = normal). Uplink, landing_distance and in-flight commands are unaffected.
+## reset() does NOT change it; Mission sets it from Tuning.DOWNLINK_SCALE.
+var downlink_scale := 1.0: set = set_downlink_scale
 var now := 0.0
 var link_time := 0.0
 ## Every true-state snapshot of this mission run, oldest first. Each has "t" (= now).
@@ -91,6 +96,12 @@ func set_delay(v: float) -> void:
 		_ramp_time = 0.0  # a direct assignment wins over a running ramp
 	_base_delay = maxf(v, 0.0)
 	_apply_delay()
+
+
+func set_downlink_scale(v: float) -> void:
+	if is_nan(v):
+		return
+	downlink_scale = maxf(v, 0.0)
 
 
 func set_delay_scale(v: float) -> void:
@@ -162,7 +173,7 @@ func packets_in_flight() -> Array[Dictionary]:
 
 ## Queues a radio line; radio_arrived fires `delay` seconds later.
 func radio(line_id: String) -> void:
-	var arrive := maxf(link_time + delay, _last_radio_arrive)
+	var arrive := maxf(link_time + delay * downlink_scale, _last_radio_arrive)
 	_last_radio_arrive = arrive
 	_radio.append({
 		"id": _next_id, "line_id": line_id, "sent_at": link_time,
@@ -195,7 +206,7 @@ func true_state() -> Dictionary:
 ## Seconds of age of what is on screen (>= delay; grows during a blackout).
 func displayed_age() -> float:
 	if _arrived.is_empty():
-		return delay
+		return delay * downlink_scale
 	return now - float(_arrived[-1]["state"].get("t", now))
 
 
@@ -274,7 +285,7 @@ func _take_snapshot(dark: bool) -> void:
 	history.append(state)
 	if dark:
 		return  # nothing leaves Mars during a blackout; history still records it
-	var arrive := maxf(link_time + delay, _last_down_arrive)
+	var arrive := maxf(link_time + delay * downlink_scale, _last_down_arrive)
 	_last_down_arrive = arrive
 	_downlink.append({"id": _next_id, "state": state, "sent_at": link_time, "arrive_at": arrive})
 	_next_id += 1
