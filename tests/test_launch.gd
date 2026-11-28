@@ -39,6 +39,43 @@ func test_release_in_the_green_lifts_off() -> void:
 	check_eq(rocket.misses, 0, "no miss")
 
 
+func test_release_anywhere_in_the_drawn_band_lifts_off() -> void:
+	# Let go when the throttle shows each point of the band; the release reaches
+	# the rocket one tick later, as at delay 0.
+	var level := Tuning.LAUNCH_GREEN_MIN
+	while level <= Tuning.LAUNCH_GREEN_MAX:
+		var rocket := LaunchRocket.new()
+		rocket.apply({"type": "throttle", "on": true})
+		while rocket.throttle < level:
+			rocket.step(DT)
+		rocket.step(DT)
+		rocket.apply({"type": "throttle", "on": false})
+		check(rocket.launched, "release at %.2f lifts off" % level)
+		level += 0.01
+
+
+func test_release_inside_the_drawn_green_band_lifts_off() -> void:
+	# Worker C, issue #45 finding 1; reads what the gauge draws.
+	_start()
+	_tick(0.5)
+	Link.send({"type": "throttle", "on": true})
+	var shown_top := Tuning.LAUNCH_GREEN_MAX - 0.03  # clearly green on the gauge
+	for i in roundi(3.0 / DT):
+		_tick(DT)
+		if launch._gauge.level >= shown_top:
+			Link.send({"type": "throttle", "on": false})
+			break
+	_tick(0.5)
+	check(launch._rocket.launched, "letting go while the gauge shows green lifts off")
+
+
+func test_gauge_shows_the_true_throttle_before_liftoff() -> void:
+	_start()
+	Link.send({"type": "throttle", "on": true})
+	_tick(0.9)
+	check_near(launch._gauge.level, launch._rocket.throttle, 0.001, "gauge = TRUE throttle")
+
+
 func test_early_release_and_overthrottle_are_misses() -> void:
 	var rocket := LaunchRocket.new()
 	rocket.apply({"type": "throttle", "on": true})

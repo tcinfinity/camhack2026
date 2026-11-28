@@ -76,6 +76,7 @@ func _ready() -> void:
 		_launch_t = Tuning.LAUNCH_PITCH_S + (_climb_s if skip == "field" else 0.0)
 		_enter("climb")
 		if skip == "field":
+			Link.ramp_delay(Tuning.LAUNCH_DELAY_CLIMB, 0.0)   # the field starts at the climb's 0.3 s
 			_enter("field")
 	else:
 		Link.radio("launch_hold")
@@ -335,7 +336,12 @@ func get_true_state() -> Dictionary:
 func _draw_displayed(_delta: float) -> void:
 	var shown := Link.displayed_state()
 	var pos: Vector3 = shown.get("position", Vector3.ZERO)
+	# Liftoff is the zero-delay phase (§5.1): until liftoff the gauge and flame
+	# show the TRUE throttle, because 10 Hz interpolated telemetry lags it by
+	# about 0.07 and the release is judged on the TRUE value.
 	var throttle := float(shown.get("throttle", 0.0))
+	if _launch_t < 0.0:
+		throttle = float(Link.true_state().get("throttle", throttle))
 	_gauge.visible = _launch_t < 0.0
 	_gauge.level = throttle
 	var p := 0.0 if _launch_t < 0.0 else smoothstep(0.0, 1.0, _launch_t / Tuning.LAUNCH_PITCH_S)

@@ -39,6 +39,7 @@ const LAUNCH_DELAY_FIELD := 0.6
 const LAUNCH_THROTTLE_FILL_S := 1.8    # holding Space fills the throttle from 0 to 1 in this time
 const LAUNCH_GREEN_MIN := 0.68         # release between these to lift off
 const LAUNCH_GREEN_MAX := 0.86
+const LAUNCH_GREEN_GRACE := 0.03       # a release this far outside the drawn band still lifts off
 const LAUNCH_PITCH_S := 2.5            # after liftoff the rocket pitches over and the camera moves behind
 const LAUNCH_CLIMB_S := 12.0           # climb out (debris, delay 0 -> 0.3)
 const LAUNCH_CLIMB_DEMO_S := 6.0
