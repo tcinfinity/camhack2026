@@ -250,6 +250,18 @@ func test_telemetry_tag_hangs_clear_of_the_rocket() -> void:
 	check(r.y - a.y >= 1.2, "below the rocket in flight")
 
 
+func test_objective_per_phase() -> void:
+	_start()
+	var obj: Node = HUD._objective
+	check_eq(obj._text.text, "Lift off: let go in the green", "pad text")
+	check_eq(obj._progress, -1.0, "no progress line on the pad")
+	check_eq(obj._detail.text, "Hull 3 / 3", "hull detail")
+	_liftoff()
+	_tick(_climb_s() * 0.5)
+	check_eq(obj._text.text, "Climb out through the debris", "climb text")
+	check_near(obj._progress, launch._phase_t / _climb_s(), 0.01, "share of the climb")
+
+
 func _climb_s() -> float:
 	return Tuning.pick(Tuning.LAUNCH_CLIMB_S, Tuning.LAUNCH_CLIMB_DEMO_S)
 
