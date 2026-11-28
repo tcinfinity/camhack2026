@@ -161,6 +161,16 @@ const RUN_WALL_MAX_M := 36.0
 const RUN_STRATA_M := 1.6              # height of one rock band on the walls
 const RUN_CAMERA_UPGRADE_AT := 170.0   # the camera goes Mk I -> Mk II when the displayed rover passes this
 const RUN_CAMERA_UPGRADE_TIER := 2
+# CB-002 endless prospecting runs
+const RUN_TIER_M := 400.0              # a harder chunk pool every this far (three tiers)
+const RUN_CHUNK_EDGE_M := 15.0         # road hazards stay this far from chunk joints
+const RUN_HEIGHT_LIMIT_M := 8.0        # slopes flip to keep the road near its start height
+const RUN_SPEED_GROWTH_PER_KM := 0.12  # speed multiplier grows by this per km
+const RUN_SPEED_MULT_MAX := 1.35
+const RUN_RELAY_DELAY := true          # delay grows with distance from the relay
+const RUN_RELAY_DELAY_PER_KM := 0.3
+const RUN_RELAY_DELAY_MAX := 2.0
+const RUN_DEMO_PAD_M := 220.0          # --demo: the first uplink pad comes this soon
 const RUN_ROAD_CHUNK_M := 60.0         # the road is built in chunks of this length on worker threads
 const RUN_ROAD_NEAR_M := 100.0         # chunks this far ahead of the start are ready before the Run shows
 const RUN_GUIDE_START_M := 2.0         # lane guides: lit from this far ahead of the displayed rover

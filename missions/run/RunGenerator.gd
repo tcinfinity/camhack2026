@@ -1,0 +1,124 @@
+class_name RunGenerator
+extends RefCounted
+## Endless prospecting runs (CB-002 §2.2): draws chunks from the site's pools in
+## levels/run_chunks.json, harder the further you go, with an uplink pad every
+## BANK_PAD_EVERY_MIN_M .. MAX_M. Deterministic for a seed.
+##
+## Pool format: {"chunks": {id: {length, slope, hazards?, events?, patches?,
+## pad?}}, "sites": {site_id: [tier 0 ids, tier 1 ids, tier 2 ids]}}.
+## Offsets ("at") are metres from the chunk start; "patches" are rich soil
+## {lane, at, length}; "pad" is the pad's offset. Keep road hazards at least
+## RUN_CHUNK_EDGE_M from both ends so chunk joints stay fair.
+##
+## next_chunk() returns that chunk placed on the road: {id, start, length,
+## slope, hazards, events, patches, pads} with absolute distances.
+
+const POOLS := "res://levels/run_chunks.json"
+const DEFAULT_SITE := "plains_of_dust"
+
+static var _data := {}
+
+var site_id: String
+var distance := 0.0            # road generated so far
+var height := 0.0              # road height at that point
+
+var _rng := RandomNumberGenerator.new()
+var _tiers: Array = []
+var _last_pad := 0.0
+var _pad_gap := 0.0
+var _last_id := ""
+
+
+func _init(site: String, run_seed: int) -> void:
+	var data := pools()
+	site_id = site if data.get("sites", {}).has(site) else DEFAULT_SITE
+	_tiers = data.get("sites", {}).get(site_id, [])
+	_rng.seed = run_seed
+	_pad_gap = _next_pad_gap()
+
+
+static func pools() -> Dictionary:
+	if _data.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(POOLS))
+		if parsed is Dictionary:
+			_data = parsed
+		else:
+			push_error("RunGenerator: cannot read %s" % POOLS)
+	return _data
+
+
+func next_chunk() -> Dictionary:
+	var id := _pick()
+	var def: Dictionary = pools()["chunks"][id]
+	var slope := float(def.get("slope", 0.0))
+	# keep the road near its starting height
+	if absf(height + slope * float(def["length"])) > Tuning.RUN_HEIGHT_LIMIT_M \
+			and absf(height - slope * float(def["length"])) < absf(height + slope * float(def["length"])):
+		slope = -slope
+	var chunk := {
+		"id": id, "start": distance, "length": float(def["length"]), "slope": slope,
+		"hazards": _placed(def.get("hazards", [])), "events": _placed(def.get("events", [])),
+		"patches": _placed(def.get("patches", [])), "pads": [] as Array[float],
+	}
+	if def.has("pad"):
+		var at := distance + float(def["pad"])
+		chunk["pads"].append(at)
+		_last_pad = at
+		_pad_gap = _next_pad_gap()
+	distance += chunk["length"]
+	height += slope * chunk["length"]
+	_last_id = id
+	return chunk
+
+
+## Difficulty tier at `metres` into the run: 0, 1, 2.
+static func tier_at(metres: float) -> int:
+	return mini(int(metres / Tuning.RUN_TIER_M), 2)
+
+
+## Speed multiplier at `metres`: the run gets faster as it goes.
+static func speed_mult(metres: float) -> float:
+	return minf(1.0 + Tuning.RUN_SPEED_GROWTH_PER_KM * metres / 1000.0, Tuning.RUN_SPEED_MULT_MAX)
+
+
+## One-way delay at `metres` from the relay. `relay_factor` (< 1 with the Relay
+## upgrade) scales the growth. Flag Tuning.RUN_RELAY_DELAY off: constant.
+static func delay_at(metres: float, relay_factor := 1.0) -> float:
+	var d := Tuning.RUN_DELAY_START
+	if Tuning.RUN_RELAY_DELAY:
+		d += Tuning.RUN_RELAY_DELAY_PER_KM * relay_factor * metres / 1000.0
+	return minf(d, Tuning.RUN_RELAY_DELAY_MAX)
+
+
+func _pick() -> String:
+	if distance <= 0.0:
+		return "start"
+	var pad_def: Dictionary = pools()["chunks"]["pad"]
+	if distance + float(pad_def["pad"]) - _last_pad >= _pad_gap:
+		return "pad"
+	var pool: Array = _tiers[mini(tier_at(distance), _tiers.size() - 1)]
+	var id := str(pool[_rng.randi() % pool.size()])
+	if id == _last_id and pool.size() > 1:
+		id = str(pool[(pool.find(id) + 1) % pool.size()])
+	return id
+
+
+## Distance to the next pad. Chosen low enough that the chunk it lands after
+## cannot push it past BANK_PAD_EVERY_MAX_M.
+func _next_pad_gap() -> float:
+	var longest := 0.0
+	for c: Dictionary in pools().get("chunks", {}).values():
+		longest = maxf(longest, float(c["length"]))
+	var low: float = Tuning.pick(Tuning.BANK_PAD_EVERY_MIN_M, Tuning.RUN_DEMO_PAD_M)
+	var high: float = Tuning.pick(Tuning.BANK_PAD_EVERY_MAX_M - longest, Tuning.RUN_DEMO_PAD_M)
+	return _rng.randf_range(low, maxf(high, low))
+
+
+## Chunk-relative entries moved to their place on the road.
+func _placed(entries: Array) -> Array:
+	var out := []
+	for e: Dictionary in entries:
+		var copy := e.duplicate(true)
+		copy["at"] = distance + float(e.get("at", 0.0))
+		out.append(copy)
+	return out

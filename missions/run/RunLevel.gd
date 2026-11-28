@@ -31,6 +31,9 @@ extends RefCounted
 ## In --demo only the first Tuning.RUN_LENGTH_DEMO_M metres are driven.
 
 var name := ""
+## Endless runs: rich soil {lane, at, length} and uplink pad distances.
+var patches: Array = []
+var pads: Array[float] = []
 var segments: Array[Dictionary] = []   # {start, length, slope, height} (height at start)
 var hazards: Array = []
 var pickups: Array = []
@@ -103,6 +106,38 @@ static func speed_mult(slope: float) -> float:
 	if slope < -Tuning.RUN_SLOPE_EPS:
 		return Tuning.RUN_SLOPE_DOWN_MULT
 	return 1.0
+
+
+## An empty level that RunGenerator chunks are appended to (endless runs).
+static func endless(level_name: String) -> RunLevel:
+	var level := RunLevel.new()
+	level.name = level_name
+	return level
+
+
+## Adds a generated chunk at the end of the road (see RunGenerator.next_chunk).
+func append_chunk(chunk: Dictionary) -> void:
+	var slope := float(chunk["slope"])
+	var seg_length := float(chunk["length"])
+	segments.append({"start": length, "length": seg_length, "slope": slope, "height": _end_height})
+	length += seg_length
+	_end_height += slope * seg_length
+	hazards.append_array(chunk.get("hazards", []))
+	events.append_array(chunk.get("events", []))
+	patches.append_array(chunk.get("patches", []))
+	for pad: float in chunk.get("pads", []):
+		pads.append(pad)
+
+
+## A copy whose road profile is safe to read from a worker thread while this
+## level keeps growing.
+func road_snapshot() -> RunLevel:
+	var copy := RunLevel.new()
+	copy.name = name
+	copy.segments = segments.duplicate(true)
+	copy.length = length
+	copy._end_height = _end_height
+	return copy
 
 
 ## The last checkpoint at or behind `distance`.

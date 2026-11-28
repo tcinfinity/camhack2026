@@ -1,0 +1,61 @@
+{
+	"chunks": {
+		"start": {"length": 80, "slope": 0.0, "patches": [{"lane": 1, "at": 45, "length": 14}]},
+		"pad": {"length": 50, "slope": 0.0, "pad": 25},
+		"flat_patches": {"length": 90, "slope": 0.0,
+			"patches": [{"lane": 0, "at": 15, "length": 18}, {"lane": 2, "at": 55, "length": 18}]},
+		"one_rock": {"length": 70, "slope": 0.0,
+			"hazards": [{"type": "rock", "lanes": [1], "at": 35}],
+			"patches": [{"lane": 0, "at": 45, "length": 14}]},
+		"climb": {"length": 90, "slope": 0.08,
+			"hazards": [{"type": "rock", "lanes": [0], "at": 45}],
+			"patches": [{"lane": 2, "at": 50, "length": 16}]},
+		"descent": {"length": 90, "slope": -0.08,
+			"patches": [{"lane": 1, "at": 30, "length": 20}]},
+		"weave": {"length": 120, "slope": 0.0,
+			"hazards": [{"type": "rock", "lanes": [0, 1], "at": 30}, {"type": "rock", "lanes": [2], "at": 75}],
+			"patches": [{"lane": 0, "at": 85, "length": 16}]},
+		"lava": {"length": 80, "slope": 0.0,
+			"hazards": [{"type": "lava", "lanes": [0, 1, 2], "at": 45}],
+			"patches": [{"lane": 2, "at": 55, "length": 14}]},
+		"gate": {"length": 90, "slope": 0.0,
+			"hazards": [{"type": "rock", "lanes": [0, 2], "at": 45}],
+			"patches": [{"lane": 1, "at": 55, "length": 22}]},
+		"gauntlet": {"length": 130, "slope": -0.08,
+			"hazards": [{"type": "rock", "lanes": [1, 2], "at": 25}, {"type": "lava", "lanes": [0, 1, 2], "at": 65},
+				{"type": "rock", "lanes": [0, 1], "at": 105}],
+			"patches": [{"lane": 2, "at": 108, "length": 16}]},
+		"rockfall": {"length": 110, "slope": 0.0,
+			"events": [{"type": "falling_rock", "lane": -1, "at": 70}],
+			"patches": [{"lane": 1, "at": 20, "length": 18}]},
+		"eruption": {"length": 110, "slope": 0.0,
+			"events": [{"type": "eruption", "lanes": [0, 1], "at": 70}],
+			"patches": [{"lane": 2, "at": 75, "length": 22}]},
+		"dust": {"length": 110, "slope": 0.0,
+			"events": [{"type": "dust_storm", "at": 15, "length": 80}],
+			"hazards": [{"type": "rock", "lanes": [1], "at": 60}],
+			"patches": [{"lane": 0, "at": 70, "length": 18}]}
+	},
+	"sites": {
+		"plains_of_dust": [
+			["flat_patches", "one_rock", "descent"],
+			["flat_patches", "one_rock", "climb", "descent", "dust"],
+			["weave", "gate", "climb", "dust", "lava"]
+		],
+		"ash_ridge": [
+			["one_rock", "lava", "climb", "flat_patches"],
+			["lava", "eruption", "climb", "descent", "weave"],
+			["eruption", "gauntlet", "lava", "gate"]
+		],
+		"deep_canyon": [
+			["one_rock", "climb", "descent", "flat_patches"],
+			["weave", "rockfall", "gate", "climb", "descent"],
+			["gauntlet", "rockfall", "weave", "lava", "gate"]
+		],
+		"polar_rim": [
+			["flat_patches", "descent", "one_rock"],
+			["dust", "climb", "descent", "flat_patches", "gate"],
+			["dust", "weave", "gauntlet", "lava"]
+		]
+	}
+}
