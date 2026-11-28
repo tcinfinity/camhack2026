@@ -7,6 +7,7 @@ const SCENE := "res://missions/launch/Launch.tscn"
 var launch: Node = null
 var result := {}
 var done := false
+var bot := false   # steer away from incoming rocks (see _bot_step)
 
 
 func before() -> void:
@@ -70,13 +71,69 @@ func test_liftoff_through_link_then_steering_arrives_late() -> void:
 	check_eq(launch._rocket.axis, Vector2(1.0, 0.0), "arrived after the delay")
 
 
+func test_rock_crossing_the_true_rocket_hits_it() -> void:
+	var field := LaunchField.new()
+	tree.root.add_child(field)
+	var rocket := LaunchRocket.new()
+	rocket.launched = true
+	field.mode = "asteroids"
+	field.step(DT, rocket)               # spawns one rock
+	var rock: Dictionary = field.rocks[0]
+	rock["pos"] = Vector3(0.0, 0.0, -1.0)
+	field.mode = ""
+	field.step(0.1, rocket)
+	check_eq(rocket.hull, Tuning.HULL_MAX - 1, "hit at the true position")
+	rock = {"node": Node3D.new(), "pos": Vector3(3.0, 0.0, -1.0), "radius": 0.5, "track": -1,
+		"crossed": false}
+	field.add_child(rock["node"])
+	field.rocks.append(rock)
+	field.step(0.1, rocket)
+	check_eq(rocket.hull, Tuning.HULL_MAX - 1, "a miss beside the rocket")
+	field.free()
+
+
+func test_helper_turns_off_when_the_radio_line_arrives() -> void:
+	GameState.demo_mode = true
+	bot = true
+	_start()
+	_liftoff()
+	_tick(0.5)
+	check(launch._helper.visible, "helper on in the climb")
+	while not launch._predictor_line_sent and not done:
+		_tick(DT)
+	check(launch._helper.visible, "still on right after the line is sent")
+	_tick(Link.delay + 0.1)
+	check(not launch._helper.visible, "off once the line has arrived")
+
+
+func test_hull_breach_restarts_the_field() -> void:
+	_start()
+	_liftoff()
+	_tick(_climb_s() + 0.5)
+	check_eq(launch._phase, "field", "in the field")
+	var field_t_before: float = launch._phase_t
+	for i in Tuning.HULL_MAX:
+		launch._rocket.damage()
+	_tick(Link.delay + 0.2)
+	check(launch._restart_in >= 0.0, "restart once Earth sees the breach")
+	_tick(Tuning.LAUNCH_RESTART_S + 0.1)
+	check_eq(launch._phase, "field", "back at the start of the field")
+	check(launch._phase_t < field_t_before + Tuning.LAUNCH_RESTART_S,
+		"field timer restarted (%.2f)" % launch._phase_t)
+	check_eq(launch._rocket.hull, Tuning.HULL_MAX, "hull restored")
+	check(launch._hits >= Tuning.HULL_MAX, "hits counted")
+
+
 func test_demo_launch_fits_about_30_s() -> void:
 	GameState.demo_mode = true
+	bot = true
 	_start()
 	_liftoff()
 	_tick(60.0)
 	check(done, "finished")
 	check(result.get("time", 0.0) < 32.0, "time %.1f s" % result.get("time", 0.0))
+	check(result.get("hits", 99) < Tuning.HULL_MAX, "completable without a breach (%d hits)"
+		% result.get("hits", 99))
 	check_eq(result.get("next", ""), "Next stop: Mars. Delay: 2 seconds.", "end card line")
 
 
@@ -109,6 +166,35 @@ func _tick(seconds: float) -> void:
 	for i in maxi(roundi(seconds / DT), 1):
 		if done:
 			return
+		if bot and launch._launch_t >= 0.0:
+			_bot_step()
 		Link.advance(DT)
 		launch._physics_process(DT)
 		launch._process(DT)
+
+
+## Steers to the nearby spot that is clearest of rocks arriving soon (it reads
+## the TRUE rocket; tests only).
+func _bot_step() -> void:
+	var rocket: LaunchRocket = launch._rocket
+	var box := Tuning.LAUNCH_BOX
+	var best := rocket.pos
+	var best_score := INF
+	for ix in 7:
+		for iy in 5:
+			var c := Vector2(lerpf(-box.x, box.x, ix / 6.0), lerpf(-box.y, box.y, iy / 4.0))
+			var score := 0.08 * c.distance_to(rocket.pos)
+			for rock: Dictionary in launch._field.rocks:
+				var t: float = -rock["pos"].z / Tuning.LAUNCH_ROCK_SPEED
+				if rock["crossed"] or t > 3.0:
+					continue
+				var clear: float = rock["radius"] + Tuning.LAUNCH_ROCKET_RADIUS + 1.2
+				var d := c.distance_to(Vector2(rock["pos"].x, rock["pos"].y))
+				score += maxf(clear - d, 0.0) * 10.0
+			if score < best_score:
+				best_score = score
+				best = c
+	var diff := best - rocket.pos
+	var axis := Vector2(signf(diff.x) if absf(diff.x) > 0.4 else 0.0,
+		signf(diff.y) if absf(diff.y) > 0.4 else 0.0)
+	launch.send_axis(axis)
