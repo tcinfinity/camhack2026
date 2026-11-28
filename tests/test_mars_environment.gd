@@ -62,3 +62,37 @@ func test_a_new_rig_starts_at_the_current_tier() -> void:
 	check_eq(late.tier, 3, "starts at the current tier")
 	check(late.sun.shadow_enabled, "with its features")
 	late.free()
+
+
+# --- sky shader (CB-001 §2) -------------------------------------------------------
+
+func test_sky_is_procedural_at_mk1_and_the_mars_shader_above() -> void:
+	check(_env.environment.sky.sky_material is ProceduralSkyMaterial, "Mk I keeps the procedural sky")
+	GameState.camera_tier = 2
+	var mat := _env.environment.sky.sky_material as ShaderMaterial
+	check(mat != null and mat.shader == MarsEnvironment.SKY_SHADER, "Mk II uses fx/mars_sky.gdshader")
+	var to_sun: Vector3 = mat.get_shader_parameter("sun_dir")
+	var light_travels := -_env.sun.global_transform.basis.z if _env.sun.is_inside_tree() \
+			else -Basis.from_euler(_env.sun.rotation).z
+	check(to_sun.dot(-light_travels) > 0.999, "the sky's sun is where the light comes from")
+	check(to_sun.y > 0.0 and to_sun.y < 0.2, "low over the horizon")
+	GameState.camera_tier = 1
+	check(_env.environment.sky.sky_material is ProceduralSkyMaterial, "back to procedural")
+
+
+# --- top_down preset (Mining) -------------------------------------------------------
+
+func test_top_down_preset_gives_a_high_soft_sun_on_lit_tiers() -> void:
+	GameState.camera_tier = 2
+	var chase_elev := -_env.sun.rotation_degrees.x
+	var chase_ambient := _env.environment.ambient_light_energy
+	_env.preset = "top_down"  # set after creation, as a mission would
+	check(-_env.sun.rotation_degrees.x > 45.0, "high sun (%.0f deg)" % -_env.sun.rotation_degrees.x)
+	check(-_env.sun.rotation_degrees.x > chase_elev, "higher than the chase sun")
+	check(_env.environment.ambient_light_energy > chase_ambient, "more fill")
+	check(not _env.environment.volumetric_fog_enabled, "no shafts over a map")
+	check(_env.sun.directional_shadow_max_distance <= 60.0, "short shadows")
+	GameState.camera_tier = 4
+	check(-_env.sun.rotation_degrees.x > 45.0, "kept across tier switches")
+	GameState.camera_tier = 1
+	check(_env.sun.rotation_degrees.is_equal_approx(Vector3(-42, -35, 0)), "Mk I unaffected by the preset")
