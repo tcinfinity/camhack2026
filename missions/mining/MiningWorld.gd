@@ -40,6 +40,8 @@ const WEST := 3
 const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
 var pos := Vector2i.ZERO
+## The base pad (where the rover starts and where `retreat` drives to).
+var base := Vector2i.ZERO
 var dir := EAST
 var hull := 0
 var charge := 1.0
@@ -70,6 +72,7 @@ func _init(level: Dictionary) -> void:
 			_tiles.append(ch)
 			if ch == BASE:
 				pos = Vector2i(x, y)
+				base = pos
 	dir = maxi("NESW".find(str(level.get("facing", "E"))), 0)
 	goal = int(level.get("goal", 1))
 	must_return = bool(level.get("return_to_base", true))
@@ -141,6 +144,33 @@ func _default_rocks(area: Array, salt: int) -> Array:
 		if (p.x * 7 + p.y * 13 + salt) % 3 == 0:
 			out.append(p)
 	return out
+
+
+## The next op that takes the rover towards `target` along the shortest open route
+## (breadth-first over tiles that are not blocked): "forward", "turn_left" or
+## "turn_right". "" when it is already there or no route exists. Call it every step,
+## so a route through new rocks or lava is replanned.
+func route_step(target: Vector2i) -> String:
+	if pos == target or blocked(target):
+		return ""
+	var came := {pos: pos}
+	var queue: Array[Vector2i] = [pos]
+	while not queue.is_empty() and not came.has(target):
+		var p: Vector2i = queue.pop_front()
+		for d in DIRS:
+			var n: Vector2i = p + d
+			if not came.has(n) and not blocked(n):
+				came[n] = p
+				queue.append(n)
+	if not came.has(target):
+		return ""
+	var step := target
+	while came[step] != pos:
+		step = came[step]
+	var want := DIRS.find(step - pos)
+	if want == dir:
+		return "forward"
+	return "turn_right" if want == (dir + 1) % 4 else "turn_left"
 
 
 func ahead() -> Vector2i:

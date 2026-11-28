@@ -12,6 +12,8 @@ extends PanelContainer
 ## highlight of the running block is as late as everything else Earth sees.
 
 signal upload_requested(program: Array, program_name: String)
+## "abort" | "retreat" (CB-001 §5.3): the mission sends it through Link.
+signal interrupt_requested(type: String)
 
 var program: Array = []
 var palette: BlockPalette
@@ -22,6 +24,7 @@ var _name_label: Label
 var _footer: Label
 var _state_label: Label
 var _upload_button: Button
+var _interrupts := {}  # "abort" | "retreat" -> Button
 var _rows := {}  # ProgramModel.path_key(block path) -> BlockRow
 var _slots := {}  # ProgramModel.path_key(list path) -> DropSlot
 var _uploads := 0
@@ -62,6 +65,18 @@ func _init() -> void:
 	_list_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list_root.add_theme_constant_override("separation", 4)
 	_scroll.add_child(_list_root)
+
+	var stop_row := HBoxContainer.new()
+	stop_row.add_theme_constant_override("separation", 8)
+	col.add_child(stop_row)
+	var stop_label := HudStyle.label("INTERRUPT", 11, HudStyle.TEXT_DIM, "caps")
+	stop_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stop_row.add_child(stop_label)
+	for type: String in ["abort", "retreat"]:
+		var b := _make_interrupt_button(type)
+		b.pressed.connect(func() -> void: interrupt_requested.emit(type))
+		stop_row.add_child(b)
+		_interrupts[type] = b
 
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 10)
@@ -141,7 +156,12 @@ func upload() -> void:
 
 
 ## Telemetry from the rover: the path of the running block and program_state.
-func show_telemetry(active_path: Array, state: String) -> void:
+func interrupt_button(type: String) -> Button:
+	return _interrupts.get(type)
+
+
+## program_name from telemetry: "RETREAT" and "ABORTED" are named on the state line.
+func show_telemetry(active_path: Array, state: String, program_name := "") -> void:
 	var key := ProgramModel.path_key(active_path)
 	var mode := ""
 	if _matches_upload and not active_path.is_empty():
@@ -157,7 +177,12 @@ func show_telemetry(active_path: Array, state: String) -> void:
 		r.active = mode
 		if moved and _scroll.is_inside_tree():
 			_scroll.ensure_control_visible(r)
-	match state:
+	match state if program_name not in ["RETREAT", "ABORTED"] else program_name:
+		"RETREAT":
+			_state_label.text = "ROVER RETREATING · T−%.1f s" % Link.displayed_age() if state == "running" \
+				else "RETREAT FINISHED"
+		"ABORTED":
+			_state_label.text = "PROGRAM ABORTED"
 		"running":
 			_state_label.text = "ROVER RUNNING · T−%.1f s" % Link.displayed_age() if _matches_upload \
 				else "ROVER RUNNING AN OLDER UPLOAD"
@@ -252,6 +277,24 @@ func _make_upload_button() -> Button:
 			Color(HudStyle.CYAN, alphas[state]), 8.0)
 		b.add_theme_stylebox_override(state, sb)
 	b.icon = null
+	return b
+
+
+## ABORT (red) and RETREAT (amber): small outlined buttons, never focused.
+func _make_interrupt_button(type: String) -> Button:
+	var color := HudStyle.RED if type == "abort" else HudStyle.AMBER
+	var b := Button.new()
+	b.text = type.to_upper()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(96, 26)
+	b.tooltip_text = "Stop the program now" if type == "abort" else "Drive back to the base pad"
+	b.add_theme_font_override("font", HudStyle.font("bold"))
+	b.add_theme_font_size_override("font_size", 12)
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(state, color)
+	var alphas := {"normal": 0.06, "hover": 0.18, "pressed": 0.3}
+	for state: String in alphas:
+		b.add_theme_stylebox_override(state, HudStyle.panel(Color(color, 0.8), Color(color, alphas[state]), 4.0))
 	return b
 
 
