@@ -9,7 +9,7 @@ extends Control
 ##
 ## Run alone: tools/godot.sh --path . res://scenes/Globe.tscn
 ## Capture:   ... -- --capture=out/globe.png --capture-after=2 [--globe-select=deep_canyon]
-##            [--globe-explored=deep_canyon]
+##            [--globe-explored=deep_canyon] [--globe-deposit=deep_canyon] [--globe-prospect=ash_ridge]
 
 ## kind: "run" (surface run) or "dig" (deep dig).
 signal launch(site_id: String, kind: String)
@@ -67,6 +67,14 @@ func _ready() -> void:
 	if explored != "":
 		GameState.set_site_state(explored, "explored")
 		GameState.set_site_explored(explored, 0.7)
+	var deposit := GameState.arg_value("--globe-deposit")  # captures: hub states
+	if deposit != "":
+		GameState.story["deposits"] = [deposit]
+		Economy.earn({"iron": 42, "ice": 17, "lumenite": 6, "rare": 1})
+	var prospect := GameState.arg_value("--globe-prospect")
+	if prospect != "":
+		SiteRegistry.from_dict({prospect: {"found": true, "progress_m": 2000.0, "target_m": 5000.0}})
+		_refresh_states()
 	var pre := GameState.arg_value("--globe-select")
 	if pre != "":
 		select(pre)
