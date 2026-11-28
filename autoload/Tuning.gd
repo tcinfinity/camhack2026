@@ -54,6 +54,14 @@ const MINING_STEP_S := 0.5
 const MINING_BLACKOUT_AT := 40.0
 const MINING_BLACKOUT_WARN := 10.0
 const MINING_BLACKOUT_DURATION := 30.0
+const MINING_COST_MOVE := 0.01  # battery (0..1) per action
+const MINING_COST_TURN := 0.005
+const MINING_COST_DRILL := 0.02
+const MINING_COST_WAIT := 0.002
+const MINING_BATTERY_LOW := 0.25  # the `battery low` condition
+const MINING_LEVELS: Array[String] = ["4a", "4b", "4c"]
+const MINING_DEMO_START_LEVEL := 2  # demo mode starts at 4c
+const MINING_RESULT_HOLD_S := 1.5  # after telemetry shows the result, before the next level
 
 
 ## Picks the demo value when the game runs with --demo.
