@@ -166,7 +166,8 @@ func _update_canisters(delta: float) -> void:
 		var c := _canisters[i]
 		c["age"] += delta
 		var node: Node3D = c["node"]
-		node.position.y += Tuning.RUN_CANISTER_MPS * delta * minf(c["age"] * 2.0, 1.0)
+		node.position += Vector3(0.0, Tuning.RUN_CANISTER_UP_MPS, -Tuning.RUN_CANISTER_AHEAD_MPS) \
+			* delta
 		if c["age"] >= Tuning.RUN_CANISTER_S:
 			node.queue_free()
 			_canisters.remove_at(i)
