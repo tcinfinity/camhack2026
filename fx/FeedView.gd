@@ -20,6 +20,7 @@ var _post: ShaderMaterial
 var glitch: GlitchFX
 ## Camera tier this feed is showing (1-4). Set through apply_tier().
 var tier := 1
+var _pending_size := Vector2i.ZERO  # a tier's render size waiting for the picture to move
 
 
 func _init() -> void:
@@ -52,6 +53,7 @@ func _init() -> void:
 	glitch = GlitchFX.new()
 	glitch.name = "GlitchFX"
 	glitch.setup(_post, world)
+	glitch.unfrozen.connect(_apply_pending_size)
 	add_child(glitch)
 	resized.connect(_fit)
 
@@ -72,8 +74,30 @@ func _fit() -> void:
 	_rect.size = r.size
 	# Native tiers follow the window size.
 	if is_inside_tree() and Tuning.CAMERA_TIERS[tier - 1].get("size", Tuning.FEED_SIZE) == Vector2i.ZERO:
-		world.size = _tier_size(Tuning.CAMERA_TIERS[tier - 1])
-		_post.set_shader_parameter("feed_size", Vector2(world.size))
+		_set_render_size(_tier_size(Tuning.CAMERA_TIERS[tier - 1]))
+
+
+## Resizes the render target, unless the picture is frozen (loss of signal or a
+## freeze glitch): reallocating then would throw away the frozen frame, so the
+## size waits in _pending_size until the picture moves again. The shader's
+## feed_size always matches the texture actually shown.
+func _set_render_size(s: Vector2i) -> void:
+	if _picture_frozen():
+		_pending_size = s if s != world.size else Vector2i.ZERO
+		return
+	_pending_size = Vector2i.ZERO
+	world.size = s
+	_post.set_shader_parameter("feed_size", Vector2(world.size))
+
+
+func _picture_frozen() -> bool:
+	return world.render_target_update_mode == SubViewport.UPDATE_DISABLED
+
+
+## Applies a render size held back while the picture was frozen.
+func _apply_pending_size() -> void:
+	if _pending_size != Vector2i.ZERO and not _picture_frozen():
+		_set_render_size(_pending_size)
 
 
 func _enter_tree() -> void:
@@ -107,6 +131,7 @@ func _on_blackout_started(_duration: float) -> void:
 func _on_blackout_ended() -> void:
 	world.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_post.set_shader_parameter("lost", 0.0)
+	_apply_pending_size()  # a tier picked during the blackout
 	# The stream reconnects with a hiccup (if fair). A band shift, not a freeze:
 	# the picture must start moving again the moment the link is back.
 	glitch.trigger(false, "shift")
@@ -147,10 +172,9 @@ func force_glitch() -> void:
 func apply_tier(new_tier: int) -> void:
 	tier = clampi(new_tier, 1, Tuning.CAMERA_TIERS.size())
 	var t: Dictionary = Tuning.CAMERA_TIERS[tier - 1]
-	world.size = _tier_size(t)
+	_set_render_size(_tier_size(t))
 	var linear: bool = t.get("linear", false)
 	_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if linear else CanvasItem.TEXTURE_FILTER_NEAREST
-	_post.set_shader_parameter("feed_size", Vector2(world.size))
 	_post.set_shader_parameter("smooth_sample", linear)
 	_post.set_shader_parameter("levels", float(t.get("levels", 32.0)))
 	_post.set_shader_parameter("dither_strength", float(t.get("dither", 0.0)))

@@ -10,6 +10,8 @@ extends Node
 ## final second, during a blackout, or with GameState flag "glitches" off.
 
 signal glitched(kind: String, frame: int)
+## A freeze glitch let the picture move again (FeedView applies a held tier size).
+signal unfrozen
 
 const KINDS := ["shift", "freeze", "repeat"]
 const TAG_HOLD_S := 1.2  # the HUD tag stays this long after the glitch
@@ -81,6 +83,7 @@ func advance(_delta: float) -> void:
 			_freeze_frames -= 1
 			if _freeze_frames == 0 and not Link.is_blackout():
 				_world.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+				unfrozen.emit()
 		if Link.now >= _ends_at:
 			_stop()
 		return
@@ -116,7 +119,8 @@ func _start(kind: String) -> void:
 
 
 func _stop() -> void:
-	if active == "freeze" and _freeze_frames > 0 and not Link.is_blackout():
+	var was_frozen := active == "freeze" and _freeze_frames > 0 and not Link.is_blackout()
+	if was_frozen:
 		_world.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_freeze_frames = 0
 	active = ""
@@ -124,6 +128,8 @@ func _stop() -> void:
 	_post.set_shader_parameter("glitch_shift", 0.0)
 	_post.set_shader_parameter("glitch_split", 0.0)
 	_post.set_shader_parameter("glitch_repeat", 0.0)
+	if was_frozen:
+		unfrozen.emit()
 
 
 func _schedule() -> void:
