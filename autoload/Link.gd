@@ -137,6 +137,19 @@ func ramp_delay(to: float, seconds: float) -> void:
 	_ramp_elapsed = 0.0
 
 
+## Shifts the delay by `d` seconds WITHOUT cancelling a running ramp: the base
+## delay and both ramp endpoints move by `d` (never below 0), so the ramp keeps
+## its shape. Debug F2/F3 use this.
+func nudge_delay(d: float) -> void:
+	if is_nan(d):
+		return
+	if _ramp_time > 0.0:
+		_ramp_from = maxf(_ramp_from + d, 0.0)
+		_ramp_to = maxf(_ramp_to + d, 0.0)
+	_base_delay = maxf(_base_delay + d, 0.0)
+	_apply_delay()
+
+
 ## Queues a command. Returns its id. Transit = delay (+ size_bytes / bandwidth).
 func send(cmd: Dictionary) -> int:
 	var transit := delay

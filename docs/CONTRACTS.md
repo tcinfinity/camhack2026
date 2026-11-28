@@ -44,6 +44,7 @@ var auto_step: bool              # tests set false and call advance(dt)
 func reset(new_delay := 0.0) -> void         # call at the start of every mission run / restart
 func set_craft(craft: Object) -> void        # craft implements get_true_state() -> Dictionary
 func ramp_delay(to: float, seconds: float) -> void
+func nudge_delay(d: float) -> void          # shift base delay and a running ramp's endpoints by d (>= 0); ramp continues
 func send(cmd: Dictionary) -> int            # returns the command id
 func in_flight_commands() -> Array[Dictionary]  # {id, cmd, sent_at, arrive_at, remaining, progress}
 func packets_in_flight() -> Array[Dictionary]   # {kind:"up"|"down", what:"cmd"|"telemetry"|"radio", progress, id}
@@ -171,7 +172,7 @@ func pick(normal: Variant, demo: Variant) -> Variant
 signal skip_mission                 # F1 (Main handles it)
 signal ghost_toggled(on: bool)      # F5; also Debug.show_ghost
 signal spawn_falling_rock           # F7 (run mission listens)
-# F2/F3 change Link.delay by 0.5; F4 calls Link.blackout; F6 calls force_glitch on group "feed_view";
+# F2/F3 call Link.nudge_delay(-/+0.5) (a running ramp continues); F4 calls Link.blackout; F6 calls force_glitch on group "feed_view";
 # F8 cycles Link.downlink_scale 1.0 / 0.5 / 0.0 (with a HUD notification)
 
 # Audio (placeholder tones)
