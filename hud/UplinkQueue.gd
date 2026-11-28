@@ -1,36 +1,41 @@
 extends VBoxContainer
-## Left: one chip per in-flight command, with icon, label, progress bar and the
-## seconds remaining. The chip nearest arrival has a solid cyan border; chips
-## slide out when their command arrives. Control hints sit under the chips.
-## Reads Link.in_flight_commands() by itself. Owner: A.
+## Bottom-left (design 06): one row per in-flight command, with icon, label, a
+## thin progress line and the seconds remaining. The row nearest arrival is the
+## brightest; rows slide out when their command arrives. Control hints sit under
+## the rows. Reads Link.in_flight_commands() by itself. Owner: A (restyle: D).
 
-const CHIP_SIZE := Vector2(268.0, 46.0)
-const GAP := 10.0
+const CHIP_SIZE := Vector2(300.0, 34.0)
+const GAP := 6.0
 const MAX_CHIPS := 5
 const SLIDE_S := 0.2
-const BORDER_IDLE := Color(0.36, 0.88, 0.9, 0.3)
+const LABEL_X := 34.0
+const TRACK_W := 212.0
 ## type -> [icon, label]
 const COMMANDS := {
-	"speed_up": ["up", "SPEED UP"],
-	"slow_down": ["down", "SLOW DOWN"],
-	"lane_left": ["left", "LANE LEFT"],
-	"lane_right": ["right", "LANE RIGHT"],
-	"jump": ["jump", "JUMP"],
-	"use_powerup": ["powerup", "USE POWER-UP"],
-	"forward": ["forward", "FORWARD"],
-	"turn_left": ["turn_left", "TURN LEFT"],
-	"turn_right": ["turn_right", "TURN RIGHT"],
-	"drill": ["drill", "DRILL"],
-	"program": ["program", "UPLOAD"],
+	"speed_up": ["up", "Speed up"],
+	"slow_down": ["down", "Slow down"],
+	"lane_left": ["left", "Lane left"],
+	"lane_right": ["right", "Lane right"],
+	"jump": ["jump", "Jump"],
+	"use_powerup": ["powerup", "Use power-up"],
+	"forward": ["forward", "Forward"],
+	"turn_left": ["turn_left", "Turn left"],
+	"turn_right": ["turn_right", "Turn right"],
+	"drill": ["drill", "Drill"],
+	"program": ["program", "Upload"],
 }
 
 
+## One in-flight command: icon, label, a 2 px progress line and the seconds
+## left, floating on the feed. The one nearest arrival is drawn brightest.
 class Chip:
-	extends Panel
+	extends Control
 	var entry_id := 0
 	var progress := 0.0
 	var leaving := false
 	var target_y := 0.0
+	var nearest := false
+	var title: Label
 	var seconds: Label
 
 	func _init(entry: Dictionary) -> void:
@@ -38,57 +43,59 @@ class Chip:
 		size = CHIP_SIZE
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var look: Array = _look(entry["cmd"])
-		var icon := HudIcon.new(look[0], HudStyle.CYAN, 22.0)
-		icon.position = Vector2(15.0, 12.0)
-		icon.size = Vector2(22.0, 22.0)
+		var icon := HudIcon.new(look[0], HudStyle.CYAN, 18.0)
+		icon.position = Vector2(2.0, 6.0)
+		icon.size = Vector2(18.0, 18.0)
 		add_child(icon)
-		var title := HudStyle.label(look[1], 15, HudStyle.TEXT, "bold")
+		title = HudStyle.text(look[1], 16, HudStyle.TEXT)
 		# clip and ellipsis before size, or the label keeps its full text width.
 		title.clip_text = true
 		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		title.position = Vector2(52.0, 5.0)
-		title.size = Vector2(CHIP_SIZE.x - 52.0 - 88.0, 22.0)  # stops short of the seconds
+		title.position = Vector2(LABEL_X, 0.0)
+		title.size = Vector2(TRACK_W, 22.0)
 		add_child(title)
-		seconds = HudStyle.label("", 15, HudStyle.CYAN, "mono_bold")
+		seconds = HudStyle.text("", 20, HudStyle.CYAN, "mono")
 		seconds.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		seconds.position = Vector2(CHIP_SIZE.x - 82.0, 11.0)
-		seconds.size = Vector2(70.0, 22.0)
+		seconds.position = Vector2(CHIP_SIZE.x - 64.0, 2.0)
+		seconds.size = Vector2(64.0, 26.0)
 		add_child(seconds)
 		set_nearest(false)
 
 	func set_nearest(on: bool) -> void:
-		add_theme_stylebox_override("panel",
-				HudStyle.panel(HudStyle.CYAN if on else BORDER_IDLE, HudStyle.PANEL_BG, 0.0))
+		nearest = on
+		HudStyle.recolor(title, HudStyle.TEXT if on else HudStyle.TEXT_DIM)
+		seconds.modulate.a = 1.0 if on else 0.8
+		queue_redraw()
 
 	func update_from(entry: Dictionary) -> void:
 		progress = entry["progress"]
-		seconds.text = "%.1f s" % entry["remaining"]
+		seconds.text = "%.1fs" % entry["remaining"]
 		queue_redraw()
 
 	func _draw() -> void:
-		var from := Vector2(52.0, 34.5)
-		var width := CHIP_SIZE.x - 52.0 - 74.0
-		draw_line(from, from + Vector2(width, 0.0), HudStyle.SEGMENT_OFF, 2.0)
-		draw_line(from, from + Vector2(width * progress, 0.0), HudStyle.CYAN, 2.0)
+		var from := Vector2(LABEL_X, 27.0)
+		HudStyle.draw_rule(self, from, from + Vector2(TRACK_W, 0.0), HudStyle.SEGMENT_OFF, 2.0)
+		draw_line(from, from + Vector2(TRACK_W * progress, 0.0),
+				HudStyle.CYAN if nearest else Color(HudStyle.CYAN, 0.75), 2.0)
 
 	static func _look(cmd: Dictionary) -> Array:
 		var type: String = cmd.get("type", "")
-		var look: Array = COMMANDS.get(type, ["", type.to_upper().replace("_", " ")]).duplicate()
+		var look: Array = COMMANDS.get(type, ["", type.replace("_", " ").capitalize()]).duplicate()
 		match type:
 			"axis":
 				var x: float = cmd.get("x", 0.0)
 				var y: float = cmd.get("y", 0.0)
 				if absf(x) >= absf(y) and x != 0.0:
-					look = ["left" if x < 0.0 else "right", "STEER LEFT" if x < 0.0 else "STEER RIGHT"]
+					look = ["left" if x < 0.0 else "right", "Steer left" if x < 0.0 else "Steer right"]
 				elif y != 0.0:
-					look = ["up" if y < 0.0 else "down", "STEER UP" if y < 0.0 else "STEER DOWN"]
+					look = ["up" if y < 0.0 else "down", "Steer up" if y < 0.0 else "Steer down"]
 				else:
-					look = ["hold", "HOLD"]
+					look = ["hold", "Hold"]
 			"throttle":
-				look = ["throttle", "THROTTLE ON"] if cmd.get("on", false) else ["hold", "THROTTLE OFF"]
+				look = ["throttle", "Throttle on"] if cmd.get("on", false) else ["hold", "Throttle off"]
 			"program":
 				if cmd.has("name"):
-					look[1] = "UPLOAD · %s" % cmd["name"]
+					look[1] = "Upload · %s" % cmd["name"]
 		if cmd.has("label"):
 			look[1] = str(cmd["label"])
 		return look
@@ -101,14 +108,16 @@ var _offline: Label
 var _chips := {}  # id -> Chip
 
 
+const TITLE := "IN FLIGHT TO ROVER"
+
+
 func _init() -> void:
-	add_theme_constant_override("separation", 10)
+	add_theme_constant_override("separation", 8)
 	custom_minimum_size.x = CHIP_SIZE.x
-	_title = HudStyle.label("UPLINK · IN FLIGHT", 11, HudStyle.TEXT_DIM, "caps")
-	HudStyle.floating(_title)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title = HudStyle.text(TITLE, 13, HudStyle.TEXT_DIM, "caps")
 	add_child(_title)
-	_offline = HudStyle.label("Uplink offline: commands held on Earth", 13, HudStyle.RED, "mono")
-	HudStyle.floating(_offline)
+	_offline = HudStyle.text("Uplink offline: commands held on Earth", 15, HudStyle.RED)
 	_offline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_offline.custom_minimum_size.x = CHIP_SIZE.x
 	_offline.visible = false
@@ -116,8 +125,7 @@ func _init() -> void:
 	_area = Control.new()
 	_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_area)
-	_hints = HudStyle.label("", 12, HudStyle.TEXT_DIM, "mono")
-	HudStyle.floating(_hints)
+	_hints = HudStyle.text("", 13, HudStyle.TEXT_DIM)
 	_hints.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hints.custom_minimum_size.x = CHIP_SIZE.x
 	add_child(_hints)
@@ -125,6 +133,7 @@ func _init() -> void:
 
 func set_hints(text: String) -> void:
 	_hints.text = text
+	_hints.visible = text != ""
 
 
 func _process(delta: float) -> void:
@@ -147,8 +156,8 @@ func _process(delta: float) -> void:
 		chip.target_y = i * (CHIP_SIZE.y + GAP)
 		chip.set_nearest(i == 0)
 		chip.update_from(e)
-	_title.text = "UPLINK · IN FLIGHT" if entries.size() <= MAX_CHIPS \
-			else "UPLINK · IN FLIGHT · +%d" % (entries.size() - MAX_CHIPS)
+	_title.text = TITLE if entries.size() <= MAX_CHIPS \
+			else "%s · +%d" % [TITLE, entries.size() - MAX_CHIPS]
 
 	var k := minf(delta / SLIDE_S, 1.0)
 	for id: int in _chips.keys():
@@ -156,7 +165,7 @@ func _process(delta: float) -> void:
 		if not live.has(id) and not chip.leaving:
 			chip.leaving = true
 			chip.progress = 1.0
-			chip.seconds.text = "0.0 s"
+			chip.seconds.text = "0.0s"
 			chip.queue_redraw()
 		if chip.leaving:
 			# Slides out to the left and fades.
