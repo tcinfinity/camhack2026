@@ -109,3 +109,18 @@ func test_splash_settings_and_back() -> void:
 	splash.show_settings(false)
 	check(splash._menu.visible and not splash._settings.visible, "back to the menu")
 	splash.free()
+
+
+func test_demo_mode_focuses_new_game_even_with_a_save() -> void:
+	SaveGame.autosave()
+	var was := GameState.demo_mode
+	for demo: bool in [true, false]:
+		GameState.demo_mode = demo
+		var splash: Splash = load("res://scenes/Splash.tscn").instantiate()
+		tree.root.add_child(splash)
+		await tree.process_frame
+		await tree.process_frame
+		var want: Button = splash._buttons["new" if demo else "load"]
+		check(want.has_focus(), "demo=%s focuses %s" % [demo, want.text])
+		splash.free()
+	GameState.demo_mode = was

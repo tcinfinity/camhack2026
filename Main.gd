@@ -1,24 +1,25 @@
 extends Node
-## Mission flow: title -> intro -> globe -> launch -> card -> run -> card ->
-## mining -> card -> end card -> title. Owner: A. The globe (CB-001 §5.1)
-## launches a site; finishing Mining marks that site explored, which the globe
-## shows next time round.
+## Mission flow: splash -> launch -> card -> globe (hub) -> run -> card ->
+## mining -> card -> end card -> splash. Owner: A. New Game on the splash goes
+## straight to the launch pad; Load goes to the hub (CB-002 §1). Finishing
+## Mining marks the hub's site explored.
 ##
 ## Flags (after `--`):
 ##   --demo          shorter missions; cards continue by themselves
-##   --mission=<id>  start at launch | run | mining (skips title and intro)
-##   --autoplay      attract / soak: the whole flow plays itself (title starts,
+##   --mission=<id>  start at launch | run | mining (skips the splash)
+##   --autoplay      attract / soak: the whole flow plays itself (New Game,
 ##                   DemoPilot flies Launch and drives Run, Mining uses its own
 ##                   --autoplay); prints a DEMO timing report at the end card
 ##   --soak          with --autoplay: quit at the end card (exit 1 if the run
 ##                   passes SOAK_LIMIT_S of game time). Used by tests/test_demo_soak.gd
 ##   --step=<step>   start at any step in STEPS, e.g. card:after_run (captures)
+## (scenes/Intro.tscn, the opening-video stub, is no longer in the flow.)
 ## F1 skips the current step (a mission finishes with {"skipped": true}).
 
 signal step_changed(step: String)
 
 const STEPS: Array[String] = [
-	"title", "intro", "globe", "launch", "card:after_launch", "run", "card:after_run",
+	"splash", "launch", "card:after_launch", "globe", "run", "card:after_run",
 	"mining", "card:after_mining", "end",
 ]
 const SCENES := {
@@ -98,11 +99,10 @@ func _go(i: int) -> void:
 	_reset_between_missions()
 	_preload_next_mission()
 	match step:
-		"title":
-			GameState.reset()
-			_show(preload("res://scenes/TitleScreen.gd").new(), "start")
-		"intro":
-			_show(load("res://scenes/Intro.tscn").instantiate(), "finished")
+		"splash":
+			GameState.reset()  # before any choice: Load restores on top of this
+			_started_at = 0.0
+			_show_splash()
 		"globe":
 			_show_globe()
 		"end":
@@ -206,8 +206,8 @@ func _report() -> void:
 	var game_total := 0.0
 	var wall_total := 0.0
 	for t: Array in _timings:
-		if t[0] == "title":
-			continue  # waiting on the title is not part of the run
+		if t[0] == "splash":
+			continue  # waiting on the splash is not part of the run
 		game_total += t[1]
 		wall_total += t[2]
 		print("DEMO step %-18s game %6.1f s  wall %6.1f s  hitches %d  worst %.0f ms at +%.1f s  slow: %s"
@@ -220,6 +220,19 @@ func _report() -> void:
 	_timings.clear()
 	if GameState.has_arg("--soak"):
 		get_tree().quit.call_deferred(0)
+
+
+## New Game (SaveGame already made a fresh state) goes on to the launch pad;
+## Load (SaveGame already restored) goes to the hub. The splash presses New Game
+## itself under --autoplay.
+func _show_splash() -> void:
+	var splash: Splash = load("res://scenes/Splash.tscn").instantiate()
+	_screen = splash
+	_screens.add_child(splash)
+	splash.new_game.connect(_next, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	splash.continue_game.connect(func() -> void:
+		GameState.results = {}
+		_go(STEPS.find("globe")), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 
 
 ## The globe: a site's LAUNCH starts the missions. Under --autoplay it is a
