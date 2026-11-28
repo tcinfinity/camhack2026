@@ -26,6 +26,21 @@ const HULL_MAX := 3
 # --- Launch (B) -------------------------------------------------------------
 const LAUNCH_DELAY_CLIMB := 0.3
 const LAUNCH_DELAY_FIELD := 0.6
+const LAUNCH_THROTTLE_FILL_S := 1.8    # holding Space fills the throttle from 0 to 1 in this time
+const LAUNCH_GREEN_MIN := 0.68         # release between these to lift off
+const LAUNCH_GREEN_MAX := 0.86
+const LAUNCH_PITCH_S := 2.5            # after liftoff the rocket pitches over and the camera moves behind
+const LAUNCH_CLIMB_S := 12.0           # climb out (debris, delay 0 -> 0.3)
+const LAUNCH_CLIMB_DEMO_S := 6.0
+const LAUNCH_FIELD_S := 40.0           # asteroid field (delay 0.3 -> 0.6)
+const LAUNCH_FIELD_DEMO_S := 15.0
+const LAUNCH_BOX := Vector2(6.0, 3.5)  # the rocket moves within +-x, +-y
+const LAUNCH_STEER_SPEED := 7.0        # m/s
+const LAUNCH_STEER_ACCEL := 30.0       # m/s^2
+const LAUNCH_CAM_FOLLOW := 0.6         # share of the rocket's offset the chase camera follows
+const LAUNCH_CAM_BACK := 7.0
+const LAUNCH_CAM_UP := 1.6
+const LAUNCH_ALTITUDE_ACCEL := 9.0     # m/s^2 the ground drops away after liftoff
 
 # --- Run (B) ----------------------------------------------------------------
 const RUN_DELAY_START := 1.5

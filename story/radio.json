@@ -1,4 +1,5 @@
 {
+	"launch_hold": {"text": "Hold to throttle up. Let go in the green.", "audio": ""},
 	"launch_delay_03": {"text": "Signal delay now 0.3 seconds… you'll feel it.", "audio": ""},
 	"launch_field": {"text": "Asteroid field ahead. Denser than predicted.", "audio": ""},
 	"launch_predictor_off": {"text": "Telemetry predictor offline. You're on your own.", "audio": ""},
