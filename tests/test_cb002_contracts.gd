@@ -103,8 +103,14 @@ func _step(seconds: float) -> void:
 		Link.advance(DT)
 
 
-func test_teach_stub_finishes_without_blocking() -> void:
+func test_teach_emits_teach_done_with_the_element() -> void:
+	var ids: Array[String] = []
+	var record := func(id: String) -> void: ids.append(id)
+	HUD.teach_done.connect(record)
 	HUD.teach("delay", "That number is how long our signals take to reach you.")
-	var id: String = await HUD.teach_done
-	check_eq(id, "delay", "teach_done names the element")
-	check(not HUD.is_teaching(), "the stub never freezes the game")
+	check(HUD.is_teaching(), "waiting for Space")
+	HUD._teach.proceed()
+	HUD.teach_done.disconnect(record)
+	check_eq(ids, ["delay"] as Array[String], "teach_done names the element")
+	check(not HUD.is_teaching(), "done")
+	check(not tree.paused, "the game runs again")

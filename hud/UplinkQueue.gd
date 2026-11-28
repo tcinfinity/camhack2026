@@ -152,6 +152,21 @@ func set_hints(text: String) -> void:
 	_hints.visible = text != ""
 
 
+## Puts every row where it is heading, without the slide-in: the teach overlay
+## freezes the HUD, so a command sent just before a beat must already show.
+func settle() -> void:
+	_process(0.0)
+	for id: int in _chips.keys():
+		var chip: Chip = _chips[id]
+		if chip.leaving:
+			chip.queue_free()
+			_chips.erase(id)
+		else:
+			chip.position = Vector2(0.0, chip.target_y)
+			chip.modulate.a = 1.0
+	status_light.refresh()
+
+
 func _process(delta: float) -> void:
 	var dark := Link.is_blackout()
 	_offline.visible = dark

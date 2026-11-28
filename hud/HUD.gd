@@ -18,6 +18,7 @@ const TelemetryTagScript := preload("res://hud/TelemetryTag.gd")
 const TrackerScript := preload("res://hud/Tracker.gd")
 const LossOfSignalScript := preload("res://hud/LossOfSignal.gd")
 const ObjectiveScript := preload("res://hud/Objective.gd")
+const TeachScript := preload("res://hud/TeachOverlay.gd")
 const TOP := 40.0       # screen top to the link block
 const BOTTOM := 48.0    # screen bottom to the lowest text line
 const STACK_GAP := 28.0 # mining: between the uplink queue and the status panel
@@ -40,6 +41,7 @@ var _telemetry: Control
 var _tracker: Control
 var _los: Control
 var _objective: Control
+var _teach: CanvasLayer
 var _glitch_tag: Label
 
 
@@ -47,6 +49,12 @@ var _glitch_tag: Label
 func _ready() -> void:
 	layer = 10
 	_build()
+	_teach = TeachScript.new()
+	_teach.name = "Teach"
+	add_child(_teach)
+	_teach.target = teach_rect
+	_teach.finished.connect(func(id: String) -> void: teach_done.emit(id))
+	_connect_skip.call_deferred()  # Debug is added after the HUD
 	Link.radio_arrived.connect(_on_radio_arrived)
 	set_mode("")
 
@@ -69,6 +77,8 @@ func _process(_delta: float) -> void:
 func set_mode(mode: String) -> void:
 	_mode = mode
 	visible = mode != ""
+	if mode == "":
+		_teach.cancel()
 	_status_panel.set_mode(mode)
 	_status_panel.set_align_left(mode == "mining")
 	_objective.set_align_left(mode == "mining")
@@ -81,6 +91,7 @@ func set_mode(mode: String) -> void:
 
 ## Removes all tracks, notifications, banners and radio text. Call when a mission starts.
 func clear() -> void:
+	_teach.cancel()
 	_tracker.clear()
 	_notes.clear()
 	_banner.clear()
@@ -151,19 +162,74 @@ func set_telemetry_anchor(node: Node3D) -> void:
 	_tracker.avoid = node  # tracked labels keep off the craft and its tag
 
 
-## CB-002 §1.3 pause-and-teach: freezes the game, dims the screen, rings the HUD
-## element and shows `text` until the player presses Space. Await `teach_done`.
+## CB-002 §1.3 pause-and-teach: pauses the tree (Link, the mission and the HUD
+## stop), dims the screen, rings the HUD element and shows `text` until the
+## player presses Space; under --autoplay it continues after
+## Tuning.TEACH_AUTOPLAY_S. Await `teach_done`.
 ## element_id: "delay" | "packet_line" | "status_light" | "queue" | "telemetry_tag"
-## | "objective" | "speed" | "cargo" | "" (no ring). STUB: returns at once.
+## | "objective" | "speed" | "cargo" | "" (no ring). A hidden element gets no
+## ring. A second call while one is up waits its turn. HUD.clear(),
+## set_mode("") and skipping the mission drop a beat without teach_done.
 signal teach_done(element_id: String)
 
 
-func teach(element_id: String, _text: String) -> void:
-	teach_done.emit.call_deferred(element_id)
+func teach(element_id: String, text: String) -> void:
+	# The HUD is about to freeze, so bring it up to date first.
+	_link_panel._process(0.0)
+	_telemetry._process(0.0)
+	_queue.settle()
+	_place_panels()
+	_teach.start(element_id, text)
 
 
 func is_teaching() -> bool:
-	return false
+	return _teach.is_active()
+
+
+## Screen rect of a teach element's visible content; empty if it is not shown.
+func teach_rect(element_id: String) -> Rect2:
+	if not visible:
+		return Rect2()
+	var c: Control = null
+	match element_id:
+		"delay":
+			c = _link_panel.delay_row
+		"packet_line":
+			c = _link_panel.packet_line
+		"status_light":
+			c = _queue.status_light
+		"queue":
+			c = _queue
+		"telemetry_tag":
+			c = _telemetry
+		"objective":
+			c = _objective
+		"speed":
+			c = _status_panel.row("speed")
+		"cargo":
+			c = _status_panel.row("cargo") if _status_panel.row("cargo") != null else _status_panel.row("ore")
+	return _content_rect(c) if c != null else Rect2()
+
+
+## The union of what `c` actually shows: containers stretch wider than their text.
+static func _content_rect(c: Control) -> Rect2:
+	if not c.is_visible_in_tree() or c.modulate.a <= 0.0:
+		return Rect2()
+	if c.has_method("content_rect"):
+		return c.content_rect()
+	var out := Rect2()
+	var has_children := false
+	for child in c.get_children():
+		if child is Control:
+			has_children = true
+			var r := _content_rect(child)
+			if r.has_area():
+				out = r if not out.has_area() else out.merge(r)
+	return out if has_children else c.get_global_rect()
+
+
+func _connect_skip() -> void:
+	Debug.skip_mission.connect(func() -> void: _teach.cancel())
 
 
 ## CB-001 §4: the mission objective, top-right (left under the link block in
