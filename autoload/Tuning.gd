@@ -62,6 +62,16 @@ const RUN_TRACK_RANGE_M := 75.0        # HUD brackets on items this close to the
 const RUN_ITEM_END_GAP_M := 12.0       # no items this close to the mine
 const RUN_SHAKE_S := 0.4               # camera shake when Earth sees a hit
 const RUN_SHAKE_M := 0.25
+const RUN_FALL_S := 6.0                # sky hazards trigger this long before the rover would reach them
+const RUN_FALL_HEIGHT := 40.0
+const RUN_FALL_HIT_M := 3.5            # a falling rock hits the rover within this distance along its lane
+const RUN_BOMB_HIT_M := 5.0
+const RUN_BOMB_GLOW_S := 3.0           # the target lane glows red this long before a lava bomb lands
+const RUN_BOMB_FROM := Vector3(45.0, 0.0, -60.0)  # bombs fly in from the volcano's side
+const RUN_VOLCANO_OFFSET := Vector3(80.0, -12.0, -240.0)  # from the displayed rover, always on the horizon
+const RUN_ERUPTION_PLUME_S := 3.0      # the plume stays up this long after the bombs land
+const RUN_STORM_FOG := Vector2(3.0, 32.0)  # fog begin/end inside a dust storm
+const RUN_STORM_FADE_MPS := 45.0       # metres of fog distance per second while it thickens or clears
 
 # --- Mining (C) -------------------------------------------------------------
 const MINING_DELAY := 5.0

@@ -1,0 +1,206 @@
+class_name RunSky
+extends Node3D
+## Things that fall onto the road: falling rocks and the volcano's lava bombs.
+## They are drawn LIVE (Earth tracks them); whether they hit is decided on the
+## TRUE rover at the moment of impact.
+##
+## A sky hazard triggers when the TRUE rover is Tuning.RUN_FALL_S away from its
+## spot at the current speed, and it lands exactly when the rover would get
+## there if nothing changed. Slowing down (let it land in front of you),
+## speeding up or changing lane all dodge it. A falling rock with lane -1
+## targets whatever lane the rover is in when it triggers.
+##
+## Item: {type, kind, lanes, any_lane, at, group, state, start_at, impact_at,
+##        body, shadow, glow, track}. Times are Link.now timestamps.
+
+## A volcano eruption began: lanes it targets (0-based) and seconds to impact.
+signal eruption_started(lanes: Array[int], seconds: float)
+
+enum { WAIT, FALLING, DONE }
+
+const ROCK := preload("res://art/rock.tscn")
+const BOMB := preload("res://art/lava_bomb.tscn")
+const SHADOW := preload("res://art/shadow.tscn")
+const GLOW := Color("ff5b5b")
+
+var items: Array[Dictionary] = []
+var _level: RunLevel
+var _erupted := {}   # group -> true once its banner went up
+
+
+func build(level: RunLevel, end: float) -> void:
+	_level = level
+	var group := 0
+	for e: Dictionary in level.events:
+		var at := float(e.get("at", 0.0))
+		if at >= end - Tuning.RUN_ITEM_END_GAP_M:
+			continue
+		match str(e.get("type", "")):
+			"falling_rock":
+				items.append(_item("falling_rock", int(e.get("lane", -1)), at, 0))
+			"eruption":
+				group += 1
+				for lane: Variant in e.get("lanes", [1]):
+					items.append(_item("lava_bomb", int(lane), at, group))
+	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
+
+
+## Debug F7: a falling rock that lands where the TRUE rover will be.
+func spawn_rock(rover: RunRover) -> void:
+	var at := rover.distance + maxf(rover.speed, 1.0) * Tuning.RUN_FALL_S
+	var item := _item("falling_rock", -1, at, 0)
+	items.append(item)
+	_trigger(item, rover, Tuning.RUN_FALL_S)
+
+
+## Mars side, every physics tick after the rover moved.
+func tick(rover: RunRover) -> void:
+	for item in items:
+		match item["state"]:
+			WAIT:
+				var ahead: float = item["at"] - rover.distance
+				if ahead <= 0.0:
+					item["state"] = DONE
+				elif ahead / maxf(rover.speed, 1.0) <= Tuning.RUN_FALL_S:
+					_trigger(item, rover, ahead / maxf(rover.speed, 1.0))
+			FALLING:
+				if Link.now >= item["impact_at"]:
+					_impact(item, rover)
+
+
+## Earth side, every frame: move what is falling (live).
+func update_view() -> void:
+	for item in items:
+		if item["state"] != FALLING:
+			continue
+		var span: float = item["impact_at"] - item["start_at"]
+		var k := clampf((Link.now - item["start_at"]) / maxf(span, 0.01), 0.0, 1.0)
+		var target := _ground(item)
+		var drop := Tuning.RUN_FALL_HEIGHT * (1.0 - k * k)
+		var body: Node3D = item["body"]
+		if item["type"] == "lava_bomb":
+			body.position = target + Tuning.RUN_BOMB_FROM * (1.0 - k) + Vector3(0.0, drop, 0.0)
+			item["glow"].visible = item["impact_at"] - Link.now <= Tuning.RUN_BOMB_GLOW_S
+		else:
+			body.position = target + Vector3(0.0, drop, 0.0)
+		body.rotation.y += 0.05
+		var grow := lerpf(0.3, 1.4, k)
+		item["shadow"].scale = Vector3(grow, 1.0, grow)
+
+
+## Seconds until the next impact (INF if nothing is falling).
+func next_impact_in() -> float:
+	var best := INF
+	for item in items:
+		if item["state"] == FALLING:
+			best = minf(best, item["impact_at"] - Link.now)
+	return best
+
+
+## Checkpoint restart at `distance`: anything further on can fall again, except
+## what would trigger too close to the restart to be fair.
+func rewind(distance: float) -> void:
+	var fair := distance + Tuning.RUN_FALL_S * Tuning.RUN_SPEEDS[Tuning.RUN_START_STEP]
+	for item in items:
+		_clear_views(item)
+		item["state"] = WAIT if item["at"] > fair else DONE
+		if item["any_lane"]:
+			item["lanes"] = [-1] as Array[int]
+		if item["group"] > 0 and item["at"] > distance:
+			_erupted.erase(item["group"])
+
+
+func _item(type: String, lane: int, at: float, group: int) -> Dictionary:
+	return {
+		"type": type, "kind": "hazard", "lanes": [lane] as Array[int], "any_lane": lane < 0,
+		"at": at, "group": group, "state": WAIT, "start_at": 0.0, "impact_at": 0.0,
+		"body": null, "shadow": null, "glow": null, "track": -1,
+	}
+
+
+func _trigger(item: Dictionary, rover: RunRover, seconds: float) -> void:
+	if item["any_lane"]:
+		item["lanes"] = [rover.occupied_lane()] as Array[int]
+	item["state"] = FALLING
+	item["start_at"] = Link.now
+	item["impact_at"] = Link.now + seconds
+	var lane: int = item["lanes"][0]
+	var shadow: Node3D = SHADOW.instantiate()
+	shadow.position = _ground(item) + Vector3(0.0, 0.03, 0.0)
+	add_child(shadow)
+	item["shadow"] = shadow
+	var body: Node3D = (BOMB if item["type"] == "lava_bomb" else ROCK).instantiate()
+	add_child(body)
+	item["body"] = body
+	if item["type"] == "lava_bomb":
+		item["glow"] = _glow_strip(item)
+		if not _erupted.has(item["group"]):
+			_erupted[item["group"]] = true
+			eruption_started.emit(_group_lanes(item["group"]), seconds)
+	var name_text := "LAVA BOMB" if item["type"] == "lava_bomb" else "IMPACT"
+	item["track"] = HUD.track(body, "falling_rock", "%s · LANE %d" % [name_text, lane + 1], {
+		"shadow": shadow, "lane": lane + 1, "impact_at": item["impact_at"],
+	})
+	update_view()
+
+
+func _impact(item: Dictionary, rover: RunRover) -> void:
+	item["state"] = DONE
+	var reach := Tuning.RUN_BOMB_HIT_M if item["type"] == "lava_bomb" else Tuning.RUN_FALL_HIT_M
+	if rover.occupied_lane() in item["lanes"] and absf(rover.distance - item["at"]) <= reach:
+		rover.damage()
+	Audio.sfx("impact")
+	_untrack(item)
+	item["body"].queue_free()
+	item["body"] = null
+	if item["glow"] != null:
+		item["glow"].queue_free()
+		item["glow"] = null
+	item["shadow"].scale = Vector3(1.6, 1.0, 1.6)  # stays as a scorch mark
+
+
+func _ground(item: Dictionary) -> Vector3:
+	var d: float = item["at"]
+	return Vector3(RunRover.lane_x(item["lanes"][0]), _level.height_at(d), -d)
+
+
+## The red lane highlight before a lava bomb lands.
+func _glow_strip(item: Dictionary) -> MeshInstance3D:
+	var box := BoxMesh.new()
+	box.size = Vector3(Tuning.RUN_LANE_WIDTH - 0.3, 0.05, Tuning.RUN_BOMB_HIT_M * 2.0)
+	var strip := MeshInstance3D.new()
+	strip.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(GLOW, 0.55)
+	mat.disable_fog = true
+	strip.material_override = mat
+	strip.position = _ground(item) + Vector3(0.0, 0.05, 0.0)
+	strip.rotation.x = atan(_level.slope_at(item["at"]))
+	strip.visible = false
+	add_child(strip)
+	return strip
+
+
+func _group_lanes(group: int) -> Array[int]:
+	var lanes: Array[int] = []
+	for item in items:
+		if item["group"] == group:
+			lanes.append_array(item["lanes"])
+	lanes.sort()
+	return lanes
+
+
+func _clear_views(item: Dictionary) -> void:
+	_untrack(item)
+	for key: String in ["body", "shadow", "glow"]:
+		if item[key] != null:
+			item[key].queue_free()
+			item[key] = null
+
+
+func _untrack(item: Dictionary) -> void:
+	if item["track"] >= 0:
+		HUD.untrack(item["track"])
+		item["track"] = -1

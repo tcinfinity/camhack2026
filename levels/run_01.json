@@ -11,6 +11,14 @@
 		{"length": 150, "slope": 0.0}
 	],
 	"checkpoints": [250, 460, 615],
+	"events": [
+		{"type": "falling_rock", "lane": -1, "at": 290},
+		{"type": "dust_storm", "at": 300, "length": 70},
+		{"type": "eruption", "lanes": [0, 1], "at": 372},
+		{"type": "eruption", "lanes": [0, 1], "at": 575},
+		{"type": "dust_storm", "at": 700, "length": 90},
+		{"type": "falling_rock", "lane": -1, "at": 735}
+	],
 	"hazards": [
 		{"type": "rock", "lane": 1, "at": 95},
 		{"type": "rock", "lanes": [0, 2], "at": 160},
