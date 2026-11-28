@@ -265,6 +265,7 @@ func _pose(node: Node3D, state: Dictionary) -> void:
 
 func _add_environment() -> void:
 	var mars := MarsEnvironment.new()
+	mars.preset = "top_down"  # higher, softer sun for a map camera (Mk II and up)
 	mars.set_visibility(Tuning.MINING_CAM_DISTANCE + 4.0, Tuning.MINING_CAM_DISTANCE + 40.0)
 	add_child(mars)
 	var outside := _box(Vector3(120.0, 0.2, 120.0), LowPoly.material(COL_OUTSIDE))

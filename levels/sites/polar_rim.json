@@ -1,0 +1,25 @@
+{
+	"id": "polar_rim",
+	"name": "Polar Rim",
+	"danger": 2,
+	"resources": [
+		"ice"
+	],
+	"hazards": [
+		"blizzard",
+		"cold"
+	],
+	"unlock": {
+		"type": "story",
+		"value": "mining_complete",
+		"text": "After the first mining run"
+	},
+	"camera_tier": 2,
+	"levels": [],
+	"playable": false,
+	"start_state": "locked",
+	"globe": {
+		"lat": 80.0,
+		"lon": 0.0
+	}
+}
