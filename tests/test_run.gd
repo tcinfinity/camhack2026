@@ -441,15 +441,15 @@ func test_powerup_fills_only_an_empty_slot() -> void:
 	check(r.pick_powerup("shield"), "empty slot takes it")
 	check(not r.pick_powerup("booster"), "full slot refuses")
 	check_eq(r.powerup, "shield", "slot keeps the first")
-	check_eq(r.use_powerup(), "shield", "use returns the kind")
+	check_eq(r.use_powerup("shield"), "shield", "use returns the kind")
 	check_eq(r.powerup, "", "slot empty after use")
-	check_eq(r.use_powerup(), "", "using an empty slot does nothing")
+	check_eq(r.use_powerup(""), "", "using an empty slot does nothing")
 
 
 func test_shield_absorbs_one_hit() -> void:
 	var r := _rover()
 	r.pick_powerup("shield")
-	r.use_powerup()
+	r.use_powerup("shield")
 	r.damage()
 	check_eq(r.hull, Tuning.HULL_MAX, "first hit absorbed")
 	check(not r.shield, "shield spent")
@@ -461,7 +461,7 @@ func test_booster_is_a_short_speed_burst() -> void:
 	var r := _rover()
 	var base := r.target_speed()
 	r.pick_powerup("booster")
-	r.use_powerup()
+	r.use_powerup("booster")
 	check_near(r.target_speed(), base * Tuning.RUN_BOOST_MULT, 0.01, "boosted")
 	for i in roundi((Tuning.RUN_BOOST_S + 0.1) / DT):
 		r.step(DT)
@@ -472,8 +472,11 @@ func test_booster_is_a_short_speed_burst() -> void:
 func test_power_up_is_used_through_the_link() -> void:
 	_start()
 	run._rover.pick_powerup("booster")
+	_tick(Link.delay + 0.2)   # Earth sees the booster in the slot
 	_press("use_powerup")
-	check_eq(Link.in_flight_commands()[0]["cmd"]["type"], "use_powerup", "sent as a command")
+	var cmd: Dictionary = Link.in_flight_commands()[0]["cmd"]
+	check_eq(cmd["type"], "use_powerup", "sent as a command")
+	check_eq(cmd.get("kind", ""), "booster", "carries the kind Earth saw")
 	_tick(Link.delay - 0.2)
 	check_eq(run._rover.powerup, "booster", "not used before it arrives")
 	_tick(0.4)
@@ -485,22 +488,96 @@ func test_signal_boost_halves_the_delay_for_5_s() -> void:
 	_start()
 	var base := Link.delay
 	run._rover.pick_powerup("signal_boost")
-	_send_and_arrive({"type": "use_powerup"})
+	_send_and_arrive({"type": "use_powerup", "kind": "signal_boost"})
+	_tick(_boost_ramp_s(base))
 	check_near(Link.delay_scale, Tuning.RUN_SIGNAL_BOOST_SCALE, 0.001, "scale while boosted")
-	check_near(Link.delay, base * Tuning.RUN_SIGNAL_BOOST_SCALE, 0.05, "delay halved")
-	_tick(Tuning.RUN_SIGNAL_BOOST_S + 0.2)
+	check_near(Link.delay, Link.base_delay * Tuning.RUN_SIGNAL_BOOST_SCALE, 0.01, "delay halved")
+	_tick(Tuning.RUN_SIGNAL_BOOST_S + _boost_ramp_s(base))
 	check_near(Link.delay_scale, 1.0, 0.001, "scale restored")
 
 
 func test_predictor_shows_the_true_rover_for_5_s() -> void:
 	_start()
 	run._rover.pick_powerup("predictor")
-	_send_and_arrive({"type": "use_powerup"})
+	_send_and_arrive({"type": "use_powerup", "kind": "predictor"})
 	check(run._ghost.visible, "ghost shown")
 	check_near(run._ghost.position.z, run._rover.get_true_state()["position"].z, 0.5,
 		"ghost at the TRUE position")
 	_tick(Tuning.RUN_PREDICTOR_S + 0.2)
 	check(not run._ghost.visible, "ghost hidden again")
+
+
+## Time the signal-boost ramp takes at `delay` (plus a little).
+func _boost_ramp_s(delay: float) -> float:
+	return delay * (1.0 - Tuning.RUN_SIGNAL_BOOST_SCALE) / Tuning.RUN_SIGNAL_BOOST_RATE + 0.2
+
+
+# --- Worker C's review, issue #35 ---------------------------------------------
+
+func test_markers_know_about_an_active_booster() -> void:
+	var r := RunRover.new()
+	r.pick_powerup("booster")
+	r.use_powerup("booster")
+	var seen := RunRover.from_state(r.get_true_state(), null, INF)
+	check_near(seen.target_speed(), r.target_speed(), 0.01,
+		"the marker ghost drives at the boosted speed")
+
+
+func test_signal_boost_does_not_teleport_the_displayed_rover() -> void:
+	_start()
+	run._rover.distance = 20.0
+	_tick(3.0)
+	run._rover.pick_powerup("signal_boost")
+	Link.send({"type": "use_powerup", "kind": "signal_boost"})
+	var prev := float(Link.displayed_state()["distance"])
+	var worst := 0.0
+	var stalled := 0.0
+	var longest_stall := 0.0
+	var span := 2.0 * Link.delay + Tuning.RUN_SIGNAL_BOOST_S + 3.0
+	for i in roundi(span / DT):
+		_tick(DT)
+		var d := float(Link.displayed_state()["distance"])
+		worst = maxf(worst, d - prev)
+		stalled = stalled + DT if d - prev < 0.01 else 0.0
+		longest_stall = maxf(longest_stall, stalled)
+		prev = d
+	check(Link.delay_scale == 1.0, "boost over")
+	check(worst < 1.0, "displayed rover moved %.1f m in one frame" % worst)
+	check(longest_stall < 0.3, "displayed rover froze for %.2f s" % longest_stall)
+
+
+func test_e_on_an_empty_slot_does_not_spend_a_later_pickup() -> void:
+	_start()
+	run._rover.distance = 20.0
+	_tick(2.0)
+	Link.send({"type": "use_powerup"})  # HUD shows NO POWER-UP
+	run._rover.pick_powerup("shield")   # crystal driven through while E is in flight
+	_tick(Link.delay + 0.1)
+	check_eq(run._rover.powerup, "shield", "the new pickup stays in the slot")
+
+
+func test_e_sends_nothing_while_earth_sees_an_empty_slot() -> void:
+	_start()
+	_tick(2.0)
+	_press("use_powerup")
+	check_eq(Link.in_flight_commands().size(), 0, "no command for an empty slot")
+
+
+func test_use_for_a_slot_that_changed_is_ignored() -> void:
+	var r := RunRover.new()
+	r.pick_powerup("booster")
+	check_eq(r.use_powerup("shield"), "", "Earth saw a different power-up")
+	check_eq(r.powerup, "booster", "slot untouched")
+
+
+func test_armed_shield_is_in_the_status_beside_another_slot() -> void:
+	_start()
+	run._rover.pick_powerup("shield")
+	run._rover.use_powerup("shield")
+	run._rover.pick_powerup("booster")
+	_tick(Link.delay + 0.3)
+	check_eq(HUD._status.get("powerup", ""), "booster", "slot shows the booster")
+	check(HUD._status.get("shield_armed", false), "shield_armed still reported")
 
 
 func test_level_has_each_power_up_in_a_lane_tracked_as_powerup() -> void:
@@ -543,6 +620,6 @@ func test_power_ups_are_absent_when_the_flag_is_off() -> void:
 func test_shield_survives_a_checkpoint_restore() -> void:
 	var r := _rover()
 	r.pick_powerup("shield")
-	r.use_powerup()
+	r.use_powerup("shield")
 	var copy := RunRover.from_state(r.get_true_state(), r.level, r.end_distance)
 	check(copy.shield, "shield carried over")
