@@ -70,6 +70,11 @@ const GLITCH_HAZARD_GUARD := 1.0
 const TEACH_AUTOPLAY_S := 1.5  # --autoplay: a beat continues by itself after this
 const TEACH_MIN_S := 0.35      # a Space pressed sooner than this is ignored
 
+# --- HUD (D) -------------------------------------------------------------------
+## Deep-dig program editor, right side (HUD space, 1600x900; design 10). The HUD
+## keeps clear of it; Dig should lay its editor out with the same width.
+const HUD_DIG_EDITOR_WIDTH := 620.0
+
 # --- Flow / story (A) --------------------------------------------------------
 const CARD_LINE_REVEAL_S := 0.7       # story card lines appear one by one
 const CARD_AUTO_CONTINUE_DEMO_S := 6.0  # --demo: cards continue by themselves

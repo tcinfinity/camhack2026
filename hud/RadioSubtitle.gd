@@ -7,9 +7,11 @@ const WIDTH := 700.0  # clear of the in-flight rows and the status block
 const BOTTOM := 44.0
 const FADE_S := 0.4
 
-## Centre x in the parent; negative = the middle. HUD sets it in mining, where
-## the radio sits left of the block editor.
+## Centre x in the parent; negative = the middle. HUD sets it in mining and dig,
+## where the radio sits left of the block editor.
 var centre := -1.0
+## Narrower column when the space left of the editor is tight (dig).
+var width := WIDTH: set = _set_width
 var _tag: Label
 var _line: Label
 var _ttl := 0.0
@@ -30,6 +32,12 @@ func _init() -> void:
 	add_child(_line)
 	HudStyle.ignore_mouse(self)
 	visible = false
+
+
+func _set_width(v: float) -> void:
+	width = v
+	custom_minimum_size.x = v
+	_line.custom_minimum_size.x = v
 
 
 func show_line(text: String, lateness: float) -> void:

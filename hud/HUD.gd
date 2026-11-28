@@ -5,8 +5,8 @@ extends CanvasLayer
 ## queue, status panel, notifications, banner, radio subtitles, telemetry tag,
 ## tracker, loss-of-signal card. Layout and style follow docs/design/06 (CB-001 §4):
 ## link block top-left, commands bottom-left, status bottom-right, radio
-## bottom-centre. In mining the right third belongs to the block editor, so the
-## status panel and notifications move to the left.
+## bottom-centre. In mining and dig the right side belongs to the program editor,
+## so status, objective and notifications move to the left.
 
 const LinkPanelScript := preload("res://hud/LinkPanel.gd")
 const UplinkQueueScript := preload("res://hud/UplinkQueue.gd")
@@ -22,6 +22,8 @@ const TeachScript := preload("res://hud/TeachOverlay.gd")
 const TOP := 40.0       # screen top to the link block
 const BOTTOM := 48.0    # screen bottom to the lowest text line
 const STACK_GAP := 28.0 # mining: between the uplink queue and the status panel
+## The craft commands fly to, by mode (the in-flight header).
+const CRAFT_NAMES := {"launch": "ROCKET", "landing": "LANDER", "dig": "DRILL BOT"}
 const BANNER_TOP := 34.0
 const OBJECTIVE_GAP := 24.0  # mining: link block to objective, objective to notifications
 const BANNER_CLEAR := 28.0  # banner ends to the link block / block editor
@@ -73,19 +75,20 @@ func _process(_delta: float) -> void:
 		_glitch_tag.text = "PACKET LOSS · FRAME %07d REBUILT" % glitch.frame_id
 
 
-## "" hides the HUD. "launch" | "run" | "mining" pick which panels show.
+## "" hides the HUD. "launch" | "landing" | "run" | "mining" | "dig" pick which
+## panels show and where.
 func set_mode(mode: String) -> void:
 	_mode = mode
 	visible = mode != ""
 	if mode == "":
 		_teach.cancel()
 	_status_panel.set_mode(mode)
-	_status_panel.set_align_left(mode == "mining")
-	_objective.set_align_left(mode == "mining")
-	_queue.set_craft("ROCKET" if mode == "launch" else "ROVER")
-	_notes.set_left(mode == "mining")
+	_status_panel.set_align_left(_editor_mode())
+	_objective.set_align_left(_editor_mode())
+	_queue.set_craft(CRAFT_NAMES.get(mode, "ROVER"))
+	_notes.set_left(_editor_mode())
 	# Mining: centred between the uplink queue and the block editor.
-	_los.centre_x = 0.4375 if mode == "mining" else 0.5
+	_los.centre_x = 0.4375 if mode == "mining" else (0.33 if mode == "dig" else 0.5)
 	_place_panels()
 
 
@@ -321,9 +324,13 @@ func _place_banner() -> void:
 	var left := HudStyle.INSET + _link_panel.get_combined_minimum_size().x + BANNER_CLEAR
 	var right := _frame.size.x - left
 	_radio.centre = -1.0
-	if _mode == "mining":
+	var radio_width: float = _radio.WIDTH
+	if _editor_mode():
 		right = _editor_left() - BANNER_CLEAR
-		_radio.centre = (HudStyle.INSET + _queue.size.x + _editor_left()) * 0.5
+		var queue_end := HudStyle.INSET + _queue.size.x
+		_radio.centre = (queue_end + _editor_left()) * 0.5
+		radio_width = minf(radio_width, _editor_left() - queue_end - BANNER_CLEAR)
+	_radio.width = radio_width
 	_banner.position = Vector2(left, BANNER_TOP)
 	_banner.size = Vector2(maxf(right - left, 200.0), _banner.HEIGHT)
 	_radio.place()
@@ -335,7 +342,7 @@ func _place_banner() -> void:
 func _place_objective() -> void:
 	_objective.size = _objective.get_combined_minimum_size()
 	_notes.top = _notes.TOP
-	if _mode == "mining":
+	if _editor_mode():
 		var y := TOP + _link_panel.get_combined_minimum_size().y + OBJECTIVE_GAP
 		_objective.position = Vector2(HudStyle.INSET, y)
 		if _objective.visible:
@@ -344,9 +351,15 @@ func _place_objective() -> void:
 		_objective.position = Vector2(_frame.size.x - HudStyle.INSET - _objective.size.x, TOP)
 
 
-## Mining: where the block editor (right third) starts.
+## Mining and dig give their right side to a program editor.
+func _editor_mode() -> bool:
+	return _mode in ["mining", "dig"]
+
+
+## Where that editor starts.
 func _editor_left() -> float:
-	return _frame.size.x - HudStyle.INSET - Tuning.MINING_EDITOR_WIDTH
+	var w: float = Tuning.HUD_DIG_EDITOR_WIDTH if _mode == "dig" else Tuning.MINING_EDITOR_WIDTH
+	return _frame.size.x - HudStyle.INSET - w
 
 
 ## Status bottom-right with the in-flight commands bottom-left. In mining the
@@ -359,7 +372,7 @@ func _place_panels() -> void:
 	_status_panel.size = _status_panel.get_combined_minimum_size()
 	_queue.size = _queue.get_combined_minimum_size()
 	var status_y := h - BOTTOM - _status_panel.size.y
-	if _mode == "mining":
+	if _editor_mode():
 		_status_panel.position = Vector2(HudStyle.INSET, status_y)
 		_queue.position = Vector2(HudStyle.INSET, status_y - STACK_GAP - _queue.size.y)
 	else:
