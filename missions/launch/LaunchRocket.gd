@@ -56,8 +56,16 @@ func damage() -> void:
 	hull = maxi(hull - 1, 0)
 
 
+## Inside the green band drawn on the gauge.
 static func in_green(level: float) -> bool:
 	return level >= Tuning.LAUNCH_GREEN_MIN and level <= Tuning.LAUNCH_GREEN_MAX
+
+
+## A release lifts off here: the drawn band plus a small grace on each side,
+## because the release reaches the rocket a tick after the key is let go.
+static func release_ok(level: float) -> bool:
+	return level >= Tuning.LAUNCH_GREEN_MIN - Tuning.LAUNCH_GREEN_GRACE \
+		and level <= Tuning.LAUNCH_GREEN_MAX + Tuning.LAUNCH_GREEN_GRACE
 
 
 func _throttle(on: bool) -> void:
@@ -69,7 +77,7 @@ func _throttle(on: bool) -> void:
 	if not holding:
 		return
 	holding = false
-	if in_green(throttle):
+	if release_ok(throttle):
 		launched = true
 	else:
 		_miss()
