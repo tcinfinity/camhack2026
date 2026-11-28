@@ -8,6 +8,12 @@ extends RefCounted
 ## coming down and delay readouts, red = hazards, green = power-ups.
 
 const TEXT := Color("f4f1ec")
+## CB-002 §1.3 command status light. Timothy confirms these at the first
+## playtest, so change them here only.
+const LIGHT_IDLE := Color("f4f1ec")       # white: nothing in flight
+const LIGHT_SENT := Color("ff6a5c")       # red: sent, not yet at the craft
+const LIGHT_RECEIVED := Color("ffe14d")   # yellow: executing, confirmation not back
+const LIGHT_CONFIRMED := Color("8cf5b5")  # green: telemetry shows its effect
 const TEXT_DIM := Color("d6cfc6")
 const CYAN := Color("6fe3e8")
 const AMBER := Color("ffc46b")
@@ -189,6 +195,18 @@ static func draw_text(ci: CanvasItem, f: Font, pos: Vector2, content: String, si
 static func draw_rule(ci: CanvasItem, from: Vector2, to: Vector2, color: Color, width := 1.0) -> void:
 	ci.draw_line(from + Vector2(0.0, 1.0), to + Vector2(0.0, 1.0), Color(SHADOW, 0.35 * color.a), width + 2.0)
 	ci.draw_line(from, to, color, width, true)
+
+
+## Colour of the command status light for a Link command state.
+static func light_color(state: String) -> Color:
+	match state:
+		"sent":
+			return LIGHT_SENT
+		"received":
+			return LIGHT_RECEIVED
+		"confirmed":
+			return LIGHT_CONFIRMED
+	return LIGHT_IDLE
 
 
 ## Colour for a track / notification kind.
