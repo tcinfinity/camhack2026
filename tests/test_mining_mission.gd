@@ -297,3 +297,86 @@ func test_a_level_restart_drops_pending_hazards() -> void:
 	mission.start_level("4a")
 	check(mission.hazards().pending().is_empty(), "nothing carried over")
 	check(not mission.view().is_area_marked(Vector2i(5, 5)), "no marker left")
+
+
+# --- Abort and retreat (CB-001 §5.3) -----------------------------------------
+
+func test_abort_travels_with_the_delay_then_stops_the_program() -> void:
+	mission.start_level("4a")
+	mission.upload([{"op": "forward", "n": 8}], "TEST")
+	_run(Tuning.MINING_DELAY + 1.0)  # driving
+	mission.send_interrupt("abort")
+	var w: MiningWorld = mission.world()
+	var at_send := w.pos
+	_run(Tuning.MINING_DELAY - 0.6)
+	check(w.pos != at_send, "still driving while the abort is in flight")
+	_run(1.0)
+	var stopped_at := w.pos
+	_run(2.0)
+	check_eq(w.pos, stopped_at, "stopped once it arrived")
+	check_eq(mission.get_true_state()["program_state"], "done", "program state")
+	check_eq(mission.get_true_state()["program_name"], "ABORTED", "telemetry says why")
+
+
+func test_retreat_drives_home_and_preempts_the_program() -> void:
+	mission.start_level("4a")
+	var w: MiningWorld = mission.world()
+	var home := w.pos
+	mission.upload([{"op": "forward", "n": 5}, {"op": "wait", "n": 40}], "TEST")
+	_run(Tuning.MINING_DELAY + 4.0)  # out and waiting
+	check(w.pos != home, "away from the base")
+	mission.send_interrupt("retreat")
+	_run(Tuning.MINING_DELAY + 0.2)
+	check_eq(mission.get_true_state()["program_name"], "RETREAT", "retreating")
+	_run(8.0)
+	check_eq(w.pos, home, "back on the base pad")
+	check_eq(mission.get_true_state()["program_state"], "done", "retreat finished")
+
+
+func test_retreat_sent_at_the_warning_gets_out_before_the_quake() -> void:
+	mission.start_level("4a")
+	var w: MiningWorld = mission.world()
+	var home := w.pos
+	mission.upload([{"op": "forward", "n": 6}, {"op": "wait", "n": 60}], "TEST")
+	_run(Tuning.MINING_DELAY + 4.0)
+	var zone: Array = []
+	for x in range(home.x + 2, home.x + 8):
+		for y in [home.y - 1, home.y, home.y + 1]:
+			zone.append(Vector2i(x, y))
+	check(w.pos in zone, "the rover is in the warned area")
+	var h: Dictionary = mission.hazards().schedule({"type": "quake", "tiles": zone, "rocks": []})
+	mission.send_interrupt("retreat")  # Earth reacts the moment the warning lands
+	_run(float(h["lead"]) + 0.2)
+	check(w.pos not in zone, "out of the area at the strike")
+	check_eq(w.stunned, 0, "not caught")
+
+
+func _track_label(handle: int) -> String:
+	return HUD._tracker._tracks.get(handle, {}).get("label", "")
+
+
+func test_hazard_countdown_has_one_clock_the_strike_time() -> void:
+	mission.start_level("4a")
+	var h: Dictionary = mission.hazards().schedule({"type": "quake", "tiles": _around(Vector2i(6, 3)),
+		"rocks": []})
+	_run(5.3)  # Link and the mission step; the HUD's own frame timers do not (like --warp)
+	var left := float(h["strike_at"]) - Link.now
+	check(HUD._banner.is_active(), "the warning banner is up")
+	check(HUD._banner.remaining < 0.0, "the banner carries no second countdown of its own")
+	check(_track_label(mission.hazard_track(h["id"])).ends_with("%d s" % ceili(left)),
+		"the area chip shows the time until the strike: %s" % _track_label(mission.hazard_track(h["id"])))
+	_run(left + 0.1)
+	check(not HUD._banner.is_active(), "the banner goes at the strike")
+
+
+func test_hazard_strike_does_not_clear_the_conjunction_banner() -> void:
+	mission.start_level("4c")
+	var h: Dictionary = mission.hazards().schedule({"type": "debris", "tiles": [Vector2i(9, 9)],
+		"lead": 30.0})
+	mission.upload(_4c("starter"), "TEST")  # conjunction countdown banner (critical)
+	_run(0.2)
+	check_eq(HUD._banner.text, "SOLAR CONJUNCTION IN", "conjunction banner up")
+	HUD._banner.remaining = 100.0  # keep it up past the strike for this test
+	mission.hazards().clear()
+	mission._on_hazard_struck(h)
+	check(HUD._banner.is_active() and HUD._banner.text == "SOLAR CONJUNCTION IN", "still up")

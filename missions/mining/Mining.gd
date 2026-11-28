@@ -4,7 +4,9 @@ extends Mission
 ## Tuning.MINING_STEP_S; everything on screen comes from Link.displayed_state().
 ##
 ## Commands (all through Link.send): forward / turn_left / turn_right / drill for live
-## driving, and `program` for an upload. Level files: see MiningWorld.gd.
+## driving, `program` for an upload, and the interrupts `abort` (stop now) and `retreat`
+## (drive back to the base pad, replanning every step). Interrupts travel with the
+## normal delay and pre-empt the running program when they arrive. Level files: see MiningWorld.gd.
 ## Solar conjunction (levels with a `rockfall` key, i.e. 4c): the countdown banner starts
 ## at the first upload, or at BLACKOUT_AT - WARN without one. Then Link.blackout, and
 ## ROCKFALL_AFTER seconds into it the rockfall lands on Mars: the level's `rockfall` cells
@@ -18,10 +20,12 @@ extends Mission
 ##
 ## Capture flags: --level=4a|4b|4c picks the start level, --autoplay uploads each
 ## level's solution program (--autoplay=starter: its starter program), --hazard=quake|
-## eruption|debris warns one on the 3x3 tiles three ahead of the rover at 0.5 s, --warp=<seconds> simulates that much time before the first
+## eruption|debris warns one on the 3x3 tiles three ahead of the rover at 0.5 s,
+## --interrupt=abort|retreat sends that interrupt 6 s into the level, --warp=<seconds> simulates that much time before the first
 ## frame (so a mid-run state can be captured at once).
 
 const MiningView := preload("res://missions/mining/MiningView.gd")
+const CAPTURE_INTERRUPT_AT := 6.0  # --interrupt: seconds into the level
 const LIVE_ACTIONS := {
 	"move_up": "forward", "move_left": "turn_left", "move_right": "turn_right", "primary": "drill",
 }
@@ -42,6 +46,8 @@ var _hazard_ui := {}  # hazard id -> {"handle": int, "strike_at": float, "type":
 var _changes: Array = []  # tiles hazards changed on Mars, [[cell, tile], ...] (telemetry)
 var _seen_changes := 0
 var _shown_stunned := false
+var _retreating := false
+var _program_name := ""  # telemetry: the upload running, or "RETREAT" / "ABORTED"
 var _interp := Interpreter.new()
 var _level := {}
 var _level_index := 0
@@ -118,6 +124,8 @@ func _start_level(index: int, restart := false, data := {}) -> void:
 	_level = data if not data.is_empty() else MiningWorld.load_level(Tuning.MINING_LEVELS[index])
 	_world = MiningWorld.new(_level)
 	_interp = Interpreter.new()
+	_retreating = false
+	_program_name = ""
 	_live.clear()
 	_ending = ""
 	_step_timer = 0.0
@@ -159,6 +167,7 @@ func _add_editor() -> void:
 	_editor.offset_top = Tuning.MINING_EDITOR_TOP
 	_editor.offset_bottom = -Tuning.MINING_EDITOR_BOTTOM
 	_editor.upload_requested.connect(upload)
+	_editor.interrupt_requested.connect(send_interrupt)
 	layer.add_child(_editor)
 
 
@@ -185,6 +194,12 @@ func upload(program: Array, program_name: String) -> void:
 		_start_countdown()
 
 
+## "abort" | "retreat": sent like any command, with the normal delay.
+func send_interrupt(type: String) -> void:
+	Link.send({"type": type, "label": type.to_upper()})
+	Audio.sfx("upload")
+
+
 ## Link snapshots this about ten times a second (CONTRACTS §1).
 func get_true_state() -> Dictionary:
 	var k := smoothstep(0.0, 1.0, clampf(_step_timer / Tuning.MINING_STEP_S, 0.0, 1.0))
@@ -196,7 +211,8 @@ func get_true_state() -> Dictionary:
 		"ore": _world.ore,
 		"drilled": _world.drilled.duplicate(),
 		"active_block": _interp.active_path.duplicate(),
-		"program_state": _interp.state,
+		"program_state": "running" if _retreating else _interp.state,
+		"program_name": _program_name,
 		"fallen": _fallen.duplicate(),
 		"changes": _changes.duplicate(),
 		"stunned": _world.stunned > 0,
@@ -216,7 +232,14 @@ func _on_command_arrived(cmd: Dictionary) -> void:
 		return
 	var type: String = cmd.get("type", "")
 	if type == "program":
+		_retreating = false
+		_program_name = str(cmd.get("name", ""))
 		_interp.load_program(cmd.get("program", []), _world)
+	elif type == "abort" or type == "retreat":
+		_interp.stop()
+		_live.clear()
+		_retreating = type == "retreat"
+		_program_name = "RETREAT" if _retreating else "ABORTED"
 	elif type in LIVE_ACTIONS.values():
 		_live.append(type)
 
@@ -225,7 +248,11 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	if _ending == "done":
 		return
+	var before := _level_time
 	_level_time += delta
+	if before < CAPTURE_INTERRUPT_AT and _level_time >= CAPTURE_INTERRUPT_AT \
+			and GameState.arg_value("--interrupt") in ["abort", "retreat"]:
+		send_interrupt(GameState.arg_value("--interrupt"))
 	_tick_conjunction(delta)
 	while not _level_hazards.is_empty() and _level_time >= float(_level_hazards[0].get("at", 0.0)):
 		_hazards.schedule(_hazard_def(_level_hazards.pop_front()))
@@ -255,6 +282,12 @@ func _step() -> void:
 		return
 	if not _live.is_empty():
 		_world.act(_live.pop_front())
+	elif _retreating:
+		var op := _world.route_step(_world.base)
+		if op == "":
+			_retreating = false  # home, or no way through
+		else:
+			_world.act(op)
 	else:
 		_interp.step()
 	if _world.hull < hull_before:
@@ -403,7 +436,8 @@ func _process(_delta: float) -> void:
 	_show_changes(seen.get("changes", []))
 	_update_hazard_ui(bool(seen.get("stunned", false)))
 	_view.show_ghost(get_true_state(), Debug.show_ghost)
-	_editor.show_telemetry(seen.get("active_block", []), seen.get("program_state", "idle"))
+	_editor.show_telemetry(seen.get("active_block", []), seen.get("program_state", "idle"),
+		seen.get("program_name", ""))
 	var hull: int = seen.get("hull", _world.hull)
 	if hull < _shown_hull:
 		HUD.notify("COLLISION", "hazard", 3.0, "hull −%d" % (_shown_hull - hull))
@@ -461,10 +495,12 @@ static func _hazard_def(entry: Dictionary) -> Dictionary:
 ## Earth is told at once: banner, the area marked on the grid, a tracked countdown.
 func _on_hazard_warned(h: Dictionary) -> void:
 	var text: Array = HAZARD_TEXT.get(h["type"], [str(h["type"]).to_upper(), "HAZARD"])
-	HUD.banner(text[0], "danger", float(h["lead"]))
+	# No countdown on the banner: the one countdown is the area chip, from strike_at and
+	# Link.now (the strike's own clock). The banner goes at the strike.
+	HUD.banner(text[0], "danger")
 	Audio.sfx("alarm")
 	var marker := _view.mark_area(h["id"], h.get("tiles", []), h["type"])
-	var handle := HUD.track(marker, "hazard", "%s · %.0f s" % [text[1], h["lead"]],
+	var handle := HUD.track(marker, "hazard", "%s · %d s" % [text[1], ceili(float(h["lead"]))],
 		{"size": MiningView.area_size(h.get("tiles", []))})
 	_hazard_ui[h["id"]] = {"handle": handle, "strike_at": h["strike_at"], "type": h["type"]}
 
@@ -484,6 +520,8 @@ func _on_hazard_struck(h: Dictionary) -> void:
 		HUD.untrack(ui["handle"])
 		_hazard_ui.erase(h["id"])
 	_view.clear_area(h["id"])
+	if _hazard_ui.is_empty() and _conj != "warning":  # never hide the conjunction countdown
+		HUD.clear_banner()
 
 
 ## Countdown labels, the quake shake, and the stun notice.
@@ -493,7 +531,7 @@ func _update_hazard_ui(stunned: bool) -> void:
 		var ui: Dictionary = _hazard_ui[id]
 		var left := maxf(float(ui["strike_at"]) - Link.now, 0.0)
 		var text: Array = HAZARD_TEXT.get(ui["type"], ["", "HAZARD"])
-		HUD.update_track(ui["handle"], "%s · %.0f s" % [text[1], ceilf(left)])
+		HUD.update_track(ui["handle"], "%s · %d s" % [text[1], ceili(left)])
 		if ui["type"] == "quake" and left < Tuning.MINING_QUAKE_SHAKE_S:
 			shake = maxf(shake, Tuning.MINING_QUAKE_SHAKE_M * (1.0 - left / Tuning.MINING_QUAKE_SHAKE_S))
 	_view.shake(shake)

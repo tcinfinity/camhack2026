@@ -233,3 +233,42 @@ func test_eruption_leaves_existing_rock_alone() -> void:
 	var changes := w.strike({"type": "eruption", "tiles": _tiles([[1, 0], [2, 0]])})
 	check_eq(w.tile(Vector2i(2, 0)), World.ROCK, "rock stays rock")
 	check_eq(changes.size(), 1, "only the open tile changed")
+
+
+# --- Retreat routing ----------------------------------------------------------
+
+## Follows route_step to `target`; returns the steps taken, or -1 if it gave up.
+func _follow(w: MiningWorld, target: Vector2i, limit := 60) -> int:
+	for i in limit:
+		var op := w.route_step(target)
+		if op == "":
+			return i if w.pos == target else -1
+		w.act(op)
+	return -1
+
+
+func test_route_step_drives_straight_home() -> void:
+	var w := World.new(_level("B...."))
+	w.pos = Vector2i(4, 0)
+	w.dir = World.WEST
+	check_eq(w.route_step(Vector2i(0, 0)), "forward", "home is straight ahead")
+	check_eq(_follow(w, Vector2i(0, 0)), 4, "four steps")
+
+
+func test_route_step_turns_round_and_goes_around_rock_and_lava() -> void:
+	var w := World.new(_level("B.#.."))
+	w.set_tile(Vector2i(2, 1), World.LAVA)
+	w.pos = Vector2i(4, 0)
+	w.dir = World.EAST  # facing away from home
+	var steps := _follow(w, Vector2i(0, 0))
+	check(steps > 0, "got home")
+	check_eq(w.pos, Vector2i(0, 0), "at the base")
+	check_eq(w.hull, Tuning.HULL_MAX, "never drove into rock or lava")
+
+
+func test_route_step_is_empty_at_home_or_when_cut_off() -> void:
+	var w := World.new(_level("B#"))
+	check_eq(w.route_step(Vector2i(0, 0)), "", "already home")
+	w.set_tile(Vector2i(0, 1), World.ROCK)
+	w.pos = Vector2i(5, 5)
+	check_eq(w.route_step(Vector2i(0, 0)), "", "the base is walled in")
