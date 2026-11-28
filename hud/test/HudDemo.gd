@@ -74,7 +74,7 @@ func _script_alerts() -> void:
 	if _mode == "mining":
 		HUD.set_program_name("SURVEY-2")
 		Link.radio("mining_start")
-		tree.create_timer(0.3).timeout.connect(HUD.banner.bind("SOLAR CONJUNCTION IN 10", "warning", 10.0))
+		tree.create_timer(0.3).timeout.connect(HUD.banner.bind("SOLAR CONJUNCTION IN", "critical", 10.0))
 		tree.create_timer(0.6).timeout.connect(HUD.notify.bind("SUPPLY CRATE", "pickup", 6.0, "ORE ×3"))
 		return
 	Link.radio("run_crest")

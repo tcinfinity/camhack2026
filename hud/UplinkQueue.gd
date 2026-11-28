@@ -23,6 +23,8 @@ const COMMANDS := {
 	"turn_right": ["turn_right", "Turn right"],
 	"drill": ["drill", "Drill"],
 	"program": ["program", "Upload"],
+	"abort": ["abort", "Abort"],
+	"retreat": ["retreat", "Retreat"],
 }
 
 
@@ -115,7 +117,7 @@ func _init() -> void:
 	add_theme_constant_override("separation", 8)
 	custom_minimum_size.x = CHIP_SIZE.x
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title = HudStyle.text(TITLE, 13, HudStyle.TEXT_DIM, "caps")
+	_title = HudStyle.text(TITLE, HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
 	add_child(_title)
 	_offline = HudStyle.text("Uplink offline: commands held on Earth", 15, HudStyle.RED)
 	_offline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -125,7 +127,7 @@ func _init() -> void:
 	_area = Control.new()
 	_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_area)
-	_hints = HudStyle.text("", 13, HudStyle.TEXT_DIM)
+	_hints = HudStyle.text("", HudStyle.SMALL, HudStyle.TEXT_DIM)
 	_hints.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hints.custom_minimum_size.x = CHIP_SIZE.x
 	add_child(_hints)

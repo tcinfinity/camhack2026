@@ -2,7 +2,7 @@ class_name HudIcon
 extends Control
 ## Thin vector-line icons (no emoji). Set `icon` and `color`. Owner: A.
 ## Icons: up down left right jump program powerup shield booster predictor
-## signal_boost drill forward turn_left turn_right throttle hold.
+## signal_boost drill forward turn_left turn_right throttle hold abort retreat.
 
 const WIDTH := 1.6
 
@@ -72,6 +72,12 @@ func _draw() -> void:
 		"turn_right":
 			_line([Vector2(0.2, 0.9), Vector2(0.2, 0.35), Vector2(0.8, 0.35)])
 			_line([Vector2(0.6, 0.15), Vector2(0.8, 0.35), Vector2(0.6, 0.55)])
+		"abort":  # stop: a square
+			_line([Vector2(0.2, 0.2), Vector2(0.8, 0.2), Vector2(0.8, 0.8), Vector2(0.2, 0.8), Vector2(0.2, 0.2)])
+		"retreat":  # back to base: a hook arrow returning to a base line
+			_line([Vector2(0.86, 0.1), Vector2(0.86, 0.42), Vector2(0.24, 0.42)])
+			_line([Vector2(0.42, 0.24), Vector2(0.24, 0.42), Vector2(0.42, 0.6)])
+			_line([Vector2(0.1, 0.9), Vector2(0.9, 0.9)])
 		_:
 			_arc(Vector2(0.5, 0.5), 0.12, 0.0, TAU)
 

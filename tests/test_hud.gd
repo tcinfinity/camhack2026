@@ -59,6 +59,33 @@ func test_clear_banner_and_clear() -> void:
 	check(not HUD._banner.is_active(), "clear drops the banner")
 
 
+func test_banner_countdown_follows_the_link_clock() -> void:
+	Link.auto_step = false
+	Link.reset(0.0)
+	HUD.banner("SOLAR CONJUNCTION IN", "critical", 5.0)
+	Link.advance(2.0)  # a mission stepping Link by itself, or a long frame
+	HUD._banner.advance(0.016)
+	check_near(HUD._banner.remaining, 3.0, 0.001, "link time, not frame time")
+	HUD._banner.advance(0.5)  # link clock still: falls back to the frame delta
+	check_near(HUD._banner.remaining, 2.5, 0.001, "frame delta while the link clock is still")
+	Link.auto_step = true
+
+
+func test_banner_clears_the_link_block_and_the_mining_editor() -> void:
+	HUD.banner("VOLCANO ERUPTION · LANES 2–3", "danger")
+	for mode: String in ["run", "mining"]:
+		HUD.set_mode(mode)
+		var link := Rect2(HUD._link_panel.position, HUD._link_panel.get_combined_minimum_size())
+		var banner := Rect2(HUD._banner.position, HUD._banner.size)
+		check(HUD._frame.size.x >= 1000.0, "%s: the HUD frame has a real size" % mode)
+		check(not banner.intersects(link), "%s: banner clear of the link block" % mode)
+		check(banner.end.x <= HUD._frame.size.x - HudStyle.INSET, "%s: banner inside the frame" % mode)
+	HUD.set_mode("mining")
+	var banner := Rect2(HUD._banner.position, HUD._banner.size)
+	check(banner.end.x <= HUD._editor_left(), "mining: banner ends left of the block editor")
+	check(HUD._radio.centre < HUD._editor_left() - HUD._radio.WIDTH * 0.5, "mining: radio line left of the editor")
+
+
 func test_radio_lines_resolve_from_json() -> void:
 	check_eq(RadioLines.text("launch_predictor_off"), "Telemetry predictor offline. You're on your own.", "text")
 	check_eq(RadioLines.text("no_such_line"), "no_such_line", "unknown id falls back to the id")

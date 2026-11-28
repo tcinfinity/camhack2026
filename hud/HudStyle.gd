@@ -21,12 +21,21 @@ const SEGMENT_OFF := Color(244 / 255.0, 241 / 255.0, 236 / 255.0, 0.28)
 ## and other screens that still draw a panel.
 const PANEL_BG := Color(6 / 255.0, 10 / 255.0, 18 / 255.0, 0.72)
 const BORDER := Color(244 / 255.0, 241 / 255.0, 236 / 255.0, 0.25)
+## Small spaced caps labels (EARTH, IN FLIGHT TO ROVER, HULL, WARNING...):
+## about 11 px cap height at 1512x982, the 16:10 demo screen, where the 16:9
+## feed is letterboxed and drawn at 0.945 scale.
+const LABEL := 18
+## Small sentence text (hints, effect lines, sublines).
+const SMALL := 15
 ## Feed edge to HUD text (and to the block editor and other side panels).
 const INSET := 48.0
 ## Soft text shadow: (outline size in px at 14 px text, alpha) per layer.
 const SHADOW_LAYERS: Array[Vector2] = [Vector2(2, 0.3), Vector2(5, 0.16), Vector2(9, 0.08), Vector2(14, 0.04)]
 ## Letter spacing of the caps labels, as a fraction of the font size (0.2 em).
 const CAPS_SPACING := 0.2
+## Shadow multiplier for floating caps labels (review #66 finding 3).
+const CAPS_SHADOW := 1.6
+const TITLE_SPACING := 0.14
 
 const _FONTS := {
 	"label": "res://hud/fonts/Barlow-Regular.ttf",
@@ -42,9 +51,10 @@ static var _cache := {}
 ## kind: "label" (Barlow, sentences) | "medium" | "bold"
 ## | "caps" / "caps_bold" (Barlow Condensed, wide letter spacing; pass `size` for
 ## 0.2 em spacing at that size) | "cond" (Barlow Condensed, no spacing)
-## | "mono" / "mono_bold" (Barlow with tabular figures, for numbers that tick).
+## | "mono" / "mono_bold" (Barlow with tabular figures, for numbers that tick)
+## | "title" (Barlow Medium, spaced, for the banner title; pass `size`).
 static func font(kind: String, size := 0) -> Font:
-	var key := "%s@%d" % [kind, size] if kind.begins_with("caps") else kind
+	var key := "%s@%d" % [kind, size] if kind.begins_with("caps") or kind == "title" else kind
 	if _cache.has(key):
 		return _cache[key]
 	var f: Font
@@ -54,6 +64,11 @@ static func font(kind: String, size := 0) -> Font:
 			fv.base_font = load(_FONTS["cond_medium" if kind == "caps" else "cond_bold"])
 			fv.spacing_glyph = maxi(roundi(size * CAPS_SPACING), 1) if size > 0 else 2
 			fv.opentype_features = _tnum()  # clocks tick without jitter
+			f = fv
+		"title":
+			var fv := FontVariation.new()
+			fv.base_font = load(_FONTS["medium"])
+			fv.spacing_glyph = maxi(roundi(size * TITLE_SPACING), 1) if size > 0 else 3
 			f = fv
 		"mono", "mono_bold":
 			var fv := FontVariation.new()
@@ -83,8 +98,10 @@ static func label(text: String, size: int, color := TEXT, kind := "label") -> La
 
 
 ## A floating label: text straight on the feed with the soft dark shadow.
+## Small spaced caps get a stronger shadow: they are thin and sit over the
+## brightest parts of the feed (the sky behind the link block).
 static func text(content: String, size: int, color := TEXT, kind := "label") -> Label:
-	return floating(label(content, size, color, kind))
+	return floating(label(content, size, color, kind), CAPS_SHADOW if kind.begins_with("caps") else 1.0)
 
 
 static func panel(border := BORDER, bg := PANEL_BG, margin := 14.0) -> StyleBoxFlat:
@@ -102,7 +119,7 @@ static func panel(border := BORDER, bg := PANEL_BG, margin := 14.0) -> StyleBoxF
 ## Godot has no shadow blur, so the shadow is a stack of widening, fainter
 ## outlines (1 px down), which reads as a soft 8 px blur. The label then takes
 ## its look from label_settings: change its colour with recolor().
-static func floating(l: Label) -> Label:
+static func floating(l: Label, strength := 1.0) -> Label:
 	var ls := LabelSettings.new()
 	ls.font = l.get_theme_font("font")
 	ls.font_size = l.get_theme_font_size("font_size")
@@ -113,9 +130,15 @@ static func floating(l: Label) -> Label:
 		ls.add_stacked_shadow()
 		ls.set_stacked_shadow_offset(i, Vector2(0.0, 1.0))
 		ls.set_stacked_shadow_outline_size(i, roundi(layer.x * spread))
-		ls.set_stacked_shadow_color(i, Color(SHADOW, layer.y))
+		ls.set_stacked_shadow_color(i, Color(SHADOW, minf(layer.y * strength, 1.0)))
 	l.label_settings = ls
 	return l
+
+
+## "LANES 2–3" -> "Lanes 2–3": caps text for a sentence line.
+static func sentence(s: String) -> String:
+	var low := s.to_lower()
+	return low.left(1).to_upper() + low.substr(1)
 
 
 ## Sets a label's text colour, floating or not.
@@ -136,13 +159,15 @@ static func share_baseline(small: Label, big: Label) -> void:
 	small.custom_minimum_size.y = b.font.get_ascent(b.font_size) + s.font.get_descent(s.font_size)
 
 
-## draw_string with the floating-text shadow under it, for _draw() code.
+## draw_string with the floating-text shadow under it, for _draw() code. Alerts
+## drawn this way (banner, tracked identifiers) sit on any part of the feed,
+## bright haze included, so their shadow is half again as strong by default.
 static func draw_text(ci: CanvasItem, f: Font, pos: Vector2, content: String, size: int,
-		color: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+		color: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, strength := 1.5) -> void:
 	var spread := clampf(size / 14.0, 1.0, 2.2)
 	for layer: Vector2 in SHADOW_LAYERS:
 		ci.draw_string_outline(f, pos + Vector2(0.0, 1.0), content, align, width, size,
-				roundi(layer.x * spread), Color(SHADOW, layer.y * color.a))
+				roundi(layer.x * spread), Color(SHADOW, minf(layer.y * strength, 1.0) * color.a))
 	ci.draw_string(f, pos, content, align, width, size, color)
 
 

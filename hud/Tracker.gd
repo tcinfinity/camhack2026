@@ -1,7 +1,11 @@
 extends Control
-## Tracked identifiers: crisp corner brackets around 3D objects in the feed, a
-## leader line to a label chip, edge arrows for off-screen hazards, and the
-## falling-rock special case. See CONTRACTS §HUD track(). Owner: A.
+## Tracked identifiers (design 06): thin corner brackets around 3D objects in
+## the feed, a dashed leader to a label stack (small spaced label, then the
+## value), edge chevrons for off-screen hazards, and the falling-rock special
+## case. See CONTRACTS §HUD track(). Owner: A (restyle: D).
+##
+## A label "SUPPLY CRATE · ORE ×3" shows SUPPLY CRATE as the label and
+## "Ore ×3" as the value.
 ##
 ## Each frame every tracked node is projected through the FeedView (320x180 ->
 ## HUD space). Brackets ease in when an object comes on screen and fade once it
@@ -19,8 +23,9 @@ const MIN_BOX := 18.0
 ## brackets are drawn, with no leader line or chip, so objects near the
 ## vanishing point do not pile up labels. falling_rock always keeps its chip.
 const CHIP_MIN_BOX := 28.0
-const LEADER := Vector2(18.0, -16.0)
-const CHIP_FONT := 13
+const LEADER := Vector2(30.0, -24.0)
+const VALUE_FONT := 15
+const IMPACT_FONT := 26   # the falling-rock countdown
 const ARROW_MARGIN := 34.0
 const DASH := 6.0
 
@@ -162,7 +167,7 @@ func _draw_falling_rock(t: Dictionary, rock: Node3D, color: Color) -> void:
 	var title := "IMPACT · LANE %d" % lane if lane > 0 else "IMPACT"
 	if t["label"] != "" and t["label"] != title:
 		title = t["label"]
-	_chip(box, title, color, a, "%.1f s · shadow growing" % left)
+	_chip(box, title, color, a, "%.1fs" % left, IMPACT_FONT)
 
 
 ## Screen rect of a world-space box centred on the node (corners behind the
@@ -218,50 +223,57 @@ func _brackets(r: Rect2, color: Color) -> void:
 	for corner: Vector2 in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
 		var dx := arm if corner.x == r.position.x else -arm
 		var dy := arm if corner.y == r.position.y else -arm
-		draw_polyline(PackedVector2Array([corner + Vector2(dx, 0.0), corner, corner + Vector2(0.0, dy)]),
-				color, 1.5)
+		var pts := PackedVector2Array([corner + Vector2(dx, 0.0), corner, corner + Vector2(0.0, dy)])
+		draw_polyline(_offset(pts, Vector2(0.0, 1.0)), Color(HudStyle.SHADOW, 0.4 * color.a), 3.0)
+		draw_polyline(pts, color, 1.5)
 
 
-## Leader line from the box's top-right corner to a label chip.
-func _chip(box: Rect2, text: String, color: Color, alpha: float, sub := "") -> void:
+## Dashed leader from the box's top-right corner to a label stack: the label in
+## spaced caps, the value under it. Splits "LABEL · VALUE" when no value is given.
+func _chip(box: Rect2, text: String, color: Color, alpha: float, sub := "", sub_size := VALUE_FONT) -> void:
 	if text == "" or alpha <= 0.01:
 		return
-	var bold := HudStyle.font("bold")
-	var mono := HudStyle.font("mono")
+	if sub == "":
+		var parts := text.split(" · ", false, 1)
+		if parts.size() > 1:
+			text = parts[0]
+			sub = HudStyle.sentence(parts[1])
+	var caps := HudStyle.font("caps_bold", HudStyle.LABEL)
+	var value_font := HudStyle.font("mono" if sub_size > VALUE_FONT else "label")
+	var tw := caps.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, HudStyle.LABEL).x
+	var sw := value_font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x if sub != "" else 0.0
+	var w := maxf(tw, sw)
+	var h := 16.0 + (sub_size + 4.0 if sub != "" else 0.0)
 	var start := Vector2(box.end.x, box.position.y)
 	var at := start + LEADER
-	var tw := bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, CHIP_FONT).x
-	var sw := mono.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, CHIP_FONT - 1).x if sub != "" else 0.0
-	var w := maxf(tw, sw) + 20.0
-	var h := 24.0 if sub == "" else 42.0
-	var rect := Rect2(at - Vector2(0.0, h * 0.5), Vector2(w, h))
-	if rect.end.x > _frame().end.x - 8.0:  # flip to the left near the right edge
-		at = Vector2(box.position.x, box.position.y) + Vector2(-LEADER.x, LEADER.y)
-		rect.position.x = at.x - w
-	# Declutter: move up past chips already drawn this frame.
+	var rect := Rect2(at + Vector2(6.0, -12.0), Vector2(w, h))
+	var left := rect.end.x > _frame().end.x - 8.0  # flip to the left near the right edge
+	if left:
+		start = box.position
+		at = start + Vector2(-LEADER.x, LEADER.y)
+		rect.position.x = at.x - 6.0 - w
+	# Declutter: move up past labels already drawn this frame.
 	for i in 6:
 		var hit := false
 		for other in _chip_rects:
-			if other.grow(2.0).intersects(rect):
+			if other.grow(4.0).intersects(rect):
 				hit = true
 				break
 		if not hit:
 			break
-		rect.position.y -= rect.size.y + 4.0
-		at.y -= rect.size.y + 4.0
+		rect.position.y -= rect.size.y + 6.0
+		at.y -= rect.size.y + 6.0
 	_chip_rects.append(rect)
-	draw_line(start if rect.position.x >= box.end.x else Vector2(box.position.x, box.position.y),
-			Vector2(rect.position.x if rect.position.x >= box.end.x else rect.end.x, at.y), Color(color, 0.8 * alpha), 1.0)
-	draw_rect(rect, Color(HudStyle.PANEL_BG, 0.85 * alpha))
-	draw_rect(rect, Color(color, 0.9 * alpha), false, 1.0)
-	draw_string(bold, rect.position + Vector2(10.0, 17.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, CHIP_FONT,
-			Color(color, alpha))
+	_dashed(start, at, Color(color, 0.75 * alpha), 1.0, 3.0)
+	var align := HORIZONTAL_ALIGNMENT_RIGHT if left else HORIZONTAL_ALIGNMENT_LEFT
+	HudStyle.draw_text(self, caps, Vector2(rect.position.x, rect.position.y + 12.0), text, HudStyle.LABEL,
+			Color(color, alpha), align, w)
 	if sub != "":
-		draw_string(mono, rect.position + Vector2(10.0, 35.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, CHIP_FONT - 1,
-				Color(HudStyle.TEXT, alpha))
+		HudStyle.draw_text(self, value_font, Vector2(rect.position.x, rect.position.y + 14.0 + sub_size),
+				sub, sub_size, Color(HudStyle.TEXT, alpha), align, w)
 
 
-## A triangle on the screen edge pointing at an off-screen (or behind) object.
+## A thin chevron on the frame edge pointing at an off-screen object.
 func _edge_arrow(world: Vector3, color: Color) -> void:
 	var centre := _frame().get_center()
 	var dir: Vector2 = feed.project(world) - centre
@@ -273,19 +285,29 @@ func _edge_arrow(world: Vector3, color: Color) -> void:
 	var tip := centre + dir * k
 	var side := Vector2(-dir.y, dir.x)
 	var pulse := 0.6 + 0.4 * sin(Link.now * 8.0)
-	draw_colored_polygon(PackedVector2Array([tip, tip - dir * 16.0 + side * 9.0, tip - dir * 16.0 - side * 9.0]),
-			Color(color, pulse))
+	for i in 2:  # two nested chevrons
+		var t := tip - dir * (i * 7.0)
+		var pts := PackedVector2Array([t - dir * 12.0 + side * 10.0, t, t - dir * 12.0 - side * 10.0])
+		draw_polyline(_offset(pts, Vector2(0.0, 1.0)), Color(HudStyle.SHADOW, 0.4 * pulse), 4.0)
+		draw_polyline(pts, Color(color, pulse * (1.0 - i * 0.4)), 2.0)
 
 
-func _dashed(a: Vector2, b: Vector2, color: Color) -> void:
+func _offset(pts: PackedVector2Array, by: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in pts:
+		out.append(p + by)
+	return out
+
+
+func _dashed(a: Vector2, b: Vector2, color: Color, width := 1.5, dash := DASH) -> void:
 	var len := a.distance_to(b)
 	if len < 1.0:
 		return
 	var d := (b - a) / len
 	var s := 0.0
 	while s < len:
-		draw_line(a + d * s, a + d * minf(s + DASH, len), color, 1.5)
-		s += DASH * 2.0
+		draw_line(a + d * s, a + d * minf(s + dash, len), color, width)
+		s += dash * 2.0
 
 
 func _ellipse(c: Vector2, r: Vector2, color: Color) -> void:

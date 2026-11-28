@@ -1,29 +1,45 @@
 extends Control
-## One high-priority warning band under the link panel: dark red fill, red
-## border, hazard stripes at both ends, bold text, optional big countdown.
-## Wipes in horizontally and pulses while active. Owner: A.
+## One high-priority warning, top-centre (design 06): a small red level label
+## (WARNING / DANGER / CRITICAL), a large spaced title, a one-line detail and
+## thin red lines running out left and right; an optional countdown sits after
+## the title. Wipes in from the centre, pulses gently, plays an alarm blip.
+## One at a time; a lower level never replaces a higher one. Owner: A (restyle: D).
+##
+## "VOLCANO ERUPTION · LANES 2–3" shows VOLCANO ERUPTION as the title and
+## "Lanes 2–3" as the detail. HUD sets this control's rect (_place_banner) so it
+## stays clear of the link block, and of the block editor in mining.
 
 const LEVELS := {"warning": 0, "danger": 1, "critical": 2}
-const WIDTH := 820.0  # the link panel width
-const HEIGHT := 62.0
-const TOP := 132.0
-const STRIPES := 64.0
+const LEVEL_NAMES := ["WARNING", "DANGER", "CRITICAL"]
+const HEIGHT := 92.0
+const TITLE_SIZE := 30
+const TITLE_MIN := 20
+const DETAIL_SIZE := 16
+const LINE_GAP := 22.0    # title to the red lines
 const WIPE_S := 0.22
 const FADE_S := 0.2
-const FILL := Color(0.30, 0.03, 0.04, 0.86)
 
 var text := ""
 var level := -1          # -1 = nothing showing
 var remaining := -1.0    # countdown seconds, -1 = none
 var _t := 0.0
 var _fading := false
+var _link_now := 0.0     # Link.now at the last advance()
+var _clip: Control       # grows from the centre for the wipe
+var _paint: Control      # banner-sized, inside _clip; the banner draws on it
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(WIDTH, HEIGHT)
-	size = custom_minimum_size
-	clip_contents = true
+	size = Vector2(720.0, HEIGHT)
+	_clip = Control.new()
+	_clip.clip_contents = true
+	_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_clip)
+	_paint = Control.new()
+	_paint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_paint.draw.connect(_draw_banner)
+	_clip.add_child(_paint)
 	visible = false
 
 
@@ -35,6 +51,7 @@ func show_banner(new_text: String, new_level: String, countdown: float) -> bool:
 	text = new_text
 	level = lv
 	remaining = countdown if countdown > 0.0 else -1.0
+	_link_now = Link.now
 	_t = 0.0
 	_fading = false
 	modulate.a = 1.0
@@ -64,9 +81,15 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
+## The countdown follows Link.now, so it agrees with the mission's own timers
+## on long frames and when a mission steps Link by itself. When the link clock
+## has not moved (tests driving advance() directly, the HUD demo) it falls back
+## to `delta`. The wipe and pulse always use `delta`.
 func advance(delta: float) -> void:
 	if level < 0:
 		return
+	var link_step := Link.now - _link_now
+	_link_now = Link.now
 	_t += delta
 	if _fading:
 		modulate.a = maxf(1.0 - _t / FADE_S, 0.0)
@@ -74,54 +97,62 @@ func advance(delta: float) -> void:
 			clear()
 		return
 	if remaining > 0.0:
-		remaining -= delta
+		# Link.reset puts the clock back: that step counts as nothing.
+		remaining -= delta if link_step == 0.0 else maxf(link_step, 0.0)
 		if remaining <= 0.0:
 			remaining = 0.0
 			hide_banner()
-	queue_redraw()
+	var reveal := 1.0 - pow(1.0 - clampf(_t / WIPE_S, 0.0, 1.0), 3.0)
+	var w := size.x * reveal
+	_clip.position = Vector2((size.x - w) * 0.5, 0.0)
+	_clip.size = Vector2(w, size.y)
+	_paint.position = -_clip.position
+	_paint.size = size
+	_paint.queue_redraw()
 
 
-func _draw() -> void:
-	# Horizontal wipe from the centre outwards.
-	var reveal := clampf(_t / WIPE_S, 0.0, 1.0) if not _fading else 1.0
-	reveal = 1.0 - pow(1.0 - reveal, 3.0)
-	var w := WIDTH * reveal
-	var r := Rect2((WIDTH - w) * 0.5, 0.0, w, HEIGHT)
-	var speed := 9.0 if level >= 2 else 5.0
-	var pulse := 0.5 + 0.5 * sin(_t * speed)
-	draw_rect(r, FILL.lerp(Color(0.45, 0.05, 0.06, 0.9), pulse * 0.5))
-	if reveal < 0.98:
-		draw_rect(r, HudStyle.RED, false, 1.5)
-		return
-	_stripes(Rect2(0.0, 0.0, STRIPES, HEIGHT))
-	_stripes(Rect2(WIDTH - STRIPES, 0.0, STRIPES, HEIGHT))
-	draw_rect(r, Color(HudStyle.RED, 0.7 + 0.3 * pulse), false, 1.5)
+func _draw_banner() -> void:
+	var parts := text.split(" · ", false, 1)
+	var title := parts[0] if parts.size() > 0 else ""
+	var detail := HudStyle.sentence(parts[1]) if parts.size() > 1 else ""
+	var pulse := 0.5 + 0.5 * sin(_t * (9.0 if level >= 2 else 5.0))
+	var cx := size.x * 0.5
 
-	var bold := HudStyle.font("bold")
-	var mono := HudStyle.font("mono_bold")
-	var has_count := remaining >= 0.0
-	var text_w := WIDTH - STRIPES * 2.0 - (130.0 if has_count else 40.0)
-	var text_x := STRIPES + 24.0
-	var fs := 24
-	var tw := bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	if not has_count:
-		text_x = (WIDTH - minf(tw, text_w)) * 0.5
-	draw_string(bold, Vector2(text_x, HEIGHT * 0.5 + 9.0), text, HORIZONTAL_ALIGNMENT_LEFT, text_w, fs, HudStyle.TEXT)
-	if has_count:
-		var count := "%d" % ceili(remaining) if remaining >= 1.0 else "%.1f" % remaining
-		draw_string(mono, Vector2(WIDTH - STRIPES - 120.0, HEIGHT * 0.5 + 14.0), count,
-				HORIZONTAL_ALIGNMENT_RIGHT, 100.0, 38, HudStyle.RED.lerp(HudStyle.TEXT, pulse * 0.4))
+	var label_font := HudStyle.font("caps_bold", HudStyle.LABEL)
+	HudStyle.draw_text(_paint, label_font, Vector2(0.0, 15.0), LEVEL_NAMES[clampi(level, 0, 2)],
+			HudStyle.LABEL, Color(HudStyle.RED, 0.7 + 0.3 * pulse), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 
+	# Title (+ countdown), shrunk until it leaves room for the red lines.
+	var count := ""
+	if remaining >= 0.0:
+		count = "%d" % ceili(remaining) if remaining >= 1.0 else "%.1f" % remaining
+	var fs := TITLE_SIZE
+	var title_w := 0.0
+	var count_w := 0.0
+	var gap := 0.0
+	while true:
+		title_w = HudStyle.font("title", fs).get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		count_w = HudStyle.font("mono", fs).get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		gap = fs * 0.6 if count != "" else 0.0
+		if title_w + gap + count_w <= size.x - 2.0 * (LINE_GAP + 28.0) or fs <= TITLE_MIN:
+			break
+		fs -= 1
+	var total := title_w + gap + count_w
+	var x0 := cx - total * 0.5
+	var baseline := 52.0
+	HudStyle.draw_text(_paint, HudStyle.font("title", fs), Vector2(x0, baseline), title, fs, HudStyle.TEXT)
+	if count != "":
+		HudStyle.draw_text(_paint, HudStyle.font("mono", fs), Vector2(x0 + title_w + gap, baseline), count, fs,
+				HudStyle.RED.lerp(HudStyle.TEXT, pulse * 0.35))
 
-func _stripes(area: Rect2) -> void:
-	var clip := PackedVector2Array([area.position, Vector2(area.end.x, area.position.y), area.end,
-			Vector2(area.position.x, area.end.y)])
-	var step := 14.0
-	var x := area.position.x - HEIGHT
-	while x < area.end.x:
-		var band := PackedVector2Array([
-			Vector2(x, HEIGHT), Vector2(x + step * 0.5, HEIGHT),
-			Vector2(x + step * 0.5 + HEIGHT, 0.0), Vector2(x + HEIGHT, 0.0)])
-		for poly in Geometry2D.intersect_polygons(band, clip):
-			draw_colored_polygon(poly, Color(HudStyle.RED, 0.85))
-		x += step
+	# Thin red lines out to both ends, at the title's mid-height.
+	var y := baseline - fs * 0.36
+	var line := Color(HudStyle.RED, 0.8 + 0.2 * pulse)
+	if x0 - LINE_GAP > 0.0:
+		HudStyle.draw_rule(_paint, Vector2(0.0, y), Vector2(x0 - LINE_GAP, y), line, 1.0)
+	if x0 + total + LINE_GAP < size.x:
+		HudStyle.draw_rule(_paint, Vector2(x0 + total + LINE_GAP, y), Vector2(size.x, y), line, 1.0)
+
+	if detail != "":
+		HudStyle.draw_text(_paint, HudStyle.font("label"), Vector2(0.0, baseline + 26.0), detail, DETAIL_SIZE,
+				HudStyle.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER, size.x)
