@@ -208,3 +208,19 @@ func test_4c_fits_the_demo_budget() -> void:
 	mission.upload(_4c("solution"), "DEMO")
 	_run(40.0)
 	check_eq(results.size(), 1, "finished within 50 s of the level starting")
+
+
+func test_f1_mid_blackout_leaves_no_radio_line_for_the_next_step() -> void:
+	mission.start_level("4c")
+	mission.upload(_4c("solution"), "TEST")
+	_run(_until_rockfall())
+	check(Link.is_blackout(), "dark, with the rockfall down")
+	mission.finish({"skipped": true})  # F1
+	Link.reset(0.0)                    # Main._reset_between_missions, same frame
+	var radio := Link.packets_in_flight().filter(
+		func(p: Dictionary) -> bool: return p["what"] == "radio")
+	check(radio.is_empty(), "no stale mining_restored line queued into the next card")
+
+
+func test_mining_starts_its_music() -> void:
+	check_eq(Audio._music_track, "mining", "music track")

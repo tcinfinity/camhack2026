@@ -54,6 +54,7 @@ func _ready() -> void:
 	_add_editor()
 	Link.command_arrived.connect(_on_command_arrived)
 	Link.blackout_ended.connect(_on_blackout_ended)
+	Audio.music("mining")
 	var first: int = Tuning.pick(0, Tuning.MINING_DEMO_START_LEVEL)
 	var wanted := Tuning.MINING_LEVELS.find(GameState.arg_value("--level"))
 	_start_level(wanted if wanted >= 0 else first)
@@ -321,6 +322,10 @@ func _drop(p: Vector2i) -> void:
 
 
 func _on_blackout_ended() -> void:
+	# Once finished (F1 mid-blackout), Main's Link.reset ends the blackout while this
+	# node still exists; a radio line sent now would land in the next step.
+	if _finished:
+		return
 	if _conj == "dark":
 		_conj = "over"
 		if not _fallen.is_empty():
