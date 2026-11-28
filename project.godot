@@ -1,6 +1,10 @@
 ; Engine configuration file.
 ; It's best edited using the editor UI and not directly,
 ; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
 
 config_version=5
 
@@ -9,7 +13,7 @@ config_version=5
 config/name="Last Signal"
 config/description="CamHack 2026 - Out of Sync. You see the past, you control the future."
 run/main_scene="res://Main.tscn"
-config/features=PackedStringArray("4.7", "Forward Plus")
+config/features=PackedStringArray("4.8", "Forward Plus")
 
 [autoload]
 
@@ -27,18 +31,9 @@ Audio="*res://autoload/Audio.gd"
 HUD="*res://hud/HUD.tscn"
 Debug="*res://autoload/Debug.gd"
 
-[debug]
-
-gdscript/warnings/untyped_declaration=0
-
 [display]
 
 window/size/viewport_width=1600
 window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-
-[rendering]
-
-textures/canvas_textures/default_texture_filter=1
-anti_aliasing/quality/msaa_3d=0
