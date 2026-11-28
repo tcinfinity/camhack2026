@@ -78,12 +78,12 @@ func test_one_pin_per_site_and_only_open_playable_sites_brief() -> void:
 
 func test_confirm_launches_the_selected_site() -> void:
 	var got := []
-	_globe.launch.connect(func(id: String) -> void: got.append(id))
+	_globe.launch.connect(func(id: String, kind: String) -> void: got.append("%s/%s" % [id, kind]))
 	_globe.confirm()
 	check_eq(got, [], "nothing selected: no launch")
 	_globe.select("deep_canyon")
 	_globe.confirm()
-	check_eq(got, ["deep_canyon"], "launches Deep Canyon")
+	check_eq(got, ["deep_canyon/run"], "launches a surface run at Deep Canyon")
 
 
 func test_explored_site_glows_and_can_be_revisited() -> void:
@@ -123,3 +123,46 @@ func test_ash_ridge_and_plains_of_dust_labels_separate_on_the_default_view() -> 
 	if layout.has("ash_ridge") and layout.has("plains_of_dust"):
 		check(not (layout["ash_ridge"]["rect"] as Rect2).grow(Globe.LABEL_GAP - 1.0).intersects(layout["plains_of_dust"]["rect"]),
 				"the two western sites have room between their labels")
+
+
+# --- the hub (CB-002 §4) ------------------------------------------------------------
+
+func test_deep_dig_needs_a_known_deposit() -> void:
+	var got := []
+	_globe.launch.connect(func(id: String, kind: String) -> void: got.append(kind))
+	GameState.story = {}
+	_globe.select("deep_canyon")
+	check(not Globe.has_deposit("deep_canyon"), "no deposit yet")
+	_globe.confirm("dig")
+	check_eq(got, [], "dig refused without a deposit")
+	GameState.story = {"deposits": ["deep_canyon"]}
+	_globe.close_briefing()
+	_globe.select("deep_canyon")
+	_globe.confirm("dig")
+	check_eq(got, ["dig"], "deep dig once a deposit is known")
+	GameState.story = {}
+
+
+func test_resource_panel_follows_the_economy() -> void:
+	Economy.reset()
+	Economy.earn({"iron": 31, "rare": 2})
+	check(_globe._resources.text.contains("Iron 31"), "iron shown (%s)" % _globe._resources.text)
+	check(_globe._resources.text.contains("Rare ore 2"), "rare shown")
+	Economy.reset()
+	check(_globe._resources.text.contains("Iron 0"), "updates on change")
+
+
+func test_found_prospects_show_as_question_marks_with_progress() -> void:
+	var saved := SiteRegistry.to_dict()
+	SiteRegistry.from_dict({"ash_ridge": {"found": true, "progress_m": 200.0, "target_m": 500.0}})
+	_globe._refresh_states()
+	check(_globe._is_prospect("ash_ridge"), "found and locked = prospect")
+	check_eq(_globe._pin_name(_globe._site("ash_ridge")), "? Prospect", "name hidden")
+	check_near(SiteRegistry.unlock_progress("ash_ridge"), 0.4, 0.001, "survey 40%")
+	var dim: Array = _globe._mat.get_shader_parameter("site_dim")
+	check_eq(dim[_index("ash_ridge")], 0.0, "not shaded like an unknown locked site")
+	check(not _globe.select("ash_ridge"), "can't launch to a prospect")
+	GameState.set_site_state("ash_ridge", "available")
+	check(not _globe._is_prospect("ash_ridge"), "unlocked: a normal site again")
+	check_eq(_globe._pin_name(_globe._site("ash_ridge")), "Ash Ridge", "name back")
+	SiteRegistry.from_dict(saved)
