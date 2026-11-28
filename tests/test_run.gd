@@ -251,6 +251,16 @@ func test_dust_storm_thickens_the_fog_on_screen() -> void:
 	check_near(run._env.fog_end, Tuning.MARS_FOG_END, 0.01, "clears after it")
 
 
+func test_pilot_accessors() -> void:
+	_start()
+	check(run.true_rover() == run._rover, "true rover")
+	var hazards: Array[Dictionary] = run.hazards()
+	check(hazards.size() > 0, "hazards listed")
+	for item in hazards:
+		check_eq(item["kind"], "hazard", "only hazards")
+		check(item.has("type") and item.has("lanes") and item.has("at"), "keys")
+
+
 func test_course_items_expand_from_the_level() -> void:
 	var items := RunCourse.expand({"type": "ore", "lane": 2, "at": 10, "count": 3, "spacing": 5})
 	check_eq(items.size(), 3, "a row of three")

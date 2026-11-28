@@ -272,6 +272,28 @@ func _watch_hull(hull: int) -> void:
 		HUD.banner("HULL BREACH · RESTARTING AT CHECKPOINT", "critical", Tuning.RUN_RESTART_S)
 
 
+# --- Read-only accessors (scenes/DemoPilot.gd and tests) ---------------------
+# They expose the TRUE simulation. Do not modify what they return, and never
+# use them to draw anything the player sees.
+
+## The TRUE rover (live object: read only). Replaced on a checkpoint restart,
+## so call this each frame instead of keeping it.
+func true_rover() -> RunRover:
+	return _rover
+
+
+## Every hazard item on the road and in the sky (live dictionaries: read only).
+## Keys on all: type, kind ("hazard"), lanes: Array[int], at (metres).
+## Road items also have hit; sky items have state (RunSky.WAIT / FALLING / DONE)
+## and their lanes are only final once FALLING.
+func hazards() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for item: Dictionary in _course.items + _sky.items:
+		if item["kind"] == "hazard":
+			out.append(item)
+	return out
+
+
 ## Link calls this for every downlink snapshot.
 func get_true_state() -> Dictionary:
 	return _rover.get_true_state()

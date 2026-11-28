@@ -184,6 +184,22 @@ func test_field_is_dodgeable_by_a_person() -> void:
 	human = false
 
 
+func test_pilot_accessors() -> void:
+	_start()
+	check(not launch.is_flying(), "not flying on the pad")
+	_liftoff()
+	check(launch.is_flying(), "flying after liftoff")
+	check_near(launch.throttle(), launch._rocket.throttle, 0.0001, "throttle")
+	check_eq(launch.true_rocket_pos(), launch._rocket.pos, "true position")
+	_tick(_climb_s() + 1.5)
+	var rocks: Array[Dictionary] = launch.incoming_rocks()
+	check(rocks.size() > 0, "rocks in the field")
+	for rock in rocks:
+		check(rock.has("pos") and rock.has("radius") and rock.has("crossed"), "rock keys")
+	rocks[0]["pos"] = Vector3(99, 99, 99)
+	check(launch._field.rocks[0]["pos"] != Vector3(99, 99, 99), "copies, not the live rocks")
+
+
 func _climb_s() -> float:
 	return Tuning.pick(Tuning.LAUNCH_CLIMB_S, Tuning.LAUNCH_CLIMB_DEMO_S)
 

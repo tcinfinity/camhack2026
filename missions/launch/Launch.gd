@@ -164,6 +164,33 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 
+# --- Read-only accessors (scenes/DemoPilot.gd and tests) ---------------------
+# They read the TRUE state. Never use them to draw anything the player sees.
+
+## TRUE throttle level, 0..1.
+func throttle() -> float:
+	return _rocket.throttle
+
+
+## True once Earth has seen the liftoff (steering is open from then on).
+func is_flying() -> bool:
+	return _launch_t >= 0.0
+
+
+## Rocks still in play, as copies: {pos: Vector3, radius: float, crossed: bool}.
+## pos.z < 0 is ahead; a rock reaches the rocket's plane at z = 0.
+func incoming_rocks() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for rock in _field.rocks:
+		out.append({"pos": rock["pos"], "radius": rock["radius"], "crossed": rock["crossed"]})
+	return out
+
+
+## TRUE rocket position in the steering box.
+func true_rocket_pos() -> Vector2:
+	return _rocket.pos
+
+
 ## Sends the held direction when it changes (contract: axis, -1..1).
 func send_axis(axis: Vector2) -> void:
 	if axis == _last_axis:
