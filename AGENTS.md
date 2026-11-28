@@ -54,7 +54,7 @@ Issues and specs are GitHub issues on `tcinfinity/camhack2026`, managed with `gh
 
 ### Domain docs
 
-Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
 ### Which skills
 
