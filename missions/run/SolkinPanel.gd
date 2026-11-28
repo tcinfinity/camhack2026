@@ -4,7 +4,7 @@ extends PanelContainer
 ## line: an amber "received late" header, the message typing out, and two
 ## reply options (cyan: they go up the link).
 
-const WIDTH := 460.0
+const WIDTH := 440.0
 
 var _header: Label
 var _message: Label
@@ -20,7 +20,7 @@ func _init() -> void:
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
 	offset_right = -HudStyle.INSET
-	offset_bottom = -150.0
+	offset_bottom = -96.0   # between the status panel and the radio line
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	add_child(box)

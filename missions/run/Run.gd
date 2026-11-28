@@ -8,7 +8,8 @@ extends Mission
 ## Extra flags (after `--`): --run-level=01 picks levels/run_<id>.json,
 ## --run-start=<metres> starts further along the road, --run-send=jump,lane_left
 ## sends those commands one every Tuning.RUN_CAPTURE_SEND_S, --run-powerup=<kind> starts
-## with that power-up in the slot (all for captures).
+## with that power-up in the slot, --run-solkin turns the Solkin encounter on for
+## this run (it is off by default) (all for captures).
 
 const WORLD := preload("res://missions/run/RunWorld.tscn")
 const LEVEL_PATH := "res://levels/run_%s.json"
@@ -149,6 +150,8 @@ func _build_world() -> void:
 		if e.get("type") == "dust_storm" and GameState.flag("dust_storm"):
 			_storms.append({"at": float(e.get("at", 0.0)), "length": float(e.get("length", 0.0))})
 	Debug.spawn_falling_rock.connect(func() -> void: _sky.spawn_rock(_rover))
+	if GameState.has_arg("--run-solkin"):
+		GameState.flags["solkin_encounter"] = true
 	if GameState.flag("solkin_encounter"):
 		_solkin = RunSolkin.new()
 		world.add_child(_solkin)

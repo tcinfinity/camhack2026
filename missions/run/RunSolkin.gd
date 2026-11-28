@@ -34,7 +34,7 @@ func build(level: RunLevel, end: float, ui_parent: Node) -> void:
 		add_child(figure)
 		encounters.append({
 			"at": at, "message": str(e.get("message", "")), "replies": e.get("replies", []),
-			"state": WAIT, "typed": 0.0, "choice": -1, "node": figure,
+			"state": WAIT, "typed": 0.0, "choice": -1, "node": figure, "track": -1,
 		})
 	panel = SolkinPanel.new()
 	panel.visible = false
@@ -49,6 +49,8 @@ func update(shown: float, delta: float) -> void:
 				if shown >= e["at"] - Tuning.RUN_SOLKIN_START_M:
 					e["state"] = TYPING
 					panel.open(e["replies"], Link.delay)
+					e["track"] = HUD.track(e["node"], "info", Strings.FRIENDLY_MARTIANS.to_upper(),
+						{"size": Vector3(1.6, 2.8, 1.0)})
 			TYPING:
 				e["typed"] += Tuning.RUN_SOLKIN_CPS * delta
 				var message: String = e["message"]
@@ -57,6 +59,7 @@ func update(shown: float, delta: float) -> void:
 				if e["typed"] >= closes:
 					e["state"] = CLOSED
 					panel.visible = false
+					HUD.untrack(e["track"])
 					if e["choice"] < 0:
 						HUD.notify("NO REPLY", "info", 3.0,
 							"the %s turns away" % Strings.FRIENDLY_MARTIANS)
