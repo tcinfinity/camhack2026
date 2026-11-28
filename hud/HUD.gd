@@ -3,7 +3,7 @@ extends CanvasLayer
 ##
 ## Built in code from the components beside this file. Done: frame, link panel,
 ## uplink queue, status panel, notifications, banner, radio subtitles, telemetry
-## tag. STUB until later PRs: tracks are no-ops; loss of signal is one text line.
+## tag, tracker. STUB until PR6: loss of signal is one text line.
 
 const LinkPanelScript := preload("res://hud/LinkPanel.gd")
 const UplinkQueueScript := preload("res://hud/UplinkQueue.gd")
@@ -13,13 +13,12 @@ const NotificationsScript := preload("res://hud/Notifications.gd")
 const BannerScript := preload("res://hud/Banner.gd")
 const RadioSubtitleScript := preload("res://hud/RadioSubtitle.gd")
 const TelemetryTagScript := preload("res://hud/TelemetryTag.gd")
+const TrackerScript := preload("res://hud/Tracker.gd")
 const SIDE_PANELS_TOP := 330.0
 
 var _feed: Node = null
 var _mode := ""
 var _status := {}
-var _tracks := {}
-var _next_handle := 1
 var _root: Control
 var _queue: Control
 var _status_panel: Control
@@ -27,6 +26,7 @@ var _notes: Control
 var _banner: Control
 var _radio: Control
 var _telemetry: Control
+var _tracker: Control
 var _program_name := ""
 
 @onready var _label: Label = $StubLabel
@@ -56,7 +56,7 @@ func set_mode(mode: String) -> void:
 
 ## Removes all tracks, notifications, banners and radio text. Call when a mission starts.
 func clear() -> void:
-	_tracks.clear()
+	_tracker.clear()
 	_notes.clear()
 	_banner.clear()
 	_radio.clear()
@@ -70,6 +70,7 @@ func clear() -> void:
 func set_feed(feed: Node) -> void:
 	_feed = feed
 	_telemetry.feed = feed
+	_tracker.feed = feed
 
 
 ## Merges into the status panel. Keys: see CONTRACTS.md.
@@ -82,21 +83,20 @@ func set_hints(text: String) -> void:
 	_queue.set_hints(text)
 
 
+## Brackets + label chip that follow `node` in the feed. kinds: hazard, powerup,
+## pickup, info, falling_rock. opts: size (Vector3), edge_arrow (bool);
+## falling_rock also shadow (Node3D, required), lane (int), impact_at (Link.now).
 func track(node: Node3D, kind: String, label: String, opts := {}) -> int:
-	var handle := _next_handle
-	_next_handle += 1
-	_tracks[handle] = {"node": node, "kind": kind, "label": label, "opts": opts}
-	return handle
+	return _tracker.add(node, kind, label, opts)
 
 
 func update_track(handle: int, label: String, opts := {}) -> void:
-	if _tracks.has(handle):
-		_tracks[handle]["label"] = label
-		_tracks[handle]["opts"].merge(opts, true)
+	_tracker.update(handle, label, opts)
 
 
+## Safe on unknown handles; freed nodes untrack themselves.
 func untrack(handle: int) -> void:
-	_tracks.erase(handle)
+	_tracker.remove(handle)
 
 
 ## Slides in under the link panel, holds for `seconds`, slides out. Max 3.
@@ -152,6 +152,9 @@ func _build() -> void:
 	_status_panel.minimum_size_changed.connect(_place_status, CONNECT_DEFERRED)
 	_root.resized.connect(_place_status)
 
+	_tracker = TrackerScript.new()
+	_root.add_child(_tracker)
+	_root.move_child(_tracker, 1)  # above the frame, under every panel
 	_telemetry = TelemetryTagScript.new()
 	_root.add_child(_telemetry)
 	_notes = NotificationsScript.new()
