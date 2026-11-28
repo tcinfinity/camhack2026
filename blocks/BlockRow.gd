@@ -4,7 +4,7 @@ extends PanelContainer
 ## It is the drag source for moving the block and a drop target: the top half inserts
 ## before this block, the bottom half after it. Built by BlockEditor.
 
-const ROW_H := 30.0
+const ROW_H := 28.0
 const N_MAX := 12
 
 ## Condition dropdown entries: [label, cond, not].
@@ -43,10 +43,7 @@ func _init(owner_editor: Node, block_path: Array, data: Dictionary) -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
 	var op: String = block["op"]
-	var accent := accent_color(op)
-	var icon := HudIcon.new(icon_name(op), accent, 16.0)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(icon)
+	row.add_child(BlockGlyph.make(op, 16.0))
 	var name_label := HudStyle.label(NAMES.get(op, op.to_upper()), 13, HudStyle.TEXT, "bold")
 	row.add_child(name_label)
 	if block.has("n"):
@@ -61,15 +58,6 @@ func _init(owner_editor: Node, block_path: Array, data: Dictionary) -> void:
 	del.tooltip_text = "Delete block"
 	del.pressed.connect(func() -> void: editor.delete_block(path))
 	row.add_child(del)
-
-
-static func icon_name(op: String) -> String:
-	match op:
-		"forward", "turn_left", "turn_right", "drill":
-			return op
-		"wait":
-			return "throttle"
-	return "program"
 
 
 static func accent_color(op: String) -> Color:
@@ -125,6 +113,8 @@ func _restyle() -> void:
 			border = HudStyle.RED
 	var sb := HudStyle.panel(border, HudStyle.PANEL_BG, 6.0)
 	sb.content_margin_left = 12
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
 	if active != "":
 		sb.set_border_width_all(2)
 		sb.bg_color = Color(border, 0.16)

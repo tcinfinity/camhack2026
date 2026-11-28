@@ -17,6 +17,7 @@ var program: Array = []
 var palette: BlockPalette
 
 var _list_root: VBoxContainer
+var _scroll: ScrollContainer
 var _name_label: Label
 var _footer: Label
 var _state_label: Label
@@ -53,14 +54,14 @@ func _init() -> void:
 	col.add_child(HudStyle.label("drag blocks below · drag back to the palette to delete", 11,
 		HudStyle.TEXT_DIM, "label"))
 
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	col.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(_scroll)
 	_list_root = VBoxContainer.new()
 	_list_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list_root.add_theme_constant_override("separation", 4)
-	scroll.add_child(_list_root)
+	_scroll.add_child(_list_root)
 
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 10)
@@ -147,12 +148,15 @@ func show_telemetry(active_path: Array, state: String) -> void:
 		mode = "crash" if state == "crashed" else ("run" if state == "running" else "")
 	if mode == "":
 		key = ""
-	if key != _active_key:
+	var moved := key != _active_key
+	if moved:
 		_clear_highlight()
 	_active_key = key
 	var r: BlockRow = _rows.get(key)
 	if r != null:
 		r.active = mode
+		if moved and _scroll.is_inside_tree():
+			_scroll.ensure_control_visible(r)
 	match state:
 		"running":
 			_state_label.text = "ROVER RUNNING · T−%.1f s" % Link.displayed_age() if _matches_upload \
@@ -278,7 +282,7 @@ static func style_dropdown(pick: OptionButton) -> void:
 	pick.add_theme_color_override("font_pressed_color", HudStyle.AMBER)
 	for state: String in ["normal", "hover", "pressed"]:
 		var sb := HudStyle.panel(Color(HudStyle.AMBER, 0.5 if state == "normal" else 0.9),
-			Color(HudStyle.AMBER, 0.08), 3.0)
+			Color(HudStyle.AMBER, 0.08), 1.0)
 		sb.content_margin_left = 6
 		pick.add_theme_stylebox_override(state, sb)
 	var popup := pick.get_popup()

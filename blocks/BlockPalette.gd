@@ -69,9 +69,7 @@ class Chip:
 		row.add_theme_constant_override("separation", 6)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(row)
-		var icon := HudIcon.new(BlockRow.icon_name(op), BlockRow.accent_color(op), 14.0)
-		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(icon)
+		row.add_child(BlockGlyph.make(op, 14.0))
 		row.add_child(HudStyle.label(BlockRow.NAMES[op], 12, HudStyle.TEXT, "bold"))
 
 	func _get_drag_data(_at: Vector2) -> Variant:
