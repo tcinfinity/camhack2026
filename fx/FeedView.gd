@@ -18,6 +18,8 @@ var _rect: TextureRect
 var _post: ShaderMaterial
 ## Stream glitches; the HUD reads its tag fields.
 var glitch: GlitchFX
+## Camera tier this feed is showing (1-4). Set through apply_tier().
+var tier := 1
 
 
 func _init() -> void:
@@ -77,6 +79,8 @@ func _enter_tree() -> void:
 	Link.blackout_ended.connect(_on_blackout_ended)
 	if Link.is_blackout():
 		_on_blackout_started(Link.blackout_remaining())
+	GameState.camera_tier_changed.connect(apply_tier)
+	apply_tier(GameState.camera_tier)
 
 
 func _exit_tree() -> void:
@@ -86,6 +90,7 @@ func _exit_tree() -> void:
 		HUD.set_feed(null)
 	Link.blackout_started.disconnect(_on_blackout_started)
 	Link.blackout_ended.disconnect(_on_blackout_ended)
+	GameState.camera_tier_changed.disconnect(apply_tier)
 
 
 ## Loss of signal: the last received frame freezes (the viewport stops
@@ -129,3 +134,11 @@ func suppress_glitch(seconds: float) -> void:
 ## Debug F6: glitch now, ignoring the fairness guards.
 func force_glitch() -> void:
 	glitch.trigger(true)
+
+
+## CB-001 §1: applies Tuning.CAMERA_TIERS[tier - 1] (viewport size, filter, post
+## shader, environment toggles, glitch rate). Called when GameState.camera_tier
+## changes and on entering the tree. STUB: only remembers the tier; Worker A
+## implements the pipeline changes.
+func apply_tier(new_tier: int) -> void:
+	tier = clampi(new_tier, 1, Tuning.CAMERA_TIERS.size())

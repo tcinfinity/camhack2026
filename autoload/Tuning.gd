@@ -9,6 +9,22 @@ const BANDWIDTH_BYTES_PER_S := 400.0  # program upload: transit = delay + size /
 ## 1.0 = telemetry as late as commands; 0.0 = live video, only commands late.
 const DOWNLINK_SCALE := {"launch": 1.0, "run": 1.0, "mining": 1.0}
 
+# --- Camera tiers (CB-001 §1; owner A) ----------------------------------------
+## Index = tier - 1. size (0,0) means the window size. Worker A owns the numbers.
+const CAMERA_TIERS: Array[Dictionary] = [
+	{"name": "MK I", "label": "320×180 · 15-BIT", "size": Vector2i(320, 180), "linear": false,
+		"levels": 32.0, "dither": 2.0, "grain": 0.0, "volumetric": false, "ssao": false, "glitch_rate": 1.0},
+	{"name": "MK II", "label": "400×225 · 15-BIT", "size": Vector2i(400, 225), "linear": false,
+		"levels": 32.0, "dither": 0.8, "grain": 0.0, "volumetric": true, "ssao": true, "glitch_rate": 0.6},
+	{"name": "MK III", "label": "800×450 · FULL COLOUR", "size": Vector2i(800, 450), "linear": true,
+		"levels": 256.0, "dither": 0.0, "grain": 0.04, "volumetric": true, "ssao": true, "glitch_rate": 0.3},
+	{"name": "MK IV", "label": "1600×900 · HDR", "size": Vector2i(0, 0), "linear": true,
+		"levels": 256.0, "dither": 0.0, "grain": 0.0, "volumetric": true, "ssao": true, "glitch_rate": 0.1},
+]
+## Tier each mission starts on (Mission sets it on entering the tree). Run upgrades
+## itself to Mk II part-way (Worker B). F8 cycles tiers while playing.
+const CAMERA_TIER_START := {"launch": 1, "run": 1, "mining": 2}
+
 # --- Feed / FX --------------------------------------------------------------
 const FEED_SIZE := Vector2i(320, 180)
 const MARS_FOG_BEGIN := 10.0  # metres; MarsEnvironment defaults
