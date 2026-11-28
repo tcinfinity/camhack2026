@@ -1,0 +1,81 @@
+[gd_scene load_steps=11 format=3]
+
+[sub_resource type="StandardMaterial3D" id="rock"]
+albedo_color = Color(0.306, 0.149, 0.09, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="beam"]
+albedo_color = Color(0.851, 0.627, 0.478, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="void"]
+shading_mode = 0
+albedo_color = Color(0.03, 0.015, 0.02, 1)
+disable_fog = true
+
+[sub_resource type="StandardMaterial3D" id="crystal"]
+albedo_color = Color(0.361, 0.882, 0.902, 1)
+emission_enabled = true
+emission = Color(0.361, 0.882, 0.902, 1)
+
+[sub_resource type="BoxMesh" id="side_mesh"]
+material = SubResource("rock")
+size = Vector3(12, 9, 30)
+
+[sub_resource type="BoxMesh" id="top_mesh"]
+material = SubResource("rock")
+size = Vector3(10, 3, 30)
+
+[sub_resource type="BoxMesh" id="void_mesh"]
+material = SubResource("void")
+size = Vector3(10, 6, 0.2)
+
+[sub_resource type="BoxMesh" id="post_mesh"]
+material = SubResource("beam")
+size = Vector3(0.6, 6, 0.6)
+
+[sub_resource type="BoxMesh" id="lintel_mesh"]
+material = SubResource("beam")
+size = Vector3(11.8, 0.7, 0.6)
+
+[sub_resource type="PrismMesh" id="crystal_mesh"]
+material = SubResource("crystal")
+size = Vector3(0.7, 1.6, 0.7)
+
+[node name="MineEntrance" type="Node3D"]
+
+[node name="RockLeft" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 4.5, -15)
+mesh = SubResource("side_mesh")
+
+[node name="RockRight" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 4.5, -15)
+mesh = SubResource("side_mesh")
+
+[node name="RockTop" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.5, -15)
+mesh = SubResource("top_mesh")
+
+[node name="Void" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -9)
+mesh = SubResource("void_mesh")
+
+[node name="PostLeft" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.3, 3, 0.3)
+mesh = SubResource("post_mesh")
+
+[node name="PostRight" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.3, 3, 0.3)
+mesh = SubResource("post_mesh")
+
+[node name="Lintel" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.35, 0.3)
+mesh = SubResource("lintel_mesh")
+
+[node name="CrystalLeft" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.6, 0.8, 1.2)
+mesh = SubResource("crystal_mesh")
+
+[node name="CrystalRight" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.8, 0.8, 1.6)
+mesh = SubResource("crystal_mesh")

@@ -31,6 +31,20 @@ const RUN_DELAY_END := 2.5
 const RUN_LANES := 3
 const RUN_SLOPE_UP_MULT := 0.8
 const RUN_SLOPE_DOWN_MULT := 1.25
+const RUN_LANE_WIDTH := 3.0            # metres between lane centres
+const RUN_SPEEDS: Array[float] = [8.0, 12.0, 16.0]  # m/s for each speed step
+const RUN_START_STEP := 1
+const RUN_ACCEL := 8.0                 # m/s^2 towards the speed of the current step
+const RUN_LANE_CHANGE_S := 0.25        # seconds to cross one lane
+const RUN_JUMP_S := 0.7                # seconds in the air
+const RUN_JUMP_HEIGHT := 1.6
+const RUN_LENGTH_M := 900.0            # about 75 s at the middle speed
+const RUN_LENGTH_DEMO_M := 480.0       # about 40 s at the middle speed
+const RUN_CAM_HEIGHT := 4.2            # camera above the displayed rover
+const RUN_CAM_BACK := 7.5              # camera behind the displayed rover
+const RUN_CAM_LOOK_AHEAD := 14.0       # the camera aims at the road this far ahead
+const RUN_CAM_LANE_FOLLOW := 0.35      # share of the rover's sideways offset the camera follows
+const RUN_CAM_FOV := 62.0
 
 # --- Mining (C) -------------------------------------------------------------
 const MINING_DELAY := 5.0
