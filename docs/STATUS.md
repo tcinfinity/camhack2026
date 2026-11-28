@@ -1,6 +1,6 @@
 # Status — Last Signal
 
-Updated: 2026-11-28 (after PRs #1–#30; 176 tests on main; tag demo-v0.1)
+Updated: 2026-11-28 (after PRs #1–#41; 203 tests on main; Godot 4.7.2; tag demo-v0.2)
 
 ## Milestones
 
@@ -14,9 +14,9 @@ Updated: 2026-11-28 (after PRs #1–#30; 176 tests on main; tag demo-v0.1)
 | M4 | Launch tutorial | B | #21, #24, #26, #28 | **done** by tests and capture |
 | M5 | Mining + block editor + blackout | C | #2, #8, #14, #19 | **done** by tests and capture |
 | M6 | Flow, story cards, radio, demo mode | A | #27, #30 | **done**: automated demo run 122.9 s game time, no errors |
-| M7 | Stretch | B | #29 | Solkin encounter in review (flag off). Shop and boss not planned |
+| M7 | Stretch | B | #29 | Solkin encounter merged behind `solkin_encounter` (off). Shop and boss not planned |
 
-Tagged `demo-v0.1` at `ef3de0e`.
+Tagged `demo-v0.1` at `ef3de0e` and `demo-v0.2` at `7016851` (Godot 4.7.2, letterboxed feed for 16:10, Run review fixes, presenter script in `docs/DEMO_SCRIPT.md`).
 
 ## Blockers
 
@@ -26,9 +26,9 @@ Godot is 4.7.2. The demo screen is Timothy's MacBook (16:10), so the feed letter
 
 ## Next 3 tasks per worker
 
-- **A:** (1) README and presenter notes. (2) Letterbox the feed on non-16:9 windows. (3) Fixes from the playtest and the Run review.
-- **B:** (1) Rebase the Solkin PR (#29). (2) Public read-only accessors for the demo pilot. (3) Fixes from the playtest and the Run review.
-- **C:** (1) Run mission review (GitHub issue). (2) Same review for Launch and the flow. (3) Fixes from the playtest.
+- **A:** (1) Show `shield_armed` in the status panel. (2) Remove the black rectangle beside falling-rock chips. (3) Fixes from the Launch and flow review and from the playtest.
+- **B:** (1) Fixes from the Launch and flow review. (2) Fixes from the playtest. (3) Run balance once `DOWNLINK_SCALE` is decided.
+- **C:** (1) Launch and flow review (GitHub issue). (2) Fixes from the playtest in Mining. (3) Free for integration fixes.
 
 ## Demo-path checklist (`--demo`)
 
