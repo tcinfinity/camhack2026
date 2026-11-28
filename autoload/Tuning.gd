@@ -121,6 +121,11 @@ const RUN_BOOST_S := 3.0
 const RUN_PREDICTOR_S := 5.0           # predictor: true position shown this long
 const RUN_SIGNAL_BOOST_S := 5.0        # signal boost: delay halved this long
 const RUN_SIGNAL_BOOST_SCALE := 0.5
+const RUN_SOLKIN_START_M := 55.0       # the message starts when the displayed rover is this far before the Solkin
+const RUN_SOLKIN_CPS := 16.0           # message typing speed, characters per second
+const RUN_SOLKIN_GRACE_S := 0.6        # replies still count this long after the message finishes
+const RUN_SOLKIN_ORE := 3              # gift for a good reply
+const RUN_SOLKIN_X := 7.5              # the Solkin stands this far from the road centre
 const RUN_STORM_FADE_MPS := 45.0       # metres of fog distance per second while it thickens or clears
 
 # --- Mining (C) -------------------------------------------------------------

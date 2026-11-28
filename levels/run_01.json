@@ -12,6 +12,12 @@
 	],
 	"checkpoints": [250, 460, 615],
 	"events": [
+		{"type": "solkin", "at": 150, "side": "right",
+			"message": "You carry a light that is not yours. Will you share the path, or take it?",
+			"replies": [
+				{"text": "We only want to pass. We will share it.", "good": true},
+				{"text": "Stand aside. We are on a schedule.", "good": false}
+			]},
 		{"type": "falling_rock", "lane": -1, "at": 290},
 		{"type": "dust_storm", "at": 300, "length": 70},
 		{"type": "eruption", "lanes": [0, 1], "at": 372},

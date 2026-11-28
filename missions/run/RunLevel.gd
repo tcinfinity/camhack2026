@@ -22,6 +22,8 @@ extends RefCounted
 ##         {"type": "falling_rock", "lane": n (-1 = the rover's lane), "at": m}
 ##         {"type": "eruption", "lanes": [n, ...], "at": m}    lava bombs, banner first
 ##         {"type": "dust_storm", "at": m, "length": m}         fog thickens on screen
+##         {"type": "solkin", "at": m, "side": ..., "message": ..., "replies": [...]}
+##             only with GameState.flag("solkin_encounter"); see RunSolkin.gd
 ##     "checkpoints": [m, ...]   after a hull breach the run restarts at the last
 ##         checkpoint behind the rover. 0 is always one.
 ##   }
