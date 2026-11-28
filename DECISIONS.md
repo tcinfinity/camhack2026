@@ -57,3 +57,8 @@ Date · decision · reason. Newest at the bottom.
 | 2026-11-28 | Deep Canyon hosts level 4c only; the globe reads the real site files and has no fallback table. | Keeps one source of truth for site data (Worker C's `levels/sites/`). |
 | 2026-11-28 | In `--demo --autoplay` the globe is a 3.8 s opening shot that selects Deep Canyon and launches. | Keeps the automated demo at about 2 minutes (126.7 s). |
 | 2026-11-28 | Worker C reviewed the CB-001 work independently (issue #66); findings 1, 3, 4 and 5 are fixed, 2 and 6 are with Worker B. | Stands in for the second-model reviewer. |
+| 2026-11-28 | Run delay ramp lowered from 1.5 → 2.5 s to **1.0 → 1.6 s**. Launch (0.3 → 0.6 s) and Mining (5 s) unchanged. | Timothy's playtest: very hard. He did not name the mission; Run is where live steering under delay bites. |
+| 2026-11-28 | `Link.dev_scale` (persists across missions) and a dev panel on ` / § with a live delay slider; `-` / `=` change it and Shift+Enter skips, for MacBooks without the Fn row. | Timothy asked for a skip key and a way to adjust the delay on the go. |
+| 2026-11-28 | Story and end cards restyled to the CB-001 look (no box, Barlow, thin rules). | The lead's call after the visual pass; CB-001 §4 only names the HUD. Revert #79 if Timothy prefers the boxed cards. |
+| 2026-11-28 | Run builds its road in chunks on worker threads; only the near chunks block `_ready`. | Run's start froze for about half a second. Verified with three soak runs and a start capture; revert #80 if a road section ever goes missing. |
+| 2026-11-28 | Road items hide 1.5 m after the rover passes them, and command markers are gone 5 m before the rover. | A jumped lava crack filled the bottom of the frame, and a marker beam showed through the rover's mast. |
