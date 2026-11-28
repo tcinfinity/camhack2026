@@ -67,3 +67,50 @@ func test_clear_drops_tracks() -> void:
 	HUD.track(_node(), "hazard", "ROCK")
 	HUD.clear()
 	check_eq(HUD._tracker.count(), 0, "cleared")
+
+
+
+# --- issue #45 findings 4 and 5 ---------------------------------------------------
+
+func _letterboxed_feed() -> FeedView:
+	var feed := FeedView.new()
+	tree.root.add_child(feed)
+	feed.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	feed.position = Vector2.ZERO
+	feed.size = Vector2(1600, 1000)  # a 16:10 window: feed rect y 50..950
+	var cam := Camera3D.new()
+	feed.world.add_child(cam)
+	cam.current = true
+	return feed
+
+
+func test_letterbox_bars_are_not_on_screen() -> void:
+	var feed := _letterboxed_feed()
+	var in_bar := Node3D.new()
+	feed.world.add_child(in_bar)
+	in_bar.position = Vector3(0, 8.2, -10)  # projects into the top bar, y about 19
+	var centre := Node3D.new()
+	feed.world.add_child(centre)
+	centre.position = Vector3(0, 0, -10)
+	var small := {"size": Vector3(0.1, 0.1, 0.1), "edge_arrow": true}
+	var h_bar := HUD.track(in_bar, "hazard", "BAR", small)
+	var h_mid := HUD.track(centre, "hazard", "MID", small)
+	var tr = HUD._tracker
+	tr._fit_to_feed()
+	check_eq(tr._frame(), Rect2(0, 50, 1600, 900), "tracker sits on the feed rect")
+	check(tr.feed.project(in_bar.global_position).y < 50.0, "test object really projects into the bar")
+	check(not tr._on_screen(tr._tracks[h_bar]), "in the letterbox bar = off screen")
+	check(tr._off_frame_ahead(in_bar), "so it gets an edge arrow")
+	check(tr._on_screen(tr._tracks[h_mid]), "centre of the feed = on screen")
+	feed.free()
+
+
+func test_old_feed_leaving_does_not_unregister_the_new_one() -> void:
+	var old := FeedView.new()
+	tree.root.add_child(old)
+	var fresh := FeedView.new()
+	tree.root.add_child(fresh)  # the next mission's feed registers itself
+	old.free()                  # the old one's _exit_tree runs last
+	check(HUD._feed == fresh, "HUD keeps the new feed")
+	fresh.free()
+	check(HUD._feed == null, "the registered feed clears itself")
