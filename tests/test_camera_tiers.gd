@@ -77,3 +77,36 @@ func test_lower_glitch_rate_spaces_glitches_out() -> void:
 	_feed.glitch._schedule()
 	var gap: float = _feed.glitch._next_at - Link.now
 	check(gap >= Tuning.GLITCH_INTERVAL_MIN / 0.1 - 0.001, "Mk IV glitches are rare (next in %.0f s)" % gap)
+
+
+
+# Issue #66 finding 1 (Worker C's test, as proposed).
+func test_tier_change_during_a_blackout_keeps_the_frozen_frame() -> void:
+	var feed := FeedView.new()
+	tree.root.add_child(feed)
+	GameState.camera_tier = 1
+	Link.auto_step = false
+	Link.reset(0.0)
+	Link.blackout(10.0)
+	var frozen := feed.world.size
+	GameState.camera_tier = 3  # F8 while the link is down
+	check_eq(feed.world.size, frozen, "the frozen frame's viewport is not reallocated during the blackout")
+	check_eq(feed.world.render_target_update_mode, SubViewport.UPDATE_DISABLED, "still frozen")
+	Link.reset(0.0)  # ends the blackout
+	check_eq(feed.world.size, Vector2i(800, 450), "the new tier applies once the link is back")
+	feed.free()
+	Link.auto_step = true
+
+
+func test_tier_change_during_a_freeze_glitch_waits_for_the_picture() -> void:
+	GameState.camera_tier = 1
+	_feed.glitch.trigger(true, "freeze")
+	GameState.camera_tier = 2
+	check_eq(_feed.world.size, Vector2i(320, 180), "held while the freeze glitch holds the frame")
+	check_eq(_param("feed_size"), Vector2(320, 180), "shader still matches the frozen texture")
+	check_eq(_feed._rect.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "filter switched at once")
+	check_near(_param("dither_strength"), Tuning.CAMERA_TIERS[1]["dither"], 0.0001, "post params switched at once")
+	for i in 5:
+		_feed.glitch.advance(1.0 / 60.0)
+	check_eq(_feed.world.size, Vector2i(400, 225), "applied when the freeze ends")
+	check_eq(_param("feed_size"), Vector2(400, 225), "shader follows")
