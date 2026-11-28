@@ -20,6 +20,10 @@ extends RefCounted
 ##   cargo_max, hull, drill_tier (1..3), battery (capacity, 1 = standard),
 ##   shadow_m (radio shadow depth), time_scale (demo: < 1 is quicker),
 ##   consumables {id: count} (data/consumables.json; echo_probe works now)
+##   open            [[x, y], ...]: tunnel already dug
+##   start           [x, y]: where the bot begins (default the shaft); heading
+##                   "up" | "right" | "down" | "left"
+##   surveys         [[x, y, radius], ...]: mapped by earlier surveys
 ##
 ## Movement: headings are up / right / down / left. turn_up and turn_down step between
 ## vertical and the current horizontal direction; turn_left and turn_right pick that
@@ -32,6 +36,7 @@ const DOWN := 2
 const LEFT := 3
 const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
+const HEADINGS: Array[String] = ["up", "right", "down", "left"]
 const SOFT: Array[String] = ["regolith", "sandstone"]
 const HARD: Array[String] = ["basalt", "crust"]
 
@@ -92,8 +97,15 @@ func _init(def: Dictionary) -> void:
 		var t := tile(Vector2i(int(e["x"]), int(e["y"])))
 		t["echo"] = "unknown"
 		t["contents"] = str(e["contents"])
-	pos = shaft
 	dig_open(shaft)
+	for c: Array in def.get("open", []):
+		dig_open(Vector2i(int(c[0]), int(c[1])))
+	var at: Array = def.get("start", [shaft.x, shaft.y])
+	pos = Vector2i(int(at[0]), int(at[1]))
+	heading = HEADINGS.find(str(def.get("heading", "down")))
+	horizontal = LEFT if heading == LEFT else RIGHT
+	for s: Array in def.get("surveys", []):
+		_map_around(Vector2i(int(s[0]), int(s[1])), int(s[2]))
 
 
 ## The tile at `p` (a live reference). Outside the grid: bedrock.
@@ -292,13 +304,31 @@ func advance(dt: float) -> Array[Dictionary]:
 ## Maps every tile within `radius` tiles of the bot. Returns how many were new.
 ## Dense echoes keep their contents hidden.
 func ping(radius := Tuning.DIG_SONAR_RADIUS) -> int:
-	var n := 0
-	for y in range(pos.y - radius, pos.y + radius + 1):
-		for x in range(pos.x - radius, pos.x + radius + 1):
-			var p := Vector2i(x, y)
-			if Vector2(p - pos).length() <= radius + 0.01:
-				n += _map(p)
-	return n
+	return _map_around(pos, radius)
+
+
+## A copy of what sonar knows, safe to send to Earth: the bot, and mapped tiles only
+## ({index x + y * width: tile}). Dense echoes all show (`echoes`), but what is in
+## one stays out until it is probed or dug.
+func survey() -> Dictionary:
+	var tiles := {}
+	var echoes: Array[Dictionary] = []
+	for i in _tiles.size():
+		var t := _tiles[i]
+		var hidden: bool = t["echo"] == "unknown"
+		if t["echo"] != "":
+			echoes.append({"pos": Vector2i(i % width, i / width), "echo": t["echo"]})
+		if t["mapped"]:
+			tiles[i] = t.duplicate()
+			if hidden or t["echo"] == "":
+				tiles[i]["contents"] = ""
+	return {
+		"width": width, "height": height, "shaft": shaft, "pos": pos, "heading": heading,
+		"horizontal": horizontal, "charge": charge, "hull": hull, "cargo": cargo.duplicate(),
+		"cargo_max": cargo_max, "shadow_m": shadow_m, "action": _action.duplicate(),
+		"drill_speed": _drill_speed, "capacity": _capacity, "time_scale": _time_scale,
+		"tiles": tiles, "echoes": echoes,
+	}
 
 
 ## Marks `p` dug (open tunnel) and maps it and its neighbours.
@@ -342,6 +372,16 @@ func _kind_at(strata: Array, depth: float) -> String:
 		if depth < float(band["to_m"]):
 			return str(band["kind"])
 	return str(strata[-1]["kind"])
+
+
+func _map_around(centre: Vector2i, radius: int) -> int:
+	var n := 0
+	for y in range(centre.y - radius, centre.y + radius + 1):
+		for x in range(centre.x - radius, centre.x + radius + 1):
+			var p := Vector2i(x, y)
+			if Vector2(p - centre).length() <= radius + 0.01:
+				n += _map(p)
+	return n
 
 
 func _map(p: Vector2i) -> int:
