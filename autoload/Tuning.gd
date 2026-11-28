@@ -165,9 +165,13 @@ const RUN_FALL_S := 6.0                # sky hazards trigger this long before th
 const RUN_FALL_HEIGHT := 28.0
 const RUN_FALL_HIT_M := 3.5            # a falling rock hits the rover within this distance along its lane
 const RUN_BOMB_HIT_M := 5.0
+const RUN_SHADOW_CLEAR_M := 0.04       # falling-rock shadow sits this far above the highest road bump
 const RUN_BOMB_GLOW_S := 3.0           # the target lane glows red this long before a lava bomb lands
-const RUN_BOMB_FROM := Vector3(45.0, 0.0, -60.0)  # bombs fly in from the volcano's side
-const RUN_VOLCANO_OFFSET := Vector3(25.0, -16.0, -330.0)  # from the displayed rover: the shield volcano at the canyon's end
+const RUN_BOMB_FROM := Vector3(45.0, 0.0, -60.0)  # bombs fly in from the volcano's side (right)
+## The shield volcano: far out to the right, its summit peeking over the canyon
+## rim as background, well away from the road's vanishing point (#66 finding 6).
+const RUN_VOLCANO_OFFSET := Vector3(330.0, 0.0, -470.0)   # from the displayed rover (inside camera far 600)
+const RUN_VOLCANO_SCALE := Vector3(2.0, 6.0, 2.0)   # base about 440 m across, summit about 150 m up behind the rim
 const RUN_ERUPTION_PLUME_S := 3.0      # the plume stays up this long after the bombs land
 const RUN_STORM_FOG := Vector2(3.0, 32.0)  # fog begin/end inside a dust storm
 const RUN_CRATE_ORE := 3

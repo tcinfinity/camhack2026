@@ -148,6 +148,7 @@ func _build_world() -> void:
 	_sky.build(_level, _end)
 	_sky.eruption_started.connect(_on_eruption_started)
 	_volcano = world.get_node("Volcano")
+	_volcano.scale = Tuning.RUN_VOLCANO_SCALE
 	_ghost = _make_ghost()
 	world.add_child(_ghost)
 	_env = world.get_node("MarsEnvironment")
