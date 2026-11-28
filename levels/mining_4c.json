@@ -2,6 +2,7 @@
 	"id": "4c",
 	"title": "CONJUNCTION",
 	"hint": "We lose the link soon. Whatever it runs must look before it moves.",
+	"objective": "Drill one deposit before the link goes down.",
 	"rows": [
 		"............",
 		"..#....#....",

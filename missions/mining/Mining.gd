@@ -34,6 +34,7 @@ const LIVE_ACTIONS := {
 var _feed: FeedView
 var _editor: BlockEditor
 var _editor_frame: Control  # follows the feed's 16:9 rect, as the HUD does
+var _objective_args: Array = []  # last values sent to HUD.set_objective
 var _view: MiningView
 var _world: MiningWorld
 ## Conjunction phase: "" none on this level | "waiting" | "warning" | "dark" | "over"
@@ -147,6 +148,7 @@ func _start_level(index: int, restart := false, data := {}) -> void:
 	HUD.set_hints("W/A/D drive · SPACE drill")
 	HUD.set_telemetry_anchor(_view.rover)
 	HUD.set_program_name("")
+	_objective_args = []  # HUD.clear() dropped the objective; resend it
 	HUD.notify("LEVEL %s · %s" % [str(_level.get("id", "")).to_upper(), _level.get("title", "")],
 		"info", 6.0, _level.get("hint", ""))
 	_view.build(_world)
@@ -467,6 +469,7 @@ func _process(_delta: float) -> void:
 		HUD.notify("COLLISION", "hazard", 3.0, "hull −%d" % (_shown_hull - hull))
 		Audio.sfx("impact")
 	_shown_hull = hull
+	_update_objective(int(seen.get("ore", 0)))
 	HUD.set_status({
 		"hull": hull, "hull_max": Tuning.HULL_MAX, "battery": seen.get("battery", 1.0),
 		"ore": seen.get("ore", 0), "ore_goal": _world.goal,
@@ -589,3 +592,29 @@ func _show_changes(seen: Array) -> void:
 	HUD.notify("LAVA FLOW" if what == "LAVA" else "TERRAIN CHANGED", "hazard", 4.0,
 		"%d tiles now impassable" % tiles.size())
 	Audio.sfx("impact")
+
+
+# --- Objective (CB-001 §4) -----------------------------------------------------
+
+## MINE · <SITE>, the level's goal, ore as Earth has seen it, and on 4c the time to the
+## conjunction until it begins. Sent to the HUD only when something changed.
+func _update_objective(seen_ore: int) -> void:
+	var site_id := MiningSites.site_for_level(str(_level.get("id", "")))
+	var place: String = MiningSites.load_site(site_id).get("name", "") if site_id != "" \
+		else str(_level.get("title", ""))
+	var detail := "%d / %d ore" % [seen_ore, _world.goal]
+	var left := -1.0
+	match _conj:
+		"waiting":
+			left = Tuning.pick(Tuning.MINING_BLACKOUT_AT, Tuning.MINING_BLACKOUT_AT_DEMO) - _level_time
+		"warning":
+			left = _conj_timer
+	if left >= 0.0:
+		var secs := ceili(left)
+		detail = "conjunction in %d:%02d" % [secs / 60, secs % 60]
+	var text: String = _level.get("objective", "Drill %d deposit%s%s." % [_world.goal,
+		"" if _world.goal == 1 else "s", ", then return to the base pad" if _world.must_return else ""])
+	var args := ["MINE · " + place.to_upper(), text, float(seen_ore) / maxf(_world.goal, 1.0), detail]
+	if args != _objective_args:
+		_objective_args = args
+		HUD.set_objective(args[0], args[1], args[2], args[3])
