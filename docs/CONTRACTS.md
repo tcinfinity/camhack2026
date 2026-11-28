@@ -6,12 +6,12 @@ Changing anything here needs the lead's approval, an update to this file in the 
 
 Stubs for everything below are on `main`, compile, and return sensible defaults.
 
-**Change briefs** in `docs/change-briefs/` sit on top of the build prompt; where they conflict, the brief wins. CB-001 (camera tiers, minimal HUD, natural terrain, mining sites and live hazards) is adopted: its contract additions are marked *CB-001* below and collected in §9–§10.
+**Change briefs** in `docs/change-briefs/` sit on top of the build prompt; where they conflict, the brief wins. CB-001 (camera tiers, minimal HUD, natural terrain, mining sites and live hazards) is adopted: its contract additions are marked *CB-001* below and collected in §9–§10. CB-002 (opening sequence, endless surface runs, economy, deep digs) is adopted on top of it and wins where they conflict: see §11–§13.
 
 ## 0. Ground rules
 
 - Godot **4.7.2**, GDScript only. Run it with `tools/godot.sh` (never a bare `godot`).
-- Autoload order: `Tuning, Strings, Controls, GameState, Link, Audio, HUD, Debug`. Only the lead edits `project.godot`.
+- Autoload order: `Tuning, Strings, Controls, GameState, Link, Economy, Loadout, RunState, SiteRegistry, SaveGame, Audio, HUD, Debug`. Only the lead edits `project.godot`.
 - Input actions (registered in `Controls.gd`): `move_up` (W/↑), `move_down` (S/↓), `move_left` (A/←), `move_right` (D/→), `primary` (Space), `use_powerup` (E).
 - Every gameplay number lives in `autoload/Tuning.gd`, in your area's section. Use `Tuning.pick(normal, demo)` for values that are shorter in demo mode.
 - Player-facing names (Solkin, Echoes, Lumenite, HOUSTON…) come from `Strings.gd`.
@@ -25,6 +25,7 @@ Two clocks. `Link.now` is mission time and always advances. `Link.link_time` sto
 ```gdscript
 signal command_sent(entry: Dictionary)      # entry as in in_flight_commands()
 signal command_arrived(cmd: Dictionary)     # deliver to the TRUE craft
+signal command_confirmed(cmd: Dictionary)   # CB-002: telemetry showing its effect is back on Earth
 signal delay_changed(new_delay: float)
 signal radio_arrived(line_id: String, lateness: float)
 signal blackout_started(duration: float)
@@ -51,6 +52,8 @@ func ramp_delay(to: float, seconds: float) -> void
 func nudge_delay(d: float) -> void          # shift base delay and a running ramp's endpoints by d (>= 0); ramp continues
 func send(cmd: Dictionary) -> int            # returns the command id
 func in_flight_commands() -> Array[Dictionary]  # {id, cmd, sent_at, arrive_at, remaining, progress}
+func command_states() -> Array[Dictionary]      # CB-002: {id, cmd, state, sent_at, arrive_at}; state "sent"|"received"|"confirmed"
+func command_status() -> String                 # CB-002 summary: "idle"|"sent"|"received"|"confirmed"
 func packets_in_flight() -> Array[Dictionary]   # {kind:"up"|"down", what:"cmd"|"telemetry"|"radio", progress, id}
 func radio(line_id: String) -> void          # id from story/radio.json; arrives `delay` late
 func displayed_state() -> Dictionary         # what Earth sees; {} until the first snapshot arrives
@@ -89,6 +92,11 @@ During a blackout, snapshots still go into `history` but are never transmitted. 
 | `throttle` | `on: bool` | launch |
 | `forward`, `turn_left`, `turn_right`, `drill` | | mining (live driving) |
 | `program` | `name: String`, `program: Array` (§5), `size_bytes: int` | mining (upload) |
+| `bank` | | run, CB-002: launch the hold to orbit at the next uplink pad |
+| `return` | | run, CB-002: head for extraction and end the run |
+| `tilt` | `x: float`, `y: float` (−1..1) | landing, CB-002 |
+| `cutoff` | | landing, CB-002: cut the engines |
+| `use` | `item: String` (a consumable id) | dig, CB-002: use a consumable by hand while the link is up |
 | `abort` | | mining, CB-001: stop the program now |
 | `retreat` | | mining, CB-001: run the built-in return-to-base routine |
 | `reply` | `choice: int` (0-based reply index) | run / Solkin encounter (behind `GameState.flags.solkin_encounter`, off) |
@@ -100,7 +108,7 @@ Optional on any command: `label: String` overrides the chip text. If `size_bytes
 One HUD for all missions. It reads `Link` by itself for the link panel, uplink queue, radio subtitles, telemetry tag and loss-of-signal screen; missions do not drive those.
 
 ```gdscript
-func set_mode(mode: String) -> void     # "" hidden | "launch" | "run" | "mining"
+func set_mode(mode: String) -> void     # "" hidden | "launch" | "landing" | "run" | "mining" | "dig"
 func clear() -> void                    # drop tracks, notifications, banner, radio; call at mission start
 func set_status(values: Dictionary) -> void   # merged into the status panel, keys below
 func set_hints(text: String) -> void    # control hints under the uplink chips
@@ -114,9 +122,12 @@ func set_telemetry_anchor(node: Node3D) -> void   # the DISPLAYED craft node
 func set_program_name(program_name: String) -> void   # for the loss-of-signal card
 func set_feed(feed: Node) -> void       # called by FeedView, not by missions
 func set_objective(title: String, text: String, progress := -1.0, detail := "") -> void   # CB-001: top-right objective; progress 0..1 draws the thin line
+signal teach_done(element_id: String)                  # CB-002
+func teach(element_id: String, text: String) -> void   # CB-002 pause-and-teach; await HUD.teach_done
+func is_teaching() -> bool
 ```
 
-- **`set_status` keys** (all optional): `speed: float` (km/h shown), `speed_step: int`, `speed_steps: int`, `slope_label: String` ("UPHILL +8%"), `slope_effect: String`, `slope: float` (−1..1 for the icon), `powerup: String` (`""|"shield"|"booster"|"predictor"|"signal_boost"`), `hull: int`, `hull_max: int`, `shield_armed: bool` (a used shield is waiting to absorb the next hit; shown beside the hull even when the slot holds another power-up), `ore: int`, `ore_goal: int`, `battery: float` (0..1, mining).
+- **`set_status` keys** (all optional): `speed: float` (km/h shown), `speed_step: int`, `speed_steps: int`, `slope_label: String` ("UPHILL +8%"), `slope_effect: String`, `slope: float` (−1..1 for the icon), `powerup: String` (`""|"shield"|"booster"|"predictor"|"signal_boost"`), `hull: int`, `hull_max: int`, `shield_armed: bool` (a used shield is waiting to absorb the next hit; shown beside the hull even when the slot holds another power-up), `ore: int`, `ore_goal: int`, `battery: float` (0..1, mining); CB-002: `unbanked: int` (amber), `banked: int`, `cargo_max: int`, `depth: float` (metres, dig).
 - **`track` kinds:** `hazard` (red), `powerup` (green), `pickup` (amber), `info` (white), `falling_rock`.
 - **`track` opts:** `size: Vector3` (world-space box for the brackets, default 1 m cube), `edge_arrow: bool` (show an edge arrow when off-screen).
 - **`falling_rock`:** `node` is the rock in the sky. opts: `shadow: Node3D` (required), `lane: int`, `impact_at: float` (a `Link.now` timestamp). The HUD draws the dashed line, the shadow ellipse and `IMPACT · LANE n` with the countdown.
@@ -297,3 +308,107 @@ func clear() -> void
 - Echo sighting (Deep Canyon only): the rover's *displayed* position lies for N seconds; fake telemetry renders with Mk I artefacts whatever the camera tier.
 
 **Flow.** Title → Globe → Mission (CB-001 §5.1). The globe screen is `scenes/Globe.tscn` (owner A); it reads `GameState.sites` and the site JSON, and marks a site explored when its mission finishes.
+
+## 11. Economy, loadout, run state, sites and saves (CB-002 §2–§4)
+
+Five autoloads. Amounts and costs are Dictionaries of resource id → int; resource ids are `iron`, `ice`, `lumenite`, `rare`. `GameState.ore` stays as a per-mission score only; **what the player owns is `Economy`**.
+
+```gdscript
+# Economy (owner A)
+signal changed
+func amount(resource: String) -> int
+func inventory() -> Dictionary
+func can_afford(cost: Dictionary) -> bool
+func spend(cost: Dictionary) -> bool          # all or nothing
+func earn(amounts: Dictionary) -> void
+func reset() -> void; func to_dict() -> Dictionary; func from_dict(d: Dictionary) -> void
+
+# Loadout (owner A): what goes on the next run or dig
+signal changed
+var chassis: String                           # "scrap_bot" (free, always available) | "prospector" | "hauler" | "pathfinder"
+var modules: Array[String]                    # ids from data/modules.json
+var consumables: Dictionary                   # id -> count (digs), ids from data/consumables.json
+func table(name: String) -> Dictionary        # "chassis" | "modules" | "consumables" (res://data/<name>.json)
+func set_chassis(id: String) -> void; func toggle_module(id: String) -> void; func set_consumable(id: String, count: int) -> void
+func cost() -> Dictionary
+func stats() -> Dictionary                    # hull, cargo, battery, speed_max, camera_tier, shield, sensors, recall …
+func buy() -> bool                            # Economy.spend(cost())
+func on_craft_lost() -> void                  # modules and consumables gone; chassis back to the Scrap Bot
+
+# RunState (owner B): cargo and distance of the run or dig in progress
+signal changed; signal banked_cargo(amount: int); signal ended(result: Dictionary)
+var active: bool; var kind: String            # "story" | "prospect" | "dig"
+var site_id: String; var distance: float
+var unbanked: int; var banked: int; var cargo_max: int
+func begin(kind: String, site_id: String, cargo_capacity: int) -> void
+func scoop(amount: int) -> int                # returns how much fitted
+func cargo_full() -> bool
+func bank() -> int                            # the hold becomes safe
+func add_distance(metres: float) -> void
+func finish(reason: String) -> Dictionary     # "returned" | "destroyed" | "battery" -> {reason, site_id, kind, distance, banked, lost}
+
+# SiteRegistry (owner C data, A hub): prospects and unlock progress on top of GameState.sites
+signal prospect_detected(site_id); signal site_unlocked(site_id); signal progress_changed(site_id)
+var prospects: Dictionary                     # site id -> {found, progress_m, target_m}
+func next_prospect(from_site: String) -> String
+func is_found(site_id: String) -> bool
+func roll_discovery(from_site: String, run_distance_before: float, run_distance_now: float) -> String
+func add_survey_distance(metres: float) -> void
+func unlock_progress(site_id: String) -> float   # 0..1
+
+# SaveGame (owner A): user://saves/slot_N.json
+func has_slot(slot: int) -> bool; func save(slot: int) -> bool; func load_slot(slot: int) -> bool
+func snapshot() -> Dictionary; func restore(d: Dictionary) -> void
+```
+
+Rules that every owner must keep:
+
+- **Unbanked cargo is lost** when the craft is destroyed or the battery runs out; banked cargo never is. The mission calls `RunState.finish(reason)` exactly once, then `Loadout.on_craft_lost()` if the craft was lost.
+- **The player must be told** before the first prospecting run (Houston line), on the loadout screen, and by separate UNBANKED (amber) and BANKED counters in the HUD.
+- Banking and returning are commands (`bank`, `return`) and travel with the delay. Driving over an uplink pad banks by itself.
+- Scooping, banking and the cargo shown on the HUD follow the usual rule: Mars decides, Earth sees it one delay later.
+- Sieving happens on the results screen only: banked regolith × `data/yields.json[site]` × refinery tier → `Economy.earn`. No minigame.
+- Discovery: missions call `SiteRegistry.roll_discovery` as a run's distance grows and `add_survey_distance` when a run ends. Numbers are in `Tuning` (`PROSPECT_*`, `SITE_UNLOCK_DISTANCE_M`).
+- Every price and stat lives in `res://data/*.json` or `Tuning.gd`.
+- Autosave at the hub and after each run or dig (`SaveGame.save(slot)`).
+
+## 12. Link command states and the status light (CB-002 §1.3)
+
+Each command is `sent` (in flight to the craft), then `received` (the craft has it and is executing; confirmation not back), then `confirmed` (a snapshot taken after it arrived is back on Earth, so the picture now includes its effect). `Link.command_states()` lists them oldest first; a confirmed command stays listed for `Tuning.COMMAND_CONFIRMED_SHOW_S`. `Link.command_status()` is the summary for the status square.
+
+HUD colours (to be confirmed with Timothy at the first playtest): white idle, red sent, yellow received, green confirmed. `in_flight_commands()` is unchanged and still lists only commands not yet at the craft, so road markers and existing code keep working.
+
+`HUD.teach(element_id, text)` pauses the tree (the HUD and Link stop; nothing moves), dims the screen, rings the element and shows Houston's text; Space continues and `teach_done` fires. Missions `await HUD.teach_done`. Under `--autoplay` it continues by itself after a short hold.
+
+## 13. Flow, missions and deep digs (CB-002 §1, §4, §5)
+
+**Flow:** Splash (New Game · Load) → Launch (Earth cutscene with countdown and hold-to-launch, orbit, TMI burn, slow tutorial field with teach beats) → Landing (dust storm, nose camera, manual) → **Hub** (the globe) → Loadout → Surface run (story run once, then endless prospecting) or Deep dig → Results (sieving) → Hub. The globe is no longer a start screen.
+
+**Mission ids and scenes** (each root still extends `Mission` and runs alone):
+
+| id | scene | owner | notes |
+|---|---|---|---|
+| `launch` | `res://missions/launch/Launch.tscn` | E (new) with B's tutorial field | Always Mk IV. Phases: pad, cutscene, orbit, TMI, tutorial. |
+| `landing` | `res://missions/landing/Landing.tscn` | E (new) | Delay `Tuning.LANDING_DELAY` (0.8 s). Commands `tilt`, `throttle`, `cutoff`. result: `outcome: "soft"|"hard"|"crash"`. |
+| `run` | `res://missions/run/Run.tscn` | B | `RunState.kind` picks the story run (authored, ~60 s, Solkin encounter on) or an endless prospecting run (chunks, scooping, uplink pads). |
+| `dig` | `res://missions/dig/Dig.tscn` | C | Side-on deep dig; replaces top-down Mining on the demo path. |
+| `mining` | `res://missions/mining/Mining.tscn` | C | Kept, off the demo path. |
+
+**Deep dig rules** (source of truth: `docs/design/10-deep-dig.png`):
+
+- Side-on grid, tiles `Tuning.DIG_TILE_M` (8 m), strata bands, magma at the bottom. **No live video**: only sonar-mapped tiles are drawn. The displayed bot is from the last ping, with a dashed outline at the estimated position and a dashed cyan preview of the program's path over known tiles.
+- **Radio shadow** at `Tuning.RADIO_SHADOW_M` (80 m, deeper with the cable-relay upgrade or a signal buoy): below it no command or upload arrives and the bot runs only its program. Above it the delay is `Tuning.DIG_DELAY` (5 s).
+- Digging takes real time per tile by rock hardness and drill tier. "Simulate on mapped area" must never reveal unmapped tiles.
+- Cargo follows §11: ore counts when the bot is back at the shaft; a bot lost below the shadow loses its cargo.
+
+**Program JSON additions for digs** (§5 still applies; `Interpreter` gains these):
+
+| op | keys |
+|---|---|
+| `turn_up`, `turn_down`, `return_to_shaft`, `extract`, `brace` | |
+| `drill` | `n` (tiles) |
+| `use` | `item` (consumable id) |
+
+Conditions: `gas_ahead`, `hard_rock_ahead`, `ore_here`, `in_danger_zone`, `signal_lost`, `cargo_full`, and two with a number: `{"cond": "depth_gt", "n": 90}`, `{"cond": "battery_lt", "n": 20}`. A block's `cond` may be a string, such a dictionary, or `{"any": [cond, …]}` (true if any is). `else if` is an `if` inside an `else`.
+
+**Demo path (`--demo`, about 3 minutes):** splash → launch cut (~15 s) → TMI and tutorial with one teach beat (~20 s) → landing (~20 s) → hub → surface run with one bank and the unbanked warning (~40 s) → results → deep dig with upload, the blind stretch below 80 m and an echo-probe reveal (~40 s). The soak limit rises to 210 s.

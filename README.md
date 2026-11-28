@@ -45,7 +45,7 @@ tools/check.sh                                # import + tests + headless boot (
 
 ## Where things are
 
-- `agent-build-prompt.md`: the product brief. `docs/change-briefs/`: approved changes on top of it (CB-001).
+- `agent-build-prompt.md`: the product brief. `docs/change-briefs/`: approved changes on top of it (CB-001, CB-002).
 - `docs/CONTRACTS.md`: the shared APIs (Link, HUD, FeedView, GameState, command and program formats).
 - `docs/STATUS.md`: milestones, owners, blockers, demo checklist.
 - `DECISIONS.md`: decisions and assumptions.

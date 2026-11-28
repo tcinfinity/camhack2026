@@ -151,6 +151,21 @@ func set_telemetry_anchor(node: Node3D) -> void:
 	_tracker.avoid = node  # tracked labels keep off the craft and its tag
 
 
+## CB-002 §1.3 pause-and-teach: freezes the game, dims the screen, rings the HUD
+## element and shows `text` until the player presses Space. Await `teach_done`.
+## element_id: "delay" | "packet_line" | "status_light" | "queue" | "telemetry_tag"
+## | "objective" | "speed" | "cargo" | "" (no ring). STUB: returns at once.
+signal teach_done(element_id: String)
+
+
+func teach(element_id: String, _text: String) -> void:
+	teach_done.emit.call_deferred(element_id)
+
+
+func is_teaching() -> bool:
+	return false
+
+
 ## CB-001 §4: the mission objective, top-right (left under the link block in
 ## mining). `title` is the small spaced mission label, `text` the objective
 ## sentence, `progress` 0..1 draws the thin progress line (negative hides it),

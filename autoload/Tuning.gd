@@ -39,7 +39,22 @@ const CAMERA_TIERS: Array[Dictionary] = [
 ]
 ## Tier each mission starts on (Mission sets it on entering the tree). Run upgrades
 ## itself to Mk II part-way (Worker B). F8 cycles tiers while playing.
-const CAMERA_TIER_START := {"launch": 1, "run": 1, "mining": 2}
+## CB-002: Earth footage is always full quality; tiers apply to the Mars feed only.
+const CAMERA_TIER_START := {"launch": 4, "landing": 2, "run": 1, "mining": 2, "dig": 2}
+
+# --- Economy, runs and sites (CB-002; owners A, B, C) --------------------------
+const BANK_PAD_EVERY_MIN_M := 300.0   # uplink pads on prospecting runs
+const BANK_PAD_EVERY_MAX_M := 500.0
+const PROSPECT_THRESHOLD_M := 2000.0  # distance in ONE run before discovery rolls start
+const PROSPECT_ROLL_EVERY_M := 100.0
+const PROSPECT_CHANCE_STEP := 0.08    # chance grows by this per roll
+const PROSPECT_PITY := 1.5            # found for certain by threshold x this
+const SITE_UNLOCK_DISTANCE_M := 3000.0  # total surveyed distance to unlock a found prospect
+const RADIO_SHADOW_M := 80.0          # deep digs: no commands below this depth
+const DIG_TILE_M := 8.0
+const DIG_DELAY := 5.0
+const LANDING_DELAY := 0.8            # relay through the orbiter
+const COMMAND_CONFIRMED_SHOW_S := 1.5 # how long a confirmed command stays listed (green)
 
 # --- Feed / FX --------------------------------------------------------------
 const FEED_SIZE := Vector2i(320, 180)

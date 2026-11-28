@@ -1,0 +1,7 @@
+{
+	"_comment": "Sieving: resources per 10 units of banked regolith, per site, at refinery tier 0. Owner: C.",
+	"deep_canyon": {"iron": 6, "ice": 2, "lumenite": 1.5, "rare": 0.2},
+	"plains_of_dust": {"iron": 7, "ice": 3, "lumenite": 0, "rare": 0},
+	"ash_ridge": {"iron": 4, "ice": 0.5, "lumenite": 3, "rare": 0.1},
+	"polar_rim": {"iron": 2, "ice": 8, "lumenite": 0.2, "rare": 0}
+}

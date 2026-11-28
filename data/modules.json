@@ -1,0 +1,8 @@
+{
+	"shield": {"name": "Shield", "cost": {"iron": 10}, "stats": {"shield": 1}},
+	"cargo_bay": {"name": "Cargo bay", "cost": {"iron": 15}, "stats": {"cargo": 6}},
+	"battery": {"name": "Battery pack", "cost": {"ice": 10}, "stats": {"battery": 40}},
+	"sensors": {"name": "Sensors", "cost": {"lumenite": 4}, "stats": {"sensors": 1}},
+	"camera_mk2": {"name": "Camera Mk II", "cost": {"lumenite": 6}, "stats": {"camera_tier": 2}},
+	"recall_booster": {"name": "Recall booster", "cost": {"ice": 8}, "stats": {"recall": 1}}
+}
