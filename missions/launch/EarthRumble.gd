@@ -14,6 +14,12 @@ var _crackle := AudioStreamPlayer.new()
 var _enabled := false
 
 
+func _init() -> void:
+	# Parented at once: they are freed with this node even when audio is off.
+	add_child(_rumble)
+	add_child(_crackle)
+
+
 func _ready() -> void:
 	# Headless has no listener, and a stream still playing when a capture quits
 	# leaks (see Audio._silent / _notification).
@@ -25,7 +31,6 @@ func _ready() -> void:
 	for p: AudioStreamPlayer in [_rumble, _crackle]:
 		p.bus = "SFX"
 		p.volume_db = SILENT_DB
-		add_child(p)
 
 
 ## engine 0..1; distance_fade 0..1 fades it out as the rocket gets away.
