@@ -1,8 +1,10 @@
 extends Node3D
-## Lumenite ore: a small cluster of glowing cyan crystals that turns slowly.
+## Lumenite ore: a small cluster of glowing cyan crystals (about 0.9 m tall)
+## that turns slowly, so it never reads as a flat command marker.
 
 const LUMENITE := Color("5ce1e6")
-const SPIN := 1.2  # radians per second
+const SPIN := 0.6  # radians per second
+const SIZE := 0.75
 
 
 func _ready() -> void:
@@ -17,6 +19,10 @@ func _ready() -> void:
 	var right := LowPoly.part(short, LUMENITE, Vector3(0.3, 0.5, -0.1), 1.2)
 	right.rotation.z = -0.4
 	add_child(right)
+
+
+func _enter_tree() -> void:
+	scale = Vector3.ONE * SIZE
 
 
 func _process(delta: float) -> void:

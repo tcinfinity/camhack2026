@@ -28,6 +28,13 @@ var _camera: Camera3D
 var _feed: FeedView
 var _markers: RunMarkers
 var _course: RunCourse
+var _sky: RunSky
+var _volcano: Node3D
+var _env: MarsEnvironment
+var _plume_until := -1.0      # Link.now when the volcano stops erupting
+## Dust storms from the level: {at, length}.
+var _storms: Array[Dictionary] = []
+var _in_storm := false
 var _pitch := 0.0
 var _elapsed := 0.0
 var _hits := 0                # hits Earth has seen, over all restarts
@@ -70,6 +77,8 @@ func _start_at(distance: float, delay: float) -> void:
 	_shown_hull = _rover.hull
 	_restart_in = -1.0
 	_course.rewind(distance)
+	_sky.rewind(distance)
+	_plume_until = -1.0
 	_markers.reset()
 	_next_slope_change = 0
 	while _next_slope_change < _slope_changes.size() \
@@ -105,6 +114,15 @@ func _build_world() -> void:
 	_markers.end_distance = _end
 	_course = world.get_node("Course")
 	_course.build(_level, _end)
+	_sky = world.get_node("Sky")
+	_sky.build(_level, _end)
+	_sky.eruption_started.connect(_on_eruption_started)
+	_volcano = world.get_node("Volcano")
+	_env = world.get_node("MarsEnvironment")
+	for e: Dictionary in _level.events:
+		if e.get("type") == "dust_storm" and GameState.flag("dust_storm"):
+			_storms.append({"at": float(e.get("at", 0.0)), "length": float(e.get("length", 0.0))})
+	Debug.spawn_falling_rock.connect(func() -> void: _sky.spawn_rock(_rover))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -121,6 +139,7 @@ func _physics_process(delta: float) -> void:
 	var from := _rover.distance
 	_rover.step(delta)
 	_course.collide(_rover, from)
+	_sky.tick(_rover)
 
 
 func _process(delta: float) -> void:
@@ -134,21 +153,68 @@ func _process(delta: float) -> void:
 	_update_status(shown)
 	_announce_slopes(shown)
 	_watch_hull(int(shown["hull"]))
+	_sky.update_view()
+	_update_volcano(shown)
+	_update_storm(shown_d, delta)
 	var ore := _course.update_view(shown_d)
 	if ore > 0:
 		GameState.ore += ore
 		Audio.sfx("pickup")
-	if _course.next_hazard_eta(shown_d, float(shown["speed"])) <= Tuning.GLITCH_HAZARD_GUARD:
+	var eta := minf(_course.next_hazard_eta(shown_d, float(shown["speed"])), _sky.next_impact_in())
+	if eta <= Tuning.GLITCH_HAZARD_GUARD:
 		_feed.suppress_glitch(Tuning.GLITCH_HAZARD_GUARD)
 	if _restart_in >= 0.0:
 		_restart_in -= delta
 		if _restart_in < 0.0:
-			_start_at(_level.checkpoint_before(_rover.distance), Link.delay)
+			_start_at(_level.checkpoint_before(_rover.distance), Link.base_delay)
 			HUD.notify("CHECKPOINT", "info", 3.0, "hull restored · link re-established")
 		return
 	if shown_d >= _end - 0.05:
 		GameState.hull = _rover.hull
 		finish({"hits": _hits, "time": _elapsed, "ore": GameState.ore})
+
+
+func _on_eruption_started(lanes: Array[int], seconds: float) -> void:
+	_plume_until = Link.now + seconds + Tuning.RUN_ERUPTION_PLUME_S
+	HUD.banner("VOLCANO ERUPTION · %s" % lanes_text(lanes), "danger", seconds)
+	Audio.sfx("alarm")
+
+
+## The volcano always sits on the horizon ahead of the displayed rover.
+func _update_volcano(shown: Dictionary) -> void:
+	var pos: Vector3 = shown["position"]
+	_volcano.position = Vector3(0.0, _level.height_at(-pos.z), pos.z) + Tuning.RUN_VOLCANO_OFFSET
+	_volcano.erupting = Link.now < _plume_until
+
+
+## Fog thickens while the DISPLAYED rover is in a dust storm (it is the feed
+## that gets dusty). Command markers ignore fog, so they still show.
+func _update_storm(shown_d: float, delta: float) -> void:
+	var inside := false
+	for storm in _storms:
+		if shown_d >= storm["at"] and shown_d < storm["at"] + storm["length"]:
+			inside = true
+	if inside and not _in_storm:
+		HUD.notify("DUST STORM", "hazard", 3.0, "visibility down · trust the markers")
+	_in_storm = inside
+	var target := Tuning.RUN_STORM_FOG if inside \
+			else Vector2(Tuning.MARS_FOG_BEGIN, Tuning.MARS_FOG_END)
+	var step := Tuning.RUN_STORM_FADE_MPS * delta
+	_env.set_visibility(move_toward(_env.fog_begin, target.x, step),
+		move_toward(_env.fog_end, target.y, step))
+
+
+## [0, 1] -> "LANES 1–2", [2] -> "LANE 3".
+static func lanes_text(lanes: Array[int]) -> String:
+	if lanes.size() == 1:
+		return "LANE %d" % (lanes[0] + 1)
+	var consecutive := lanes[-1] - lanes[0] == lanes.size() - 1
+	if consecutive:
+		return "LANES %d–%d" % [lanes[0] + 1, lanes[-1] + 1]
+	var names := PackedStringArray()
+	for lane in lanes:
+		names.append(str(lane + 1))
+	return "LANES " + ", ".join(names)
 
 
 ## Hits and hull breach, as Earth sees them in telemetry.

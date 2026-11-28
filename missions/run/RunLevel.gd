@@ -14,6 +14,10 @@ extends RefCounted
 ##         Rocks: change lane. Lava cracks: jump. Lanes are 0 (left) .. 2 (right).
 ##     "pickups": [{"type": "ore", "lane": n, "at": m, "count": 3, "spacing": 6}, ...],
 ##         count/spacing (optional) make a row of items along the lane.
+##     "events": [...]   things that happen at a distance:
+##         {"type": "falling_rock", "lane": n (-1 = the rover's lane), "at": m}
+##         {"type": "eruption", "lanes": [n, ...], "at": m}    lava bombs, banner first
+##         {"type": "dust_storm", "at": m, "length": m}         fog thickens on screen
 ##     "checkpoints": [m, ...]   after a hull breach the run restarts at the last
 ##         checkpoint behind the rover. 0 is always one.
 ##   }
@@ -25,6 +29,7 @@ var segments: Array[Dictionary] = []   # {start, length, slope, height} (height 
 var hazards: Array = []
 var pickups: Array = []
 var checkpoints: Array[float] = [0.0]
+var events: Array = []
 var length := 0.0
 
 var _end_height := 0.0
@@ -50,6 +55,7 @@ static func load_file(path: String) -> RunLevel:
 		level._end_height += slope * seg_length
 	level.hazards = data.get("hazards", [])
 	level.pickups = data.get("pickups", [])
+	level.events = data.get("events", [])
 	for cp: Variant in data.get("checkpoints", []):
 		if float(cp) > 0.0:
 			level.checkpoints.append(float(cp))

@@ -200,6 +200,57 @@ func test_demo_completes_in_about_40_s() -> void:
 	check_eq(result.get("hits", -1), 0, "no hits")
 
 
+func test_falling_rock_hits_when_nothing_changes() -> void:
+	_start()
+	_tick(1.0)
+	Debug.spawn_falling_rock.emit()
+	var item: Dictionary = run._sky.items[-1]
+	check_eq(item["state"], RunSky.FALLING, "falling")
+	check_eq(item["lanes"], [1] as Array[int], "aimed at the rover's lane")
+	_tick(Tuning.RUN_FALL_S + 0.2)
+	check_eq(run._rover.hull, Tuning.HULL_MAX - 1, "hit")
+
+
+func test_falling_rock_is_dodged_by_slowing_down() -> void:
+	_start()
+	_tick(1.0)
+	Debug.spawn_falling_rock.emit()
+	_press("move_down")   # lands after the delay; the rover arrives late
+	_tick(Tuning.RUN_FALL_S + 0.2)
+	check_eq(run._rover.hull, Tuning.HULL_MAX, "the rock landed in front of the rover")
+
+
+func test_eruption_raises_a_banner_and_bombs_glow_before_landing() -> void:
+	var level := RunLevel.load_file("res://levels/run_01.json")
+	var sky := RunSky.new()
+	tree.root.add_child(sky)
+	level.events = [{"type": "eruption", "lanes": [0, 1], "at": 50.0}]
+	sky.build(level, 900.0)
+	var seen: Array = []
+	sky.eruption_started.connect(func(lanes: Array[int], _s: float) -> void: seen.append(lanes))
+	var rover := RunRover.new()
+	rover.level = level
+	rover.distance = 50.0 - rover.speed * (Tuning.RUN_FALL_S - 0.1)
+	sky.tick(rover)
+	check_eq(seen, [[0, 1]], "one banner for the eruption with both lanes")
+	sky.update_view()
+	check(not sky.items[0]["glow"].visible, "lane not glowing yet")
+	Link.advance(Tuning.RUN_FALL_S - Tuning.RUN_BOMB_GLOW_S + 0.1)
+	sky.update_view()
+	check(sky.items[0]["glow"].visible, "lane glows before the bomb lands")
+	check_eq(load("res://missions/run/Run.gd").lanes_text([0, 1] as Array[int]), "LANES 1–2", "text")
+	sky.free()
+
+
+func test_dust_storm_thickens_the_fog_on_screen() -> void:
+	_start()
+	var storm: Dictionary = run._storms[0]
+	run._update_storm(storm["at"] + 1.0, 5.0)
+	check_near(run._env.fog_end, Tuning.RUN_STORM_FOG.y, 0.01, "thick fog in the storm")
+	run._update_storm(storm["at"] + storm["length"] + 1.0, 5.0)
+	check_near(run._env.fog_end, Tuning.MARS_FOG_END, 0.01, "clears after it")
+
+
 func test_course_items_expand_from_the_level() -> void:
 	var items := RunCourse.expand({"type": "ore", "lane": 2, "at": 10, "count": 3, "spacing": 5})
 	check_eq(items.size(), 3, "a row of three")
@@ -298,43 +349,55 @@ func _tick(seconds: float) -> void:
 
 
 ## A good player: knows where the rover will be when a command sent now lands
-## (it predicts from the TRUE rover; tests only) and dodges each hazard once.
+## (it predicts from the TRUE rover; tests only) and dodges each hazard once,
+## nearest first. Sky hazards count once they are falling (their lane is known).
 func _bot_step() -> void:
 	var rover: RunRover = run._rover
 	var ghost := RunRover.from_state(rover.get_true_state(), rover.level, rover.end_distance)
 	for i in roundi(Link.delay / 0.05):
 		ghost.step(0.05)
-	var items: Array[Dictionary] = run._course.items
-	for i in items.size():
-		var item := items[i]
-		if _bot_handled.has(i) or item["kind"] != "hazard":
+	var hazards: Array[Dictionary] = []
+	for item: Dictionary in run._course.items + run._sky.items:
+		if item["kind"] != "hazard" or _bot_handled.has(item):
 			continue
+		if item.has("state") and item["state"] != RunSky.FALLING:
+			continue
+		hazards.append(item)
+	hazards.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
+	for item in hazards:
 		if item["at"] < rover.distance:
-			_bot_handled[i] = true
+			_bot_handled[item] = true
 			continue
 		if item["type"] == "lava":
 			if ghost.distance + ghost.speed * Tuning.RUN_JUMP_S * 0.5 >= item["at"]:
 				Link.send({"type": "jump"})
-				_bot_handled[i] = true
-		elif ghost.distance + 12.0 >= item["at"]:
-			_bot_handled[i] = true
-			if _bot_lane in item["lanes"]:
-				var target := _free_lane(item)
-				while _bot_lane != target:
-					var left := target < _bot_lane
-					Link.send({"type": "lane_left" if left else "lane_right"})
-					_bot_lane += -1 if left else 1
-		return  # one hazard at a time, nearest first
+				_bot_handled[item] = true
+		else:
+			var margin := 12.0 if item.has("hit") else Tuning.RUN_BOMB_HIT_M + 12.0
+			if ghost.distance + margin >= item["at"]:
+				_bot_handled[item] = true
+				if _bot_lane in item["lanes"]:
+					var target := _free_lane(item)
+					while _bot_lane != target:
+						var left := target < _bot_lane
+						Link.send({"type": "lane_left" if left else "lane_right"})
+						_bot_lane += -1 if left else 1
+		return
 
 
 func _free_lane(item: Dictionary) -> int:
-	var best := -1
+	var blocked: Array[int] = []
+	for other: Dictionary in run._course.items + run._sky.items:
+		if other["kind"] == "hazard" and absf(other["at"] - item["at"]) < 8.0:
+			blocked.append_array(other["lanes"])
+	var best := _bot_lane
 	for lane in Tuning.RUN_LANES:
-		if lane in item["lanes"]:
+		if lane in blocked:
 			continue
-		if best < 0 or absi(lane - _bot_lane) < absi(best - _bot_lane):
+		if best in blocked or absi(lane - _bot_lane) < absi(best - _bot_lane):
 			best = lane
 	return best
+
 
 
 func _on_finished(r: Dictionary) -> void:
