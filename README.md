@@ -32,10 +32,12 @@ tools/check.sh                                # import + tests + headless boot (
 | F5 | toggle true-position ghost |
 | F6 | force a stream glitch |
 | F7 | spawn a falling rock |
+| F8 | cycle the camera tier Mk I → IV |
+| F9 | cycle the return delay ×1.0 / ×0.5 / ×0.0 |
 
 ## Where things are
 
-- `agent-build-prompt.md`: the product brief.
+- `agent-build-prompt.md`: the product brief. `docs/change-briefs/`: approved changes on top of it (CB-001).
 - `docs/CONTRACTS.md`: the shared APIs (Link, HUD, FeedView, GameState, command and program formats).
 - `docs/STATUS.md`: milestones, owners, blockers, demo checklist.
 - `DECISIONS.md`: decisions and assumptions.

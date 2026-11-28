@@ -14,7 +14,7 @@
 | 0:45 | **Run to the Mine** | **A/D** lane, **W/S** speed, **SPACE** jump | "The rover on screen is two seconds old, and my command lands two seconds from now. So it takes effect *twice* the delay ahead, at the chevrons on the road. I steer at the chevrons, not at the rover." |
 | | Falling rock (red ellipse, IMPACT · LANE n) | **S** to slow down | "Earth tracks the rock live, but my rover is two seconds late. I slow down now and let it land in front of me." |
 | | Lava crack | **SPACE** early | Jump when the chevron reaches it, not the rover. |
-| | *(optional)* | **F8** once or twice | "What if the video were live and only my commands were late? …Still hard. Back to real." Press F8 until the note reads `DOWNLINK ×1.0`. The road chevrons are not adjusted below ×1.0, so dodge by eye while it is on. |
+| | *(optional)* | **F9** once or twice | "What if the video were live and only my commands were late? …Still hard. Back to real." Press F9 until the note reads `DOWNLINK ×1.0`. The road chevrons are not adjusted below ×1.0, so dodge by eye while it is on. |
 | 1:30 | Card | SPACE | "Strange tracks beside the road… not ours." |
 | 1:35 | **Mining 4c** | the three drags below, then **UPLOAD** | "Five seconds each way. You don't drive this, you program it. And a solar conjunction is coming: the Sun will cut the link entirely." |
 | | Blackout (grey frozen feed, Sun on the strip) | nothing (that's the point) | "Loss of signal. Whatever program is on board keeps running. I find out what happened when the signal comes back." |
@@ -41,7 +41,8 @@ Then press **UPLOAD** (the chip shows `UPLOAD · PRG-01` with its transit time).
 | F5 | Toggle the true-position ghost (explains "the past" in one picture). |
 | F6 | Force a stream glitch (PACKET LOSS tag). |
 | F7 | Spawn a falling rock in Run. |
-| F8 | Telemetry delay ×1.0 → ×0.5 → ×0.0 (live video, commands still late). A notification shows the setting. Always leave it on **×1.0**; the next mission resets it anyway. |
+| F8 | Cycle the camera tier Mk I → IV (changes the feed quality). |
+| F9 | Telemetry delay ×1.0 → ×0.5 → ×0.0 (live video, commands still late). A notification shows the setting. Always leave it on **×1.0**; the next mission resets it anyway. |
 
 ## If something goes wrong
 

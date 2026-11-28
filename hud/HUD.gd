@@ -133,6 +133,12 @@ func set_telemetry_anchor(node: Node3D) -> void:
 	_telemetry.anchor = node
 
 
+## CB-001 §4: the top-right mission objective. `progress` 0..1 draws the thin
+## progress line (negative hides it). STUB until the HUD restyle lands.
+func set_objective(_title: String, _text: String, _progress := -1.0, _detail := "") -> void:
+	pass
+
+
 ## Name shown on the loss-of-signal card ("ROVER RUNNING <name>").
 func set_program_name(program_name: String) -> void:
 	_los.program_name = program_name

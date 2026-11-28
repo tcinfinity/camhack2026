@@ -42,6 +42,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_F7:
 			spawn_falling_rock.emit()
 		KEY_F8:
+			_cycle_camera_tier()
+		KEY_F9:
 			_cycle_downlink_scale()
 
 
@@ -61,7 +63,14 @@ func _capture_later(path: String, after: float) -> void:
 	get_tree().quit(0 if err == OK else 1)
 
 
-## F8: telemetry delay 1.0 -> 0.5 -> 0.0 (live video) of the command delay, to
+## F8: camera tier Mk I -> II -> III -> IV -> I (CB-001 §1).
+func _cycle_camera_tier() -> void:
+	GameState.camera_tier = GameState.camera_tier % Tuning.CAMERA_TIERS.size() + 1
+	var t: Dictionary = Tuning.CAMERA_TIERS[GameState.camera_tier - 1]
+	HUD.notify("CAM %s" % t["name"], "info", 2.5, t["label"])
+
+
+## F9: telemetry delay 1.0 -> 0.5 -> 0.0 (live video) of the command delay, to
 ## compare in play. Not saved; the next mission sets it from Tuning again.
 func _cycle_downlink_scale() -> void:
 	var i := DOWNLINK_STEPS.find(Link.downlink_scale)
