@@ -21,6 +21,14 @@ var wrecked := false
 var powerup := ""
 var shield := false           # absorbs the next hit
 var boost_left := 0.0         # seconds of booster left
+## Prospecting: Loadout "battery" units. battery_max 0 = no battery (story run).
+var battery_max := 0.0
+var battery := 0.0
+## BANK has arrived: the hold goes up at the next uplink pad, in any lane.
+var bank_armed := false
+## RETURN drives this far to extraction; return_at is that distance, -1 before.
+var return_m := Tuning.RUN_RETURN_M
+var return_at := -1
 
 var _air_time := -1.0        # seconds since take-off; negative on the ground
 
@@ -41,6 +49,12 @@ func apply(cmd: Dictionary) -> void:
 				_air_time = 0.0
 		"use_powerup":
 			use_powerup(str(cmd.get("kind", "")))
+		"bank":
+			bank_armed = true
+		"return":
+			if return_at < 0 and not dead():
+				return_at = ceili(distance + return_m)
+				end_distance = return_at
 
 
 ## Fills the slot if it is empty. Returns true if it was taken.
@@ -71,9 +85,11 @@ func use_powerup(kind: String) -> String:
 
 func step(dt: float) -> void:
 	boost_left = maxf(boost_left - dt, 0.0)
+	if battery_max > 0.0 and not arrived() and not wrecked:
+		battery = maxf(battery - Tuning.RUN_BATTERY_PER_S * dt, 0.0)
 	if arrived():
 		speed = 0.0
-	elif wrecked:
+	elif dead():
 		speed = move_toward(speed, 0.0, Tuning.RUN_WRECK_DECEL * dt)
 		distance = minf(distance + speed * dt, end_distance)
 	else:
@@ -112,6 +128,16 @@ func damage() -> void:
 		wrecked = true
 
 
+## Out of battery (only a craft that has one).
+func flat() -> bool:
+	return battery_max > 0.0 and battery <= 0.0
+
+
+## Lost: no hull or no battery. It rolls to a stop and does no more work.
+func dead() -> bool:
+	return wrecked or flat()
+
+
 ## The lane the rover is mostly in (it is between lanes while changing).
 func occupied_lane() -> int:
 	var lane_f := x / Tuning.RUN_LANE_WIDTH + (Tuning.RUN_LANES - 1) * 0.5
@@ -128,12 +154,15 @@ func airborne() -> bool:
 
 ## Snapshot for Link. The road runs along -Z, so position.z is -distance.
 func get_true_state() -> Dictionary:
-	return {
+	var state := {
 		"position": Vector3(x, road_height() + jump_height, -distance),
 		"lane": lane, "speed": speed, "speed_step": speed_step,
 		"distance": distance, "hull": hull, "powerup": powerup, "shield": shield,
-		"boost_left": boost_left,
+		"boost_left": boost_left, "return_at": return_at, "bank_armed": bank_armed,
 	}
+	if battery_max > 0.0:
+		state["battery"] = battery / battery_max
+	return state
 
 
 ## A rover in the state Earth last saw, for predicting ahead (command markers).
@@ -152,6 +181,9 @@ static func from_state(state: Dictionary, road: RunLevel, end: float) -> RunRove
 	r.powerup = str(state.get("powerup", ""))
 	r.shield = bool(state.get("shield", false))
 	r.boost_left = float(state.get("boost_left", 0.0))
+	r.return_at = int(state.get("return_at", -1))
+	if r.return_at >= 0:
+		r.end_distance = r.return_at
 	return r
 
 
