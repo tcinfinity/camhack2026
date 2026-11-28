@@ -6,10 +6,13 @@ extends Control
 ## inset line and never draw past the corner brackets. In mining the right third
 ## belongs to the block editor, so the stack moves to the left (set_left).
 
-const TOP := 216.0  # under the link block (left) and the objective (right)
+const TOP := 216.0  # default top, under the link block (left) and the objective (right)
 const GAP := 14.0
 
 var _left := false
+## Where the stack starts; HUD moves it down in mining when the objective sits
+## above it.
+var top := TOP
 
 var _notes: Array[Dictionary] = []  # {node, ttl, leaving}
 
@@ -58,7 +61,7 @@ func add(text: String, kind: String, seconds: float, subtext: String) -> void:
 	HudStyle.ignore_mouse(chip)
 	add_child(chip)
 	chip.size = chip.get_combined_minimum_size()
-	chip.position = Vector2(_away(chip), TOP + _live_count() * (chip.size.y + GAP))
+	chip.position = Vector2(_away(chip), top + _live_count() * (chip.size.y + GAP))
 	_notes.append({"node": chip, "ttl": maxf(seconds, 0.3), "leaving": false, "t": 0.0})
 	while _live_count() > Tuning.NOTIFY_MAX:
 		for n in _notes:
@@ -83,7 +86,7 @@ func _process(delta: float) -> void:
 
 
 func advance(delta: float) -> void:
-	var y := TOP
+	var y := top
 	var k := minf(delta / Tuning.NOTIFY_SLIDE_S, 1.0)
 	for n in _notes.duplicate():
 		var chip: Control = n["node"]

@@ -17,10 +17,12 @@ const RadioSubtitleScript := preload("res://hud/RadioSubtitle.gd")
 const TelemetryTagScript := preload("res://hud/TelemetryTag.gd")
 const TrackerScript := preload("res://hud/Tracker.gd")
 const LossOfSignalScript := preload("res://hud/LossOfSignal.gd")
+const ObjectiveScript := preload("res://hud/Objective.gd")
 const TOP := 40.0       # screen top to the link block
 const BOTTOM := 48.0    # screen bottom to the lowest text line
 const STACK_GAP := 28.0 # mining: between the uplink queue and the status panel
 const BANNER_TOP := 34.0
+const OBJECTIVE_GAP := 24.0  # mining: link block to objective, objective to notifications
 const BANNER_CLEAR := 28.0  # banner ends to the link block / block editor
 
 var _feed: Node = null
@@ -37,6 +39,7 @@ var _radio: Control
 var _telemetry: Control
 var _tracker: Control
 var _los: Control
+var _objective: Control
 var _glitch_tag: Label
 
 
@@ -68,6 +71,7 @@ func set_mode(mode: String) -> void:
 	visible = mode != ""
 	_status_panel.set_mode(mode)
 	_status_panel.set_align_left(mode == "mining")
+	_objective.set_align_left(mode == "mining")
 	_notes.set_left(mode == "mining")
 	# Mining: centred between the uplink queue and the block editor.
 	_los.centre_x = 0.4375 if mode == "mining" else 0.5
@@ -80,6 +84,7 @@ func clear() -> void:
 	_notes.clear()
 	_banner.clear()
 	_radio.clear()
+	_objective.clear()
 	_telemetry.anchor = null
 	_los.program_name = ""
 	_los.uploaded_at = -1.0
@@ -143,10 +148,12 @@ func set_telemetry_anchor(node: Node3D) -> void:
 	_telemetry.anchor = node
 
 
-## CB-001 §4: the top-right mission objective. `progress` 0..1 draws the thin
-## progress line (negative hides it). STUB until the HUD restyle lands.
-func set_objective(_title: String, _text: String, _progress := -1.0, _detail := "") -> void:
-	pass
+## CB-001 §4: the mission objective, top-right (left under the link block in
+## mining). `title` is the small spaced mission label, `text` the objective
+## sentence, `progress` 0..1 draws the thin progress line (negative hides it),
+## `detail` the remaining text under it. Empty title and text hide the block.
+func set_objective(title: String, text: String, progress := -1.0, detail := "") -> void:
+	_objective.set_objective(title, text, progress, detail)
 
 
 ## Name shown on the loss-of-signal card ("ROVER RUNNING <name>").
@@ -195,6 +202,11 @@ func _build() -> void:
 	_banner = BannerScript.new()
 	_frame.add_child(_banner)
 
+	_objective = ObjectiveScript.new()
+	_frame.add_child(_objective)
+	_objective.minimum_size_changed.connect(_place_panels, CONNECT_DEFERRED)
+	_objective.visibility_changed.connect(_place_panels, CONNECT_DEFERRED)
+
 	_los = LossOfSignalScript.new()
 	_frame.add_child(_los)
 
@@ -233,6 +245,21 @@ func _place_banner() -> void:
 	_radio.place()
 
 
+## Top-right, level with the link block. In mining the right third belongs to
+## the block editor, so it goes on the left under the link block and the
+## notifications start under it.
+func _place_objective() -> void:
+	_objective.size = _objective.get_combined_minimum_size()
+	_notes.top = _notes.TOP
+	if _mode == "mining":
+		var y := TOP + _link_panel.get_combined_minimum_size().y + OBJECTIVE_GAP
+		_objective.position = Vector2(HudStyle.INSET, y)
+		if _objective.visible:
+			_notes.top = maxf(_notes.TOP, y + _objective.size.y + OBJECTIVE_GAP)
+	else:
+		_objective.position = Vector2(_frame.size.x - HudStyle.INSET - _objective.size.x, TOP)
+
+
 ## Mining: where the block editor (right third) starts.
 func _editor_left() -> float:
 	return _frame.size.x - HudStyle.INSET - Tuning.MINING_EDITOR_WIDTH
@@ -243,6 +270,7 @@ func _editor_left() -> float:
 ## bottom-left and the commands stack above it.
 func _place_panels() -> void:
 	_place_banner()
+	_place_objective()
 	var h := _frame.size.y
 	_status_panel.size = _status_panel.get_combined_minimum_size()
 	_queue.size = _queue.get_combined_minimum_size()
