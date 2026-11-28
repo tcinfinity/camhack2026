@@ -23,6 +23,10 @@ var base_delay: float:
 ## Multiplies the base delay, e.g. 0.5 for the signal-boost power-up. A running
 ## ramp continues underneath. reset() puts it back to 1.0.
 var delay_scale := 1.0: set = set_delay_scale
+## Difficulty / dev multiplier on top of everything (dev panel, - and = keys):
+## effective delay = base_delay * delay_scale * dev_scale. NOT reset by
+## reset(); it persists across missions. 1.0 = the game as designed.
+var dev_scale := 1.0: set = set_dev_scale
 ## Multiplies the DOWNLINK delay only: telemetry snapshots and radio lines arrive
 ## after delay * downlink_scale (0 = live video, only commands are delayed;
 ## 1 = normal). Uplink, landing_distance and in-flight commands are unaffected.
@@ -111,8 +115,15 @@ func set_delay_scale(v: float) -> void:
 	_apply_delay()
 
 
+func set_dev_scale(v: float) -> void:
+	if is_nan(v):
+		return
+	dev_scale = maxf(v, 0.0)
+	_apply_delay()
+
+
 func _apply_delay() -> void:
-	var effective := _base_delay * delay_scale
+	var effective := _base_delay * delay_scale * dev_scale
 	if is_equal_approx(effective, _effective_delay):
 		return
 	_effective_delay = effective

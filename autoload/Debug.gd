@@ -12,10 +12,16 @@ signal spawn_falling_rock
 const DOWNLINK_STEPS: Array[float] = [1.0, 0.5, 0.0]
 
 var show_ghost := false
+const DEV_STEP := 0.1
+var _panel: DevPanel
 var _pinned_tier := 0
 
 
 func _ready() -> void:
+	_panel = DevPanel.new()
+	_panel.name = "DevPanel"
+	add_child(_panel)
+	_panel.visible = GameState.has_arg("--dev-panel")  # captures
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_pinned_tier = int(GameState.arg_value("--camera-tier", "0"))
 	var series := GameState.arg_value("--capture-times")
@@ -34,13 +40,72 @@ func _process(_delta: float) -> void:
 		GameState.camera_tier = _pinned_tier
 
 
+## Keys that work without the Fn row. Handled in _input, before any GUI, so a
+## focused block-editor button never sees Shift+Enter, and the minus / equals
+## keys (not used by the game or the editor) never reach it either.
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+	if code == KEY_QUOTELEFT or code == KEY_SECTION or key.keycode == KEY_QUOTELEFT or key.keycode == KEY_SECTION:
+		_panel.toggle()
+	elif code == KEY_MINUS or code == KEY_KP_SUBTRACT:
+		nudge_dev_scale(-DEV_STEP)
+	elif code == KEY_EQUAL or code == KEY_KP_ADD:
+		nudge_dev_scale(DEV_STEP)
+	elif (code == KEY_ENTER or code == KEY_KP_ENTER) and key.shift_pressed:
+		skip()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+## Lowers or raises Link.dev_scale (the delay multiplier) and says so on the HUD.
+func nudge_dev_scale(d: float) -> void:
+	Link.dev_scale = clampf(snappedf(Link.dev_scale + d, 0.01), DevPanel.DEV_MIN, DevPanel.DEV_MAX)
+	HUD.notify("DELAY ×%.1f" % Link.dev_scale, "delay", 2.0, "%.1f s one-way now" % Link.delay)
+
+
+## F1, Shift+Enter, SKIP MISSION: Main skips the current mission or screen.
+func skip() -> void:
+	skip_mission.emit()
+
+
+## REFILL HULL: the running mission's TRUE craft back to full hull (it reaches
+## the screen through telemetry, like everything else).
+func refill_hull() -> void:
+	GameState.hull = Tuning.HULL_MAX
+	for m in get_tree().root.find_children("*", "Mission", true, false):
+		var craft: Variant = null
+		if m.has_method("true_rover"):
+			craft = m.true_rover()       # Run
+		elif m.has_method("world"):
+			craft = m.world()            # Mining
+		else:
+			craft = m.get("_rocket")     # Launch has no public accessor yet
+		if craft != null and "hull" in craft:
+			craft.hull = Tuning.HULL_MAX
+	HUD.notify("HULL REFILLED", "powerup", 2.0)
+
+
+## "mining", "card:after_run", ... for the panel's status line.
+func current_step_name() -> String:
+	var main := get_tree().current_scene
+	if main != null and "step" in main and str(main.step) != "":
+		return str(main.step)
+	for m in get_tree().root.find_children("*", "Mission", true, false):
+		return m.scene_file_path.get_file().get_basename().to_lower()
+	return main.name if main != null else "?"
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
 	match key.keycode:
 		KEY_F1:
-			skip_mission.emit()
+			skip()
 		KEY_F2:
 			Link.nudge_delay(-0.5)  # keeps a running ramp going
 		KEY_F3:
