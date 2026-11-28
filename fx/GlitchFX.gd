@@ -24,6 +24,7 @@ var _next_at := 0.0
 var _ends_at := 0.0
 var _suppressed_until := -1.0
 var _freeze_frames := 0
+var _last_now := 0.0        # to notice Link.reset() putting the clock back
 
 
 func setup(post: ShaderMaterial, world: SubViewport) -> void:
@@ -64,6 +65,15 @@ func can_glitch() -> bool:
 
 
 func advance(_delta: float) -> void:
+	# Every time here is a Link.now timestamp. A Link.reset() (checkpoint
+	# restart, next Mining level) puts the clock back to 0 on the same FeedView:
+	# end any glitch, drop the tag and suppression, and start a fresh interval.
+	if Link.now < _last_now:
+		_stop()
+		tag_until = -1.0
+		_suppressed_until = -1.0
+		_schedule()
+	_last_now = Link.now
 	if active != "":
 		if active == "freeze" and _freeze_frames > 0:
 			_freeze_frames -= 1
