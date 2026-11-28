@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 env:
-  GODOT_VERSION: 4.6.1-stable
+  GODOT_VERSION: 4.7.2-stable
 
 jobs:
   check:

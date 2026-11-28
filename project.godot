@@ -9,7 +9,7 @@ config_version=5
 config/name="Last Signal"
 config/description="CamHack 2026 - Out of Sync. You see the past, you control the future."
 run/main_scene="res://Main.tscn"
-config/features=PackedStringArray("4.6", "Forward Plus")
+config/features=PackedStringArray("4.7", "Forward Plus")
 
 [autoload]
 

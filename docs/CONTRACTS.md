@@ -8,7 +8,7 @@ Stubs for everything below are on `main`, compile, and return sensible defaults.
 
 ## 0. Ground rules
 
-- Godot **4.6.1**, GDScript only. Run it with `tools/godot.sh` (never a bare `godot`).
+- Godot **4.7.2**, GDScript only. Run it with `tools/godot.sh` (never a bare `godot`).
 - Autoload order: `Tuning, Strings, Controls, GameState, Link, Audio, HUD, Debug`. Only the lead edits `project.godot`.
 - Input actions (registered in `Controls.gd`): `move_up` (W/↑), `move_down` (S/↓), `move_left` (A/←), `move_right` (D/→), `primary` (Space), `use_powerup` (E).
 - Every gameplay number lives in `autoload/Tuning.gd`, in your area's section. Use `Tuning.pick(normal, demo)` for values that are shorter in demo mode.
