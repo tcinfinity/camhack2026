@@ -52,6 +52,11 @@ var must_return := true
 var drilled: Array = []
 ## Steps the rover still loses after a quake caught it.
 var stunned := 0
+## Hazards warned and not yet struck: [{"type", "tiles": [Vector2i], ...}]. The rover's
+## sensors know a warning at once (the mission keeps this in step with HazardDirector).
+var warnings: Array = []
+
+var _safe_dir := -1  # heading when move_to_safe_tile began; -1 = not moving to safety
 
 var _tiles: Array[String] = []
 
@@ -153,18 +158,36 @@ func _default_rocks(area: Array, salt: int) -> Array:
 func route_step(target: Vector2i) -> String:
 	if pos == target or blocked(target):
 		return ""
+	return _route_step(func(p: Vector2i) -> bool: return p == target)
+
+
+## True if `p` is inside any warned hazard area.
+func in_danger(p: Vector2i) -> bool:
+	for h: Dictionary in warnings:
+		if p in h.get("tiles", []):
+			return true
+	return false
+
+
+## Breadth-first from the rover to the nearest open tile where `goal` holds; the
+## first op of that route, or "" if none can be reached.
+func _route_step(goal: Callable) -> String:
 	var came := {pos: pos}
 	var queue: Array[Vector2i] = [pos]
-	while not queue.is_empty() and not came.has(target):
+	var found := Vector2i(-1, -1)
+	while not queue.is_empty():
 		var p: Vector2i = queue.pop_front()
+		if p != pos and goal.call(p):
+			found = p
+			break
 		for d in DIRS:
 			var n: Vector2i = p + d
 			if not came.has(n) and not blocked(n):
 				came[n] = p
 				queue.append(n)
-	if not came.has(target):
+	if found == Vector2i(-1, -1):
 		return ""
-	var step := target
+	var step := found
 	while came[step] != pos:
 		step = came[step]
 	var want := DIRS.find(step - pos)
@@ -197,6 +220,14 @@ func check(cond: String) -> bool:
 			return charge < Tuning.MINING_BATTERY_LOW
 		"at_base":
 			return tile(pos) == BASE
+		"quake_warning", "eruption_warning":
+			var kind := cond.trim_suffix("_warning")
+			return warnings.any(func(h: Dictionary) -> bool: return h.get("type", "") == kind)
+		"debris_overhead":
+			return warnings.any(func(h: Dictionary) -> bool:
+				return h.get("type", "") == "debris" and pos in h.get("tiles", []))
+		"in_danger_zone":
+			return in_danger(pos)
 	return false
 
 
@@ -223,7 +254,35 @@ func act(op: String) -> bool:
 				ore += 1
 		"wait":
 			_drain(Tuning.MINING_COST_WAIT)
+		"move_to_safe_tile":
+			return _safe_move()
 	return true
+
+
+## True once move_to_safe_tile has finished: out of every warned area and facing the
+## way the rover faced when it began.
+func safe_move_done() -> bool:
+	return not in_danger(pos) and (_safe_dir < 0 or dir == _safe_dir)
+
+
+## One step of move_to_safe_tile: towards the nearest tile outside every warned area
+## (a wait if none can be reached), then turns back to the starting heading, so a
+## program can carry on as before.
+func _safe_move() -> bool:
+	if _safe_dir < 0:
+		_safe_dir = dir
+	var ok := true
+	if in_danger(pos):
+		var step := _route_step(func(p: Vector2i) -> bool: return not in_danger(p))
+		if step == "":
+			_drain(Tuning.MINING_COST_WAIT)
+		else:
+			ok = act(step)
+	elif dir != _safe_dir:
+		ok = act("turn_right" if (dir + 1) % 4 == _safe_dir else "turn_left")
+	if safe_move_done():
+		_safe_dir = -1
+	return ok
 
 
 func _drain(cost: float) -> void:

@@ -40,6 +40,15 @@ func _draw() -> void:
 				tip + Vector2(-s * 0.04, s * 0.24)]), color, WIDTH, true)
 			if op == "repeat_until":
 				draw_line(c + Vector2(-s * 0.12, 0), c + Vector2(s * 0.12, 0), color, WIDTH, true)
+		"move_to_safe_tile":
+			# A shield outline with an arrow leaving it to the right.
+			var shield := PackedVector2Array([Vector2(s * 0.1, s * 0.15), Vector2(s * 0.5, s * 0.15),
+				Vector2(s * 0.5, s * 0.55), Vector2(s * 0.3, s * 0.85), Vector2(s * 0.1, s * 0.55),
+				Vector2(s * 0.1, s * 0.15)])
+			draw_polyline(shield, color, WIDTH, true)
+			draw_line(Vector2(s * 0.45, s * 0.5), Vector2(s * 0.95, s * 0.5), color, WIDTH, true)
+			draw_polyline(PackedVector2Array([Vector2(s * 0.75, s * 0.32), Vector2(s * 0.95, s * 0.5),
+				Vector2(s * 0.75, s * 0.68)]), color, WIDTH, true)
 		"if":
 			# A fork: one stem splitting into two branches.
 			var top := Vector2(c.x, s * 0.1)

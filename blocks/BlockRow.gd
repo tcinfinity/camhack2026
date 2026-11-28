@@ -13,10 +13,14 @@ const COND_ITEMS := [
 	["ore here", "ore_here", false], ["no ore here", "ore_here", true],
 	["battery low", "battery_low", false], ["battery ok", "battery_low", true],
 	["at base", "at_base", false], ["not at base", "at_base", true],
+	["in danger zone", "in_danger_zone", false], ["out of danger", "in_danger_zone", true],
+	["quake warning", "quake_warning", false], ["no quake warning", "quake_warning", true],
+	["eruption warning", "eruption_warning", false], ["no eruption warning", "eruption_warning", true],
+	["debris overhead", "debris_overhead", false], ["no debris overhead", "debris_overhead", true],
 ]
 const NAMES := {
 	"forward": "FORWARD", "turn_left": "TURN LEFT", "turn_right": "TURN RIGHT",
-	"drill": "DRILL", "wait": "WAIT", "repeat": "REPEAT", "repeat_until": "REPEAT UNTIL",
+	"drill": "DRILL", "wait": "WAIT", "move_to_safe_tile": "MOVE TO SAFE TILE", "repeat": "REPEAT", "repeat_until": "REPEAT UNTIL",
 	"if": "IF",
 }
 const UNITS := {"forward": "tiles", "wait": "steps", "repeat": "times"}
