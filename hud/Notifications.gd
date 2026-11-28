@@ -6,7 +6,7 @@ extends Control
 ## inset line and never draw past the corner brackets. In mining the right third
 ## belongs to the block editor, so the stack moves to the left (set_left).
 
-const TOP := 116.0
+const TOP := 216.0  # under the link block (left) and the objective (right)
 const GAP := 8.0
 
 var _left := false

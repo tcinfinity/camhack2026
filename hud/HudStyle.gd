@@ -1,59 +1,90 @@
 class_name HudStyle
 extends RefCounted
-## The HUD look in one place: colours, fonts, panel style, label factory. Owner: A.
+## The HUD look in one place: colours, fonts, text shadow, label factory.
+## CB-001 §4 / docs/design/06: no panels on the feed, text floats over it with a
+## soft dark shadow, lines are 1-2 px. Barlow Condensed (spaced caps) for labels,
+## Barlow for sentences and numbers.
 ## Colour meaning is fixed everywhere: cyan = commands going up, amber = telemetry
 ## coming down and delay readouts, red = hazards, green = power-ups.
 
-const TEXT := Color("eaf2ff")
-const TEXT_DIM := Color("a9b6cc")
+const TEXT := Color("f4f1ec")
+const TEXT_DIM := Color("d6cfc6")
+const CYAN := Color("6fe3e8")
+const AMBER := Color("ffc46b")
+const RED := Color("ff6a5c")
+const GREEN := Color("8cf5b5")
+## The soft dark shadow under floating text (CSS 0 1px 8px rgba(20,10,8,0.55)).
+const SHADOW := Color(20 / 255.0, 10 / 255.0, 8 / 255.0, 0.55)
+## Unlit part of a thin track or segment line.
+const SEGMENT_OFF := Color(244 / 255.0, 241 / 255.0, 236 / 255.0, 0.28)
+## Panels are gone from the feed; these stay for the block editor, story cards
+## and other screens that still draw a panel.
 const PANEL_BG := Color(6 / 255.0, 10 / 255.0, 18 / 255.0, 0.72)
-const BORDER := Color(234 / 255.0, 242 / 255.0, 1.0, 0.25)
-const CYAN := Color("5ce1e6")
-const AMBER := Color("ffb547")
-const RED := Color("ff5b5b")
-const GREEN := Color("7cffb0")
-const SEGMENT_OFF := Color(234 / 255.0, 242 / 255.0, 1.0, 0.16)
-const MARGIN := 24.0   # screen edge to the corner brackets
-const INSET := 48.0    # screen edge to panels
+const BORDER := Color(244 / 255.0, 241 / 255.0, 236 / 255.0, 0.25)
+## Feed edge to HUD text (and to the block editor and other side panels).
+const INSET := 48.0
+## Soft text shadow: (outline size in px at 14 px text, alpha) per layer.
+const SHADOW_LAYERS: Array[Vector2] = [Vector2(2, 0.3), Vector2(5, 0.16), Vector2(9, 0.08), Vector2(14, 0.04)]
+## Letter spacing of the caps labels, as a fraction of the font size (0.2 em).
+const CAPS_SPACING := 0.2
 
 const _FONTS := {
-	"label": "res://hud/fonts/ChakraPetch-Medium.ttf",
-	"bold": "res://hud/fonts/ChakraPetch-SemiBold.ttf",
-	"mono": "res://hud/fonts/JetBrainsMono.ttf",
+	"label": "res://hud/fonts/Barlow-Regular.ttf",
+	"medium": "res://hud/fonts/Barlow-Medium.ttf",
+	"bold": "res://hud/fonts/Barlow-SemiBold.ttf",
+	"cond": "res://hud/fonts/BarlowCondensed-Regular.ttf",
+	"cond_medium": "res://hud/fonts/BarlowCondensed-Medium.ttf",
+	"cond_bold": "res://hud/fonts/BarlowCondensed-SemiBold.ttf",
 }
 static var _cache := {}
 
 
-## kind: "label" | "bold" | "mono" | "caps" (label font with wide letter spacing)
-## | "mono_bold".
-static func font(kind: String) -> Font:
-	if _cache.has(kind):
-		return _cache[kind]
+## kind: "label" (Barlow, sentences) | "medium" | "bold"
+## | "caps" / "caps_bold" (Barlow Condensed, wide letter spacing; pass `size` for
+## 0.2 em spacing at that size) | "cond" (Barlow Condensed, no spacing)
+## | "mono" / "mono_bold" (Barlow with tabular figures, for numbers that tick).
+static func font(kind: String, size := 0) -> Font:
+	var key := "%s@%d" % [kind, size] if kind.begins_with("caps") else kind
+	if _cache.has(key):
+		return _cache[key]
 	var f: Font
-	if kind == "caps":
-		var fv := FontVariation.new()
-		fv.base_font = load(_FONTS["label"])
-		fv.spacing_glyph = 2
-		f = fv
-	elif kind == "mono_bold":
-		var fv := FontVariation.new()
-		fv.base_font = load(_FONTS["mono"])
-		fv.variation_embolden = 0.6
-		f = fv
-	else:
-		f = load(_FONTS[kind])
-	_cache[kind] = f
+	match kind:
+		"caps", "caps_bold":
+			var fv := FontVariation.new()
+			fv.base_font = load(_FONTS["cond_medium" if kind == "caps" else "cond_bold"])
+			fv.spacing_glyph = maxi(roundi(size * CAPS_SPACING), 1) if size > 0 else 2
+			fv.opentype_features = _tnum()  # clocks tick without jitter
+			f = fv
+		"mono", "mono_bold":
+			var fv := FontVariation.new()
+			fv.base_font = load(_FONTS["label" if kind == "mono" else "medium"])
+			fv.opentype_features = _tnum()
+			f = fv
+		_:
+			f = load(_FONTS.get(kind, _FONTS["label"]))
+	_cache[key] = f
 	return f
+
+
+## Tabular (equal-width) figures.
+static func _tnum() -> Dictionary:
+	return {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
 
 
 static func label(text: String, size: int, color := TEXT, kind := "label") -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_override("font", font(kind))
+	l.add_theme_font_override("font", font(kind, size))
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
+	l.uppercase = kind.begins_with("caps")
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
+
+
+## A floating label: text straight on the feed with the soft dark shadow.
+static func text(content: String, size: int, color := TEXT, kind := "label") -> Label:
+	return floating(label(content, size, color, kind))
 
 
 static func panel(border := BORDER, bg := PANEL_BG, margin := 14.0) -> StyleBoxFlat:
@@ -67,19 +98,58 @@ static func panel(border := BORDER, bg := PANEL_BG, margin := 14.0) -> StyleBoxF
 	return sb
 
 
-## For text that sits straight on the feed with no panel: a faint dark plate
-## behind it. (An outline or offset shadow makes 11-12 px text look doubled
-## on the pale sky.)
+## Gives a label the soft dark shadow so it reads over bright sky and dark rock.
+## Godot has no shadow blur, so the shadow is a stack of widening, fainter
+## outlines (1 px down), which reads as a soft 8 px blur. The label then takes
+## its look from label_settings: change its colour with recolor().
 static func floating(l: Label) -> Label:
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color(PANEL_BG, 0.42)
-	plate.set_corner_radius_all(2)
-	plate.content_margin_left = 6.0
-	plate.content_margin_right = 6.0
-	plate.content_margin_top = 2.0
-	plate.content_margin_bottom = 2.0
-	l.add_theme_stylebox_override("normal", plate)
+	var ls := LabelSettings.new()
+	ls.font = l.get_theme_font("font")
+	ls.font_size = l.get_theme_font_size("font_size")
+	ls.font_color = l.get_theme_color("font_color")
+	var spread := clampf(ls.font_size / 14.0, 1.0, 2.2)
+	for layer: Vector2 in SHADOW_LAYERS:
+		var i := ls.stacked_shadow_count
+		ls.add_stacked_shadow()
+		ls.set_stacked_shadow_offset(i, Vector2(0.0, 1.0))
+		ls.set_stacked_shadow_outline_size(i, roundi(layer.x * spread))
+		ls.set_stacked_shadow_color(i, Color(SHADOW, layer.y))
+	l.label_settings = ls
 	return l
+
+
+## Sets a label's text colour, floating or not.
+static func recolor(l: Label, color: Color) -> void:
+	if l.label_settings != null:
+		l.label_settings.font_color = color
+	else:
+		l.add_theme_color_override("font_color", color)
+
+
+## Puts a small floating label (in an HBox beside `big`) on the big label's
+## baseline, as "2.3s ONE-WAY SIGNAL DELAY" and "42 KM/H".
+static func share_baseline(small: Label, big: Label) -> void:
+	var b := big.label_settings
+	var s := small.label_settings
+	small.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	small.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	small.custom_minimum_size.y = b.font.get_ascent(b.font_size) + s.font.get_descent(s.font_size)
+
+
+## draw_string with the floating-text shadow under it, for _draw() code.
+static func draw_text(ci: CanvasItem, f: Font, pos: Vector2, content: String, size: int,
+		color: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	var spread := clampf(size / 14.0, 1.0, 2.2)
+	for layer: Vector2 in SHADOW_LAYERS:
+		ci.draw_string_outline(f, pos + Vector2(0.0, 1.0), content, align, width, size,
+				roundi(layer.x * spread), Color(SHADOW, layer.y * color.a))
+	ci.draw_string(f, pos, content, align, width, size, color)
+
+
+## A thin line with a soft shadow under it, for _draw() code.
+static func draw_rule(ci: CanvasItem, from: Vector2, to: Vector2, color: Color, width := 1.0) -> void:
+	ci.draw_line(from + Vector2(0.0, 1.0), to + Vector2(0.0, 1.0), Color(SHADOW, 0.35 * color.a), width + 2.0)
+	ci.draw_line(from, to, color, width)
 
 
 ## Colour for a track / notification kind.

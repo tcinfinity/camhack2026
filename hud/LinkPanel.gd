@@ -1,60 +1,95 @@
-extends PanelContainer
-## Top centre: EARTH · LIVE clock, packet strip, LAST SIGNAL clock, Δt readout.
-## Reads Link by itself. Owner: A.
+extends VBoxContainer
+## Top-left link block (design 06): EARTH and SIGNAL clocks, the packet line,
+## the camera tier badge and the large amber one-way delay. Reads Link and
+## GameState by itself. Owner: A (restyle: D).
 
 const PULSE_SCALE := 1.22
 const PULSE_S := 0.35
+const WIDTH := 372.0
 
 var _earth: Label
 var _last: Label
+var _tier_name: Label
+var _tier_label: Label
 var _delta: Label
+var _delta_caption: Label
 var _shown_delay := ""
 var _pulse: Tween
 
 
 func _init() -> void:
-	add_theme_stylebox_override("panel", HudStyle.panel(HudStyle.BORDER, HudStyle.PANEL_BG, 12.0))
-	custom_minimum_size = Vector2(820.0, 70.0)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 28)
-	add_child(row)
+	add_theme_constant_override("separation", 6)
+	custom_minimum_size.x = WIDTH
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 0)
-	left.add_child(HudStyle.label("EARTH · LIVE", 11, HudStyle.TEXT_DIM, "caps"))
-	_earth = HudStyle.label("00:00:00.0", 20, HudStyle.TEXT, "mono_bold")
-	left.add_child(_earth)
-	row.add_child(left)
+	var clocks := HBoxContainer.new()
+	_earth = HudStyle.text("EARTH 00:00:00.0", 13, HudStyle.TEXT_DIM, "caps")
+	_earth.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	clocks.add_child(_earth)
+	_last = HudStyle.text("SIGNAL 00:00:00.0", 13, HudStyle.TEXT_DIM, "caps")
+	clocks.add_child(_last)
+	add_child(clocks)
 
-	var strip := PacketStrip.new()
-	strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(strip)
+	add_child(PacketStrip.new())
 
-	var right := VBoxContainer.new()
-	right.add_theme_constant_override("separation", -4)
-	_last = HudStyle.label("LAST SIGNAL · 00:00:00.0", 11, HudStyle.TEXT_DIM, "caps")
-	_last.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	right.add_child(_last)
-	_delta = HudStyle.label("Δt 0.0 s", 27, HudStyle.AMBER, "mono_bold")
-	_delta.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	right.add_child(_delta)
-	row.add_child(right)
+	# Camera tier badge: thin outlined name, then the resolution label.
+	var tier := HBoxContainer.new()
+	tier.add_theme_constant_override("separation", 12)
+	var badge := PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.draw_center = false
+	box.border_color = HudStyle.TEXT
+	box.set_border_width_all(1)
+	box.content_margin_left = 8.0
+	box.content_margin_right = 6.0
+	box.content_margin_top = 1.0
+	box.content_margin_bottom = 1.0
+	badge.add_theme_stylebox_override("panel", box)
+	_tier_name = HudStyle.text("", 13, HudStyle.TEXT, "caps_bold")
+	badge.add_child(_tier_name)
+	tier.add_child(badge)
+	_tier_label = HudStyle.text("", 13, HudStyle.TEXT_DIM, "caps_bold")
+	tier.add_child(_tier_label)
+	add_child(tier)
+
+	var delay := HBoxContainer.new()
+	delay.add_theme_constant_override("separation", 12)
+	_delta = HudStyle.text("0.0s", 46, HudStyle.AMBER, "mono")
+	delay.add_child(_delta)
+	_delta_caption = HudStyle.text("ONE-WAY SIGNAL DELAY", 13, HudStyle.TEXT_DIM, "caps")
+	HudStyle.share_baseline(_delta_caption, _delta)
+	delay.add_child(_delta_caption)
+	add_child(delay)
+	HudStyle.ignore_mouse(self)
+
+
+func _ready() -> void:
+	GameState.camera_tier_changed.connect(_show_tier)
+	_show_tier(GameState.camera_tier)
+
+
+func _show_tier(tier: int) -> void:
+	var t: Dictionary = Tuning.CAMERA_TIERS[clampi(tier, 1, Tuning.CAMERA_TIERS.size()) - 1]
+	_tier_name.text = "CAM " + str(t["name"])
+	_tier_label.text = str(t["label"])
 
 
 func _process(_dt: float) -> void:
 	var earth := HudStyle.earth_now()
-	_earth.text = HudStyle.clock(earth)
+	_earth.text = "EARTH " + HudStyle.clock(earth)
 	# Frozen during a blackout, because displayed_age() keeps counting up.
-	_last.text = "LAST SIGNAL · " + HudStyle.clock(earth - Link.displayed_age())
+	_last.text = "SIGNAL " + HudStyle.clock(earth - Link.displayed_age())
 	if Link.is_blackout():
-		# The picture's age replaces Δt, in red, counting up.
-		_delta.text = "age %.1f s" % Link.displayed_age()
-		_delta.add_theme_color_override("font_color", HudStyle.RED)
+		# The picture's age replaces the delay, in red, counting up.
+		_delta.text = "%.1fs" % Link.displayed_age()
+		HudStyle.recolor(_delta, HudStyle.RED)
+		_delta_caption.text = "SINCE LAST SIGNAL"
 		_shown_delay = ""
 		return
-	var text := "Δt %.1f s" % Link.delay
+	var text := "%.1fs" % Link.delay
 	if text != _shown_delay:
-		_delta.add_theme_color_override("font_color", HudStyle.AMBER)
+		HudStyle.recolor(_delta, HudStyle.AMBER)
+		_delta_caption.text = "ONE-WAY SIGNAL DELAY"
 		if _shown_delay != "":
 			_do_pulse()
 		_shown_delay = text
@@ -65,11 +100,11 @@ func _process(_dt: float) -> void:
 func _do_pulse() -> void:
 	if _pulse != null and _pulse.is_running():
 		return
-	_delta.pivot_offset = Vector2(_delta.size.x, _delta.size.y * 0.5)
+	_delta.pivot_offset = Vector2(0.0, _delta.size.y * 0.5)
 	_delta.scale = Vector2.ONE * PULSE_SCALE
-	_delta.add_theme_color_override("font_color", HudStyle.TEXT)
+	HudStyle.recolor(_delta, HudStyle.TEXT)
 	_pulse = create_tween().set_parallel()
 	_pulse.tween_property(_delta, "scale", Vector2.ONE, PULSE_S).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	_pulse.tween_method(
-			func(c: Color) -> void: _delta.add_theme_color_override("font_color", c),
+			func(c: Color) -> void: HudStyle.recolor(_delta, c),
 			HudStyle.TEXT, HudStyle.AMBER, PULSE_S)
