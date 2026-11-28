@@ -66,7 +66,7 @@ func _ready() -> void:
 ## Opens the briefing for an available or explored site and turns it to face
 ## the camera. Returns false for locked or depleted sites.
 func select(site_id: String) -> bool:
-	if _state(site_id) not in ["available", "explored"]:
+	if _state(site_id) not in ["available", "explored"] or not _site(site_id).get("playable", true):
 		return false
 	selected = site_id
 	_face(site_id, 0.6)

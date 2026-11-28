@@ -1,7 +1,7 @@
 extends "res://tests/TestCase.gd"
-## M6.5 globe (CB-001 §5.1): site catalog fallback and JSON override, pins per
-## site following GameState, briefing only for open sites, launch signal,
-## explored glow.
+## M6.5 globe (CB-001 §5.1): the catalog reads Worker C's site files through
+## MiningSites; pins follow GameState; only open, playable sites brief; launch
+## signal; explored glow.
 
 var _globe: Globe
 var _saved := {}
@@ -18,38 +18,62 @@ func after() -> void:
 	GameState.sites = _saved
 
 
-func test_catalog_has_four_sites_with_every_field() -> void:
+func _index(id: String) -> int:
+	for i in _globe.sites.size():
+		if _globe.sites[i]["id"] == id:
+			return i
+	return -1
+
+
+func test_catalog_matches_the_site_files() -> void:
 	var all := SiteCatalog.all()
-	check_eq(all.size(), 4, "four sites")
+	check_eq(all.size(), MiningSites.ids().size(), "one entry per site file")
+	check_eq(all.size(), 4, "four sites (CB-001 §5.2)")
 	for s in all:
-		for k: String in ["id", "name", "danger", "resources", "resource_tier", "hazards", "unlock", "camera_tier", "lat", "lon"]:
-			check(s.has(k), "%s has %s" % [s.get("id"), k])
-		check(int(s["danger"]) >= 1 and int(s["danger"]) <= 5, "danger 1-5")
+		var raw := MiningSites.load_site(s["id"])
 		check(GameState.sites.has(s["id"]), "%s is a GameState site" % s["id"])
-	check_eq(SiteCatalog.site("deep_canyon")["levels"], ["4a", "4b", "4c"], "Deep Canyon hosts the mining levels")
+		check_eq(s["name"], raw["name"], "%s name from its file" % s["id"])
+		check_eq(s["danger"], int(raw["danger"]), "%s danger from its file" % s["id"])
+		check_near(s["lat"], float(raw["globe"]["lat"]), 0.0001, "%s globe.lat" % s["id"])
+		check_near(s["lon"], float(raw["globe"]["lon"]), 0.0001, "%s globe.lon" % s["id"])
+		check_eq(s["unlock"], str(raw["unlock"]["text"]), "%s unlock.text" % s["id"])
+		check_eq(s["levels"], raw["levels"], "%s levels" % s["id"])
+		for k: String in ["resources", "resource_tier", "hazards", "camera_tier", "upgrades", "playable"]:
+			check(s.has(k), "%s has %s" % [s["id"], k])
+	var dc := SiteCatalog.site("deep_canyon")
+	check("4c" in dc["levels"], "Deep Canyon hosts 4c")
+	check(dc["playable"], "Deep Canyon is playable")
 
 
-func test_catalog_reads_site_json_over_the_fallback() -> void:
-	var dir := "user://test_sites"
-	DirAccess.make_dir_recursive_absolute(dir)
-	var f := FileAccess.open(dir + "/ash_ridge.json", FileAccess.WRITE)
-	f.store_string(JSON.stringify({"name": "Ash Ridge (file)", "danger": 9}))
-	f.close()
-	var s := SiteCatalog.site("ash_ridge", dir)
-	check_eq(s["name"], "Ash Ridge (file)", "file wins")
-	check_eq(s["danger"], 5, "danger clamped to 5")
-	check_eq(s["hazards"], ["eruptions", "lava flows"], "missing keys fall back")
-	DirAccess.remove_absolute(dir + "/ash_ridge.json")
+func test_normalize_maps_the_file_format() -> void:
+	var s := SiteCatalog.normalize({
+		"name": "X", "danger": 9, "resources": ["rare ore", "Lumenite"], "hazards": ["eruption", "lava_flow", "new_thing"],
+		"unlock": {"type": "upgrade", "value": "heat_shield", "text": "Needs a heat shield"},
+		"globe": {"lat": 20.0, "lon": -130.0}, "playable": false, "camera_tier": 2,
+	})
+	check_eq(s["danger"], 5, "danger clamped")
+	check_eq(s["unlock"], "Needs a heat shield", "unlock.text")
+	check_eq(s["unlock_data"]["value"], "heat_shield", "unlock object kept")
+	check_eq(s["upgrades"], ["heat shield"], "upgrade unlock becomes the recommended upgrade")
+	check_eq(s["resource_tier"], 3, "rare ore = tier III")
+	check_eq(s["hazards"], ["eruptions", "lava flows", "new thing"], "hazard ids become text")
+	check_near(s["lat"], 20.0, 0.0001, "lat")
+	check_eq(s["playable"], false, "playable")
+	check_eq(SiteCatalog.normalize({"resources": ["Lumenite"]})["resource_tier"], 2, "Lumenite = tier II")
+	check_eq(SiteCatalog.normalize({"resources": ["ice"], "resource_tier": 3})["resource_tier"], 3, "an explicit tier wins")
 
 
-func test_one_pin_per_site_and_only_open_sites_brief() -> void:
-	check_eq(_globe._pins.size(), 4, "four pins")
+func test_one_pin_per_site_and_only_open_playable_sites_brief() -> void:
+	check_eq(_globe._pins.size(), _globe.sites.size(), "a pin per site")
 	check(not _globe.select("ash_ridge"), "locked: no briefing")
 	check(not _globe._brief.visible, "briefing hidden")
-	check(_globe.select("deep_canyon"), "available: briefing")
+	check(_globe.select("deep_canyon"), "available and playable: briefing")
 	check(_globe._brief.visible, "briefing shown")
 	_globe.close_briefing()
 	check(not _globe._brief.visible, "back closes it")
+	GameState.set_site_state("polar_rim", "available")
+	check_eq(_globe.select("polar_rim"), bool(SiteCatalog.site("polar_rim")["playable"]),
+			"an available site briefs only if its file says playable")
 
 
 func test_confirm_launches_the_selected_site() -> void:
@@ -65,11 +89,10 @@ func test_confirm_launches_the_selected_site() -> void:
 func test_explored_site_glows_and_can_be_revisited() -> void:
 	GameState.set_site_state("deep_canyon", "explored")
 	GameState.set_site_explored("deep_canyon", 0.4)
-	var i := SiteCatalog.ORDER.find("deep_canyon")
 	var glow: Array = _globe._mat.get_shader_parameter("site_glow")
-	check(glow[i] >= 0.6, "explored glows (%.2f)" % glow[i])
+	check(glow[_index("deep_canyon")] >= 0.6, "explored glows")
 	var dim: Array = _globe._mat.get_shader_parameter("site_dim")
-	check_eq(dim[SiteCatalog.ORDER.find("polar_rim")], 1.0, "locked sites dimmed")
+	check_eq(dim[_index("polar_rim")], 1.0, "locked sites dimmed")
 	check(_globe.select("deep_canyon"), "explored sites can be briefed again")
 
 
@@ -79,5 +102,4 @@ func test_selected_site_turns_to_face_the_camera() -> void:
 	_globe._process(0.0)
 	var ps := _globe.pin_screen("deep_canyon")
 	check(ps["front"], "faces us")
-	var centre := _globe.size * 0.5
-	check((ps["pos"] as Vector2).distance_to(centre) < _globe.size.y * 0.12, "near the centre (%s)" % ps["pos"])
+	check((ps["pos"] as Vector2).distance_to(_globe.size * 0.5) < _globe.size.y * 0.12, "near the centre (%s)" % ps["pos"])
