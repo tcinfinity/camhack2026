@@ -12,13 +12,22 @@ signal spawn_falling_rock
 const DOWNLINK_STEPS: Array[float] = [1.0, 0.5, 0.0]
 
 var show_ghost := false
+var _pinned_tier := 0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_pinned_tier = int(GameState.arg_value("--camera-tier", "0"))
 	var path := GameState.arg_value("--capture")
 	if path != "":
 		_capture_later(path, float(GameState.arg_value("--capture-after", "3.0")))
+
+
+## --camera-tier=N pins the camera tier (captures and side-by-side checks);
+## missions set their own tier on entering, so it is re-applied every frame.
+func _process(_delta: float) -> void:
+	if _pinned_tier > 0:
+		GameState.camera_tier = _pinned_tier
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

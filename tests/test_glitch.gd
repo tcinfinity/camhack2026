@@ -10,6 +10,7 @@ func before() -> void:
 	Link.reset(2.0)
 	HUD.clear()
 	GameState.flags["glitches"] = true
+	GameState.camera_tier = 1  # these tests assume the Mk I glitch rate
 	_feed = FeedView.new()
 	tree.root.add_child(_feed)
 	_g = _feed.glitch

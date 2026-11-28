@@ -70,6 +70,10 @@ func _fit() -> void:
 	var r := _feed_rect()
 	_rect.position = r.position
 	_rect.size = r.size
+	# Native tiers follow the window size.
+	if is_inside_tree() and Tuning.CAMERA_TIERS[tier - 1].get("size", Tuning.FEED_SIZE) == Vector2i.ZERO:
+		world.size = _tier_size(Tuning.CAMERA_TIERS[tier - 1])
+		_post.set_shader_parameter("feed_size", Vector2(world.size))
 
 
 func _enter_tree() -> void:
@@ -136,9 +140,39 @@ func force_glitch() -> void:
 	glitch.trigger(true)
 
 
-## CB-001 §1: applies Tuning.CAMERA_TIERS[tier - 1] (viewport size, filter, post
-## shader, environment toggles, glitch rate). Called when GameState.camera_tier
-## changes and on entering the tree. STUB: only remembers the tier; Worker A
-## implements the pipeline changes.
+## CB-001 §1: applies Tuning.CAMERA_TIERS[tier - 1]: viewport size (native =
+## the feed rect in window pixels), upscale filter, post-shader params, AA and
+## the glitch rate. Called when GameState.camera_tier changes and on entering
+## the tree; works at runtime. MarsEnvironment follows the tier by itself.
 func apply_tier(new_tier: int) -> void:
 	tier = clampi(new_tier, 1, Tuning.CAMERA_TIERS.size())
+	var t: Dictionary = Tuning.CAMERA_TIERS[tier - 1]
+	world.size = _tier_size(t)
+	var linear: bool = t.get("linear", false)
+	_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if linear else CanvasItem.TEXTURE_FILTER_NEAREST
+	_post.set_shader_parameter("feed_size", Vector2(world.size))
+	_post.set_shader_parameter("smooth_sample", linear)
+	_post.set_shader_parameter("levels", float(t.get("levels", 32.0)))
+	_post.set_shader_parameter("dither_strength", float(t.get("dither", 0.0)))
+	_post.set_shader_parameter("grain", float(t.get("grain", 0.0)))
+	_post.set_shader_parameter("scanline_strength", float(t.get("scanlines", 0.0)))
+	var aa: String = t.get("aa", "")
+	world.msaa_3d = Viewport.MSAA_2X if aa == "msaa2" else Viewport.MSAA_DISABLED
+	world.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == "fxaa" else Viewport.SCREEN_SPACE_AA_DISABLED
+	glitch.rate = float(t.get("glitch_rate", 1.0))
+
+
+## The tier's render size; (0,0) means native: the feed rect in real window
+## pixels (so a Retina screen renders at full density).
+func _tier_size(t: Dictionary) -> Vector2i:
+	var s: Vector2i = t.get("size", Tuning.FEED_SIZE)
+	if s != Vector2i.ZERO:
+		return s
+	var r := _feed_rect().size
+	var root := get_tree().root if is_inside_tree() else null
+	# Headless reports a tiny dummy window; keep the logical size there.
+	if root != null and root.get_visible_rect().size.x > 0.0 and DisplayServer.get_name() != "headless":
+		r *= Vector2(root.size) / root.get_visible_rect().size
+	if r.x < 16.0 or r.y < 9.0:
+		r = Vector2(1600, 900)
+	return Vector2i(r.round())
