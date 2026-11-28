@@ -22,5 +22,6 @@
 	"dig_start": {"text": "Below eighty metres we lose you. Whatever you upload is all it'll know down there.", "audio": ""},
 	"dig_echo_rare": {"text": "Probe's back. That echo isn't rock. That's the good stuff.", "audio": ""},
 	"dig_home": {"text": "Bot's at the shaft. Hauling it up now.", "audio": ""},
-	"dig_lost": {"text": "We've lost the bot. Whatever it was carrying stays down there.", "audio": ""}
+	"dig_lost": {"text": "We've lost the bot. Whatever it was carrying stays down there.", "audio": ""},
+	"run_return": {"text": "Copy, bringing you home. Extraction is ahead: keep it in one piece until you get there.", "audio": ""}
 }
