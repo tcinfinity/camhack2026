@@ -155,6 +155,6 @@ func _build_dust() -> void:
 		"spread": 180.0, "flatness": 0.94, "speed": Vector2(5.0, 13.0), "damping": Vector2(1.5, 3.0),
 		"gravity": Vector3(0.0, 0.5, 0.0), "size": 1.7, "grow": Vector2(0.5, 2.8),
 		"box": Vector3(1.2, 0.1, 1.2), "turbulence": 1.5,
-		"colors": [Color(0.85, 0.55, 0.36, 0.0), Color(0.85, 0.55, 0.36, 0.55), Color(0.8, 0.55, 0.4, 0.0)],
+		"colors": [Color(0.85, 0.55, 0.36, 0.0), Color(0.85, 0.55, 0.36, 0.38), Color(0.8, 0.55, 0.4, 0.0)],
 		"offsets": [0.0, 0.15, 1.0]})
 	add_child(_dust)
