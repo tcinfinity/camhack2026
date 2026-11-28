@@ -92,7 +92,7 @@ const SPLASH_AUTO_S := 2.5            # --autoplay: the splash presses New Game
 const GLOBE_AUTO_SELECT_S := 2.0      # --autoplay: the globe opens Deep Canyon's briefing...
 const GLOBE_AUTO_LAUNCH_S := 1.8      # ...and launches it this much later
 const GLOBE_DEMO_SITE := "deep_canyon"  # the playable site (CB-001 §5.2 demo scope)
-const PROSPECT_DEMO_END_S := 45.0     # --demo/--autoplay: a prospect run still going then returns
+const PROSPECT_DEMO_END_S := 45.0     # --autoplay: a prospect run still going then returns
 
 # --- HUD --------------------------------------------------------------------
 const NOTIFY_SLIDE_S := 0.2

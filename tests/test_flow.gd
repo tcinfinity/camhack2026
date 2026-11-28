@@ -68,7 +68,7 @@ func test_demo_flow_in_order_and_back_to_the_splash() -> void:
 
 
 func test_outside_the_demo_a_dig_returns_to_the_hub() -> void:
-	await _skip_to("card:after_dig")
+	await _skip_to("results:dig")
 	await _skip(1)
 	check_eq(_main.step, "globe", "back to the hub")
 
@@ -99,6 +99,26 @@ func test_the_hub_choice_goes_through_the_loadout_to_that_mission() -> void:
 	check(Globe.has_deposit("deep_canyon"), "the run found a deposit to dig")
 
 
+func test_results_sieve_what_the_run_banked_and_save_it() -> void:
+	await _skip_to("globe")
+	_main._screen.select("deep_canyon")
+	_main._screen.confirm("run")
+	await _frames(3)
+	_main._screen.confirm()
+	await _frames(3)
+	RunState.scoop(8)
+	_main._mission.finish(RunState.finish("returned"))
+	await _frames(3)
+	check_eq(_main.step, "results:run", "the results screen")
+	check(Economy.amount("iron") > 0, "sieved into the store")
+	var iron := Economy.amount("iron")
+	Economy.reset()
+	SaveGame.load_slot(SaveGame.AUTO_SLOT)
+	check_eq(Economy.amount("iron"), iron, "and saved")
+	await _skip(1)
+	check_eq(_main.step, "globe", "then the hub")
+
+
 func test_a_surviving_dig_uses_up_only_what_it_used() -> void:
 	await _skip_to("globe")
 	Economy.earn({"iron": 30})
@@ -118,7 +138,7 @@ func test_a_surviving_dig_uses_up_only_what_it_used() -> void:
 
 
 func test_cards_have_story_lines() -> void:
-	for id: String in ["after_launch", "after_run", "after_dig", "after_mining", "end"]:
+	for id: String in ["after_launch", "after_run", "after_mining", "end"]:
 		check(StoryCards.lines(id).size() >= 1, "%s has lines" % id)
 		check(StoryCards.lines(id).size() <= 3, "%s has at most 3 lines" % id)
 

@@ -1,13 +1,12 @@
 extends Node
 ## Mission flow (CB-002 §13): splash -> launch -> card -> hub (globe) -> loadout
-## -> surface run or deep dig -> card -> hub, and round again. New Game goes
+## -> surface run or deep dig -> results (sieving) -> hub, and round again. New Game goes
 ## straight to the launch pad; Load goes to the hub. In --demo and --autoplay the
-## dig's card leads to the end card instead, then the splash. A surface run is an
+## dig's results lead to the end card instead, then the splash. A surface run is an
 ## endless prospecting run. Finishing a dig marks its site explored. Owner: A.
 ##
-## Not in the flow yet: Landing (slots in between card:after_launch and the hub)
-## and the Results screen (replaces the after_run / after_dig cards and pays the
-## sieved resources); see _after().
+## Not in the flow yet: Landing (slots in between card:after_launch and the hub);
+## see _after(). The authored story run (--mission=run) keeps its card.
 ##
 ## Flags (after `--`):
 ##   --demo          shorter missions; cards continue by themselves
@@ -19,7 +18,7 @@ extends Node
 ##                   report at the end card
 ##   --soak          with --autoplay: quit at the end card (exit 1 if the run
 ##                   passes SOAK_LIMIT_S of game time). Used by tests/test_demo_soak.gd
-##   --step=<step>   start at any step in STEPS, e.g. card:after_run (captures)
+##   --step=<step>   start at any step in STEPS, e.g. results:dig (captures)
 ## (scenes/Intro.tscn, the opening-video stub, is no longer in the flow.)
 ## F1 skips the current step (a mission finishes with {"skipped": true}).
 
@@ -28,8 +27,8 @@ signal step_changed(step: String)
 ## The demo tour, in order. Outside the demo the player chooses at the hub, so
 ## the run and dig parts repeat in any order.
 const STEPS: Array[String] = [
-	"splash", "launch", "card:after_launch", "globe", "loadout", "run", "card:after_run",
-	"globe", "loadout", "dig", "card:after_dig", "end",
+	"splash", "launch", "card:after_launch", "globe", "loadout", "run", "results:run",
+	"globe", "loadout", "dig", "results:dig", "end",
 ]
 const SCENES := {
 	"launch": "res://missions/launch/Launch.tscn",
@@ -38,6 +37,7 @@ const SCENES := {
 	"mining": "res://missions/mining/Mining.tscn",
 }
 const LOADOUT := "res://scenes/Loadout.tscn"
+const RESULTS := "res://scenes/Results.tscn"
 const MISSIONS: Array[String] = ["launch", "run", "dig"]
 const AUTOSAVE_AFTER: Array[String] = ["run", "mining", "dig"]
 const SOAK_LIMIT_S := 300.0  # safety cap so a stuck soak run cannot hang CI
@@ -78,7 +78,7 @@ func _ready() -> void:
 		start = GameState.arg_value("--step")
 		if start not in STEPS:
 			start = "splash"
-	if start == "dig" or start == "card:after_dig":
+	if start == "dig" or start == "results:dig":
 		_kind = "dig"
 	_go(start)
 
@@ -128,6 +128,8 @@ func _go(to: String) -> void:
 			_show_globe()
 		"loadout":
 			_show_loadout()
+		"results:run", "results:dig":
+			_show_results(step.trim_prefix("results:"))
 		"end":
 			_show(_end_card(), "continued")
 			if _autoplay:
@@ -137,7 +139,9 @@ func _go(to: String) -> void:
 			var mission := card_id.trim_prefix("after_")
 			var result: Dictionary = GameState.results.get(mission, {})
 			var card := StoryCard.new()
-			card.setup(_card_title(mission, result), StoryCard.stats_text(result), card_id)
+			# A mission may name its own end card ("title"), as Launch does.
+			var header: String = result.get("title", "%s COMPLETE" % Strings.MISSION_NAMES[mission])
+			card.setup(header.to_upper(), StoryCard.stats_text(result), card_id)
 			_show(card, "continued")
 
 
@@ -153,27 +157,20 @@ func _after(from: String) -> String:
 			return "loadout"
 		"loadout":
 			return _kind
-		"card:after_run", "card:after_mining":
+		"card:after_run", "card:after_mining", "results:run":
 			return "globe"
-		"card:after_dig":
+		"results:dig":
 			return "end" if GameState.demo_mode or _autoplay else "globe"
 		"end":
 			return "splash"
-	return "card:after_" + from  # a mission. Results goes here for run and dig
+	# A mission: prospecting runs and digs are sieved, the rest have story cards.
+	if from == "dig" or (from == "run" and GameState.results.get("run", {}).get("kind", "") != "story"):
+		return "results:" + from
+	return "card:after_" + from
 
 
 func _next() -> void:
 	_go(_after(step))
-
-
-## A mission may name its own end card ("title"), as Launch does.
-func _card_title(mission: String, result: Dictionary) -> String:
-	var title := "%s complete" % Strings.MISSION_NAMES[mission]
-	if result.get("kind", "") in ["prospect", "dig"]:
-		var craft := "Rover" if result["kind"] == "prospect" else "Bot"
-		var name_: String = "Surface run" if result["kind"] == "prospect" else "Deep dig"
-		title = "%s complete" % name_ if result.get("reason", "") == "returned" else "%s lost" % craft
-	return str(result.get("title", title)).to_upper()
 
 
 func _show(screen: Control, done_signal: String) -> void:
@@ -247,9 +244,9 @@ func _hub_kind() -> String:
 	return "dig" if GameState.results.has("run") and Globe.has_deposit(_site) else "run"
 
 
-## --demo / --autoplay: a prospecting run is endless, so make sure it ends.
+## --autoplay: nobody sends RETURN outside --demo, so make sure the run ends.
 func _end_long_demo_run(delta: float) -> void:
-	if _mission == null or step != "run" or not (GameState.demo_mode or _autoplay):
+	if _mission == null or step != "run" or not _autoplay:
 		return
 	_mission_t += delta
 	if _mission_t < Tuning.PROSPECT_DEMO_END_S or not RunState.active or RunState.kind != "prospect":
@@ -365,6 +362,14 @@ func _show_loadout() -> void:
 		RunState.begin(run_kind, _site, int(Loadout.stats().get("cargo", 8)))
 		_next(), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	screen.back.connect(func() -> void: _go("globe"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+
+
+## The sieve: the screen earns the yields as it opens, so save once it has.
+func _show_results(kind: String) -> void:
+	var screen: ResultsScreen = load(RESULTS).instantiate()
+	screen.result = GameState.results.get(kind, {})
+	_show(screen, "done")
+	SaveGame.autosave()
 
 
 func _track_frame() -> void:
