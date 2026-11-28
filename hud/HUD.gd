@@ -199,7 +199,7 @@ func _build() -> void:
 	_frame.add_child(_los)
 
 	# "PACKET LOSS · FRAME ####### REBUILT", under the link block.
-	_glitch_tag = HudStyle.text("", HudStyle.LABEL, HudStyle.CYAN, "caps")
+	_glitch_tag = HudStyle.text("", HudStyle.LABEL, HudStyle.CYAN, "caps_bold")
 	_glitch_tag.position = Vector2(HudStyle.INSET, TOP + _link_panel.get_combined_minimum_size().y + 12.0)
 	_glitch_tag.visible = false
 	_frame.add_child(_glitch_tag)

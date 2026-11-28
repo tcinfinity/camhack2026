@@ -12,7 +12,7 @@ func _init() -> void:
 	add_theme_font_override("font", HudStyle.font("caps_bold", HudStyle.LABEL))
 	add_theme_font_size_override("font_size", HudStyle.LABEL)
 	add_theme_color_override("font_color", HudStyle.AMBER)
-	HudStyle.floating(self)
+	HudStyle.floating(self, HudStyle.CAPS_SHADOW)
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false

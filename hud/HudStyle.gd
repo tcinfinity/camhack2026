@@ -33,6 +33,8 @@ const INSET := 48.0
 const SHADOW_LAYERS: Array[Vector2] = [Vector2(2, 0.3), Vector2(5, 0.16), Vector2(9, 0.08), Vector2(14, 0.04)]
 ## Letter spacing of the caps labels, as a fraction of the font size (0.2 em).
 const CAPS_SPACING := 0.2
+## Shadow multiplier for floating caps labels (review #66 finding 3).
+const CAPS_SHADOW := 1.6
 const TITLE_SPACING := 0.14
 
 const _FONTS := {
@@ -96,8 +98,10 @@ static func label(text: String, size: int, color := TEXT, kind := "label") -> La
 
 
 ## A floating label: text straight on the feed with the soft dark shadow.
+## Small spaced caps get a stronger shadow: they are thin and sit over the
+## brightest parts of the feed (the sky behind the link block).
 static func text(content: String, size: int, color := TEXT, kind := "label") -> Label:
-	return floating(label(content, size, color, kind))
+	return floating(label(content, size, color, kind), CAPS_SHADOW if kind.begins_with("caps") else 1.0)
 
 
 static func panel(border := BORDER, bg := PANEL_BG, margin := 14.0) -> StyleBoxFlat:
@@ -115,7 +119,7 @@ static func panel(border := BORDER, bg := PANEL_BG, margin := 14.0) -> StyleBoxF
 ## Godot has no shadow blur, so the shadow is a stack of widening, fainter
 ## outlines (1 px down), which reads as a soft 8 px blur. The label then takes
 ## its look from label_settings: change its colour with recolor().
-static func floating(l: Label) -> Label:
+static func floating(l: Label, strength := 1.0) -> Label:
 	var ls := LabelSettings.new()
 	ls.font = l.get_theme_font("font")
 	ls.font_size = l.get_theme_font_size("font_size")
@@ -126,7 +130,7 @@ static func floating(l: Label) -> Label:
 		ls.add_stacked_shadow()
 		ls.set_stacked_shadow_offset(i, Vector2(0.0, 1.0))
 		ls.set_stacked_shadow_outline_size(i, roundi(layer.x * spread))
-		ls.set_stacked_shadow_color(i, Color(SHADOW, layer.y))
+		ls.set_stacked_shadow_color(i, Color(SHADOW, minf(layer.y * strength, 1.0)))
 	l.label_settings = ls
 	return l
 

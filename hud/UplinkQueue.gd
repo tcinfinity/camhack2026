@@ -117,7 +117,7 @@ func _init() -> void:
 	add_theme_constant_override("separation", 8)
 	custom_minimum_size.x = CHIP_SIZE.x
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title = HudStyle.text(TITLE, HudStyle.LABEL, HudStyle.TEXT_DIM, "caps")
+	_title = HudStyle.text(TITLE, HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
 	add_child(_title)
 	_offline = HudStyle.text("Uplink offline: commands held on Earth", 15, HudStyle.RED)
 	_offline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

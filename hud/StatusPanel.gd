@@ -107,7 +107,7 @@ func _init() -> void:
 	var speed_top := _hbox(8)
 	_speed = HudStyle.text("0", 60, HudStyle.TEXT, "mono")
 	speed_top.add_child(_speed)
-	var unit := HudStyle.text("KM/H", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps")
+	var unit := HudStyle.text("KM/H", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
 	HudStyle.share_baseline(unit, _speed)
 	speed_top.add_child(unit)
 	speed.add_child(speed_top)
@@ -144,7 +144,7 @@ func _init() -> void:
 	_add("powerup", power)
 
 	var battery := _hbox(12)
-	battery.add_child(HudStyle.text("BATTERY", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps"))
+	battery.add_child(HudStyle.text("BATTERY", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold"))
 	_battery_bar = SegBar.new(3.0, 110.0)
 	_battery_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	battery.add_child(_battery_bar)
@@ -156,7 +156,7 @@ func _init() -> void:
 
 	_bottom = _hbox(28)
 	var hull := _hbox(12)
-	hull.add_child(HudStyle.text("HULL", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps"))
+	hull.add_child(HudStyle.text("HULL", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold"))
 	# An armed shield (used, waiting to absorb the next hit) shows here, so it is
 	# visible even when the power-up slot holds something else.
 	_armed = _hbox(4)
@@ -172,7 +172,7 @@ func _init() -> void:
 	_rows["hull"] = hull
 	_bottom.add_child(hull)
 	var ore := _hbox(10)
-	ore.add_child(HudStyle.text("ORE", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps"))
+	ore.add_child(HudStyle.text("ORE", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold"))
 	_ore = HudStyle.text("0", 16, HudStyle.TEXT, "mono_bold")
 	ore.add_child(_ore)
 	_rows["ore"] = ore

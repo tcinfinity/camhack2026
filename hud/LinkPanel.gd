@@ -23,10 +23,10 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var clocks := HBoxContainer.new()
-	_earth = HudStyle.text("EARTH 00:00:00.0", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps")
+	_earth = HudStyle.text("EARTH 00:00:00.0", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
 	_earth.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	clocks.add_child(_earth)
-	_last = HudStyle.text("SIGNAL 00:00:00.0", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps")
+	_last = HudStyle.text("SIGNAL 00:00:00.0", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
 	clocks.add_child(_last)
 	add_child(clocks)
 
@@ -54,9 +54,9 @@ func _init() -> void:
 
 	var delay := HBoxContainer.new()
 	delay.add_theme_constant_override("separation", 12)
-	_delta = HudStyle.text("0.0s", 46, HudStyle.AMBER, "mono")
+	_delta = HudStyle.floating(HudStyle.label("0.0s", 46, HudStyle.AMBER, "mono"), HudStyle.CAPS_SHADOW)
 	delay.add_child(_delta)
-	_delta_caption = HudStyle.text("ONE-WAY SIGNAL DELAY", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps")
+	_delta_caption = HudStyle.text("ONE-WAY SIGNAL DELAY", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
 	HudStyle.share_baseline(_delta_caption, _delta)
 	delay.add_child(_delta_caption)
 	add_child(delay)
