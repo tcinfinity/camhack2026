@@ -127,7 +127,12 @@ func _build_world() -> void:
 	add_child(_feed)
 	var world: Node3D = WORLD.instantiate()
 	_feed.world.add_child(world)
-	world.add_child(RunRoad.build(-ROAD_BEHIND_M, _end + ROAD_BEYOND_M, _level))
+	var road := RunRoadStream.new()
+	road.name = "Road"
+	world.add_child(road)
+	var near := clampf(float(GameState.arg_value("--run-start", "0")), 0.0, _end)
+	road.start(_level, -ROAD_BEHIND_M, _end + ROAD_BEYOND_M, near - ROAD_BEHIND_M,
+		near + Tuning.RUN_ROAD_NEAR_M)
 	_rover_view = world.get_node("Rover")
 	_camera = world.get_node("Camera")
 	_camera.fov = Tuning.RUN_CAM_FOV
