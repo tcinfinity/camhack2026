@@ -253,6 +253,24 @@ const MINING_QUAKE_STUN_STEPS := 4  # steps a rover caught in a quake loses
 const MINING_QUAKE_SHAKE_S := 3.0  # the grid shakes over the last seconds before a quake
 const MINING_QUAKE_SHAKE_M := 0.12
 
+# --- Dig (C) -----------------------------------------------------------------
+const DIG_STRATA: Array = [
+	{"kind": "regolith", "to_m": 16}, {"kind": "sandstone", "to_m": 64},
+	{"kind": "basalt", "to_m": 104}, {"kind": "crust", "to_m": 128}, {"kind": "magma", "to_m": 144},
+]
+const DIG_TIME_S := {"regolith": 2.0, "sandstone": 4.0, "basalt": 7.0, "crust": 10.0}  # per tile, drill tier 1
+const DIG_DRILL_SPEED: Array[float] = [1.0, 0.65, 0.45]  # time multiplier by drill tier 1..3
+const DIG_MOVE_S := 0.6      # one tile of open tunnel
+const DIG_EXTRACT_S := 1.5
+const DIG_WAIT_S := 1.0
+const DIG_COST_PER_DIG_S := 0.006  # battery (0..1) per second of digging
+const DIG_COST_MOVE := 0.005
+const DIG_COST_EXTRACT := 0.01
+const DIG_SONAR_RADIUS := 3        # tiles mapped around the bot by a ping
+const DIG_SONAR_PERIOD_S := 4.0
+const DIG_PROBE_RADIUS := 6.0      # tiles the echo probe reaches
+const DIG_ECHO_RARE_UNITS := 3     # rare ore inside a "rare" dense echo
+
 
 ## Picks the demo value when the game runs with --demo.
 func pick(normal: Variant, demo: Variant) -> Variant:
