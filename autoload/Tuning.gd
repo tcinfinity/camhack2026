@@ -79,6 +79,9 @@ const HUD_DIG_EDITOR_WIDTH := 620.0
 const LOADOUT_CONSUMABLE_SLOTS := 3
 const LOADOUT_DRIVE_S_PER_BATTERY := 1.0  # "battery" stat -> seconds, for the estimate
 const LOADOUT_AUTO_S := 2.5               # --autoplay: the screen presses Launch
+const RESULTS_SIEVE_S := 1.8
+const RESULTS_SEPARATE_S := 2.0
+const RESULTS_AUTO_CONTINUE_S := 2.5      # --autoplay: on the breakdown this long
 
 # --- Flow / story (A) --------------------------------------------------------
 const CARD_LINE_REVEAL_S := 0.7       # story card lines appear one by one
