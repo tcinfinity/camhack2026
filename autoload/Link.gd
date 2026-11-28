@@ -13,7 +13,16 @@ signal radio_arrived(line_id: String, lateness: float)
 signal blackout_started(duration: float)
 signal blackout_ended
 
-var delay := 0.0: set = set_delay
+## The effective one-way delay: base_delay * delay_scale. Everything reads this.
+## Assigning it sets the BASE delay and cancels a running ramp.
+var delay: float: get = _get_delay, set = set_delay
+## The mission's delay before delay_scale (what ramp_delay moves). Read-only.
+var base_delay: float:
+	get:
+		return _base_delay
+## Multiplies the base delay, e.g. 0.5 for the signal-boost power-up. A running
+## ramp continues underneath. reset() puts it back to 1.0.
+var delay_scale := 1.0: set = set_delay_scale
 var now := 0.0
 var link_time := 0.0
 ## Every true-state snapshot of this mission run, oldest first. Each has "t" (= now).
@@ -29,6 +38,8 @@ var _arrived: Array[Dictionary] = []  # the two newest arrived snapshots
 var _next_id := 1
 var _snapshot_timer := 0.0
 var _blackout_remaining := 0.0
+var _base_delay := 0.0
+var _effective_delay := 0.0
 var _ramp_from := 0.0
 var _ramp_to := 0.0
 var _ramp_time := 0.0
@@ -62,6 +73,7 @@ func reset(new_delay := 0.0) -> void:
 	if _blackout_remaining > 0.0:
 		_blackout_remaining = 0.0
 		blackout_ended.emit()
+	delay_scale = 1.0
 	delay = new_delay
 
 
@@ -75,24 +87,40 @@ func set_craft(craft: Object) -> void:
 func set_delay(v: float) -> void:
 	if is_nan(v):
 		return
-	v = maxf(v, 0.0)
 	if not _ramping:
 		_ramp_time = 0.0  # a direct assignment wins over a running ramp
-	if is_equal_approx(v, delay):
+	_base_delay = maxf(v, 0.0)
+	_apply_delay()
+
+
+func set_delay_scale(v: float) -> void:
+	if is_nan(v):
 		return
-	delay = v
-	delay_changed.emit(delay)
+	delay_scale = maxf(v, 0.0)
+	_apply_delay()
 
 
-## Moves `delay` linearly to `to` over `seconds`. Assigning `delay` directly
-## cancels a running ramp.
+func _apply_delay() -> void:
+	var effective := _base_delay * delay_scale
+	if is_equal_approx(effective, _effective_delay):
+		return
+	_effective_delay = effective
+	delay_changed.emit(effective)
+
+
+func _get_delay() -> float:
+	return _effective_delay
+
+
+## Moves the base delay linearly to `to` over `seconds` (delay_scale still
+## applies on top). Assigning `delay` directly cancels a running ramp.
 func ramp_delay(to: float, seconds: float) -> void:
 	to = maxf(to, 0.0)
 	if seconds <= 0.0:
 		_ramp_time = 0.0
 		delay = to
 		return
-	_ramp_from = delay
+	_ramp_from = _base_delay
 	_ramp_to = to
 	_ramp_time = seconds
 	_ramp_elapsed = 0.0
