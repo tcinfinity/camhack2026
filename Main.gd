@@ -1,61 +1,108 @@
 extends Node
-## Mission flow: title -> launch -> card -> run -> card -> mining -> end.
-## STUB (lead): plain text cards. Worker A replaces cards/intro in M6.
-## `-- --mission=run` starts at that mission. F1 skips the current step.
+## Mission flow: title -> intro -> launch -> card -> run -> card -> mining ->
+## card -> end card -> title. Owner: A.
+##
+## Flags (after `--`):
+##   --demo          shorter missions; cards continue by themselves
+##   --mission=<id>  start at launch | run | mining (skips title and intro)
+##   --autoplay      the title starts by itself (missions may read it too)
+##   --step=<step>   start at any step in STEPS, e.g. card:after_run (captures)
+## F1 skips the current step (a mission finishes with {"skipped": true}).
 
-const FLOW: Array[String] = ["launch", "run", "mining"]
+signal step_changed(step: String)
+
+const STEPS: Array[String] = [
+	"title", "intro", "launch", "card:after_launch", "run", "card:after_run",
+	"mining", "card:after_mining", "end",
+]
 const SCENES := {
 	"launch": "res://missions/launch/Launch.tscn",
 	"run": "res://missions/run/Run.tscn",
 	"mining": "res://missions/mining/Mining.tscn",
 }
+const MISSIONS: Array[String] = ["launch", "run", "mining"]
 
+var step := ""
 var _index := -1
 var _mission: Mission = null
-var _waiting := false
-
-@onready var _card: Label = $Card
-@onready var _backdrop: ColorRect = $Backdrop
+var _screen: Control = null
+var _screens: CanvasLayer
+var _started_at := 0.0  # wall clock of the first mission, for the end card
 
 
 func _ready() -> void:
-	Debug.skip_mission.connect(_on_skip)
+	_screens = CanvasLayer.new()
+	_screens.layer = 20  # above the HUD (10) and any mission UI
+	add_child(_screens)
+	Debug.skip_mission.connect(skip)
 	var start := GameState.arg_value("--mission")
-	if start in FLOW:
-		_index = FLOW.find(start) - 1
-		_next()
-	else:
-		_show_card("%s\n\n%s\n\nSPACE to start" % [Strings.GAME_TITLE, Strings.TAGLINE])
+	var at := STEPS.find(GameState.arg_value("--step"))
+	_go(STEPS.find(start) if start in MISSIONS else maxi(at, 0))
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if _waiting and event.is_action_pressed("primary"):
-		get_viewport().set_input_as_handled()
-		_next()
+## F1, and the flow test: finish the mission or continue past the screen.
+func skip() -> void:
+	if _mission != null:
+		_mission.finish({"skipped": true})
+	elif _screen != null:
+		if _screen.has_method("proceed"):
+			_screen.proceed()
+		elif _screen.has_signal("start"):
+			_screen.start.emit()
+		elif _screen.has_signal("finished"):
+			_screen.finished.emit()
 
 
-func _show_card(text: String) -> void:
-	HUD.set_mode("")
-	_card.text = text
-	_card.visible = true
-	_backdrop.visible = true
-	_waiting = true
+func _go(i: int) -> void:
+	_clear_screen()
+	_index = i % STEPS.size()
+	step = STEPS[_index]
+	step_changed.emit(step)
+	if step in MISSIONS:
+		_start_mission(step)
+		return
+	_reset_between_missions()
+	match step:
+		"title":
+			GameState.reset()
+			_show(preload("res://scenes/TitleScreen.gd").new(), "start")
+		"intro":
+			_show(load("res://scenes/Intro.tscn").instantiate(), "finished")
+		"end":
+			_show(_end_card(), "continued")
+		_:
+			var card_id := step.trim_prefix("card:")
+			var mission := card_id.trim_prefix("after_")
+			var result: Dictionary = GameState.results.get(mission, {})
+			var card := StoryCard.new()
+			# A mission may name its own end card ("title"), as Launch does.
+			var header: String = result.get("title", "%s COMPLETE" % Strings.MISSION_NAMES[mission])
+			card.setup(header.to_upper(), StoryCard.stats_text(result), card_id)
+			_show(card, "continued")
 
 
 func _next() -> void:
-	_waiting = false
-	_index += 1
-	if _index >= FLOW.size():
-		_index = -1
-		GameState.reset()
-		_show_card("END OF TRANSMISSION\n\nSPACE to restart")
-		return
-	_card.visible = false
-	_backdrop.visible = false
-	var id := FLOW[_index]
+	_go(_index + 1)
+
+
+func _show(screen: Control, done_signal: String) -> void:
+	_screen = screen
+	_screens.add_child(screen)
+	screen.connect(done_signal, _next, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+
+
+func _clear_screen() -> void:
+	if _screen != null:
+		_screen.queue_free()
+		_screen = null
+
+
+func _start_mission(id: String) -> void:
+	if _started_at <= 0.0:
+		_started_at = Time.get_ticks_msec() / 1000.0
 	GameState.unlock(id)
 	_mission = load(SCENES[id]).instantiate()
-	_mission.finished.connect(_on_finished.bind(id), CONNECT_ONE_SHOT)
+	_mission.finished.connect(_on_finished.bind(id), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	add_child(_mission)
 
 
@@ -63,11 +110,28 @@ func _on_finished(result: Dictionary, id: String) -> void:
 	GameState.results[id] = result
 	_mission.queue_free()
 	_mission = null
-	_show_card("%s complete\n\nSPACE to continue" % Strings.MISSION_NAMES[id])
+	_next()
 
 
-func _on_skip() -> void:
-	if _mission != null:
-		_mission.finish({"skipped": true})
-	elif _waiting:
-		_next()
+## Missions leave Link, HUD and music running; cards start from a clean slate.
+func _reset_between_missions() -> void:
+	Link.reset(0.0)
+	HUD.clear()
+	HUD.set_mode("")
+	Audio.music("")
+
+
+func _end_card() -> StoryCard:
+	var rows := []
+	var total_time := 0.0
+	for id in MISSIONS:
+		var r: Dictionary = GameState.results.get(id, {})
+		rows.append([Strings.MISSION_NAMES[id].to_upper(), StoryCard.stats_text(r) if not r.is_empty() else "—"])
+		total_time += float(r.get("time", 0.0))
+	rows.append(["ORE CARRIED", "%d" % GameState.ore])
+	if _started_at > 0.0:
+		rows.append(["WALL CLOCK", StoryCard.time_text(Time.get_ticks_msec() / 1000.0 - _started_at)])
+	_started_at = 0.0
+	var card := StoryCard.new()
+	card.setup("END OF TRANSMISSION", "MISSION TIME " + StoryCard.time_text(total_time), "end", rows)
+	return card

@@ -16,6 +16,13 @@ const GLITCH_DURATION_MIN := 0.1
 const GLITCH_DURATION_MAX := 0.4
 const GLITCH_HAZARD_GUARD := 1.0
 
+# --- Flow / story (A) --------------------------------------------------------
+const CARD_LINE_REVEAL_S := 0.7       # story card lines appear one by one
+const CARD_AUTO_CONTINUE_DEMO_S := 6.0  # --demo: cards continue by themselves
+const INTRO_CARD_S := 5.0             # intro title card when there is no video
+const INTRO_CARD_DEMO_S := 2.5
+const TITLE_AUTO_START_S := 3.0       # --autoplay: the title starts by itself
+
 # --- HUD --------------------------------------------------------------------
 const NOTIFY_SLIDE_S := 0.2
 const NOTIFY_MAX := 3
