@@ -10,6 +10,7 @@ func before() -> void:
 	Link.reset(2.0)
 	HUD.clear()
 	GameState.flags["glitches"] = true
+	GameState.camera_tier = 1  # these tests assume the Mk I glitch rate
 	_feed = FeedView.new()
 	tree.root.add_child(_feed)
 	_g = _feed.glitch
@@ -97,3 +98,27 @@ func test_suppress_ends_a_running_glitch_at_once() -> void:
 		check_eq(_feed._post.get_shader_parameter("glitch_repeat"), 0.0, "repeat reset")
 		check_eq(_feed.world.render_target_update_mode, SubViewport.UPDATE_ALWAYS, "%s: feed live" % kind)
 		_run(Tuning.GLITCH_HAZARD_GUARD + 0.05)
+
+
+# Issue #45 finding 2 (Worker C's test, as proposed).
+func test_glitch_ends_when_link_resets() -> void:
+	_run(40.0)
+	_g.trigger(true, "shift")
+	Link.reset(2.0)  # checkpoint restart / next mining level
+	_run(1.0)
+	check_eq(_g.active, "", "a glitch running at a Link.reset ends within its 0.4 s")
+	check(Link.now >= _g.tag_until, "the PACKET LOSS tag does not outlive the reset")
+	var fired := [0]
+	_g.glitched.connect(func(_k: String, _f: int) -> void: fired[0] += 1)
+	_run(Tuning.GLITCH_INTERVAL_MAX + 1.0)
+	check(fired[0] >= 1, "glitches resume within GLITCH_INTERVAL_MAX after a reset")
+
+
+func test_link_reset_unfreezes_and_clears_the_shader_at_once() -> void:
+	_run(5.0)
+	_g.trigger(true, "freeze")
+	Link.reset(2.0)
+	_g.advance(1.0 / 60.0)
+	check_eq(_g.active, "", "stopped on the first tick after the reset")
+	check_eq(_feed.world.render_target_update_mode, SubViewport.UPDATE_ALWAYS, "feed live")
+	check_eq(_feed._post.get_shader_parameter("glitch_band"), Vector2(-1.0, -1.0), "band cleared")

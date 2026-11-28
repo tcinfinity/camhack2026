@@ -24,6 +24,7 @@ const STAR_COUNT := 160
 const CAM_LIFTOFF_POS := Vector3(3.2, 1.6, 8.0)
 const CAM_LIFTOFF_LOOK := Vector3(0.0, 2.8, 0.0)
 const HELPER_SIZE := Vector2(2.6, 2.6)
+const GAUGE_OFFSET := Vector2(200.0, -190.0)   # from the screen centre (1600x900 reference)
 const HELPER_LABEL := "est. true position (tutorial only)"
 const NEXT_LINE := "Next stop: Mars. Delay: 2 seconds."
 
@@ -54,6 +55,7 @@ var _sky: ProceduralSkyMaterial
 var _stars: MeshInstance3D
 var _gauge: ThrottleGauge
 var _feed: FeedView
+var _tag_anchor: Node3D
 var _field: LaunchField
 var _helper: MeshInstance3D
 
@@ -67,7 +69,7 @@ func _ready() -> void:
 	HUD.clear()
 	HUD.set_mode("launch")
 	HUD.set_hints("SPACE hold to throttle")
-	HUD.set_telemetry_anchor(_rocket_view)
+	HUD.set_telemetry_anchor(_tag_anchor)
 	Audio.music("launch")
 	var skip := GameState.arg_value("--launch-phase")
 	if skip in ["climb", "field"]:
@@ -75,6 +77,7 @@ func _ready() -> void:
 		_launch_t = Tuning.LAUNCH_PITCH_S + (_climb_s if skip == "field" else 0.0)
 		_enter("climb")
 		if skip == "field":
+			Link.ramp_delay(Tuning.LAUNCH_DELAY_CLIMB, 0.0)   # the field starts at the climb's 0.3 s
 			_enter("field")
 	else:
 		Link.radio("launch_hold")
@@ -102,6 +105,9 @@ func _build_world() -> void:
 	world.add_child(_pad)
 	_rocket_view = ROCKET_ART.instantiate()
 	world.add_child(_rocket_view)
+	_tag_anchor = Node3D.new()   # the telemetry tag hangs below the rocket, not on its engine
+	_tag_anchor.name = "TelemetryAnchor"
+	world.add_child(_tag_anchor)
 	_stars = _make_stars()
 	world.add_child(_stars)
 	_field = LaunchField.new()
@@ -112,8 +118,16 @@ func _build_world() -> void:
 	overlay.layer = 5
 	add_child(overlay)
 	_gauge = ThrottleGauge.new()
-	_gauge.position = Vector2(1000.0, 260.0)
 	overlay.add_child(_gauge)
+	_place_gauge()
+	get_viewport().size_changed.connect(_place_gauge)
+
+
+## The gauge sits right of the rocket, measured from the screen centre so it
+## stays beside it on any aspect ratio.
+func _place_gauge() -> void:
+	var view := get_viewport().get_visible_rect().size
+	_gauge.position = Vector2(view.x * 0.5 + GAUGE_OFFSET.x, view.y * 0.5 + GAUGE_OFFSET.y)
 
 
 func _environment() -> WorldEnvironment:
@@ -153,6 +167,33 @@ func _unhandled_input(event: InputEvent) -> void:
 			send_axis(Vector2(Input.get_axis("move_left", "move_right"),
 				Input.get_axis("move_down", "move_up")))
 			return
+
+
+# --- Read-only accessors (scenes/DemoPilot.gd and tests) ---------------------
+# They read the TRUE state. Never use them to draw anything the player sees.
+
+## TRUE throttle level, 0..1.
+func throttle() -> float:
+	return _rocket.throttle
+
+
+## True once Earth has seen the liftoff (steering is open from then on).
+func is_flying() -> bool:
+	return _launch_t >= 0.0
+
+
+## Rocks still in play, as copies: {pos: Vector3, radius: float, crossed: bool}.
+## pos.z < 0 is ahead; a rock reaches the rocket's plane at z = 0.
+func incoming_rocks() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for rock in _field.rocks:
+		out.append({"pos": rock["pos"], "radius": rock["radius"], "crossed": rock["crossed"]})
+	return out
+
+
+## TRUE rocket position in the steering box.
+func true_rocket_pos() -> Vector2:
+	return _rocket.pos
 
 
 ## Sends the held direction when it changes (contract: axis, -1..1).
@@ -207,7 +248,8 @@ func _process(delta: float) -> void:
 		if _restart_in < 0.0:
 			_restart()
 	_field.update_view()
-	if _field.next_arrival_in() <= Tuning.GLITCH_HAZARD_GUARD:
+	var shown_pos: Vector3 = shown.get("position", Vector3.ZERO)
+	if _field.next_arrival_in(Vector2(shown_pos.x, shown_pos.y)) <= Tuning.GLITCH_HAZARD_GUARD:
 		_feed.suppress_glitch(Tuning.GLITCH_HAZARD_GUARD)
 	_update_helper()
 	_draw_displayed(delta)
@@ -298,12 +340,21 @@ func get_true_state() -> Dictionary:
 func _draw_displayed(_delta: float) -> void:
 	var shown := Link.displayed_state()
 	var pos: Vector3 = shown.get("position", Vector3.ZERO)
+	# Liftoff is the zero-delay phase (§5.1): until liftoff the gauge and flame
+	# show the TRUE throttle, because 10 Hz interpolated telemetry lags it by
+	# about 0.07 and the release is judged on the TRUE value.
 	var throttle := float(shown.get("throttle", 0.0))
+	if _launch_t < 0.0:
+		throttle = float(Link.true_state().get("throttle", throttle))
 	_gauge.visible = _launch_t < 0.0
 	_gauge.level = throttle
 	var p := 0.0 if _launch_t < 0.0 else smoothstep(0.0, 1.0, _launch_t / Tuning.LAUNCH_PITCH_S)
 	_rocket_view.rotation.x = -PI * 0.5 * p
 	_rocket_view.position = Vector3(pos.x, pos.y, 0.0) + Vector3(0.0, 0.3 * (1.0 - p), 0.0)
+	# Upright, the flame points down, so the tag sits beside the base; as the rocket
+	# pitches over it swings to below the body, clear of the engine either way.
+	_tag_anchor.position = _rocket_view.position + Vector3(Tuning.LAUNCH_TAG_SIDE_M * (1.0 - p),
+		0.4 * (1.0 - p) - Tuning.LAUNCH_TAG_BELOW_M * p, -2.0 * p)
 	_rocket_view.flame = lerpf(1.0, 0.45, p) if _launch_t >= 0.0 else throttle * 0.6
 	var altitude := 0.0 if _launch_t < 0.0 else 0.5 * Tuning.LAUNCH_ALTITUDE_ACCEL * _launch_t * _launch_t
 	_pad.position.y = -0.3 - altitude

@@ -1,0 +1,29 @@
+{
+	"id": "deep_canyon",
+	"name": "Deep Canyon",
+	"danger": 4,
+	"resources": [
+		"rare ore",
+		"Lumenite"
+	],
+	"hazards": [
+		"rockfall",
+		"quake",
+		"echo"
+	],
+	"unlock": {
+		"type": "none",
+		"value": "",
+		"text": "Open from the start"
+	},
+	"camera_tier": 2,
+	"levels": [
+		"4c"
+	],
+	"playable": true,
+	"start_state": "available",
+	"globe": {
+		"lat": -8.0,
+		"lon": -72.0
+	}
+}

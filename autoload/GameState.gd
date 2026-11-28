@@ -3,6 +3,10 @@ extends Node
 
 signal ore_changed(ore: int)
 signal hull_changed(hull: int)
+signal camera_tier_changed(tier: int)
+signal site_changed(site_id: String)
+
+const SITE_STATES: Array[String] = ["locked", "available", "explored", "depleted"]
 
 var demo_mode := false
 var ore := 0: set = _set_ore
@@ -18,6 +22,15 @@ var flags := {
 }
 ## Last result dictionary per mission id, as passed to Mission.finish().
 var results := {}
+## Camera tier 1-4 (Mk I-IV), CB-001 §1. Mission sets it from Tuning on entering the tree.
+var camera_tier := 1: set = _set_camera_tier
+## Mining sites, CB-001 §5: id -> {"state": one of SITE_STATES, "explored": 0..1}.
+var sites := {
+	"plains_of_dust": {"state": "locked", "explored": 0.0},
+	"ash_ridge": {"state": "locked", "explored": 0.0},
+	"deep_canyon": {"state": "available", "explored": 0.0},
+	"polar_rim": {"state": "locked", "explored": 0.0},
+}
 
 
 func _enter_tree() -> void:
@@ -39,6 +52,36 @@ func reset() -> void:
 	hull = Tuning.HULL_MAX
 	solkin_trust = 0
 	results = {}
+
+
+func site_state(site_id: String) -> String:
+	return sites.get(site_id, {}).get("state", "locked")
+
+
+func set_site_state(site_id: String, state: String) -> void:
+	if state not in SITE_STATES or not sites.has(site_id):
+		return
+	sites[site_id]["state"] = state
+	site_changed.emit(site_id)
+
+
+func site_explored(site_id: String) -> float:
+	return sites.get(site_id, {}).get("explored", 0.0)
+
+
+func set_site_explored(site_id: String, fraction: float) -> void:
+	if not sites.has(site_id):
+		return
+	sites[site_id]["explored"] = clampf(fraction, 0.0, 1.0)
+	site_changed.emit(site_id)
+
+
+func _set_camera_tier(v: int) -> void:
+	v = clampi(v, 1, Tuning.CAMERA_TIERS.size())
+	if v == camera_tier:
+		return
+	camera_tier = v
+	camera_tier_changed.emit(v)
 
 
 ## True if `--name` or `--name=value` was passed after `--` on the command line.

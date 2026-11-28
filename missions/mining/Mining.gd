@@ -4,24 +4,36 @@ extends Mission
 ## Tuning.MINING_STEP_S; everything on screen comes from Link.displayed_state().
 ##
 ## Commands (all through Link.send): forward / turn_left / turn_right / drill for live
-## driving, and `program` for an upload. Level files: see MiningWorld.gd.
+## driving, `program` for an upload, and the interrupts `abort` (stop now) and `retreat`
+## (drive back to the base pad, replanning every step). Interrupts travel with the
+## normal delay and pre-empt the running program when they arrive. Level files: see MiningWorld.gd.
 ## Solar conjunction (levels with a `rockfall` key, i.e. 4c): the countdown banner starts
 ## at the first upload, or at BLACKOUT_AT - WARN without one. Then Link.blackout, and
 ## ROCKFALL_AFTER seconds into it the rockfall lands on Mars: the level's `rockfall` cells
 ## plus one rock planted `rockfall_ahead` tiles in front of the TRUE rover. Earth only sees
 ## the rocks when telemetry carries them (key `fallen`), after the link returns.
 ##
+## Live hazards (CB-001 §5.3): HazardDirector times them (warning lead >= 2 x delay + 2 s).
+## The warning is told to Earth at once (banner, marked tiles, tracked countdown); the
+## strike lands on Mars at strike_at (MiningWorld.strike) and Earth sees what changed
+## through telemetry (key `changes`), one delay later like everything else.
+##
 ## Capture flags: --level=4a|4b|4c picks the start level, --autoplay uploads each
-## level's solution program (--autoplay=starter: its starter program), --warp=<seconds> simulates that much time before the first
+## level's solution program (--autoplay=starter: its starter program; --autoplay=<file>.json:
+## that program), --hazard=quake|
+## eruption|debris warns one on the 3x3 tiles three ahead of the rover at 0.5 s,
+## --interrupt=abort|retreat sends that interrupt 6 s into the level, --warp=<seconds> simulates that much time before the first
 ## frame (so a mid-run state can be captured at once).
 
 const MiningView := preload("res://missions/mining/MiningView.gd")
+const CAPTURE_INTERRUPT_AT := 6.0  # --interrupt: seconds into the level
 const LIVE_ACTIONS := {
 	"move_up": "forward", "move_left": "turn_left", "move_right": "turn_right", "primary": "drill",
 }
 
 var _feed: FeedView
 var _editor: BlockEditor
+var _editor_frame: Control  # follows the feed's 16:9 rect, as the HUD does
 var _view: MiningView
 var _world: MiningWorld
 ## Conjunction phase: "" none on this level | "waiting" | "warning" | "dark" | "over"
@@ -30,6 +42,14 @@ var _conj_timer := 0.0
 var _level_time := 0.0
 var _fallen: Array = []  # cell indices of rockfall rocks on Mars (telemetry key `fallen`)
 var _seen_fallen := 0  # how many of them Earth has seen
+var _hazards: HazardDirector
+var _level_hazards: Array = []  # hazard defs from the level file not warned yet, by "at"
+var _hazard_ui := {}  # hazard id -> {"handle": int, "strike_at": float, "type": String}
+var _changes: Array = []  # tiles hazards changed on Mars, [[cell, tile], ...] (telemetry)
+var _seen_changes := 0
+var _shown_stunned := false
+var _retreating := false
+var _program_name := ""  # telemetry: the upload running, or "RETREAT" / "ABORTED"
 var _interp := Interpreter.new()
 var _level := {}
 var _level_index := 0
@@ -44,6 +64,7 @@ var _shown_hull := 0
 var _time := 0.0
 var _crashes := 0
 var _ore_total := 0
+var _completed: Array[String] = []  # level ids won this run (for the sites, CB-001 §5.2)
 
 
 func _ready() -> void:
@@ -52,8 +73,14 @@ func _ready() -> void:
 	_view = MiningView.new()
 	_feed.world.add_child(_view)
 	_add_editor()
+	_hazards = HazardDirector.new()
+	_hazards.manual = true  # advanced in _physics_process, in step with the rover
+	_hazards.hazard_warned.connect(_on_hazard_warned)
+	_hazards.hazard_struck.connect(_on_hazard_struck)
+	add_child(_hazards)
 	Link.command_arrived.connect(_on_command_arrived)
 	Link.blackout_ended.connect(_on_blackout_ended)
+	Audio.music("mining")
 	var first: int = Tuning.pick(0, Tuning.MINING_DEMO_START_LEVEL)
 	var wanted := Tuning.MINING_LEVELS.find(GameState.arg_value("--level"))
 	_start_level(wanted if wanted >= 0 else first)
@@ -64,6 +91,20 @@ func _ready() -> void:
 ## Jumps to a level by id ("4a" | "4b" | "4c"), as on entering it.
 func start_level(id: String) -> void:
 	_start_level(maxi(Tuning.MINING_LEVELS.find(id), 0))
+
+
+## Starts a level from data (tests: a level with extra hazards).
+func start_level_data(level: Dictionary) -> void:
+	_start_level(maxi(Tuning.MINING_LEVELS.find(str(level.get("id", ""))), 0), false, level)
+
+
+func hazards() -> HazardDirector:
+	return _hazards
+
+
+## HUD track handle of a warned hazard's area, or -1.
+func hazard_track(id: int) -> int:
+	return _hazard_ui.get(id, {}).get("handle", -1)
 
 
 func world() -> MiningWorld:
@@ -79,12 +120,15 @@ func editor() -> BlockEditor:
 
 
 ## restart: the same level again after a loss (keeps the player's program).
-func _start_level(index: int, restart := false) -> void:
+## data: the level to play instead of the file (tests).
+func _start_level(index: int, restart := false, data := {}) -> void:
 	_conj = ""  # before Link.reset, which ends any blackout
 	_level_index = index
-	_level = MiningWorld.load_level(Tuning.MINING_LEVELS[index])
+	_level = data if not data.is_empty() else MiningWorld.load_level(Tuning.MINING_LEVELS[index])
 	_world = MiningWorld.new(_level)
 	_interp = Interpreter.new()
+	_retreating = false
+	_program_name = ""
 	_live.clear()
 	_ending = ""
 	_step_timer = 0.0
@@ -94,6 +138,7 @@ func _start_level(index: int, restart := false) -> void:
 	_level_time = 0.0
 	_fallen = []
 	_seen_fallen = 0
+	_reset_hazards()
 	_autoplay_timer = Tuning.MINING_AUTOPLAY_AFTER_S if GameState.has_arg("--autoplay") else -1.0
 	Link.reset(Tuning.MINING_DELAY)
 	Link.set_craft(self)
@@ -111,11 +156,18 @@ func _start_level(index: int, restart := false) -> void:
 		_conj = "waiting"
 
 
-## The block editor fills the right third, under the link panel and above the radio line.
+## The block editor fills the right third, under the link panel and above the radio line,
+## inside the feed's 16:9 rect like the HUD (so on a 16:10 screen it stays off the bars
+## and lines up with the HUD blocks).
 func _add_editor() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 5  # above the feed, below the HUD (10)
 	add_child(layer)
+	_editor_frame = Control.new()
+	_editor_frame.name = "EditorFrame"
+	_editor_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_editor_frame)
+	_feed.resized.connect(_fit_editor)
 	_editor = BlockEditor.new()
 	_editor.anchor_left = 1.0
 	_editor.anchor_right = 1.0
@@ -125,7 +177,16 @@ func _add_editor() -> void:
 	_editor.offset_top = Tuning.MINING_EDITOR_TOP
 	_editor.offset_bottom = -Tuning.MINING_EDITOR_BOTTOM
 	_editor.upload_requested.connect(upload)
-	layer.add_child(_editor)
+	_editor.interrupt_requested.connect(send_interrupt)
+	_editor_frame.add_child(_editor)
+	_fit_editor()
+
+
+## Matches the editor's frame to the feed's 16:9 rect (FeedView._feed_rect, as HUD uses).
+func _fit_editor() -> void:
+	var r: Rect2 = _feed._feed_rect()
+	_editor_frame.position = r.position
+	_editor_frame.size = r.size
 
 
 func level_id() -> String:
@@ -151,6 +212,12 @@ func upload(program: Array, program_name: String) -> void:
 		_start_countdown()
 
 
+## "abort" | "retreat": sent like any command, with the normal delay.
+func send_interrupt(type: String) -> void:
+	Link.send({"type": type, "label": type.to_upper()})
+	Audio.sfx("upload")
+
+
 ## Link snapshots this about ten times a second (CONTRACTS §1).
 func get_true_state() -> Dictionary:
 	var k := smoothstep(0.0, 1.0, clampf(_step_timer / Tuning.MINING_STEP_S, 0.0, 1.0))
@@ -162,8 +229,11 @@ func get_true_state() -> Dictionary:
 		"ore": _world.ore,
 		"drilled": _world.drilled.duplicate(),
 		"active_block": _interp.active_path.duplicate(),
-		"program_state": _interp.state,
+		"program_state": "running" if _retreating else _interp.state,
+		"program_name": _program_name,
 		"fallen": _fallen.duplicate(),
+		"changes": _changes.duplicate(),
+		"stunned": _world.stunned > 0,
 	}
 
 
@@ -180,7 +250,14 @@ func _on_command_arrived(cmd: Dictionary) -> void:
 		return
 	var type: String = cmd.get("type", "")
 	if type == "program":
+		_retreating = false
+		_program_name = str(cmd.get("name", ""))
 		_interp.load_program(cmd.get("program", []), _world)
+	elif type == "abort" or type == "retreat":
+		_interp.stop()
+		_live.clear()
+		_retreating = type == "retreat"
+		_program_name = "RETREAT" if _retreating else "ABORTED"
 	elif type in LIVE_ACTIONS.values():
 		_live.append(type)
 
@@ -189,16 +266,27 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	if _ending == "done":
 		return
+	var before := _level_time
 	_level_time += delta
+	if before < CAPTURE_INTERRUPT_AT and _level_time >= CAPTURE_INTERRUPT_AT \
+			and GameState.arg_value("--interrupt") in ["abort", "retreat"]:
+		send_interrupt(GameState.arg_value("--interrupt"))
 	_tick_conjunction(delta)
+	# Earth hears a warning at once, so none is given while the link is down: it waits.
+	while not _level_hazards.is_empty() and not Link.is_blackout() \
+			and _level_time >= float(_level_hazards[0].get("at", 0.0)):
+		_hazards.schedule(_hazard_def(_level_hazards.pop_front()))
+	_hazards.advance()
 	if _ending != "":
 		_tick_ending(delta)
 		return
 	if _autoplay_timer >= 0.0:
 		_autoplay_timer -= delta
 		if _autoplay_timer < 0.0:
-			var key := "starter" if GameState.arg_value("--autoplay") == "starter" else "solution"
-			_editor.set_program(_level.get(key, []))
+			var arg := GameState.arg_value("--autoplay")
+			var program: Variant = JSON.parse_string(FileAccess.get_file_as_string(arg)) \
+				if arg.ends_with(".json") else _level.get("starter" if arg == "starter" else "solution", [])
+			_editor.set_program(program if program is Array else [])
 			_editor.upload()
 	_step_timer += delta
 	if _step_timer >= Tuning.MINING_STEP_S:
@@ -211,8 +299,17 @@ func _step() -> void:
 	_from_pos = MiningView.cell_to_world(_world.pos)
 	_from_yaw = MiningView.dir_to_yaw(_world.dir)
 	var hull_before := _world.hull
+	if _world.stunned > 0:
+		_world.stunned -= 1  # caught in a quake: this step is lost
+		return
 	if not _live.is_empty():
 		_world.act(_live.pop_front())
+	elif _retreating:
+		var op := _world.route_step(_world.base)
+		if op == "":
+			_retreating = false  # home, or no way through
+		else:
+			_world.act(op)
 	else:
 		_interp.step()
 	if _world.hull < hull_before:
@@ -254,10 +351,12 @@ func _tick_ending(delta: float) -> void:
 		return
 	GameState.ore += _world.ore
 	_ore_total += _world.ore
+	_completed.append(str(_level.get("id", "")))
 	if _level_index + 1 < Tuning.MINING_LEVELS.size():
 		_start_level(_level_index + 1)
 	else:
 		GameState.hull = _world.hull
+		MiningSites.record_completed(_completed)  # Deep Canyon hosts 4c
 		_ending = "done"
 		finish({"ore": _ore_total, "hits": _crashes, "time": _time})
 
@@ -321,6 +420,10 @@ func _drop(p: Vector2i) -> void:
 
 
 func _on_blackout_ended() -> void:
+	# Once finished (F1 mid-blackout), Main's Link.reset ends the blackout while this
+	# node still exists; a radio line sent now would land in the next step.
+	if _finished:
+		return
 	if _conj == "dark":
 		_conj = "over"
 		if not _fallen.is_empty():
@@ -354,8 +457,11 @@ func _process(_delta: float) -> void:
 		}
 	_view.show_state(seen)
 	_show_fallen(seen.get("fallen", []))
+	_show_changes(seen.get("changes", []))
+	_update_hazard_ui(bool(seen.get("stunned", false)))
 	_view.show_ghost(get_true_state(), Debug.show_ghost)
-	_editor.show_telemetry(seen.get("active_block", []), seen.get("program_state", "idle"))
+	_editor.show_telemetry(seen.get("active_block", []), seen.get("program_state", "idle"),
+		seen.get("program_name", ""))
 	var hull: int = seen.get("hull", _world.hull)
 	if hull < _shown_hull:
 		HUD.notify("COLLISION", "hazard", 3.0, "hull −%d" % (_shown_hull - hull))
@@ -365,3 +471,121 @@ func _process(_delta: float) -> void:
 		"hull": hull, "hull_max": Tuning.HULL_MAX, "battery": seen.get("battery", 1.0),
 		"ore": seen.get("ore", 0), "ore_goal": _world.goal,
 	})
+
+
+# --- Live hazards (CB-001 §5.3) ---------------------------------------------
+
+const HAZARD_TEXT := {
+	"quake": ["QUAKE WARNING", "QUAKE"],
+	"eruption": ["ERUPTION · LAVA FLOW", "LAVA"],
+	"debris": ["DEBRIS INBOUND", "DEBRIS"],
+}
+
+
+func _reset_hazards() -> void:
+	_hazards.clear()
+	for ui: Dictionary in _hazard_ui.values():
+		HUD.untrack(ui["handle"])
+	_hazard_ui.clear()
+	_changes = []
+	_seen_changes = 0
+	_shown_stunned = false
+	_view.shake(0.0)
+	_level_hazards = _level.get("hazards", []).duplicate(true)
+	var capture := GameState.arg_value("--hazard")
+	if capture in HAZARD_TEXT:
+		var centre := _world.pos + MiningWorld.DIRS[_world.dir] * 3
+		var tiles: Array = []
+		for dy in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				tiles.append([centre.x + dx, centre.y + dy])
+		_level_hazards.append({"type": capture, "at": 0.5, "tiles": tiles})
+	_level_hazards.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a.get("at", 0.0)) < float(b.get("at", 0.0)))
+
+
+## A level-file hazard ([x, y] pairs) as a HazardDirector def (Vector2i tiles).
+static func _hazard_def(entry: Dictionary) -> Dictionary:
+	var h := entry.duplicate(true)
+	for key: String in ["tiles", "rocks"]:
+		if h.has(key):
+			var cells: Array = []
+			for c: Variant in h[key]:
+				cells.append(c if c is Vector2i else Vector2i(int(c[0]), int(c[1])))
+			h[key] = cells
+	return h
+
+
+## Earth is told at once: banner, the area marked on the grid, a tracked countdown.
+func _on_hazard_warned(h: Dictionary) -> void:
+	_world.warnings.append(h)  # the rover's sensors know at once (CB-001 §5.3)
+	var text: Array = HAZARD_TEXT.get(h["type"], [str(h["type"]).to_upper(), "HAZARD"])
+	# No countdown on the banner: the one countdown is the area chip, from strike_at and
+	# Link.now (the strike's own clock). The banner goes at the strike.
+	HUD.banner(text[0], "danger")
+	Audio.sfx("alarm")
+	var marker := _view.mark_area(h["id"], h.get("tiles", []), h["type"])
+	var handle := HUD.track(marker, "hazard", "%s · %d s" % [text[1], ceili(float(h["lead"]))],
+		{"size": MiningView.area_size(h.get("tiles", []))})
+	_hazard_ui[h["id"]] = {"handle": handle, "strike_at": h["strike_at"], "type": h["type"]}
+
+
+## On Mars at strike_at. Earth drops the marker now (it knows the time) and sees the
+## result when telemetry carries it.
+func _on_hazard_struck(h: Dictionary) -> void:
+	_world.warnings = _world.warnings.filter(func(w: Dictionary) -> bool: return w["id"] != h["id"])
+	var hull_before := _world.hull
+	_changes.append_array(_world.strike(h))
+	if _world.hull < hull_before:
+		_crashes += 1
+		_live.clear()
+		if _world.hull <= 0 and _ending == "":
+			_end("hull")
+	var ui: Dictionary = _hazard_ui.get(h["id"], {})
+	if not ui.is_empty():
+		HUD.untrack(ui["handle"])
+		_hazard_ui.erase(h["id"])
+	_view.clear_area(h["id"])
+	if _hazard_ui.is_empty() and _conj != "warning":  # never hide the conjunction countdown
+		HUD.clear_banner()
+
+
+## Countdown labels, the quake shake, and the stun notice.
+func _update_hazard_ui(stunned: bool) -> void:
+	var shake := 0.0
+	for id: int in _hazard_ui:
+		var ui: Dictionary = _hazard_ui[id]
+		var left := maxf(float(ui["strike_at"]) - Link.now, 0.0)
+		var text: Array = HAZARD_TEXT.get(ui["type"], ["", "HAZARD"])
+		HUD.update_track(ui["handle"], "%s · %d s" % [text[1], ceili(left)])
+		if ui["type"] == "quake" and left < Tuning.MINING_QUAKE_SHAKE_S:
+			shake = maxf(shake, Tuning.MINING_QUAKE_SHAKE_M * (1.0 - left / Tuning.MINING_QUAKE_SHAKE_S))
+	_view.shake(shake)
+	if stunned and not _shown_stunned:
+		HUD.notify("ROVER STUNNED", "hazard", 3.0, "caught in the quake · %d steps lost" % Tuning.MINING_QUAKE_STUN_STEPS)
+	_shown_stunned = stunned
+
+
+## Draws what hazards changed, as telemetry reveals it, with one tracked label per batch.
+func _show_changes(seen: Array) -> void:
+	if seen.size() <= _seen_changes:
+		return
+	var tiles: Array = []
+	var lava := 0
+	for i in range(_seen_changes, seen.size()):
+		var change: Array = seen[i]
+		var p := Vector2i(int(change[0]) % MiningWorld.SIZE, int(change[0]) / MiningWorld.SIZE)
+		if _view.apply_change(p, change[1]) != null:
+			tiles.append(p)
+			if change[1] == MiningWorld.LAVA:
+				lava += 1
+	_seen_changes = seen.size()
+	if tiles.is_empty():
+		return
+	var what := "LAVA" if lava == tiles.size() else "ROCKS"
+	var handle := HUD.track(_view.area_marker(tiles), "hazard", "%s · %d TILES" % [what, tiles.size()],
+		{"size": MiningView.area_size(tiles)})
+	get_tree().create_timer(Tuning.MINING_ROCKFALL_TRACK_S).timeout.connect(HUD.untrack.bind(handle))
+	HUD.notify("LAVA FLOW" if what == "LAVA" else "TERRAIN CHANGED", "hazard", 4.0,
+		"%d tiles now impassable" % tiles.size())
+	Audio.sfx("impact")

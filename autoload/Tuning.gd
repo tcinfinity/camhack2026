@@ -5,6 +5,41 @@ extends Node
 # --- Link -------------------------------------------------------------------
 const SNAPSHOT_HZ := 10.0
 const BANDWIDTH_BYTES_PER_S := 400.0  # program upload: transit = delay + size / this
+## Link.downlink_scale per mission (set by Mission on entering the tree).
+## 1.0 = telemetry as late as commands; 0.0 = live video, only commands late.
+const DOWNLINK_SCALE := {"launch": 1.0, "run": 1.0, "mining": 1.0}
+
+# --- Camera tiers (CB-001 §1; owner A) ----------------------------------------
+## Index = tier - 1. size (0,0) means the window size. Worker A owns the numbers.
+## Camera tiers (CB-001 §1). Keys: name, label (HUD badge), size (Vector2i;
+## (0,0) = native, the feed rect in window pixels), linear (upscale filter),
+## levels (colour levels per channel), dither (Bayer strength), grain (film
+## grain), scanlines, aa ("" | "fxaa" | "msaa2"), volumetric, ssao, glow (glow
+## intensity), lighting ("flat" = the original rig | "sun" = the CB-001 low
+## sun), shadows, sun_scatter (volumetric light shafts strength),
+## glitch_rate (multiplies how often glitches fire). Mk I is the
+## original PS1 feed exactly (docs/design/01, 04). Owner: A.
+const CAMERA_TIERS: Array[Dictionary] = [
+	{"name": "MK I", "label": "320×180 · 15-BIT", "size": Vector2i(320, 180), "linear": false,
+		"levels": 32.0, "dither": 2.0, "grain": 0.0, "scanlines": 0.025, "aa": "",
+		"volumetric": false, "ssao": false, "glow": 0.6, "lighting": "flat", "shadows": false,
+		"sun_scatter": 0.0, "glitch_rate": 1.0},
+	{"name": "MK II", "label": "400×225 · 15-BIT", "size": Vector2i(400, 225), "linear": false,
+		"levels": 32.0, "dither": 0.8, "grain": 0.0, "scanlines": 0.012, "aa": "",
+		"volumetric": true, "ssao": true, "glow": 0.8, "lighting": "sun", "shadows": true,
+		"sun_scatter": 0.6, "glitch_rate": 0.6},
+	{"name": "MK III", "label": "800×450 · FULL COLOUR", "size": Vector2i(800, 450), "linear": true,
+		"levels": 256.0, "dither": 0.0, "grain": 0.035, "scanlines": 0.0, "aa": "fxaa",
+		"volumetric": true, "ssao": true, "glow": 0.9, "lighting": "sun", "shadows": true,
+		"sun_scatter": 1.0, "glitch_rate": 0.3},
+	{"name": "MK IV", "label": "NATIVE · HDR", "size": Vector2i(0, 0), "linear": true,
+		"levels": 256.0, "dither": 0.0, "grain": 0.0, "scanlines": 0.0, "aa": "msaa2",
+		"volumetric": true, "ssao": true, "glow": 1.0, "lighting": "sun", "shadows": true,
+		"sun_scatter": 1.0, "glitch_rate": 0.1},
+]
+## Tier each mission starts on (Mission sets it on entering the tree). Run upgrades
+## itself to Mk II part-way (Worker B). F8 cycles tiers while playing.
+const CAMERA_TIER_START := {"launch": 1, "run": 1, "mining": 2}
 
 # --- Feed / FX --------------------------------------------------------------
 const FEED_SIZE := Vector2i(320, 180)
@@ -15,6 +50,16 @@ const GLITCH_INTERVAL_MAX := 15.0
 const GLITCH_DURATION_MIN := 0.1
 const GLITCH_DURATION_MAX := 0.4
 const GLITCH_HAZARD_GUARD := 1.0
+
+# --- Flow / story (A) --------------------------------------------------------
+const CARD_LINE_REVEAL_S := 0.7       # story card lines appear one by one
+const CARD_AUTO_CONTINUE_DEMO_S := 6.0  # --demo: cards continue by themselves
+const INTRO_CARD_S := 5.0             # intro title card when there is no video
+const INTRO_CARD_DEMO_S := 2.5
+const TITLE_AUTO_START_S := 3.0       # --autoplay: the title starts by itself
+const GLOBE_AUTO_SELECT_S := 2.0      # --autoplay: the globe opens Deep Canyon's briefing...
+const GLOBE_AUTO_LAUNCH_S := 1.8      # ...and launches it this much later
+const GLOBE_DEMO_SITE := "deep_canyon"  # the playable site (CB-001 §5.2 demo scope)
 
 # --- HUD --------------------------------------------------------------------
 const NOTIFY_SLIDE_S := 0.2
@@ -29,31 +74,35 @@ const LAUNCH_DELAY_FIELD := 0.6
 const LAUNCH_THROTTLE_FILL_S := 1.8    # holding Space fills the throttle from 0 to 1 in this time
 const LAUNCH_GREEN_MIN := 0.68         # release between these to lift off
 const LAUNCH_GREEN_MAX := 0.86
+const LAUNCH_GREEN_GRACE := 0.03       # a release this far outside the drawn band still lifts off
 const LAUNCH_PITCH_S := 2.5            # after liftoff the rocket pitches over and the camera moves behind
 const LAUNCH_CLIMB_S := 12.0           # climb out (debris, delay 0 -> 0.3)
 const LAUNCH_CLIMB_DEMO_S := 6.0
 const LAUNCH_FIELD_S := 40.0           # asteroid field (delay 0.3 -> 0.6)
-const LAUNCH_FIELD_DEMO_S := 15.0
+const LAUNCH_FIELD_DEMO_S := 18.0
 const LAUNCH_BOX := Vector2(6.0, 3.5)  # the rocket moves within +-x, +-y
-const LAUNCH_STEER_SPEED := 7.0        # m/s
+const LAUNCH_STEER_SPEED := 8.0        # m/s
 const LAUNCH_STEER_ACCEL := 30.0       # m/s^2
-const LAUNCH_CAM_FOLLOW := 0.6         # share of the rocket's offset the chase camera follows
-const LAUNCH_CAM_BACK := 7.0
+const LAUNCH_CAM_FOLLOW := 0.9         # share of the rocket's offset the chase camera follows (keeps it seen from behind)
+const LAUNCH_CAM_BACK := 8.5
 const LAUNCH_CAM_UP := 1.6
 const LAUNCH_ALTITUDE_ACCEL := 9.0     # m/s^2 the ground drops away after liftoff
-const LAUNCH_ROCKET_RADIUS := 0.7      # hit radius of the rocket seen from behind
+const LAUNCH_TAG_BELOW_M := 1.4        # telemetry tag anchor this far below the rocket (clear of the flame)
+const LAUNCH_TAG_SIDE_M := 1.9         # ... and this far to its side while it stands on the pad
+const LAUNCH_ROCKET_RADIUS := 0.6      # hit radius of the rocket seen from behind
 const LAUNCH_SPAWN_Z := 90.0           # rocks appear this far ahead and fly at the camera
-const LAUNCH_ROCK_SPEED := 32.0        # m/s towards the rocket
+const LAUNCH_ROCK_SPEED := 26.0        # m/s towards the rocket (3.5 s from spawn)
 const LAUNCH_DEBRIS_EVERY := 1.3       # seconds between debris pieces in the climb
-const LAUNCH_ASTEROID_EVERY := 0.75    # seconds between asteroids in the field
-const LAUNCH_AIM_SHARE := 0.6          # share of rocks aimed near the TRUE rocket
+const LAUNCH_ASTEROID_EVERY := 1.0     # seconds between asteroids in the field
+const LAUNCH_AIM_SHARE := 0.35         # share of rocks aimed near the TRUE rocket
 const LAUNCH_AIM_SPREAD := 2.2         # metres of scatter around that aim point
 const LAUNCH_DEBRIS_SIZE := Vector2(0.8, 1.3)
-const LAUNCH_ASTEROID_SIZE := Vector2(1.4, 2.6)
+const LAUNCH_ASTEROID_SIZE := Vector2(1.2, 2.2)
 const LAUNCH_PREDICTOR_OFF_BEFORE := 10.0   # radio line this long before the field ends
 const LAUNCH_PREDICTOR_OFF_BEFORE_DEMO := 5.0
 const LAUNCH_RESTART_S := 2.0          # banner time before a checkpoint restart
 const LAUNCH_SHAKE_S := 0.35
+const LAUNCH_GLITCH_NEAR_M := 2.0      # rocks passing this close to the displayed rocket block glitches
 const LAUNCH_SHAKE_M := 0.3
 
 # --- Run (B) ----------------------------------------------------------------
@@ -81,7 +130,31 @@ const RUN_SLOPE_WARN_S := 2.0          # slope notification this long before a c
 const RUN_SLOPE_ICON_FULL := 0.2       # grade shown as a full tilt on the HUD slope icon
 const RUN_PITCH_FOLLOW := 6.0          # 1/s, how fast the drawn rover tilts to the slope
 const RUN_MARKER_STEP_S := 1.0 / 30.0  # marker prediction step
-const RUN_MARKER_FADE_M := 8.0         # markers fade over the last metres before the rover
+const RUN_MARKER_FADE_M := 9.0         # markers fade over these metres ...
+const RUN_MARKER_GONE_M := 5.0         # ... and are gone this far before the rover (never over its mast)
+const RUN_BUMP_M := 0.08               # road bumps, metres either way (visual only)
+const RUN_WHEEL_X := 1.0               # wheel lines (tyre ruts) this far either side of a lane centre
+const RUN_BUMP_TILT := 1.0             # share of the bump slope the drawn rover pitches/rolls with
+const RUN_BUMP_CAM := 0.35             # share of the bump height the camera bobs with
+const RUN_DUNE_M := 2.2               # dune height beside the road
+const RUN_DUNE_FROM_X := 9.0           # dunes rise from this far out (flat strip for crates, Solkin)
+const RUN_WALL_X := 52.0               # canyon walls start about this far out ...
+const RUN_WALL_WANDER_M := 10.0        # ... wandering in and out by this much
+const RUN_WALL_RISE := 0.9             # metres of height per metre out
+const RUN_TERRACE_M := 4.0             # terrace step height
+const RUN_WALL_MAX_M := 36.0
+const RUN_STRATA_M := 1.6              # height of one rock band on the walls
+const RUN_CAMERA_UPGRADE_AT := 170.0   # the camera goes Mk I -> Mk II when the displayed rover passes this
+const RUN_CAMERA_UPGRADE_TIER := 2
+const RUN_GUIDE_START_M := 2.0         # lane guides: lit from this far ahead of the displayed rover
+const RUN_GUIDE_RANGE_M := 42.0        # ... to this far, fading out
+const RUN_GUIDE_DASH_M := 1.6
+const RUN_GUIDE_GAP_M := 1.4
+const RUN_GUIDE_WIDTH_M := 0.16
+const RUN_GUIDE_ALPHA := 0.55          # nearest opacity (markers are opaque)
+const RUN_GUIDE_EDGE_ALPHA := 0.6      # road-edge guides relative to the lane boundaries
+const RUN_GUIDE_TIER_ALPHA: Array[float] = [1.0, 0.8, 0.6, 0.5]    # by camera tier Mk I..IV
+const RUN_GUIDE_TIER_WIDTH: Array[float] = [1.0, 0.8, 0.55, 0.45]  # sharper tiers need thinner lines
 const RUN_MARKER_BEAM_M := 2.4         # height of the thin beam above each marker
 const RUN_MARKER_PULSE_HZ := 1.5
 const RUN_MARKER_PULSE_MIN := 0.75     # faintest point of the marker pulse (alpha)
@@ -91,6 +164,7 @@ const RUN_CAPTURE_SEND_S := 0.5      # --run-send spacing
 const RUN_WRECK_DECEL := 10.0          # m/s^2 when the hull is gone
 const RUN_RESTART_S := 2.5             # banner time before a checkpoint restart
 const RUN_TRACK_RANGE_M := 75.0        # HUD brackets on items this close to the displayed rover
+const RUN_ITEM_HIDE_BEHIND_M := 1.5    # road items hide once the displayed rover is this far past them
 const RUN_ITEM_END_GAP_M := 12.0       # no items this close to the mine
 const RUN_SHAKE_S := 0.4               # camera shake when Earth sees a hit
 const RUN_SHAKE_M := 0.25
@@ -98,16 +172,31 @@ const RUN_FALL_S := 6.0                # sky hazards trigger this long before th
 const RUN_FALL_HEIGHT := 28.0
 const RUN_FALL_HIT_M := 3.5            # a falling rock hits the rover within this distance along its lane
 const RUN_BOMB_HIT_M := 5.0
+const RUN_SHADOW_CLEAR_M := 0.04       # falling-rock shadow sits this far above the highest road bump
 const RUN_BOMB_GLOW_S := 3.0           # the target lane glows red this long before a lava bomb lands
-const RUN_BOMB_FROM := Vector3(45.0, 0.0, -60.0)  # bombs fly in from the volcano's side
-const RUN_VOLCANO_OFFSET := Vector3(80.0, -12.0, -240.0)  # from the displayed rover, always on the horizon
+const RUN_BOMB_FROM := Vector3(45.0, 0.0, -60.0)  # bombs fly in from the volcano's side (right)
+## The shield volcano: far out to the right, its summit peeking over the canyon
+## rim as background, well away from the road's vanishing point (#66 finding 6).
+const RUN_VOLCANO_OFFSET := Vector3(330.0, 0.0, -470.0)   # from the displayed rover (inside camera far 600)
+const RUN_VOLCANO_SCALE := Vector3(2.0, 6.0, 2.0)   # base about 440 m across, summit about 150 m up behind the rim
 const RUN_ERUPTION_PLUME_S := 3.0      # the plume stays up this long after the bombs land
 const RUN_STORM_FOG := Vector2(3.0, 32.0)  # fog begin/end inside a dust storm
 const RUN_CRATE_ORE := 3
 const RUN_CRATE_X := 7.2              # crates sit this far from the road centre
 const RUN_DRESSING_STEP_M := 9.0       # one small piece per side every this many metres
-const RUN_DRESSING_BIG_CHANCE := 0.25  # chance of a hill or mesa per step
+const RUN_DRESSING_CRYSTAL_CHANCE := 0.35  # chance of a crystal cluster beside a boulder
 const RUN_DRESSING_DRAW_M := 140.0     # dressing beyond this is not drawn (fog hides it anyway)
+const RUN_BOOST_MULT := 1.4            # booster: speed multiplier
+const RUN_BOOST_S := 3.0
+const RUN_PREDICTOR_S := 5.0           # predictor: true position shown this long
+const RUN_SIGNAL_BOOST_S := 5.0        # signal boost: delay halved this long
+const RUN_SIGNAL_BOOST_SCALE := 0.5
+const RUN_SIGNAL_BOOST_RATE := 0.6     # signal boost: the delay changes by at most this many s per s
+const RUN_SOLKIN_START_M := 55.0       # the message starts when the displayed rover is this far before the Solkin
+const RUN_SOLKIN_CPS := 16.0           # message typing speed, characters per second
+const RUN_SOLKIN_GRACE_S := 0.6        # replies still count this long after the message finishes
+const RUN_SOLKIN_ORE := 3              # gift for a good reply
+const RUN_SOLKIN_X := 7.5              # the Solkin stands this far from the road centre
 const RUN_STORM_FADE_MPS := 45.0       # metres of fog distance per second while it thickens or clears
 
 # --- Mining (C) -------------------------------------------------------------
@@ -143,6 +232,9 @@ const MINING_CAM_H_OFFSET := 1.8  # slides the grid left of the block editor
 const MINING_EDITOR_WIDTH := 470.0  # block editor, right third (HUD space, 1600x900)
 const MINING_EDITOR_TOP := 116.0  # below the link panel
 const MINING_EDITOR_BOTTOM := 100.0  # clears the radio subtitle (bottom centre)
+const MINING_QUAKE_STUN_STEPS := 4  # steps a rover caught in a quake loses
+const MINING_QUAKE_SHAKE_S := 3.0  # the grid shakes over the last seconds before a quake
+const MINING_QUAKE_SHAKE_M := 0.12
 
 
 ## Picks the demo value when the game runs with --demo.

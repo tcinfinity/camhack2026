@@ -1,5 +1,7 @@
 shader_type canvas_item;
-// PS1 feed post-process: 4x4 Bayer ordered dither, then 15-bit colour, faint scanlines.
+// Camera feed post-process (CB-001 tiers, set by FeedView.apply_tier): Bayer
+// ordered dither then colour quantisation, film grain, faint scanlines, plus the
+// glitch and loss-of-signal effects. Mk I is the original PS1 feed.
 
 uniform vec2 feed_size = vec2(320.0, 180.0);
 uniform float levels = 32.0;
@@ -7,6 +9,10 @@ uniform float levels = 32.0;
 // 2.0 gives the visibly grainy checker of docs/design/04.
 uniform float dither_strength = 2.0;
 uniform float scanline_strength = 0.025;
+// Film grain (Mk III). 0 = off.
+uniform float grain = 0.0;
+// Linear tiers sample at the UV (bilinear); pixel tiers at texel centres.
+uniform bool smooth_sample = false;
 // Loss of signal: 1 = greyscale frozen frame with static (set by FeedView).
 uniform float lost = 0.0;
 // Glitch (set by GlitchFX): rows in glitch_band (UV y range) shift by
@@ -37,10 +43,11 @@ void fragment() {
 		}
 	}
 	vec2 px = floor(uv * feed_size);
-	vec3 c = texture(TEXTURE, (px + 0.5) / feed_size).rgb;
+	vec2 at = smooth_sample ? uv : (px + 0.5) / feed_size;
+	vec3 c = texture(TEXTURE, at).rgb;
 	if (split > 0.0) {
-		c.r = texture(TEXTURE, (px + vec2(split, 0.0) + 0.5) / feed_size).r;
-		c.b = texture(TEXTURE, (px - vec2(split, 0.0) + 0.5) / feed_size).b;
+		c.r = texture(TEXTURE, at + vec2(split, 0.0) / feed_size).r;
+		c.b = texture(TEXTURE, at - vec2(split, 0.0) / feed_size).b;
 	}
 	px = floor(UV * feed_size);  // dither and scanlines stay on the screen grid
 	int i = int(mod(px.x, 4.0)) + int(mod(px.y, 4.0)) * 4;
@@ -48,6 +55,10 @@ void fragment() {
 	c += threshold * dither_strength / (levels - 1.0);
 	c = floor(c * (levels - 1.0) + 0.5) / (levels - 1.0);
 	c *= 1.0 - scanline_strength * mod(px.y, 2.0);
+	if (grain > 0.0) {
+		float g = fract(sin(dot(px + fract(TIME * 7.13) * 97.0, vec2(12.9898, 78.233))) * 43758.5453);
+		c += (g - 0.5) * grain;
+	}
 	if (lost > 0.0) {
 		float grey = dot(c, vec3(0.299, 0.587, 0.114)) * 0.72;
 		float frame = floor(TIME * 24.0);

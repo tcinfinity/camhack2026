@@ -1,25 +1,20 @@
-extends PanelContainer
-## Small amber "TELEMETRY T−x.x s" chip centred under the displayed craft:
-## how old the picture of the craft is. Owner: A.
+extends Label
+## Small amber "T−x.x s" under the displayed craft (design 06): how old the
+## picture of the craft is. No box. Owner: A (restyle: D).
 
-const BELOW := 18.0
+const BELOW := 22.0
 
 var anchor: Node3D = null
 var feed: Node = null
-var _label: Label
 
 
 func _init() -> void:
-	add_theme_stylebox_override("panel", HudStyle.panel(HudStyle.AMBER, HudStyle.PANEL_BG, 0.0))
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 10)
-	margin.add_theme_constant_override("margin_right", 10)
-	margin.add_theme_constant_override("margin_top", 3)
-	margin.add_theme_constant_override("margin_bottom", 3)
-	add_child(margin)
-	_label = HudStyle.label("", 13, HudStyle.AMBER, "mono_bold")
-	margin.add_child(_label)
-	HudStyle.ignore_mouse(self)
+	add_theme_font_override("font", HudStyle.font("caps_bold", HudStyle.LABEL))
+	add_theme_font_size_override("font_size", HudStyle.LABEL)
+	add_theme_color_override("font_color", HudStyle.AMBER)
+	HudStyle.floating(self, HudStyle.CAPS_SHADOW)
+	horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 
 
@@ -31,7 +26,7 @@ func _process(_delta: float) -> void:
 	visible = ok
 	if not ok:
 		return
-	_label.text = "TELEMETRY T−%.1f s" % Link.displayed_age()
+	text = "T−%.1fs" % Link.displayed_age()
 	size = get_combined_minimum_size()
 	var p: Vector2 = feed.project(anchor.global_position)
 	position = Vector2(p.x - size.x * 0.5, p.y + BELOW)

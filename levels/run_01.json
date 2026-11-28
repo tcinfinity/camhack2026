@@ -12,6 +12,12 @@
 	],
 	"checkpoints": [250, 460, 615],
 	"events": [
+		{"type": "solkin", "at": 150, "side": "right",
+			"message": "You carry a light that is not yours. Will you share the path, or take it?",
+			"replies": [
+				{"text": "We only want to pass. We will share it.", "good": true},
+				{"text": "Stand aside. We are on a schedule.", "good": false}
+			]},
 		{"type": "falling_rock", "lane": -1, "at": 290},
 		{"type": "dust_storm", "at": 300, "length": 70},
 		{"type": "eruption", "lanes": [0, 1], "at": 372},
@@ -35,6 +41,10 @@
 	"pickups": [
 		{"type": "ore", "lane": 0, "at": 60, "count": 3, "spacing": 6},
 		{"type": "crate", "side": "right", "at": 130},
+		{"type": "powerup", "power": "shield", "lane": 1, "at": 115},
+		{"type": "powerup", "power": "signal_boost", "lane": 1, "at": 300},
+		{"type": "powerup", "power": "booster", "lane": 0, "at": 505},
+		{"type": "powerup", "power": "predictor", "lane": 1, "at": 640},
 		{"type": "crate", "side": "left", "at": 420},
 		{"type": "crate", "side": "right", "at": 665},
 		{"type": "ore", "lane": 1, "at": 180, "count": 3, "spacing": 6},

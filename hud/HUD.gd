@@ -1,26 +1,34 @@
 extends CanvasLayer
 ## Shared HUD. See docs/CONTRACTS.md §HUD. Owner: A.
 ##
-## Built in code from the components beside this file. Done: frame, link panel,
-## uplink queue, status panel, notifications, banner, radio subtitles, telemetry
-## tag, tracker, loss-of-signal card.
+## Built in code from the components beside this file: link block, uplink
+## queue, status panel, notifications, banner, radio subtitles, telemetry tag,
+## tracker, loss-of-signal card. Layout and style follow docs/design/06 (CB-001 §4):
+## link block top-left, commands bottom-left, status bottom-right, radio
+## bottom-centre. In mining the right third belongs to the block editor, so the
+## status panel and notifications move to the left.
 
 const LinkPanelScript := preload("res://hud/LinkPanel.gd")
 const UplinkQueueScript := preload("res://hud/UplinkQueue.gd")
 const StatusPanelScript := preload("res://hud/StatusPanel.gd")
-const HudFrameScript := preload("res://hud/HudFrame.gd")
 const NotificationsScript := preload("res://hud/Notifications.gd")
 const BannerScript := preload("res://hud/Banner.gd")
 const RadioSubtitleScript := preload("res://hud/RadioSubtitle.gd")
 const TelemetryTagScript := preload("res://hud/TelemetryTag.gd")
 const TrackerScript := preload("res://hud/Tracker.gd")
 const LossOfSignalScript := preload("res://hud/LossOfSignal.gd")
-const SIDE_PANELS_TOP := 330.0
+const TOP := 40.0       # screen top to the link block
+const BOTTOM := 48.0    # screen bottom to the lowest text line
+const STACK_GAP := 28.0 # mining: between the uplink queue and the status panel
+const BANNER_TOP := 34.0
+const BANNER_CLEAR := 28.0  # banner ends to the link block / block editor
 
 var _feed: Node = null
 var _mode := ""
 var _status := {}
 var _root: Control
+var _frame: Control  # the feed's 16:9 rect: everything but the tracker lays out in it
+var _link_panel: Control
 var _queue: Control
 var _status_panel: Control
 var _notes: Control
@@ -29,8 +37,7 @@ var _radio: Control
 var _telemetry: Control
 var _tracker: Control
 var _los: Control
-var _glitch_tag: PanelContainer
-var _glitch_label: Label
+var _glitch_tag: Label
 
 
 
@@ -44,6 +51,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not visible:
 		return
+	_fit_frame()
 	# Brackets and the telemetry tag would sit on a frozen frame, so they hide.
 	_tracker.visible = not Link.is_blackout()
 	var glitch: GlitchFX = null
@@ -51,7 +59,7 @@ func _process(_delta: float) -> void:
 		glitch = _feed.glitch
 	_glitch_tag.visible = glitch != null and Link.now < glitch.tag_until
 	if _glitch_tag.visible:
-		_glitch_label.text = "PACKET LOSS · FRAME %07d REBUILT" % glitch.frame_id
+		_glitch_tag.text = "PACKET LOSS · FRAME %07d REBUILT" % glitch.frame_id
 
 
 ## "" hides the HUD. "launch" | "run" | "mining" pick which panels show.
@@ -59,10 +67,11 @@ func set_mode(mode: String) -> void:
 	_mode = mode
 	visible = mode != ""
 	_status_panel.set_mode(mode)
+	_status_panel.set_align_left(mode == "mining")
 	_notes.set_left(mode == "mining")
 	# Mining: centred between the uplink queue and the block editor.
 	_los.centre_x = 0.4375 if mode == "mining" else 0.5
-	_place_status()
+	_place_panels()
 
 
 ## Removes all tracks, notifications, banners and radio text. Call when a mission starts.
@@ -84,6 +93,7 @@ func set_feed(feed: Node) -> void:
 	_feed = feed
 	_telemetry.feed = feed
 	_tracker.feed = feed
+	_fit_frame()
 
 
 ## Merges into the status panel. Keys: see CONTRACTS.md.
@@ -133,6 +143,12 @@ func set_telemetry_anchor(node: Node3D) -> void:
 	_telemetry.anchor = node
 
 
+## CB-001 §4: the top-right mission objective. `progress` 0..1 draws the thin
+## progress line (negative hides it). STUB until the HUD restyle lands.
+func set_objective(_title: String, _text: String, _progress := -1.0, _detail := "") -> void:
+	pass
+
+
 ## Name shown on the loss-of-signal card ("ROVER RUNNING <name>").
 func set_program_name(program_name: String) -> void:
 	_los.program_name = program_name
@@ -148,68 +164,95 @@ func _build() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	move_child(_root, 0)
-	_root.add_child(HudFrameScript.new())
+	_frame = Control.new()
+	_frame.name = "Frame"
+	_frame.size = _root.size
+	_root.add_child(_frame)
 
-	var link_panel: Control = LinkPanelScript.new()
-	_root.add_child(link_panel)
-	link_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
-	link_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	link_panel.position.y = 28.0
+	_link_panel = LinkPanelScript.new()
+	_frame.add_child(_link_panel)
+	_link_panel.position = Vector2(HudStyle.INSET, TOP)
 
 	_queue = UplinkQueueScript.new()
-	_root.add_child(_queue)
-	_queue.position = Vector2(HudStyle.INSET, SIDE_PANELS_TOP)
+	_frame.add_child(_queue)
+	_queue.minimum_size_changed.connect(_place_panels, CONNECT_DEFERRED)
 
 	_status_panel = StatusPanelScript.new()
-	_root.add_child(_status_panel)
-	_status_panel.minimum_size_changed.connect(_place_status, CONNECT_DEFERRED)
-	_root.resized.connect(_place_status)
+	_frame.add_child(_status_panel)
+	_status_panel.minimum_size_changed.connect(_place_panels, CONNECT_DEFERRED)
+	_frame.resized.connect(_place_panels)
+	_root.resized.connect(_fit_frame)
 
 	_tracker = TrackerScript.new()
 	_root.add_child(_tracker)
-	_root.move_child(_tracker, 1)  # above the frame, under every panel
+	_root.move_child(_tracker, 0)  # under every panel; fits itself to the feed
 	_telemetry = TelemetryTagScript.new()
 	_root.add_child(_telemetry)
 	_notes = NotificationsScript.new()
-	_root.add_child(_notes)
+	_frame.add_child(_notes)
 	_radio = RadioSubtitleScript.new()
-	_root.add_child(_radio)
+	_frame.add_child(_radio)
 	_banner = BannerScript.new()
-	_root.add_child(_banner)
-	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_KEEP_SIZE)
-	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_banner.position.y = _banner.TOP
+	_frame.add_child(_banner)
 
 	_los = LossOfSignalScript.new()
-	_root.add_child(_los)
+	_frame.add_child(_los)
 
-	# "PACKET LOSS · FRAME ####### REBUILT", above the uplink queue.
-	_glitch_tag = PanelContainer.new()
-	_glitch_tag.add_theme_stylebox_override("panel", HudStyle.panel(HudStyle.CYAN, HudStyle.PANEL_BG, 0.0))
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 8)
-	margin.add_theme_constant_override("margin_right", 8)
-	margin.add_theme_constant_override("margin_top", 2)
-	margin.add_theme_constant_override("margin_bottom", 2)
-	_glitch_tag.add_child(margin)
-	_glitch_label = HudStyle.label("", 12, HudStyle.CYAN, "mono")
-	margin.add_child(_glitch_label)
-	_glitch_tag.position = Vector2(HudStyle.INSET, SIDE_PANELS_TOP - 40.0)
+	# "PACKET LOSS · FRAME ####### REBUILT", under the link block.
+	_glitch_tag = HudStyle.text("", HudStyle.LABEL, HudStyle.CYAN, "caps_bold")
+	_glitch_tag.position = Vector2(HudStyle.INSET, TOP + _link_panel.get_combined_minimum_size().y + 12.0)
 	_glitch_tag.visible = false
-	_root.add_child(_glitch_tag)
-	HudStyle.ignore_mouse(_glitch_tag)
+	_frame.add_child(_glitch_tag)
 	Link.command_sent.connect(_on_command_sent)
 	HudStyle.ignore_mouse(_root)
 
 
-## Right side under the link panel; in mining the right third belongs to the
-## block editor, so the panel sits bottom-left above the feed label instead.
-func _place_status() -> void:
-	_status_panel.size = _status_panel.get_combined_minimum_size()
+## The HUD lays out in the feed's 16:9 rect, so on a 16:10 screen nothing sits
+## on the letterbox bars; the whole HUD when there is no feed.
+func _fit_frame() -> void:
+	var r := Rect2(Vector2.ZERO, _root.size)
+	if is_instance_valid(_feed) and _feed.has_method("_feed_rect"):
+		r = _feed._feed_rect()
+	if r != Rect2(_frame.position, _frame.size):
+		_frame.position = r.position
+		_frame.size = r.size
+
+
+## Top-centre, between the link block and its mirror on the right. In mining
+## the banner and the radio line are centred in the space left of the block
+## editor instead.
+func _place_banner() -> void:
+	var left := HudStyle.INSET + _link_panel.get_combined_minimum_size().x + BANNER_CLEAR
+	var right := _frame.size.x - left
+	_radio.centre = -1.0
 	if _mode == "mining":
-		_status_panel.position = Vector2(HudStyle.INSET, _root.size.y - 96.0 - _status_panel.size.y)
+		right = _editor_left() - BANNER_CLEAR
+		_radio.centre = (HudStyle.INSET + _queue.size.x + _editor_left()) * 0.5
+	_banner.position = Vector2(left, BANNER_TOP)
+	_banner.size = Vector2(maxf(right - left, 200.0), _banner.HEIGHT)
+	_radio.place()
+
+
+## Mining: where the block editor (right third) starts.
+func _editor_left() -> float:
+	return _frame.size.x - HudStyle.INSET - Tuning.MINING_EDITOR_WIDTH
+
+
+## Status bottom-right with the in-flight commands bottom-left. In mining the
+## right third belongs to the block editor, so the status panel sits
+## bottom-left and the commands stack above it.
+func _place_panels() -> void:
+	_place_banner()
+	var h := _frame.size.y
+	_status_panel.size = _status_panel.get_combined_minimum_size()
+	_queue.size = _queue.get_combined_minimum_size()
+	var status_y := h - BOTTOM - _status_panel.size.y
+	if _mode == "mining":
+		_status_panel.position = Vector2(HudStyle.INSET, status_y)
+		_queue.position = Vector2(HudStyle.INSET, status_y - STACK_GAP - _queue.size.y)
 	else:
-		_status_panel.position = Vector2(_root.size.x - HudStyle.INSET - _status_panel.size.x, SIDE_PANELS_TOP)
+		_status_panel.position = Vector2(_frame.size.x - HudStyle.INSET - _status_panel.size.x, status_y)
+		_queue.position = Vector2(HudStyle.INSET, h - BOTTOM - _queue.size.y)
 
 
 ## The loss-of-signal card names the last program uploaded and when;

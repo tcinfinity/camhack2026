@@ -4,7 +4,8 @@ extends GridContainer
 ## program block back here to delete it.
 
 const OPS: Array[String] = [
-	"forward", "turn_left", "turn_right", "drill", "wait", "repeat", "repeat_until", "if",
+	"forward", "turn_left", "turn_right", "drill", "wait", "move_to_safe_tile",
+	"repeat", "repeat_until", "if",
 ]
 
 var editor: Node  # BlockEditor

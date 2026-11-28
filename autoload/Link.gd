@@ -23,6 +23,11 @@ var base_delay: float:
 ## Multiplies the base delay, e.g. 0.5 for the signal-boost power-up. A running
 ## ramp continues underneath. reset() puts it back to 1.0.
 var delay_scale := 1.0: set = set_delay_scale
+## Multiplies the DOWNLINK delay only: telemetry snapshots and radio lines arrive
+## after delay * downlink_scale (0 = live video, only commands are delayed;
+## 1 = normal). Uplink, landing_distance and in-flight commands are unaffected.
+## reset() does NOT change it; Mission sets it from Tuning.DOWNLINK_SCALE.
+var downlink_scale := 1.0: set = set_downlink_scale
 var now := 0.0
 var link_time := 0.0
 ## Every true-state snapshot of this mission run, oldest first. Each has "t" (= now).
@@ -93,6 +98,12 @@ func set_delay(v: float) -> void:
 	_apply_delay()
 
 
+func set_downlink_scale(v: float) -> void:
+	if is_nan(v):
+		return
+	downlink_scale = maxf(v, 0.0)
+
+
 func set_delay_scale(v: float) -> void:
 	if is_nan(v):
 		return
@@ -124,6 +135,19 @@ func ramp_delay(to: float, seconds: float) -> void:
 	_ramp_to = to
 	_ramp_time = seconds
 	_ramp_elapsed = 0.0
+
+
+## Shifts the delay by `d` seconds WITHOUT cancelling a running ramp: the base
+## delay and both ramp endpoints move by `d` (never below 0), so the ramp keeps
+## its shape. Debug F2/F3 use this.
+func nudge_delay(d: float) -> void:
+	if is_nan(d):
+		return
+	if _ramp_time > 0.0:
+		_ramp_from = maxf(_ramp_from + d, 0.0)
+		_ramp_to = maxf(_ramp_to + d, 0.0)
+	_base_delay = maxf(_base_delay + d, 0.0)
+	_apply_delay()
 
 
 ## Queues a command. Returns its id. Transit = delay (+ size_bytes / bandwidth).
@@ -162,7 +186,7 @@ func packets_in_flight() -> Array[Dictionary]:
 
 ## Queues a radio line; radio_arrived fires `delay` seconds later.
 func radio(line_id: String) -> void:
-	var arrive := maxf(link_time + delay, _last_radio_arrive)
+	var arrive := maxf(link_time + delay * downlink_scale, _last_radio_arrive)
 	_last_radio_arrive = arrive
 	_radio.append({
 		"id": _next_id, "line_id": line_id, "sent_at": link_time,
@@ -195,7 +219,7 @@ func true_state() -> Dictionary:
 ## Seconds of age of what is on screen (>= delay; grows during a blackout).
 func displayed_age() -> float:
 	if _arrived.is_empty():
-		return delay
+		return delay * downlink_scale
 	return now - float(_arrived[-1]["state"].get("t", now))
 
 
@@ -274,7 +298,7 @@ func _take_snapshot(dark: bool) -> void:
 	history.append(state)
 	if dark:
 		return  # nothing leaves Mars during a blackout; history still records it
-	var arrive := maxf(link_time + delay, _last_down_arrive)
+	var arrive := maxf(link_time + delay * downlink_scale, _last_down_arrive)
 	_last_down_arrive = arrive
 	_downlink.append({"id": _next_id, "state": state, "sent_at": link_time, "arrive_at": arrive})
 	_next_id += 1

@@ -10,6 +10,8 @@ extends Node
 ## final second, during a blackout, or with GameState flag "glitches" off.
 
 signal glitched(kind: String, frame: int)
+## A freeze glitch let the picture move again (FeedView applies a held tier size).
+signal unfrozen
 
 const KINDS := ["shift", "freeze", "repeat"]
 const TAG_HOLD_S := 1.2  # the HUD tag stays this long after the glitch
@@ -18,12 +20,15 @@ var rng := RandomNumberGenerator.new()
 var active := ""            # kind running now, "" = none
 var frame_id := 0           # the "FRAME #######" shown in the HUD tag
 var tag_until := -1.0       # Link.now until which the HUD tag shows
+## Multiplies how often glitches fire (camera tier glitch_rate; 1 = Mk I).
+var rate := 1.0: set = set_rate
 var _post: ShaderMaterial
 var _world: SubViewport
 var _next_at := 0.0
 var _ends_at := 0.0
 var _suppressed_until := -1.0
 var _freeze_frames := 0
+var _last_now := 0.0        # to notice Link.reset() putting the clock back
 
 
 func setup(post: ShaderMaterial, world: SubViewport) -> void:
@@ -64,11 +69,21 @@ func can_glitch() -> bool:
 
 
 func advance(_delta: float) -> void:
+	# Every time here is a Link.now timestamp. A Link.reset() (checkpoint
+	# restart, next Mining level) puts the clock back to 0 on the same FeedView:
+	# end any glitch, drop the tag and suppression, and start a fresh interval.
+	if Link.now < _last_now:
+		_stop()
+		tag_until = -1.0
+		_suppressed_until = -1.0
+		_schedule()
+	_last_now = Link.now
 	if active != "":
 		if active == "freeze" and _freeze_frames > 0:
 			_freeze_frames -= 1
 			if _freeze_frames == 0 and not Link.is_blackout():
 				_world.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+				unfrozen.emit()
 		if Link.now >= _ends_at:
 			_stop()
 		return
@@ -91,7 +106,8 @@ func _start(kind: String) -> void:
 		"shift":
 			_post.set_shader_parameter("glitch_band", band)
 			_post.set_shader_parameter("glitch_shift", rng.randf_range(-0.06, 0.06))
-			_post.set_shader_parameter("glitch_split", rng.randf_range(1.0, 3.0))
+			# 1-3 Mk I pixels, so the split reads the same at every resolution.
+			_post.set_shader_parameter("glitch_split", rng.randf_range(1.0, 3.0) * _world.size.x / 320.0)
 		"repeat":
 			_post.set_shader_parameter("glitch_band", band)
 			_post.set_shader_parameter("glitch_repeat", 1.0)
@@ -103,7 +119,8 @@ func _start(kind: String) -> void:
 
 
 func _stop() -> void:
-	if active == "freeze" and _freeze_frames > 0 and not Link.is_blackout():
+	var was_frozen := active == "freeze" and _freeze_frames > 0 and not Link.is_blackout()
+	if was_frozen:
 		_world.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_freeze_frames = 0
 	active = ""
@@ -111,10 +128,20 @@ func _stop() -> void:
 	_post.set_shader_parameter("glitch_shift", 0.0)
 	_post.set_shader_parameter("glitch_split", 0.0)
 	_post.set_shader_parameter("glitch_repeat", 0.0)
+	if was_frozen:
+		unfrozen.emit()
 
 
 func _schedule() -> void:
-	_next_at = Link.now + rng.randf_range(Tuning.GLITCH_INTERVAL_MIN, Tuning.GLITCH_INTERVAL_MAX)
+	var gap := rng.randf_range(Tuning.GLITCH_INTERVAL_MIN, Tuning.GLITCH_INTERVAL_MAX)
+	_next_at = Link.now + gap / maxf(rate, 0.01)
+
+
+func set_rate(v: float) -> void:
+	var changed := not is_equal_approx(v, rate)
+	rate = maxf(v, 0.0)
+	if changed and active == "" and _world != null:
+		_schedule()  # a new tier gets a fresh interval at its own rate
 
 
 ## The HUD banner's last second: a glitch there could hide the countdown's end.

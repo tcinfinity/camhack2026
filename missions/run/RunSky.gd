@@ -126,7 +126,7 @@ func _trigger(item: Dictionary, rover: RunRover, seconds: float) -> void:
 	item["impact_at"] = Link.now + seconds
 	var lane: int = item["lanes"][0]
 	var shadow: Node3D = SHADOW.instantiate()
-	shadow.position = _ground(item) + Vector3(0.0, 0.03, 0.0)
+	shadow.transform = shadow_pose(item)
 	add_child(shadow)
 	item["shadow"] = shadow
 	var body: Node3D = (BOMB if item["type"] == "lava_bomb" else ROCK).instantiate()
@@ -160,9 +160,21 @@ func _impact(item: Dictionary, rover: RunRover) -> void:
 	item["shadow"].scale = Vector3(1.6, 1.0, 1.6)  # stays as a scorch mark
 
 
+## Where a sky hazard lands: the lane centre on the actual (bumpy) road surface.
 func _ground(item: Dictionary) -> Vector3:
 	var d: float = item["at"]
-	return Vector3(RunRover.lane_x(item["lanes"][0]), _level.height_at(d), -d)
+	var x := RunRover.lane_x(item["lanes"][0])
+	return Vector3(x, RunTerrain.height(_level, x, d), -d)
+
+
+## The shadow disc: tilted with the authored slope and lifted above the highest
+## bump the road can have, so no part of it is ever buried (#66 finding 2).
+func shadow_pose(item: Dictionary) -> Transform3D:
+	var d: float = item["at"]
+	var x := RunRover.lane_x(item["lanes"][0])
+	var lift := Tuning.RUN_BUMP_M + Tuning.RUN_SHADOW_CLEAR_M
+	var basis := Basis(Vector3.RIGHT, atan(_level.slope_at(d)))
+	return Transform3D(basis, Vector3(x, _level.height_at(d) + lift, -d))
 
 
 ## The red lane highlight before a lava bomb lands.
@@ -177,7 +189,7 @@ func _glow_strip(item: Dictionary) -> MeshInstance3D:
 	mat.albedo_color = Color(GLOW, 0.55)
 	mat.disable_fog = true
 	strip.material_override = mat
-	strip.position = _ground(item) + Vector3(0.0, 0.05, 0.0)
+	strip.position = _ground(item) + Vector3(0.0, 0.12, 0.0)
 	strip.rotation.x = atan(_level.slope_at(item["at"]))
 	strip.visible = false
 	add_child(strip)

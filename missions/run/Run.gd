@@ -7,13 +7,23 @@ extends Mission
 ##
 ## Extra flags (after `--`): --run-level=01 picks levels/run_<id>.json,
 ## --run-start=<metres> starts further along the road, --run-send=jump,lane_left
-## sends those commands one every Tuning.RUN_CAPTURE_SEND_S (both for captures).
+## sends those commands one every Tuning.RUN_CAPTURE_SEND_S, --run-powerup=<kind> starts
+## with that power-up in the slot, --run-solkin turns the Solkin encounter on for
+## this run (it is off by default) (all for captures).
 
 const WORLD := preload("res://missions/run/RunWorld.tscn")
 const LEVEL_PATH := "res://levels/run_%s.json"
 const INPUT_COMMANDS := {
 	"move_up": "speed_up", "move_down": "slow_down",
 	"move_left": "lane_left", "move_right": "lane_right", "primary": "jump",
+	"use_powerup": "use_powerup",
+}
+const ROVER_ART := preload("res://art/rover.tscn")
+const POWERUP_TEXT := {
+	"shield": ["SHIELD READY", "absorbs one impact"],
+	"booster": ["BOOSTER READY", "short burst of speed"],
+	"predictor": ["PREDICTOR READY", "true position for 5 s"],
+	"signal_boost": ["SIGNAL BOOST READY", "delay halved for 5 s"],
 }
 const ROAD_BEHIND_M := 45.0
 const ROAD_BEYOND_M := 60.0
@@ -27,19 +37,28 @@ var _rover_view: Node3D
 var _camera: Camera3D
 var _feed: FeedView
 var _markers: RunMarkers
+var _guides: RunLaneGuides
 var _course: RunCourse
 var _sky: RunSky
+var _solkin: RunSolkin        # null unless GameState.flag("solkin_encounter")
 var _volcano: Node3D
 var _env: MarsEnvironment
 var _plume_until := -1.0      # Link.now when the volcano stops erupting
 ## Dust storms from the level: {at, length}.
 var _storms: Array[Dictionary] = []
 var _in_storm := false
+var _ghost: Node3D            # the TRUE rover: predictor power-up, tutorial, F5 only
+var _ghost_track := -1
+var _predictor_left := 0.0
+var _signal_boost_left := 0.0
+var _shown_powerup := ""
+var _shown_shield := false
 var _pitch := 0.0
 var _elapsed := 0.0
 var _hits := 0                # hits Earth has seen, over all restarts
 var _shown_hull := Tuning.HULL_MAX
 var _shake := 0.0
+var _camera_upgraded := false   # Mk I -> Mk II happens once per mission, kept across restarts
 var _restart_in := -1.0       # counting down to a checkpoint restart
 ## Slope changes ahead: {at, from, to}; each is announced once.
 var _slope_changes: Array[Dictionary] = []
@@ -58,10 +77,11 @@ func _ready() -> void:
 	Link.command_arrived.connect(_on_command_arrived)
 	HUD.clear()
 	HUD.set_mode("run")
-	HUD.set_hints("W/S speed · A/D lane · SPACE jump")
+	HUD.set_hints("W/S speed · A/D lane · SPACE jump\nE use power-up")
 	HUD.set_telemetry_anchor(_rover_view)
 	_start_at(clampf(float(GameState.arg_value("--run-start", "0")), 0.0, _end),
 		Tuning.RUN_DELAY_START)
+	_rover.pick_powerup(GameState.arg_value("--run-powerup"))
 	Link.radio("run_start")
 	Audio.music("run")
 	_send_scripted(GameState.arg_value("--run-send"))
@@ -76,6 +96,10 @@ func _start_at(distance: float, delay: float) -> void:
 	_start_state = _rover.get_true_state()
 	_shown_hull = _rover.hull
 	_restart_in = -1.0
+	_predictor_left = 0.0
+	_signal_boost_left = 0.0   # Link.reset puts delay_scale back to 1.0
+	_shown_powerup = ""
+	_shown_shield = false
 	_course.rewind(distance)
 	_sky.rewind(distance)
 	_plume_until = -1.0
@@ -109,6 +133,9 @@ func _build_world() -> void:
 	_camera.fov = Tuning.RUN_CAM_FOV
 	var mine: Node3D = world.get_node("MineEntrance")
 	mine.position = Vector3(0.0, _level.height_at(_end), -(_end - MINE_SETBACK_M))
+	_guides = RunLaneGuides.new()
+	_guides.level = _level
+	world.add_child(_guides)
 	_markers = world.get_node("Markers")
 	_markers.level = _level
 	_markers.end_distance = _end
@@ -121,11 +148,23 @@ func _build_world() -> void:
 	_sky.build(_level, _end)
 	_sky.eruption_started.connect(_on_eruption_started)
 	_volcano = world.get_node("Volcano")
+	_volcano.scale = Tuning.RUN_VOLCANO_SCALE
+	_ghost = _make_ghost()
+	world.add_child(_ghost)
 	_env = world.get_node("MarsEnvironment")
 	for e: Dictionary in _level.events:
 		if e.get("type") == "dust_storm" and GameState.flag("dust_storm"):
 			_storms.append({"at": float(e.get("at", 0.0)), "length": float(e.get("length", 0.0))})
 	Debug.spawn_falling_rock.connect(func() -> void: _sky.spawn_rock(_rover))
+	if GameState.has_arg("--run-solkin"):
+		GameState.flags["solkin_encounter"] = true
+	if GameState.flag("solkin_encounter"):
+		_solkin = RunSolkin.new()
+		world.add_child(_solkin)
+		var ui := CanvasLayer.new()
+		ui.layer = 5   # crisp, under the HUD
+		add_child(ui)
+		_solkin.build(_level, _end, ui)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -133,9 +172,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	for action: String in INPUT_COMMANDS:
 		if event.is_action_pressed(action):
-			Link.send({"type": INPUT_COMMANDS[action]})
+			if action == "use_powerup":
+				_send_use_powerup()
+			else:
+				Link.send({"type": INPUT_COMMANDS[action]})
 			get_viewport().set_input_as_handled()
 			return
+
+
+## E: use what Earth sees in the slot. The rover ignores it if the slot holds
+## something else by the time it arrives; with an empty slot nothing is sent.
+func _send_use_powerup() -> void:
+	if _shown_powerup == "":
+		return
+	var title: String = POWERUP_TEXT.get(_shown_powerup, [_shown_powerup.to_upper()])[0]
+	Link.send({"type": "use_powerup", "kind": _shown_powerup,
+		"label": "USE " + title.trim_suffix(" READY")})
 
 
 func _physics_process(delta: float) -> void:
@@ -152,6 +204,7 @@ func _process(delta: float) -> void:
 		shown = _start_state
 	var shown_d := float(shown["distance"])
 	_draw_displayed(delta)
+	_guides.update(float(shown["distance"]))
 	_markers.update(shown)
 	_update_status(shown)
 	_announce_slopes(shown)
@@ -159,6 +212,10 @@ func _process(delta: float) -> void:
 	_sky.update_view()
 	_update_volcano(shown)
 	_update_storm(shown_d, delta)
+	_maybe_upgrade_camera(shown_d)
+	_update_powerups(shown, delta)
+	if _solkin != null:
+		_solkin.update(shown_d, delta)
 	var ore := _course.update_view(shown_d)
 	if ore > 0:
 		GameState.ore += ore
@@ -220,6 +277,21 @@ static func lanes_text(lanes: Array[int]) -> String:
 	return "LANES " + ", ".join(names)
 
 
+## CB-001 §1: the Run raises the camera tier part-way (Mk I -> Mk II). It never
+## lowers a tier set higher with F8 or --camera-tier.
+func _maybe_upgrade_camera(shown_d: float) -> void:
+	if _camera_upgraded or shown_d < Tuning.RUN_CAMERA_UPGRADE_AT:
+		return
+	_camera_upgraded = true
+	var tier := Tuning.RUN_CAMERA_UPGRADE_TIER
+	if GameState.camera_tier >= tier:
+		return
+	GameState.camera_tier = tier
+	var info: Dictionary = Tuning.CAMERA_TIERS[tier - 1]
+	HUD.notify("CAMERA UPGRADE · %s" % info["name"], "info", 3.5, str(info["label"]))
+	Link.radio("run_camera_upgrade")
+
+
 ## Hits and hull breach, as Earth sees them in telemetry.
 func _watch_hull(hull: int) -> void:
 	if hull >= _shown_hull:
@@ -236,26 +308,129 @@ func _watch_hull(hull: int) -> void:
 		HUD.banner("HULL BREACH · RESTARTING AT CHECKPOINT", "critical", Tuning.RUN_RESTART_S)
 
 
+# --- Read-only accessors (scenes/DemoPilot.gd and tests) ---------------------
+# They expose the TRUE simulation. Do not modify what they return, and never
+# use them to draw anything the player sees.
+
+## The TRUE rover (live object: read only). Replaced on a checkpoint restart,
+## so call this each frame instead of keeping it.
+func true_rover() -> RunRover:
+	return _rover
+
+
+## Every hazard item on the road and in the sky (live dictionaries: read only).
+## Keys on all: type, kind ("hazard"), lanes: Array[int], at (metres).
+## Road items also have hit; sky items have state (RunSky.WAIT / FALLING / DONE)
+## and their lanes are only final once FALLING.
+func hazards() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for item: Dictionary in _course.items + _sky.items:
+		if item["kind"] == "hazard":
+			out.append(item)
+	return out
+
+
 ## Link calls this for every downlink snapshot.
 func get_true_state() -> Dictionary:
 	return _rover.get_true_state()
 
 
 func _on_command_arrived(cmd: Dictionary) -> void:
-	_rover.apply(cmd)
+	if cmd.get("type") == "reply":
+		if _solkin != null:
+			_solkin.on_reply_arrived(cmd)
+		return
+	if cmd.get("type") != "use_powerup":
+		_rover.apply(cmd)
+		return
+	match _rover.use_powerup(str(cmd.get("kind", ""))):
+		"shield":
+			HUD.notify("SHIELD ARMED", "powerup", 3.0, "absorbs the next impact")
+		"booster":
+			HUD.notify("BOOSTER", "powerup", 3.0,
+				"+%d%% speed for %.0f s" % [roundi((Tuning.RUN_BOOST_MULT - 1.0) * 100.0), Tuning.RUN_BOOST_S])
+		"predictor":
+			_predictor_left = Tuning.RUN_PREDICTOR_S
+			HUD.notify("PREDICTOR ONLINE", "powerup", 3.0, "est. true position shown")
+		"signal_boost":
+			_signal_boost_left = Tuning.RUN_SIGNAL_BOOST_S   # _update_powerups ramps the scale
+			HUD.notify("SIGNAL BOOST", "powerup", 3.0, "delay halved for 5 s")
+
+
+## Slot, ready notices and timed effects. The slot comes from telemetry.
+func _update_powerups(shown: Dictionary, delta: float) -> void:
+	var slot := str(shown.get("powerup", ""))
+	if slot != _shown_powerup and slot != "":
+		var text: Array = POWERUP_TEXT.get(slot, [slot.to_upper(), ""])
+		var sub: String = text[1]
+		if bool(shown.get("shield", false)) and slot != "shield":
+			sub = "shield still armed · " + sub
+		HUD.notify(text[0], "powerup", 3.0, sub)
+		Audio.sfx("powerup")
+	_shown_powerup = slot
+	var shield := bool(shown.get("shield", false))
+	if _shown_shield and not shield and int(shown["hull"]) >= _shown_hull:
+		HUD.notify("SHIELD ABSORBED IMPACT", "powerup", 2.5)
+	_shown_shield = shield
+	_signal_boost_left = maxf(_signal_boost_left - delta, 0.0)
+	_ramp_delay_scale(delta)
+	_predictor_left = maxf(_predictor_left - delta, 0.0)
+	var show_ghost := _predictor_left > 0.0 or Debug.show_ghost
+	_ghost.visible = show_ghost
+	if show_ghost:
+		_ghost.position = Link.true_state().get("position", _ghost.position)
+		if _ghost_track < 0:
+			_ghost_track = HUD.track(_ghost, "info", "est. true position",
+				{"size": Vector3(2.0, 2.2, 2.4)})
+	elif _ghost_track >= 0:
+		HUD.untrack(_ghost_track)
+		_ghost_track = -1
+
+
+## Signal boost eases delay_scale in and out. A sudden step bunches the
+## downlink (the displayed rover jumps ~10 m) or starves it (a 0.8 s freeze);
+## changing the delay by at most RUN_SIGNAL_BOOST_RATE seconds per second keeps
+## the picture moving at between 0.6x and 2.5x speed during the ramp.
+func _ramp_delay_scale(delta: float) -> void:
+	var target := Tuning.RUN_SIGNAL_BOOST_SCALE if _signal_boost_left > 0.0 else 1.0
+	if is_equal_approx(Link.delay_scale, target):
+		return
+	var step := Tuning.RUN_SIGNAL_BOOST_RATE * delta / maxf(Link.base_delay, 0.01)
+	Link.delay_scale = move_toward(Link.delay_scale, target, step)
+
+
+## A see-through copy of the rover for the true position.
+func _make_ghost() -> Node3D:
+	var ghost: Node3D = ROVER_ART.instantiate()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.92, 0.95, 1.0, 0.35)
+	mat.disable_fog = true
+	for child in ghost.get_children():
+		if child is MeshInstance3D:
+			child.material_override = mat
+	ghost.visible = false
+	return ghost
 
 
 ## Places the visible rover and the camera from what Earth has received so far.
 func _draw_displayed(delta: float) -> void:
 	var pos: Vector3 = Link.displayed_state().get("position", _start_state["position"])
 	var d := -pos.z
-	_rover_view.position = pos
 	var target_pitch := atan(_level.slope_at(d))
 	_pitch = target_pitch if delta <= 0.0 else lerpf(
 		_pitch, target_pitch, 1.0 - exp(-Tuning.RUN_PITCH_FOLLOW * delta))
-	_rover_view.rotation.x = _pitch
+	# Bumps (visual only): ride on them, pitch and roll with the wheels.
+	var bump := RunTerrain.bump(pos.x, d)
+	var w := Tuning.RUN_WHEEL_X
+	var bump_pitch := atan((RunTerrain.bump(pos.x, d + w) - RunTerrain.bump(pos.x, d - w)) / (2.0 * w))
+	var roll := atan((RunTerrain.bump(pos.x + w, d) - RunTerrain.bump(pos.x - w, d)) / (2.0 * w))
+	_rover_view.position = pos + Vector3(0.0, bump, 0.0)
+	_rover_view.rotation = Vector3(_pitch + bump_pitch * Tuning.RUN_BUMP_TILT, 0.0,
+		roll * Tuning.RUN_BUMP_TILT)
 	var cam_x := pos.x * Tuning.RUN_CAM_LANE_FOLLOW
-	var road_y := _level.height_at(d)
+	var road_y := _level.height_at(d) + bump * Tuning.RUN_BUMP_CAM
 	_camera.position = Vector3(cam_x, road_y + Tuning.RUN_CAM_HEIGHT, pos.z + Tuning.RUN_CAM_BACK)
 	# Aim level with the rover's road height so hills rise and crests drop in view.
 	_camera.look_at(Vector3(cam_x, road_y, pos.z - Tuning.RUN_CAM_LOOK_AHEAD))
@@ -276,6 +451,9 @@ func _update_status(shown: Dictionary) -> void:
 		"slope": clampf(slope / Tuning.RUN_SLOPE_ICON_FULL, -1.0, 1.0),
 		"hull": int(shown.get("hull", Tuning.HULL_MAX)), "hull_max": Tuning.HULL_MAX,
 		"ore": GameState.ore,
+		"powerup": str(shown.get("powerup", "")) if str(shown.get("powerup", "")) != "" \
+			else ("shield" if shown.get("shield", false) else ""),
+		"shield_armed": bool(shown.get("shield", false)),   # new key: see PR, routed to Worker A
 	}
 	status.merge(slope_status(slope))
 	HUD.set_status(status)

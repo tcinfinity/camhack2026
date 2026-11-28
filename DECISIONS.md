@@ -34,3 +34,26 @@ Date · decision · reason. Newest at the bottom.
 | 2026-11-28 | 4c is won by collecting the goal alone; 4a and 4b still require the return to base. | A return trip would need a second `if` wrap and break the short live fix. |
 | 2026-11-28 | In mining mode HUD notifications stack on the left; the loss-of-signal card sits between the uplink queue and the block editor, which stays usable during the blackout. | The right third of the screen belongs to the block editor. Run keeps the layout of design 01. |
 | 2026-11-28 | Worker C took over the Run power-ups PR (#18) from Worker B. | C finished M5 and B is on Launch, which is on the demo path. |
+| 2026-11-28 | `--demo --autoplay` plays the whole flow with a bot (`scenes/DemoPilot.gd`); a test fails if the demo exceeds 150 s of game time. | Proves the M6 check without a person and guards the demo length from now on. |
+| 2026-11-28 | Launch asteroid field eased (slower, fewer, less aimed rocks). | It is the tutorial; a simulated slow-reacting player now takes 0 hits in demo length. |
+| 2026-11-28 | The Solkin encounter adds a `reply` command type and stays behind `solkin_encounter` (off). | Stretch content must not risk the demo path. |
+| 2026-11-28 | Upgraded to Godot **4.7.2 stable** (local and CI). It is installed beside 4.6.1 at `~/Applications/Godot-4.7.2.app`; `tools/godot.sh` prefers it. | Timothy asked for the latest version once the demo path was complete. All 180 tests pass on it, the import changed no files, and Run, Mining, Launch, pipeline and title captures match 4.6.1. |
+| 2026-11-28 | Packet strip shows small dots: green uplink, red downlink. | Timothy: the cyan arrowheads looked too much like ore. Only the strip changed. |
+| 2026-11-28 | `Tuning.DOWNLINK_SCALE` per mission (0 = live video, 1 = delayed telemetry), all 1.0 for now; F8 cycles it while playing. | Timothy wants to decide by playtesting Run whether the return delay helps. |
+| 2026-11-28 | The feed keeps 16:9 with bars on other window shapes. | The demo runs on Timothy's 16:10 MacBook screen. |
+| 2026-11-28 | Worker C reviewed Run independently (issue #35); findings fixed in #39 and #40. Same review under way for Launch and the flow. | Stands in for the second-model reviewer. |
+| 2026-11-28 | Signal boost eases `delay_scale` in and out; `use_powerup` carries the `kind` Earth saw; the snapshot carries `boost_left`. | Review findings: markers were wrong during a booster, the picture jumped and froze, and E on an empty slot spent a later pickup. |
+| 2026-11-28 | **Adopted change brief CB-001** (camera tiers, minimal HUD, natural terrain, mining sites and live hazards), approved by Timothy. Where it conflicts with the build prompt, the brief wins. | Timothy's instruction. Contract additions landed first (CONTRACTS §9–§10) with compiling stubs. |
+| 2026-11-28 | CB-001's `CameraFeed` is the existing `FeedView` class with `apply_tier`; it is not renamed. | All three missions already build on `FeedView`; a rename buys nothing. |
+| 2026-11-28 | F8 now cycles the camera tier (CB-001); the return-delay cycle moved to F9. | The brief assigns F8 to tiers; Timothy's downlink test key is kept on the next key. |
+| 2026-11-28 | CB-001 work is scheduled as follow-up PRs behind the demo path; cut order if time runs short: extra sites, then tier extras (Mk III, upgrade shop branch, story hook), then the rest. | The brief's priority rule. `demo-v0.2` stays the fallback build. |
+| 2026-11-28 | The road loses its painted edge lines and lane dashes at every tier, including Mk I; lanes read from subtle projected cyan guides. | Timothy: make the current low-res look closer to the new designs. |
+| 2026-11-28 | A fourth short-lived worker (D, Opus 5.5) takes the HUD restyle, then the globe screen. | Worker A would otherwise hold the camera pipeline, the HUD restyle, the sky and the globe in sequence. |
+| 2026-11-28 | Barlow and Barlow Condensed (OFL) vendored in `hud/fonts/`. | CB-001 §4. |
+| 2026-11-28 | Open: the packet strip. Timothy asked for small green/red dots earlier today; CB-001 and image 06 show small cyan/amber arrowheads. Dots stay until Timothy says which. | Two instructions from the same day disagree. |
+| 2026-11-28 | Mining uses `MarsEnvironment.preset = "top_down"` (higher, softer sun, no volumetrics). | The chase-camera sun made the board dark with shadow streaks at Mk II. |
+| 2026-11-28 | A tier change while the picture is frozen (blackout or freeze glitch) keeps the frozen frame; the new resolution applies when the picture moves again. | Review #66: F8 during the loss-of-signal screen wiped the last received frame. |
+| 2026-11-28 | Run upgrades the camera from Mk I to Mk II at 170 m, with a notification and a radio line. | CB-001 §1 (Run Mk I→II); it lands early enough to show in the demo. |
+| 2026-11-28 | Deep Canyon hosts level 4c only; the globe reads the real site files and has no fallback table. | Keeps one source of truth for site data (Worker C's `levels/sites/`). |
+| 2026-11-28 | In `--demo --autoplay` the globe is a 3.8 s opening shot that selects Deep Canyon and launches. | Keeps the automated demo at about 2 minutes (126.7 s). |
+| 2026-11-28 | Worker C reviewed the CB-001 work independently (issue #66); findings 1, 3, 4 and 5 are fixed, 2 and 6 are with Worker B. | Stands in for the second-model reviewer. |

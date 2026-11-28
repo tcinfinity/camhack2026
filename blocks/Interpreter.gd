@@ -5,9 +5,12 @@ extends RefCounted
 ## Tuning.MINING_STEP_S.
 ##
 ## The world is any object with:
-##   check(cond: String) -> bool   "rock_ahead" | "ore_here" | "battery_low" | "at_base"
-##   act(op: String) -> bool       "forward" | "turn_left" | "turn_right" | "drill" | "wait";
-##                                 one tile / one turn / one step. false means it crashed.
+##   check(cond: String) -> bool   "rock_ahead" | "ore_here" | "battery_low" | "at_base" |
+##                                 "quake_warning" | "eruption_warning" | "debris_overhead" |
+##                                 "in_danger_zone"
+##   act(op: String) -> bool       "forward" | "turn_left" | "turn_right" | "drill" | "wait" |
+##                                 "move_to_safe_tile"; one tile / one turn / one step.
+##                                 false means it crashed.
 ##   battery() -> float            the program stops when this is <= 0
 ## The world drains its own battery inside act().
 ##
@@ -20,7 +23,10 @@ extends RefCounted
 ## what stops a loop with no actions in it (e.g. an empty repeat_until) from hanging.
 const MAX_CONTROL_OPS_PER_STEP := 256
 
-const ACTIONS: Array[String] = ["forward", "turn_left", "turn_right", "drill", "wait"]
+const ACTIONS: Array[String] = ["forward", "turn_left", "turn_right", "drill", "wait", "move_to_safe_tile"]
+## move_to_safe_tile repeats (one step per tile or turn) while check("in_danger_zone")
+## holds, at most this many steps; it takes no time when the rover is already safe.
+const SAFE_MAX_STEPS := 40
 
 ## "idle" | "running" | "done" | "crashed" (telemetry key `program_state`).
 var state := "idle"
@@ -89,6 +95,8 @@ func _act() -> String:
 		_pending = {}
 	if not _world.act(op):
 		_finish("crashed", "crash")
+	elif op == "move_to_safe_tile" and _safe_done():
+		_pending = {}
 	return op
 
 
@@ -121,6 +129,9 @@ func _advance(frame: Dictionary) -> void:
 			var n := int(block.get("n", 1))
 			if n >= 1:
 				_pending = {"op": op, "left": n, "path": path}
+		"move_to_safe_tile":
+			if _world.check("in_danger_zone"):
+				_pending = {"op": op, "left": SAFE_MAX_STEPS, "path": path}
 		"repeat":
 			var n := int(block.get("n", 1))
 			if n >= 1:
@@ -133,6 +144,14 @@ func _advance(frame: Dictionary) -> void:
 		_:
 			if op in ACTIONS:
 				_pending = {"op": op, "left": 1, "path": path}
+
+
+## move_to_safe_tile is done when the world says so (it may also restore the heading),
+## or, for a world without safe_move_done(), once it is out of the danger zone.
+func _safe_done() -> bool:
+	if _world.has_method("safe_move_done"):
+		return _world.safe_move_done()
+	return not _world.check("in_danger_zone")
 
 
 func _push(block: Dictionary, child: String, path: Array, left: int) -> void:

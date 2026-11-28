@@ -6,7 +6,8 @@ extends Node
 ##          5 clear banner · F4 blackout
 ## Capture: ... -- --capture=out/hud.png --capture-after=3.2
 ##          add --blackout-at=2.0 for the loss-of-signal screen, or
-##          --glitch-at=2.9 [--glitch-kind=shift|repeat|freeze] for a glitch
+##          --glitch-at=2.9 [--glitch-kind=shift|repeat|freeze] for a glitch,
+##          --downlink-scale=0 to compare live video (as F8)
 ## Commands are sent on a script, so the uplink queue always has chips in it.
 
 const RUN_COMMANDS := ["speed_up", "lane_left", "slow_down", "jump", "lane_right", "use_powerup"]
@@ -36,7 +37,14 @@ func _ready() -> void:
 	HUD.set_mode(_mode)
 	HUD.set_telemetry_anchor(_rover)
 	Audio.music(_mode)
+	if GameState.has_arg("--downlink-scale"):  # before any radio line is queued
+		Link.downlink_scale = float(GameState.arg_value("--downlink-scale", "1"))
 	_script_alerts()
+	if GameState.has_arg("--downlink-scale"):
+		var scale := Link.downlink_scale
+		get_tree().create_timer(1.6).timeout.connect(func() -> void:
+			Link.downlink_scale = Debug.DOWNLINK_STEPS[(Debug.DOWNLINK_STEPS.find(scale) + 2) % 3]
+			Debug.call("_cycle_downlink_scale"))  # the F8 notification, landing on `scale`
 	var glitch_at := float(GameState.arg_value("--glitch-at", "-1"))
 	if glitch_at >= 0.0:
 		var kind := GameState.arg_value("--glitch-kind", "shift")
@@ -66,7 +74,7 @@ func _script_alerts() -> void:
 	if _mode == "mining":
 		HUD.set_program_name("SURVEY-2")
 		Link.radio("mining_start")
-		tree.create_timer(0.3).timeout.connect(HUD.banner.bind("SOLAR CONJUNCTION IN 10", "warning", 10.0))
+		tree.create_timer(0.3).timeout.connect(HUD.banner.bind("SOLAR CONJUNCTION IN", "critical", 10.0))
 		tree.create_timer(0.6).timeout.connect(HUD.notify.bind("SUPPLY CRATE", "pickup", 6.0, "ORE ×3"))
 		return
 	Link.radio("run_crest")
@@ -105,6 +113,7 @@ func _process(delta: float) -> void:
 				"slope_effect": "speed −20% · commands land closer" if uphill else "speed +25% · commands land further",
 				"powerup": POWERUPS[int(_t / 5.0) % POWERUPS.size()],
 				"hull": hull, "hull_max": 3, "ore": 12 + int(_t / 2.0),
+				"shield_armed": fmod(_t, 10.0) < 6.0,
 			})
 		"mining":
 			HUD.set_status({

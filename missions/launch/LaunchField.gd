@@ -69,11 +69,16 @@ func update_view() -> void:
 			_untrack(rock)
 
 
-## Seconds until the next rock reaches the rocket's plane.
-func next_arrival_in() -> float:
+## Seconds until the next rock reaches the rocket's plane close enough to
+## `near` (the displayed rocket) to matter. Rocks passing far off are ignored,
+## so the field still glitches between close calls.
+func next_arrival_in(near: Vector2) -> float:
 	var best := INF
 	for rock in rocks:
-		if not rock["crossed"]:
+		if rock["crossed"]:
+			continue
+		var reach: float = rock["radius"] + Tuning.LAUNCH_ROCKET_RADIUS + Tuning.LAUNCH_GLITCH_NEAR_M
+		if Vector2(rock["pos"].x, rock["pos"].y).distance_to(near) <= reach:
 			best = minf(best, -rock["pos"].z / Tuning.LAUNCH_ROCK_SPEED)
 	return best
 

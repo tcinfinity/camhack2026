@@ -20,6 +20,7 @@ func before() -> void:
 
 
 func after() -> void:
+	GameState.camera_tier = 1
 	if run != null:
 		run.free()
 		run = null
@@ -121,7 +122,9 @@ func test_input_reaches_the_rover_only_after_the_delay() -> void:
 
 func test_visible_rover_is_drawn_from_delayed_telemetry() -> void:
 	_start()
-	check_eq(run._rover_view.position, Vector3.ZERO, "start pose before any telemetry")
+	var start: Vector3 = run._rover_view.position
+	check(start.x == 0.0 and start.z == 0.0 and absf(start.y) <= Tuning.RUN_BUMP_M + 0.05,
+		"start pose before any telemetry (on the road's bumps): %s" % start)
 	_tick(10.0)
 	var shown: float = Link.displayed_state()["distance"]
 	var lag: float = run._rover.distance - shown
@@ -249,6 +252,194 @@ func test_dust_storm_thickens_the_fog_on_screen() -> void:
 	check_near(run._env.fog_end, Tuning.RUN_STORM_FOG.y, 0.01, "thick fog in the storm")
 	run._update_storm(storm["at"] + storm["length"] + 1.0, 5.0)
 	check_near(run._env.fog_end, Tuning.MARS_FOG_END, 0.01, "clears after it")
+
+
+func test_pilot_accessors() -> void:
+	_start()
+	check(run.true_rover() == run._rover, "true rover")
+	var hazards: Array[Dictionary] = run.hazards()
+	check(hazards.size() > 0, "hazards listed")
+	for item in hazards:
+		check_eq(item["kind"], "hazard", "only hazards")
+		check(item.has("type") and item.has("lanes") and item.has("at"), "keys")
+
+
+func test_road_has_no_painted_lines() -> void:
+	var level := RunLevel.load_file("res://levels/run_01.json")
+	var road := RunRoad.build(0.0, 30.0, level)
+	var arrays: Array = road.mesh.surface_get_arrays(0)
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	road.free()
+	var near := Tuning.RUN_LANES * Tuning.RUN_LANE_WIDTH * 0.5 + 2.0   # the track and its edge
+	# No paint: every colour is a blend of dirt, ruts, dust and ground, so none
+	# is lighter than the dust or darker than a rut.
+	var odd := []
+	for i in colours.size():
+		if absf(verts[i].x) > near:
+			continue
+		var c := colours[i]
+		var ok := c.get_luminance() <= RunTerrain.GROUND_LIGHT.get_luminance() + 0.01 \
+			and c.get_luminance() >= RunTerrain.RUT.get_luminance() - 0.01
+		if not ok and odd.size() < 3:
+			odd.append(c.to_html(false))
+	check(odd.is_empty(), "only dirt and ground colours, found %s" % [odd])
+
+
+func test_bumps_are_visual_only() -> void:
+	var level := RunLevel.load_file("res://levels/run_01.json")
+	var worst := 0.0
+	for i in 200:
+		var x := -4.5 + 9.0 * (i % 20) / 19.0
+		var d := 3.7 * i
+		worst = maxf(worst, absf(RunTerrain.bump(x, d)))
+	check(worst > 0.02, "the road is bumpy (%.3f m)" % worst)
+	check(worst <= Tuning.RUN_BUMP_M + RunTerrain.RUT_DEPTH_M + 0.001, "bumps stay small")
+	var rover := RunRover.new()
+	rover.level = level
+	rover.distance = 123.4
+	check_near(rover.get_true_state()["position"].y, level.height_at(123.4), 0.0001,
+		"the TRUE rover never sees bumps")
+	_start()
+	_tick(3.0)
+	var pos: Vector3 = Link.displayed_state()["position"]
+	check_near(run._rover_view.position.y, pos.y + RunTerrain.bump(pos.x, -pos.z), 0.0001,
+		"the drawn rover rides on them")
+
+
+func test_terrain_dunes_and_canyon_walls_stay_off_the_road() -> void:
+	var level := RunLevel.load_file("res://levels/run_01.json")
+	for i in 50:
+		var d := 17.0 * i
+		check_eq(RunTerrain.dune(Tuning.RUN_CRATE_X, d), 0.0, "flat where crates stand")
+		check_eq(RunTerrain.wall(Tuning.RUN_DUNE_FROM_X, d), 0.0, "no wall near the road")
+	var tallest := 0.0
+	var steps := {}
+	for i in 200:
+		var w := RunTerrain.wall(60.0 + i * 0.25, 300.0)
+		tallest = maxf(tallest, w)
+		steps[snappedf(w, 0.5)] = true
+	check(tallest > 20.0 and tallest <= Tuning.RUN_WALL_MAX_M + 0.01, "canyon wall %.1f m" % tallest)
+	check(steps.size() >= 5, "terraced: %d levels" % steps.size())
+	check_near(RunTerrain.height(level, 0.0, 300.0) - RunTerrain.bump(0.0, 300.0),
+		level.height_at(300.0), 0.0001, "the road itself keeps the authored profile")
+
+
+func test_road_mesh_is_cached() -> void:
+	var level := RunLevel.load_file("res://levels/run_01.json")
+	var a := RunRoad.build(0.0, 50.0, level)
+	var b := RunRoad.build(0.0, 50.0, level)
+	check(a.mesh == b.mesh, "same mesh reused")
+	a.free()
+	b.free()
+
+
+func test_lane_guides_light_the_road_ahead_of_the_displayed_rover() -> void:
+	_start()
+	_tick(3.0)
+	var shown: float = Link.displayed_state()["distance"]
+	var arrays: Array = run._guides.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	check(verts.size() > 0, "guides drawn")
+	var xs := {}
+	for v in verts:
+		var ahead := -v.z - shown
+		check(ahead >= Tuning.RUN_GUIDE_START_M - 0.01 and ahead <= Tuning.RUN_GUIDE_RANGE_M + 0.01,
+			"guide %.1f m ahead is outside the lit stretch" % ahead)
+		xs[snappedf(v.x, 0.5)] = true
+	check(xs.size() >= Tuning.RUN_LANES + 1, "a guide on every lane boundary")
+	check(RunLaneGuides.alpha_at(Tuning.RUN_GUIDE_RANGE_M) < 0.01, "fades out at the end")
+	check(RunLaneGuides.alpha_at(10.0) > RunLaneGuides.alpha_at(30.0), "fades with distance")
+	check(RunLaneGuides.alpha_at(10.0) < 1.0, "never as solid as a marker")
+	var was := GameState.camera_tier
+	GameState.camera_tier = 4
+	var mk4 := RunLaneGuides.alpha_at(10.0)
+	GameState.camera_tier = 1
+	check(mk4 < RunLaneGuides.alpha_at(10.0), "fainter on sharper camera tiers")
+	GameState.camera_tier = was
+
+
+func test_camera_goes_to_mk2_part_way_and_stays_through_a_restart() -> void:
+	_start()
+	check_eq(GameState.camera_tier, 1, "Run starts at Mk I")
+	while float(Link.displayed_state().get("distance", 0.0)) < Tuning.RUN_CAMERA_UPGRADE_AT - 2.0:
+		_tick(DT)
+	check_eq(GameState.camera_tier, 1, "still Mk I before the upgrade point")
+	_tick(0.5)
+	check_eq(GameState.camera_tier, Tuning.RUN_CAMERA_UPGRADE_TIER, "Mk II once the displayed rover passes it")
+	run._start_at(0.0, Link.base_delay)   # checkpoint restart
+	_tick(1.0)
+	check_eq(GameState.camera_tier, Tuning.RUN_CAMERA_UPGRADE_TIER, "kept after a restart")
+
+
+func test_camera_upgrade_never_lowers_a_higher_tier() -> void:
+	_start()
+	GameState.camera_tier = 4   # F8 / --camera-tier
+	run._maybe_upgrade_camera(Tuning.RUN_CAMERA_UPGRADE_AT + 1.0)
+	check_eq(GameState.camera_tier, 4, "left at Mk IV")
+
+
+# Worker C, issue #66 finding 2 (adapted: samples under the real shadow pose,
+# tilt included, rather than a fixed +0.03 m).
+func test_falling_rock_shadow_sits_above_the_bumpy_road() -> void:
+	var level := RunLevel.load_file("res://levels/run_01.json")
+	var sky := RunSky.new()
+	sky._level = level
+	var grown := 1.2 * 1.6   # art/shadow.gd RADIUS at its largest (scorch mark)
+	for e: Dictionary in level.events:
+		if str(e.get("type")) != "falling_rock":
+			continue
+		for lane in Tuning.RUN_LANES:
+			var item := {"lanes": [lane] as Array[int], "at": float(e["at"])}
+			var pose := sky.shadow_pose(item)
+			var buried := 0
+			var samples := 0
+			for ring in 4:
+				for k in 16:
+					var r := grown * (ring + 1) / 4.0
+					var a := TAU * k / 16.0
+					var p := pose * Vector3(r * cos(a), 0.0, r * sin(a))
+					samples += 1
+					if RunTerrain.height(level, p.x, -p.z) >= p.y:
+						buried += 1
+			check(buried == 0, "shadow at %.0f m, lane %d: %d of %d samples buried"
+				% [e["at"], lane + 1, buried, samples])
+	sky.free()
+
+
+func test_volcano_stays_off_the_road_axis() -> void:
+	var o := Tuning.RUN_VOLCANO_OFFSET
+	var half_width := 110.0 * Tuning.RUN_VOLCANO_SCALE.x   # art/volcano.gd base radius
+	check(o.x - half_width > 0.0, "the whole base is to the right of the road")
+	check(Vector2(o.x, o.z).length() + 0.0 < 600.0, "centre inside the camera's far plane")
+
+
+func test_passed_road_items_hide_before_the_camera_reaches_them() -> void:
+	_start()
+	var item: Dictionary = run._course.items[0]
+	run._course.update_view(item["at"] - 10.0)
+	check(item["view"].visible, "visible ahead")
+	run._course.update_view(item["at"] + 0.5)
+	run._course.update_view(item["at"] + Tuning.RUN_ITEM_HIDE_BEHIND_M + 0.1)
+	check(not item["view"].visible, "hidden once the displayed rover is past it")
+
+
+func test_markers_are_gone_before_the_rover_reaches_them() -> void:
+	_start()
+	_tick(4.0)
+	_press("move_left")
+	var shown := 0.0
+	var worst := 0.0
+	for i in roundi((2.0 * Link.delay + 1.0) / DT):
+		_tick(DT)
+		shown = float(Link.displayed_state()["distance"])
+		for view: MeshInstance3D in run._markers.get_children():
+			var ahead := -view.position.z - shown
+			var alpha: float = (view.material_override as StandardMaterial3D).albedo_color.a
+			if ahead < Tuning.RUN_MARKER_GONE_M:
+				worst = maxf(worst, alpha)
+	check(worst < 0.01, "no marker shows within %.0f m of the rover (alpha %.2f)"
+		% [Tuning.RUN_MARKER_GONE_M, worst])
 
 
 func test_course_items_expand_from_the_level() -> void:
@@ -413,3 +604,203 @@ func _free_lane(item: Dictionary) -> int:
 func _on_finished(r: Dictionary) -> void:
 	result = r
 	done = true
+
+
+# --- Power-ups -------------------------------------------------------------
+
+func _rover() -> RunRover:
+	return RunRover.new()
+
+
+func _send_and_arrive(cmd: Dictionary) -> void:
+	Link.send(cmd)
+	_tick(Link.delay + 0.1)
+
+
+func test_powerup_fills_only_an_empty_slot() -> void:
+	var r := _rover()
+	check(r.pick_powerup("shield"), "empty slot takes it")
+	check(not r.pick_powerup("booster"), "full slot refuses")
+	check_eq(r.powerup, "shield", "slot keeps the first")
+	check_eq(r.use_powerup("shield"), "shield", "use returns the kind")
+	check_eq(r.powerup, "", "slot empty after use")
+	check_eq(r.use_powerup(""), "", "using an empty slot does nothing")
+
+
+func test_shield_absorbs_one_hit() -> void:
+	var r := _rover()
+	r.pick_powerup("shield")
+	r.use_powerup("shield")
+	r.damage()
+	check_eq(r.hull, Tuning.HULL_MAX, "first hit absorbed")
+	check(not r.shield, "shield spent")
+	r.damage()
+	check_eq(r.hull, Tuning.HULL_MAX - 1, "second hit lands")
+
+
+func test_booster_is_a_short_speed_burst() -> void:
+	var r := _rover()
+	var base := r.target_speed()
+	r.pick_powerup("booster")
+	r.use_powerup("booster")
+	check_near(r.target_speed(), base * Tuning.RUN_BOOST_MULT, 0.01, "boosted")
+	for i in roundi((Tuning.RUN_BOOST_S + 0.1) / DT):
+		r.step(DT)
+	check_near(r.target_speed() / Tuning.RUN_SPEEDS[r.speed_step],
+		r.level.speed_mult_at(r.distance) if r.level != null else 1.0, 0.01, "back to normal")
+
+
+func test_power_up_is_used_through_the_link() -> void:
+	_start()
+	run._rover.pick_powerup("booster")
+	_tick(Link.delay + 0.2)   # Earth sees the booster in the slot
+	_press("use_powerup")
+	var cmd: Dictionary = Link.in_flight_commands()[0]["cmd"]
+	check_eq(cmd["type"], "use_powerup", "sent as a command")
+	check_eq(cmd.get("kind", ""), "booster", "carries the kind Earth saw")
+	_tick(Link.delay - 0.2)
+	check_eq(run._rover.powerup, "booster", "not used before it arrives")
+	_tick(0.4)
+	check_eq(run._rover.powerup, "", "used on arrival")
+	check(run._rover.boost_left > 0.0, "booster running")
+
+
+func test_signal_boost_halves_the_delay_for_5_s() -> void:
+	_start()
+	var base := Link.delay
+	run._rover.pick_powerup("signal_boost")
+	_send_and_arrive({"type": "use_powerup", "kind": "signal_boost"})
+	_tick(_boost_ramp_s(base))
+	check_near(Link.delay_scale, Tuning.RUN_SIGNAL_BOOST_SCALE, 0.001, "scale while boosted")
+	check_near(Link.delay, Link.base_delay * Tuning.RUN_SIGNAL_BOOST_SCALE, 0.01, "delay halved")
+	_tick(Tuning.RUN_SIGNAL_BOOST_S + _boost_ramp_s(base))
+	check_near(Link.delay_scale, 1.0, 0.001, "scale restored")
+
+
+func test_predictor_shows_the_true_rover_for_5_s() -> void:
+	_start()
+	run._rover.pick_powerup("predictor")
+	_send_and_arrive({"type": "use_powerup", "kind": "predictor"})
+	check(run._ghost.visible, "ghost shown")
+	check_near(run._ghost.position.z, run._rover.get_true_state()["position"].z, 0.5,
+		"ghost at the TRUE position")
+	_tick(Tuning.RUN_PREDICTOR_S + 0.2)
+	check(not run._ghost.visible, "ghost hidden again")
+
+
+## Time the signal-boost ramp takes at `delay` (plus a little).
+func _boost_ramp_s(delay: float) -> float:
+	return delay * (1.0 - Tuning.RUN_SIGNAL_BOOST_SCALE) / Tuning.RUN_SIGNAL_BOOST_RATE + 0.2
+
+
+# --- Worker C's review, issue #35 ---------------------------------------------
+
+func test_markers_know_about_an_active_booster() -> void:
+	var r := RunRover.new()
+	r.pick_powerup("booster")
+	r.use_powerup("booster")
+	var seen := RunRover.from_state(r.get_true_state(), null, INF)
+	check_near(seen.target_speed(), r.target_speed(), 0.01,
+		"the marker ghost drives at the boosted speed")
+
+
+func test_signal_boost_does_not_teleport_the_displayed_rover() -> void:
+	_start()
+	run._rover.distance = 20.0
+	_tick(3.0)
+	run._rover.pick_powerup("signal_boost")
+	Link.send({"type": "use_powerup", "kind": "signal_boost"})
+	var prev := float(Link.displayed_state()["distance"])
+	var worst := 0.0
+	var stalled := 0.0
+	var longest_stall := 0.0
+	var span := 2.0 * Link.delay + Tuning.RUN_SIGNAL_BOOST_S + 3.0
+	for i in roundi(span / DT):
+		_tick(DT)
+		var d := float(Link.displayed_state()["distance"])
+		worst = maxf(worst, d - prev)
+		stalled = stalled + DT if d - prev < 0.01 else 0.0
+		longest_stall = maxf(longest_stall, stalled)
+		prev = d
+	check(Link.delay_scale == 1.0, "boost over")
+	check(worst < 1.0, "displayed rover moved %.1f m in one frame" % worst)
+	check(longest_stall < 0.3, "displayed rover froze for %.2f s" % longest_stall)
+
+
+func test_e_on_an_empty_slot_does_not_spend_a_later_pickup() -> void:
+	_start()
+	run._rover.distance = 20.0
+	_tick(2.0)
+	Link.send({"type": "use_powerup"})  # HUD shows NO POWER-UP
+	run._rover.pick_powerup("shield")   # crystal driven through while E is in flight
+	_tick(Link.delay + 0.1)
+	check_eq(run._rover.powerup, "shield", "the new pickup stays in the slot")
+
+
+func test_e_sends_nothing_while_earth_sees_an_empty_slot() -> void:
+	_start()
+	_tick(2.0)
+	_press("use_powerup")
+	check_eq(Link.in_flight_commands().size(), 0, "no command for an empty slot")
+
+
+func test_use_for_a_slot_that_changed_is_ignored() -> void:
+	var r := RunRover.new()
+	r.pick_powerup("booster")
+	check_eq(r.use_powerup("shield"), "", "Earth saw a different power-up")
+	check_eq(r.powerup, "booster", "slot untouched")
+
+
+func test_armed_shield_is_in_the_status_beside_another_slot() -> void:
+	_start()
+	run._rover.pick_powerup("shield")
+	run._rover.use_powerup("shield")
+	run._rover.pick_powerup("booster")
+	_tick(Link.delay + 0.3)
+	check_eq(HUD._status.get("powerup", ""), "booster", "slot shows the booster")
+	check(HUD._status.get("shield_armed", false), "shield_armed still reported")
+
+
+func test_level_has_each_power_up_in_a_lane_tracked_as_powerup() -> void:
+	_start()
+	var kinds: Array[String] = []
+	for item: Dictionary in run._course.items:
+		if item["type"] == "powerup":
+			kinds.append(item["power"])
+			check_eq(item["kind"], "powerup", "track kind")
+			check_eq(item["lanes"].size(), 1, "in one lane")
+	kinds.sort()
+	check_eq(kinds, ["booster", "predictor", "shield", "signal_boost"] as Array[String], "all four")
+
+
+func test_driving_through_a_crystal_fills_the_slot_and_earth_sees_it_late() -> void:
+	_start()
+	var crystal: Dictionary = {}
+	for item: Dictionary in run._course.items:
+		if item["type"] == "powerup" and (crystal.is_empty() or item["at"] < crystal["at"]):
+			crystal = item
+	run._rover.lane = crystal["lanes"][0]
+	run._rover.distance = crystal["at"] - 1.0
+	_tick(0.2)
+	check_eq(run._rover.powerup, crystal["power"], "slot filled on Mars")
+	check_eq(str(Link.displayed_state().get("powerup", "")), "", "Earth doesn't know yet")
+	_tick(Link.delay + 0.3)
+	check_eq(str(Link.displayed_state().get("powerup", "")), crystal["power"], "Earth sees it")
+
+
+func test_power_ups_are_absent_when_the_flag_is_off() -> void:
+	GameState.flags["powerups"] = false
+	_start()
+	var any := false
+	for item: Dictionary in run._course.items:
+		any = any or item["type"] == "powerup"
+	GameState.flags["powerups"] = true
+	check(not any, "no crystals on the road")
+
+
+func test_shield_survives_a_checkpoint_restore() -> void:
+	var r := _rover()
+	r.pick_powerup("shield")
+	r.use_powerup("shield")
+	var copy := RunRover.from_state(r.get_true_state(), r.level, r.end_distance)
+	check(copy.shield, "shield carried over")

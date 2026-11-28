@@ -135,3 +135,26 @@ func test_stepper_and_condition_edit_the_block() -> void:
 	check_eq(editor.program[2]["cond"], "rock_ahead", "cond")
 	check_eq(editor.program[2].get("not", false), true, "negated")
 	check_eq(JSON.parse_string(JSON.stringify(editor.program))[2]["not"], true, "survives JSON")
+
+
+func test_abort_and_retreat_buttons_ask_the_mission() -> void:
+	var asked: Array = []
+	editor.interrupt_requested.connect(func(type: String) -> void: asked.append(type))
+	editor.interrupt_button("abort").pressed.emit()
+	editor.interrupt_button("retreat").pressed.emit()
+	check_eq(asked, ["abort", "retreat"], "both interrupts")
+
+
+func test_editor_names_a_retreat_and_an_abort() -> void:
+	editor.upload()
+	editor.show_telemetry([], "running", "RETREAT")
+	check(editor._state_label.text.begins_with("ROVER RETREATING"), "retreat shown")
+	editor.show_telemetry([], "done", "ABORTED")
+	check_eq(editor._state_label.text, "PROGRAM ABORTED", "abort shown")
+
+
+func test_new_sensor_blocks_are_in_the_palette_and_dropdown() -> void:
+	check("move_to_safe_tile" in BlockPalette.OPS, "move to safe tile block")
+	var conds: Array = BlockRow.COND_ITEMS.map(func(i: Array) -> String: return i[1])
+	for c: String in ["quake_warning", "eruption_warning", "debris_overhead", "in_danger_zone"]:
+		check(c in conds, c)

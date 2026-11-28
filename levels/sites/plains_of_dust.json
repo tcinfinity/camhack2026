@@ -1,0 +1,25 @@
+{
+	"id": "plains_of_dust",
+	"name": "Plains of Dust",
+	"danger": 1,
+	"resources": [
+		"iron",
+		"ice"
+	],
+	"hazards": [
+		"dust_devil"
+	],
+	"unlock": {
+		"type": "ore",
+		"value": 20,
+		"text": "Spend 20 ore at the base"
+	},
+	"camera_tier": 1,
+	"levels": [],
+	"playable": false,
+	"start_state": "locked",
+	"globe": {
+		"lat": 12.0,
+		"lon": -160.0
+	}
+}
