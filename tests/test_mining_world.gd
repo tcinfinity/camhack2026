@@ -272,3 +272,54 @@ func test_route_step_is_empty_at_home_or_when_cut_off() -> void:
 	w.set_tile(Vector2i(0, 1), World.ROCK)
 	w.pos = Vector2i(5, 5)
 	check_eq(w.route_step(Vector2i(0, 0)), "", "the base is walled in")
+
+
+# --- Hazard sensors (CB-001 §5.3) ---------------------------------------------
+
+func test_sensors_read_the_warned_hazards() -> void:
+	var w := _open_world(Vector2i(5, 5))
+	check(not w.check("in_danger_zone") and not w.check("quake_warning"), "quiet")
+	w.warnings = [{"type": "quake", "tiles": _area(Vector2i(5, 5))},
+		{"type": "debris", "tiles": [Vector2i(9, 9)]}]
+	check(w.check("quake_warning"), "quake warning")
+	check(not w.check("eruption_warning"), "no eruption warning")
+	check(w.check("in_danger_zone"), "in the quake area")
+	check(not w.check("debris_overhead"), "debris is aimed elsewhere")
+	w.pos = Vector2i(9, 9)
+	check(w.check("debris_overhead"), "debris overhead")
+
+
+func test_move_to_safe_tile_leaves_the_area_by_the_shortest_open_way() -> void:
+	var w := _open_world(Vector2i(5, 5))
+	w.dir = World.EAST
+	w.warnings = [{"type": "quake", "tiles": _area(Vector2i(5, 5))}]
+	w.set_tile(Vector2i(7, 5), World.ROCK)  # the way east is blocked one tile out
+	var steps := 0
+	while w.check("in_danger_zone") and steps < 20:
+		w.act("move_to_safe_tile")
+		steps += 1
+	check(not w.check("in_danger_zone"), "safe")
+	check_eq(w.hull, Tuning.HULL_MAX, "no crash on the way")
+	check(steps <= 4, "a short way out (%d steps)" % steps)
+
+
+func test_move_to_safe_tile_waits_when_there_is_no_way_out() -> void:
+	var w := _open_world(Vector2i(5, 5))
+	for p: Vector2i in [Vector2i(4, 5), Vector2i(6, 5), Vector2i(5, 4), Vector2i(5, 6)]:
+		w.set_tile(p, World.ROCK)
+	w.warnings = [{"type": "quake", "tiles": [Vector2i(5, 5)]}]
+	check(w.act("move_to_safe_tile"), "not a crash")
+	check_eq(w.pos, Vector2i(5, 5), "stays put")
+
+
+func test_move_to_safe_tile_hands_the_rover_back_facing_the_same_way() -> void:
+	var w := _open_world(Vector2i(5, 5))
+	w.dir = World.EAST
+	w.warnings = [{"type": "quake", "tiles": [Vector2i(5, 5), Vector2i(6, 5), Vector2i(7, 5),
+		Vector2i(5, 4), Vector2i(5, 6)]}]  # the only short way out is west
+	var steps := 0
+	while not w.safe_move_done() and steps < 20:
+		w.act("move_to_safe_tile")
+		steps += 1
+	check(not w.check("in_danger_zone"), "safe")
+	check_eq(w.dir, World.EAST, "facing east again, ready to carry on")

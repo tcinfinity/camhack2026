@@ -19,7 +19,8 @@ extends Mission
 ## through telemetry (key `changes`), one delay later like everything else.
 ##
 ## Capture flags: --level=4a|4b|4c picks the start level, --autoplay uploads each
-## level's solution program (--autoplay=starter: its starter program), --hazard=quake|
+## level's solution program (--autoplay=starter: its starter program; --autoplay=<file>.json:
+## that program), --hazard=quake|
 ## eruption|debris warns one on the 3x3 tiles three ahead of the rover at 0.5 s,
 ## --interrupt=abort|retreat sends that interrupt 6 s into the level, --warp=<seconds> simulates that much time before the first
 ## frame (so a mid-run state can be captured at once).
@@ -263,8 +264,10 @@ func _physics_process(delta: float) -> void:
 	if _autoplay_timer >= 0.0:
 		_autoplay_timer -= delta
 		if _autoplay_timer < 0.0:
-			var key := "starter" if GameState.arg_value("--autoplay") == "starter" else "solution"
-			_editor.set_program(_level.get(key, []))
+			var arg := GameState.arg_value("--autoplay")
+			var program: Variant = JSON.parse_string(FileAccess.get_file_as_string(arg)) \
+				if arg.ends_with(".json") else _level.get("starter" if arg == "starter" else "solution", [])
+			_editor.set_program(program if program is Array else [])
 			_editor.upload()
 	_step_timer += delta
 	if _step_timer >= Tuning.MINING_STEP_S:
@@ -494,6 +497,7 @@ static func _hazard_def(entry: Dictionary) -> Dictionary:
 
 ## Earth is told at once: banner, the area marked on the grid, a tracked countdown.
 func _on_hazard_warned(h: Dictionary) -> void:
+	_world.warnings.append(h)  # the rover's sensors know at once (CB-001 §5.3)
 	var text: Array = HAZARD_TEXT.get(h["type"], [str(h["type"]).to_upper(), "HAZARD"])
 	# No countdown on the banner: the one countdown is the area chip, from strike_at and
 	# Link.now (the strike's own clock). The banner goes at the strike.
@@ -508,6 +512,7 @@ func _on_hazard_warned(h: Dictionary) -> void:
 ## On Mars at strike_at. Earth drops the marker now (it knows the time) and sees the
 ## result when telemetry carries it.
 func _on_hazard_struck(h: Dictionary) -> void:
+	_world.warnings = _world.warnings.filter(func(w: Dictionary) -> bool: return w["id"] != h["id"])
 	var hull_before := _world.hull
 	_changes.append_array(_world.strike(h))
 	if _world.hull < hull_before:

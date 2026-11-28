@@ -380,3 +380,61 @@ func test_hazard_strike_does_not_clear_the_conjunction_banner() -> void:
 	mission.hazards().clear()
 	mission._on_hazard_struck(h)
 	check(HUD._banner.is_active() and HUD._banner.text == "SOLAR CONJUNCTION IN", "still up")
+
+
+# --- Sensor programs: the acceptance case (CB-001 §5.3) ----------------------
+
+## Drives east to the 4a ore; outside a warned area it waits out a quake warning.
+const SENSOR_PROGRAM := [
+	{"op": "repeat_until", "cond": "ore_here", "body": [
+		{"op": "if", "cond": "in_danger_zone",
+			"then": [{"op": "move_to_safe_tile"}],
+			"else": [{"op": "if", "cond": "quake_warning",
+				"then": [{"op": "wait", "n": 1}],
+				"else": [{"op": "forward", "n": 1}]}]},
+	]},
+	{"op": "drill"},
+]
+const BLIND_PROGRAM := [
+	{"op": "repeat_until", "cond": "ore_here", "body": [{"op": "forward", "n": 1}]},
+	{"op": "drill"},
+]
+
+
+## 4a, with a quake warned 3 s after the program starts over the tiles just ahead
+## of the rover. No player input after the upload. Returns the world after the strike.
+func _quake_on_route(program: Array) -> MiningWorld:
+	mission.start_level("4a")
+	var w: MiningWorld = mission.world()
+	mission.upload(program, "AUTO")
+	_run(Tuning.MINING_DELAY + 3.0)
+	var zone: Array = []
+	for x in range(w.pos.x, w.pos.x + 4):
+		for y in [w.pos.y - 1, w.pos.y, w.pos.y + 1]:
+			zone.append(Vector2i(x, y))
+	var rocks: Array = [Vector2i(w.pos.x + 1, w.pos.y - 1), Vector2i(w.pos.x + 2, w.pos.y + 1)]
+	var h: Dictionary = mission.hazards().schedule({"type": "quake", "tiles": zone, "rocks": rocks})
+	_run(float(h["lead"]) + 0.1)
+	return w
+
+
+func test_sensor_program_survives_a_quake_with_no_player_input() -> void:
+	var w := _quake_on_route(SENSOR_PROGRAM)
+	check_eq(w.stunned, 0, "out of the area when the quake struck")
+	check_eq(w.hull, Tuning.HULL_MAX, "no damage")
+	_run(20.0)
+	check_eq(w.ore, 1, "and it carried on to the ore")
+
+
+func test_blind_program_is_caught_by_the_same_quake() -> void:
+	var w := _quake_on_route(BLIND_PROGRAM)
+	check(w.stunned > 0, "stunned")
+
+
+func test_rover_sensors_know_a_warning_at_once() -> void:
+	mission.start_level("4a")
+	mission.hazards().schedule({"type": "eruption", "tiles": [mission.world().pos]})
+	check(mission.world().check("eruption_warning"), "the rover knows")
+	check(mission.world().check("in_danger_zone"), "and that it is in the area")
+	_run(2.0 * Tuning.MINING_DELAY + 2.5)
+	check(not mission.world().check("eruption_warning"), "gone once it has struck")

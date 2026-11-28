@@ -328,3 +328,40 @@ func test_4c_if_rock_ahead_program_survives_the_rockfall() -> void:
 	check_eq(r["state"], "done", "state")
 	check_eq(r["ore"], 1, "ore")
 	check_eq(r["pos"], Vector2i(4, 0), "pos")
+
+
+# --- move_to_safe_tile (CB-001 §5.3) ------------------------------------------
+
+## A world where tiles x < 3 are a danger zone until `clear` is set.
+class ZoneWorld:
+	extends GridWorld
+	var zone_until_x := 3
+	var clear := false
+
+	func check(cond: String) -> bool:
+		if cond == "in_danger_zone":
+			return not clear and pos.x < zone_until_x
+		return super.check(cond)
+
+	func act(op: String) -> bool:
+		if op == "move_to_safe_tile":
+			log.append(op)
+			pos += Vector2i(1, 0)  # the safe side is east
+			return true
+		return super.act(op)
+
+
+func test_move_to_safe_tile_steps_until_out_of_the_zone() -> void:
+	var w := ZoneWorld.new(["......"])
+	var it := Interp.new()
+	it.load_program([{"op": "move_to_safe_tile"}, {"op": "drill"}], w)
+	check_eq(_run(it), 4, "three moves, then the drill")
+	check_eq(w.log, ["move_to_safe_tile", "move_to_safe_tile", "move_to_safe_tile", "drill"] as Array[String], "log")
+	check_eq(it.active_path, [], "done")
+
+
+func test_move_to_safe_tile_takes_no_time_when_already_safe() -> void:
+	var w := ZoneWorld.new(["......"], Vector2i(4, 0))
+	var it := Interp.new()
+	it.load_program([{"op": "move_to_safe_tile"}, {"op": "drill"}], w)
+	check_eq(it.step(), "drill", "straight to the next block")
