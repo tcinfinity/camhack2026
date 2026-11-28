@@ -29,7 +29,10 @@ func _ready() -> void:
 	resized.connect(_fit)
 	_fit()
 	Audio.music("")
-	_buttons["load" if SaveGame.has_slot(SaveGame.AUTO_SLOT) else "new"].grab_focus.call_deferred()
+	# A returning player lands on Load; a presenter (--demo) always on New Game,
+	# so one SPACE starts the demo even after a rehearsal left a save.
+	var focus := "load" if SaveGame.has_slot(SaveGame.AUTO_SLOT) and not GameState.demo_mode else "new"
+	_buttons[focus].grab_focus.call_deferred()
 
 
 func _process(delta: float) -> void:
