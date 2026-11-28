@@ -23,6 +23,7 @@ const DASH := 6.0
 var feed: Node = null
 var _tracks := {}  # handle -> {node, kind, label, opts, alpha, grow}
 var _next := 1
+var _chip_rects: Array[Rect2] = []  # chips drawn this frame, for decluttering
 
 
 func _init() -> void:
@@ -73,7 +74,7 @@ func advance(delta: float) -> void:
 		if not is_instance_valid(node) or not (node as Node3D).is_inside_tree():
 			_tracks.erase(h)
 			continue
-		var target := 1.0 if _on_screen(node) else 0.0
+		var target := 1.0 if _on_screen(t) else 0.0
 		if target > t["alpha"]:
 			if t["alpha"] <= 0.0:
 				t["grow"] = 1.5  # brackets close in as the object appears
@@ -84,6 +85,7 @@ func advance(delta: float) -> void:
 
 
 func _draw() -> void:
+	_chip_rects.clear()
 	if feed == null or not is_instance_valid(feed) or feed.camera() == null:
 		return
 	for h: int in _tracks:
@@ -97,7 +99,7 @@ func _draw() -> void:
 			var box := _box(node, t["opts"].get("size", Vector3.ONE))
 			_brackets(box.grow(box.size.x * (t["grow"] - 1.0) * 0.5), Color(color, t["alpha"]))
 			_chip(box, t["label"], color, t["alpha"])
-		if t["opts"].get("edge_arrow", false) and not _on_screen(node):
+		if t["opts"].get("edge_arrow", false) and t["alpha"] <= 0.01 and _off_frame_ahead(node):
 			_edge_arrow(node.global_position, color)
 
 
@@ -111,8 +113,9 @@ func _draw_falling_rock(t: Dictionary, rock: Node3D, color: Color) -> void:
 	var a := 1.0
 	var rock_seen: bool = not feed.is_behind(rock.global_position)
 	if feed.is_behind(shadow.global_position):
-		if t["opts"].get("edge_arrow", true):
-			_edge_arrow(shadow.global_position, color)
+		return
+	if _off_frame_ahead(shadow):
+		_edge_arrow(shadow.global_position, color)
 		return
 	var c: Vector2 = feed.project(shadow.global_position)
 	var r := 0.5 * shadow.global_basis.get_scale().x
@@ -158,13 +161,28 @@ func _box(node: Node3D, extent: Vector3) -> Rect2:
 	return r
 
 
-func _on_screen(node: Node3D) -> bool:
+## True while the object is in front of the camera and any part of its box is
+## in frame, so brackets follow it out past the frame edge as it passes.
+func _on_screen(t: Dictionary) -> bool:
 	if feed == null or not is_instance_valid(feed) or feed.camera() == null:
 		return false
+	var node: Node3D = t["node"]
+	if t["kind"] == "falling_rock":
+		node = t["opts"].get("shadow", node)
+		if not is_instance_valid(node):
+			return false
+	if feed.is_behind(node.global_position):
+		return false
+	return Rect2(Vector2.ZERO, size).intersects(_box(node, t["opts"].get("size", Vector3.ONE)))
+
+
+## In front of the camera but outside the frame: worth an edge arrow. Objects
+## already behind the camera have been passed, so they get none.
+func _off_frame_ahead(node: Node3D) -> bool:
 	if feed.is_behind(node.global_position):
 		return false
 	var p: Vector2 = feed.project(node.global_position)
-	return Rect2(Vector2.ZERO, size).grow(20.0).has_point(p)
+	return not Rect2(Vector2.ZERO, size).has_point(p)
 
 
 func _brackets(r: Rect2, color: Color) -> void:
@@ -192,6 +210,18 @@ func _chip(box: Rect2, text: String, color: Color, alpha: float, sub := "") -> v
 	if rect.end.x > size.x - 8.0:  # flip to the left near the right edge
 		at = Vector2(box.position.x, box.position.y) + Vector2(-LEADER.x, LEADER.y)
 		rect.position.x = at.x - w
+	# Declutter: move up past chips already drawn this frame.
+	for i in 6:
+		var hit := false
+		for other in _chip_rects:
+			if other.grow(2.0).intersects(rect):
+				hit = true
+				break
+		if not hit:
+			break
+		rect.position.y -= rect.size.y + 4.0
+		at.y -= rect.size.y + 4.0
+	_chip_rects.append(rect)
 	draw_line(start if rect.position.x >= box.end.x else Vector2(box.position.x, box.position.y),
 			Vector2(rect.position.x if rect.position.x >= box.end.x else rect.end.x, at.y), Color(color, 0.8 * alpha), 1.0)
 	draw_rect(rect, Color(HudStyle.PANEL_BG, 0.85 * alpha))
@@ -206,10 +236,7 @@ func _chip(box: Rect2, text: String, color: Color, alpha: float, sub := "") -> v
 ## A triangle on the screen edge pointing at an off-screen (or behind) object.
 func _edge_arrow(world: Vector3, color: Color) -> void:
 	var centre := size * 0.5
-	var p: Vector2 = feed.project(world)
-	var dir := p - centre
-	if feed.is_behind(world):
-		dir = -dir  # unproject mirrors points behind the camera
+	var dir: Vector2 = feed.project(world) - centre
 	if dir.length() < 1.0:
 		dir = Vector2.DOWN
 	dir = dir.normalized()
