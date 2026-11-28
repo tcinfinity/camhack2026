@@ -84,7 +84,7 @@ func update_view() -> void:
 		else:
 			body.position = target + Vector3(0.0, drop, 0.0)
 		body.rotation.y += 0.05
-		var grow := lerpf(0.3, 1.4, k)
+		var grow := lerpf(0.6, 1.5, k)
 		item["shadow"].scale = Vector3(grow, 1.0, grow)
 
 
@@ -131,6 +131,7 @@ func _trigger(item: Dictionary, rover: RunRover, seconds: float) -> void:
 	item["shadow"] = shadow
 	var body: Node3D = (BOMB if item["type"] == "lava_bomb" else ROCK).instantiate()
 	add_child(body)
+	_no_fog(body)  # Earth tracks it, so it stays readable through the haze
 	item["body"] = body
 	if item["type"] == "lava_bomb":
 		item["glow"] = _glow_strip(item)
@@ -181,6 +182,14 @@ func _glow_strip(item: Dictionary) -> MeshInstance3D:
 	strip.visible = false
 	add_child(strip)
 	return strip
+
+
+static func _no_fog(node: Node) -> void:
+	for child in node.get_children():
+		var mi := child as MeshInstance3D
+		if mi != null and mi.material_override is StandardMaterial3D:
+			(mi.material_override as StandardMaterial3D).disable_fog = true
+		_no_fog(child)
 
 
 func _group_lanes(group: int) -> Array[int]:
