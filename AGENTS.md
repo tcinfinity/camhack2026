@@ -17,7 +17,7 @@ Do not edit files outside your area. Exceptions that need no permission: your ow
 
 ## Running things
 
-- Godot is 4.6.1. Always use `tools/godot.sh`.
+- Godot is 4.7.2. Always use `tools/godot.sh`.
 - `tools/check.sh` runs what CI runs (import, tests, headless boot) and fails on any script error. Run it before every push.
 - Screenshot: `tools/godot.sh --path . <scene.tscn> -- --capture=out/name.png --capture-after=3.0` (real renderer; a window opens briefly). Look at the PNG yourself and compare it with `docs/design/`. `out/` is git-ignored; copy the captures you want in a PR to `docs/captures/<branch-name>/`.
 - Fix all errors and warnings before moving on. No debug prints left on.

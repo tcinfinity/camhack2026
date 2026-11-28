@@ -2,7 +2,7 @@
 
 CamHack 2026 · theme: Out of Sync. You are mission control on Earth, driving a rover on Mars. **You see the past, you control the future.**
 
-Godot 4.6.1, GDScript only.
+Godot 4.7.2, GDScript only.
 
 ## Run
 
@@ -15,7 +15,7 @@ tools/godot.sh --path . res://missions/run/Run.tscn   # one scene alone
 tools/check.sh                                # import + tests + headless boot (what CI runs)
 ```
 
-`tools/godot.sh` uses `$GODOT`, then `godot` on the PATH, then `/Applications/Godot.app`.
+`tools/godot.sh` uses `$GODOT`, then `~/Applications/Godot-4.7.2.app`, then `godot` on the PATH, then `/Applications/Godot.app`.
 
 ## Controls
 

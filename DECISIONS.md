@@ -37,3 +37,4 @@ Date · decision · reason. Newest at the bottom.
 | 2026-11-28 | `--demo --autoplay` plays the whole flow with a bot (`scenes/DemoPilot.gd`); a test fails if the demo exceeds 150 s of game time. | Proves the M6 check without a person and guards the demo length from now on. |
 | 2026-11-28 | Launch asteroid field eased (slower, fewer, less aimed rocks). | It is the tutorial; a simulated slow-reacting player now takes 0 hits in demo length. |
 | 2026-11-28 | The Solkin encounter adds a `reply` command type and stays behind `solkin_encounter` (off). | Stretch content must not risk the demo path. |
+| 2026-11-28 | Upgraded to Godot **4.7.2 stable** (local and CI). It is installed beside 4.6.1 at `~/Applications/Godot-4.7.2.app`; `tools/godot.sh` prefers it. | Timothy asked for the latest version once the demo path was complete. All 180 tests pass on it, the import changed no files, and Run, Mining, Launch, pipeline and title captures match 4.6.1. |

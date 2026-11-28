@@ -22,7 +22,7 @@ Tagged `demo-v0.1` at `ef3de0e`.
 
 None. **Nobody has played the game by hand yet**: every check above is a test, a bot or a screenshot. Timothy's playtest is the next gate.
 
-Open decisions for Timothy: Godot upgrade (staying on 4.6.1; 4.7.2 is the latest stable); whether the demo screen is 16:9 (the feed stretches on other shapes).
+Godot is 4.7.2. The demo screen is Timothy's MacBook (16:10), so the feed letterbox fix (Worker A) is needed before the demo.
 
 ## Next 3 tasks per worker
 
