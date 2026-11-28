@@ -57,7 +57,8 @@ F8 cycles the rover's camera **Mk I → II → III → IV → I**. The badge und
 
 | When | Don't | Why |
 |---|---|---|
-| Run | **F2 / F3** (delay ∓0.5 s) | Run's delay ramps 1.5 → 2.5 s, and its hazards and chevrons are timed for that ramp. Use F2/F3 in Launch or Mining only. |
+| Run | **F2 / F3** (delay ∓0.5 s) | Run's delay ramps 1.5 → 2.5 s, and its hazards and chevrons are timed for that ramp. Use F2/F3 in Launch or Mining only. To make Run easier or harder, use **− / =** (the multiplier scales the whole ramp, and the chevrons follow). |
+| Before the demo | leaving the delay multiplier off ×1.0 | It stays across missions and checkpoint restarts (only quitting the game resets it). Open the dev panel (§) and check `DELAY ×` reads 1.00. |
 | Run, before 170 m | F8 | It skips the automatic "Mark Two" upgrade beat (notification and radio line). |
 | Mining, after UPLOAD | **W / A / D / SPACE** | Those are live drive commands. When they arrive they go ahead of the program and push the rover off its path. |
 | Mining 4c | **ABORT / RETREAT** | Either one stops the program before it reaches the ore. |
@@ -66,14 +67,17 @@ F8 cycles the rover's camera **Mk I → II → III → IV → I**. The badge und
 
 ## Recovery keys
 
+**On the MacBook (no Fn row):** the key left of 1 (`§` on a UK keyboard, `` ` `` on US) opens the **dev panel**, with the same actions as buttons. **−** and **=** make the delay shorter or longer (×0.1 steps, shown on screen; it stays across missions, so press = back to ×1.0 before the demo). **Shift+Enter** = F1.
+
 | Key | Use it when |
 |---|---|
-| **F1** | Anything is stuck or running long: it skips the current mission or screen. On the globe it launches Deep Canyon. The end card shows SKIPPED for a skipped mission. |
+| **F1** / **Shift+Enter** | Anything is stuck or running long: it skips the current mission or screen. On the globe it launches Deep Canyon. The end card shows SKIPPED for a skipped mission. |
 | **F4** | Mining has not gone dark yet and you want the blackout now. |
 | F5 | Toggle the true-position ghost: "the past" in one picture. |
 | F6 | Force a stream glitch (`PACKET LOSS · FRAME … REBUILT`). |
 | F7 | Spawn a falling rock in Run. |
-| F8 / F9 | Camera tier / telemetry delay, as above. |
+| F8 / F9 | Camera tier / telemetry delay, as above (also buttons in the dev panel). |
+| **−** / **=** | Too hard for this audience? Shorten the delay (×0.8 still shows the idea). Too easy? Lengthen it. |
 
 ## If something goes wrong
 
