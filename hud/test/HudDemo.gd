@@ -5,6 +5,7 @@ extends Node
 ## Keys:    1 notification · 2 banner (random level) · 3 radio line · 4 delay ramp
 ##          5 clear banner · F4 blackout
 ## Capture: ... -- --capture=out/hud.png --capture-after=3.2
+##          add --blackout-at=2.0 for the loss-of-signal screen
 ## Commands are sent on a script, so the uplink queue always has chips in it.
 
 const RUN_COMMANDS := ["speed_up", "lane_left", "slow_down", "jump", "lane_right", "use_powerup"]
@@ -35,6 +36,10 @@ func _ready() -> void:
 	HUD.set_telemetry_anchor(_rover)
 	Audio.music(_mode)
 	_script_alerts()
+	var blackout_at := float(GameState.arg_value("--blackout-at", "-1"))
+	if blackout_at >= 0.0:
+		get_tree().create_timer(blackout_at).timeout.connect(
+				func() -> void: Link.blackout(Tuning.MINING_BLACKOUT_DURATION))
 	if _mode == "run":
 		_build_tracked()
 	match _mode:

@@ -42,14 +42,19 @@ func _init() -> void:
 
 
 func _process(_dt: float) -> void:
-	var t := Time.get_time_dict_from_system()
-	var earth: float = t["hour"] * 3600.0 + t["minute"] * 60.0 + t["second"] \
-			+ fmod(Time.get_unix_time_from_system(), 1.0)
+	var earth := HudStyle.earth_now()
 	_earth.text = HudStyle.clock(earth)
 	# Frozen during a blackout, because displayed_age() keeps counting up.
 	_last.text = "LAST SIGNAL · " + HudStyle.clock(earth - Link.displayed_age())
+	if Link.is_blackout():
+		# The picture's age replaces Δt, in red, counting up.
+		_delta.text = "age %.1f s" % Link.displayed_age()
+		_delta.add_theme_color_override("font_color", HudStyle.RED)
+		_shown_delay = ""
+		return
 	var text := "Δt %.1f s" % Link.delay
 	if text != _shown_delay:
+		_delta.add_theme_color_override("font_color", HudStyle.AMBER)
 		if _shown_delay != "":
 			_do_pulse()
 		_shown_delay = text

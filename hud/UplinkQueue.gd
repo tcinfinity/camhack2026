@@ -97,6 +97,7 @@ class Chip:
 var _title: Label
 var _area: Control
 var _hints: Label
+var _offline: Label
 var _chips := {}  # id -> Chip
 
 
@@ -106,6 +107,12 @@ func _init() -> void:
 	_title = HudStyle.label("UPLINK · IN FLIGHT", 11, HudStyle.TEXT_DIM, "caps")
 	HudStyle.floating(_title)
 	add_child(_title)
+	_offline = HudStyle.label("Uplink offline: commands held on Earth", 13, HudStyle.RED, "mono")
+	HudStyle.floating(_offline)
+	_offline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_offline.custom_minimum_size.x = CHIP_SIZE.x
+	_offline.visible = false
+	add_child(_offline)
 	_area = Control.new()
 	_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_area)
@@ -121,6 +128,9 @@ func set_hints(text: String) -> void:
 
 
 func _process(delta: float) -> void:
+	var dark := Link.is_blackout()
+	_offline.visible = dark
+	_area.modulate.a = 0.55 if dark else 1.0  # held, not moving
 	var entries := Link.in_flight_commands()
 	var live := {}
 	var shown := mini(entries.size(), MAX_CHIPS)

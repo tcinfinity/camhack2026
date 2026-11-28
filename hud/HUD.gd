@@ -3,7 +3,7 @@ extends CanvasLayer
 ##
 ## Built in code from the components beside this file. Done: frame, link panel,
 ## uplink queue, status panel, notifications, banner, radio subtitles, telemetry
-## tag, tracker. STUB until PR6: loss of signal is one text line.
+## tag, tracker, loss-of-signal card.
 
 const LinkPanelScript := preload("res://hud/LinkPanel.gd")
 const UplinkQueueScript := preload("res://hud/UplinkQueue.gd")
@@ -14,6 +14,7 @@ const BannerScript := preload("res://hud/Banner.gd")
 const RadioSubtitleScript := preload("res://hud/RadioSubtitle.gd")
 const TelemetryTagScript := preload("res://hud/TelemetryTag.gd")
 const TrackerScript := preload("res://hud/Tracker.gd")
+const LossOfSignalScript := preload("res://hud/LossOfSignal.gd")
 const SIDE_PANELS_TOP := 330.0
 
 var _feed: Node = null
@@ -27,9 +28,8 @@ var _banner: Control
 var _radio: Control
 var _telemetry: Control
 var _tracker: Control
-var _program_name := ""
+var _los: Control
 
-@onready var _label: Label = $StubLabel
 
 
 func _ready() -> void:
@@ -42,8 +42,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not visible:
 		return
-	_label.text = "LOSS OF SIGNAL %.0f s · ROVER RUNNING %s" % [
-		Link.blackout_remaining(), _program_name] if Link.is_blackout() else ""
+	# Brackets and the telemetry tag would sit on a frozen frame, so they hide.
+	_tracker.visible = not Link.is_blackout()
 
 
 ## "" hides the HUD. "launch" | "run" | "mining" pick which panels show.
@@ -51,6 +51,9 @@ func set_mode(mode: String) -> void:
 	_mode = mode
 	visible = mode != ""
 	_status_panel.set_mode(mode)
+	_notes.set_left(mode == "mining")
+	# Mining: centred between the uplink queue and the block editor.
+	_los.centre_x = 0.4375 if mode == "mining" else 0.5
 	_place_status()
 
 
@@ -61,6 +64,8 @@ func clear() -> void:
 	_banner.clear()
 	_radio.clear()
 	_telemetry.anchor = null
+	_los.program_name = ""
+	_los.uploaded_at = -1.0
 	_status = {}
 	_status_panel.clear()
 	_queue.set_hints("")
@@ -122,7 +127,7 @@ func set_telemetry_anchor(node: Node3D) -> void:
 
 ## Name shown on the loss-of-signal card ("ROVER RUNNING <name>").
 func set_program_name(program_name: String) -> void:
-	_program_name = program_name
+	_los.program_name = program_name
 
 
 func _on_radio_arrived(line_id: String, lateness: float) -> void:
@@ -167,10 +172,10 @@ func _build() -> void:
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_banner.position.y = _banner.TOP
 
-	_label.position = Vector2(HudStyle.INSET, 210.0)
-	_label.add_theme_font_override("font", HudStyle.font("label"))
+	_los = LossOfSignalScript.new()
+	_root.add_child(_los)
+	Link.command_sent.connect(_on_command_sent)
 	HudStyle.ignore_mouse(_root)
-	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 ## Right side under the link panel; in mining the right third belongs to the
@@ -181,3 +186,12 @@ func _place_status() -> void:
 		_status_panel.position = Vector2(HudStyle.INSET, _root.size.y - 96.0 - _status_panel.size.y)
 	else:
 		_status_panel.position = Vector2(_root.size.x - HudStyle.INSET - _status_panel.size.x, SIDE_PANELS_TOP)
+
+
+## The loss-of-signal card names the last program uploaded and when;
+## set_program_name() overrides the name.
+func _on_command_sent(entry: Dictionary) -> void:
+	var cmd: Dictionary = entry["cmd"]
+	if cmd.get("type", "") == "program":
+		_los.program_name = str(cmd.get("name", "PROGRAM"))
+		_los.uploaded_at = HudStyle.earth_now()

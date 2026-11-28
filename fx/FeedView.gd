@@ -13,6 +13,7 @@ const POST_SHADER := preload("res://fx/ps1_post.gdshader")
 ## Add the mission's 3D scene (with its Camera3D) under this viewport.
 var world: SubViewport
 var _rect: TextureRect
+var _post: ShaderMaterial
 
 
 func _init() -> void:
@@ -33,19 +34,37 @@ func _init() -> void:
 	_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rect.texture = world.get_texture()
-	var mat := ShaderMaterial.new()
-	mat.shader = POST_SHADER
-	_rect.material = mat
+	_post = ShaderMaterial.new()
+	_post.shader = POST_SHADER
+	_rect.material = _post
 	add_child(_rect)
 
 
 func _enter_tree() -> void:
 	add_to_group("feed_view")
 	HUD.set_feed(self)
+	Link.blackout_started.connect(_on_blackout_started)
+	Link.blackout_ended.connect(_on_blackout_ended)
+	if Link.is_blackout():
+		_on_blackout_started(Link.blackout_remaining())
 
 
 func _exit_tree() -> void:
 	HUD.set_feed(null)
+	Link.blackout_started.disconnect(_on_blackout_started)
+	Link.blackout_ended.disconnect(_on_blackout_ended)
+
+
+## Loss of signal: the last received frame freezes (the viewport stops
+## rendering, its texture keeps the last image) and turns grey with static.
+func _on_blackout_started(_duration: float) -> void:
+	world.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_post.set_shader_parameter("lost", 1.0)
+
+
+func _on_blackout_ended() -> void:
+	world.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_post.set_shader_parameter("lost", 0.0)
 
 
 func camera() -> Camera3D:
