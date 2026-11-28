@@ -1,0 +1,11 @@
+DEMO step intro              game    2.5 s  wall    2.5 s
+DEMO step launch             game   23.1 s  wall   23.1 s
+DEMO step card:after_launch  game    6.0 s  wall    6.0 s
+DEMO step run                game   42.7 s  wall   42.7 s
+DEMO step card:after_run     game    6.0 s  wall    6.0 s
+DEMO step mining             game   33.5 s  wall   33.5 s
+DEMO step card:after_mining  game    6.0 s  wall    6.0 s
+DEMO result launch  {"hits":0,"next":"Next stop: Mars. Delay: 2 seconds.","time":23.1251046666662,"title":"LAUNCH COMPLETE"}
+DEMO result run     {"hits":0,"ore":4,"time":42.7196529999985}
+DEMO result mining  {"hits":0,"ore":1,"time":33.516666666666}
+DEMO total game 119.9 s  wall 119.9 s

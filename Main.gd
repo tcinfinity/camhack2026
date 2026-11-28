@@ -5,7 +5,11 @@ extends Node
 ## Flags (after `--`):
 ##   --demo          shorter missions; cards continue by themselves
 ##   --mission=<id>  start at launch | run | mining (skips title and intro)
-##   --autoplay      the title starts by itself (missions may read it too)
+##   --autoplay      attract / soak: the whole flow plays itself (title starts,
+##                   DemoPilot flies Launch and drives Run, Mining uses its own
+##                   --autoplay); prints a DEMO timing report at the end card
+##   --soak          with --autoplay: quit at the end card (exit 1 if the run
+##                   passes SOAK_LIMIT_S of game time). Used by tests/test_demo_soak.gd
 ##   --step=<step>   start at any step in STEPS, e.g. card:after_run (captures)
 ## F1 skips the current step (a mission finishes with {"skipped": true}).
 
@@ -21,6 +25,7 @@ const SCENES := {
 	"mining": "res://missions/mining/Mining.tscn",
 }
 const MISSIONS: Array[String] = ["launch", "run", "mining"]
+const SOAK_LIMIT_S := 300.0  # safety cap so a stuck soak run cannot hang CI
 
 var step := ""
 var _index := -1
@@ -28,6 +33,11 @@ var _mission: Mission = null
 var _screen: Control = null
 var _screens: CanvasLayer
 var _started_at := 0.0  # wall clock of the first mission, for the end card
+var _autoplay := false
+var _game_t := 0.0       # game seconds since start (sum of frame deltas)
+var _step_game_t := 0.0
+var _step_wall_t := 0.0
+var _timings: Array[Array] = []  # [step, game s, wall s]
 
 
 func _ready() -> void:
@@ -35,6 +45,7 @@ func _ready() -> void:
 	_screens.layer = 20  # above the HUD (10) and any mission UI
 	add_child(_screens)
 	Debug.skip_mission.connect(skip)
+	_autoplay = GameState.has_arg("--autoplay")
 	var start := GameState.arg_value("--mission")
 	var at := STEPS.find(GameState.arg_value("--step"))
 	_go(STEPS.find(start) if start in MISSIONS else maxi(at, 0))
@@ -53,7 +64,15 @@ func skip() -> void:
 			_screen.finished.emit()
 
 
+func _process(delta: float) -> void:
+	_game_t += delta
+	if _autoplay and GameState.has_arg("--soak") and _game_t > SOAK_LIMIT_S:
+		push_error("Main: soak run passed %.0f s of game time at step %s" % [SOAK_LIMIT_S, step])
+		get_tree().quit(1)
+
+
 func _go(i: int) -> void:
+	_record_step()
 	_clear_screen()
 	_index = i % STEPS.size()
 	step = STEPS[_index]
@@ -70,6 +89,8 @@ func _go(i: int) -> void:
 			_show(load("res://scenes/Intro.tscn").instantiate(), "finished")
 		"end":
 			_show(_end_card(), "continued")
+			if _autoplay:
+				_report()
 		_:
 			var card_id := step.trim_prefix("card:")
 			var mission := card_id.trim_prefix("after_")
@@ -104,6 +125,12 @@ func _start_mission(id: String) -> void:
 	_mission = load(SCENES[id]).instantiate()
 	_mission.finished.connect(_on_finished.bind(id), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	add_child(_mission)
+	if _autoplay and id in ["launch", "run"]:
+		var pilot := DemoPilot.new()
+		pilot.name = "DemoPilot"
+		pilot.mission = _mission
+		pilot.kind = id
+		_mission.add_child(pilot)  # freed with the mission
 
 
 func _on_finished(result: Dictionary, id: String) -> void:
@@ -135,3 +162,31 @@ func _end_card() -> StoryCard:
 	var card := StoryCard.new()
 	card.setup("END OF TRANSMISSION", "MISSION TIME " + StoryCard.time_text(total_time), "end", rows)
 	return card
+
+
+## Closes the timing of the step that just ended.
+func _record_step() -> void:
+	var wall := Time.get_ticks_msec() / 1000.0
+	if step != "":
+		_timings.append([step, _game_t - _step_game_t, wall - _step_wall_t])
+	_step_game_t = _game_t
+	_step_wall_t = wall
+
+
+## --autoplay: one line per step and a total, then (--soak) quit.
+func _report() -> void:
+	var game_total := 0.0
+	var wall_total := 0.0
+	for t: Array in _timings:
+		if t[0] == "title":
+			continue  # waiting on the title is not part of the run
+		game_total += t[1]
+		wall_total += t[2]
+		print("DEMO step %-18s game %6.1f s  wall %6.1f s" % [t[0], t[1], t[2]])
+	for id in MISSIONS:
+		var r: Dictionary = GameState.results.get(id, {})
+		print("DEMO result %-7s %s" % [id, JSON.stringify(r)])
+	print("DEMO total game %.1f s  wall %.1f s" % [game_total, wall_total])
+	_timings.clear()
+	if GameState.has_arg("--soak"):
+		get_tree().quit.call_deferred(0)
