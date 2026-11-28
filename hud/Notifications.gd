@@ -1,6 +1,9 @@
 extends Control
 ## Non-urgent info chips: slide in from the right under the link panel, hold,
 ## slide out. Max Tuning.NOTIFY_MAX; a new one pushes the oldest out. Owner: A.
+##
+## This control ends at the right inset and clips, so chips slide in from behind
+## the inset line and never draw past the corner brackets.
 
 const TOP := 116.0
 const GAP := 8.0
@@ -10,6 +13,8 @@ var _notes: Array[Dictionary] = []  # {node, ttl, leaving}
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	offset_right = -HudStyle.INSET
+	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -65,7 +70,8 @@ func advance(delta: float) -> void:
 		n["t"] += delta
 		if not n["leaving"] and n["t"] >= Tuning.NOTIFY_SLIDE_S + n["ttl"]:
 			n["leaving"] = true
-		var home := size.x - HudStyle.INSET - chip.size.x
+		chip.size = chip.get_combined_minimum_size()
+		var home := size.x - chip.size.x
 		if n["leaving"]:
 			chip.position.x += (size.x + 8.0 - home) * k
 			chip.modulate.a = maxf(chip.modulate.a - k, 0.0)
