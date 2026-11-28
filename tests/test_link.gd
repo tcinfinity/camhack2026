@@ -39,6 +39,7 @@ func after() -> void:
 	Link.delay_changed.disconnect(_on_delay)
 	Link.blackout_started.disconnect(_on_blackout_started)
 	Link.blackout_ended.disconnect(_on_blackout_ended)
+	Link.dev_scale = 1.0  # reset() deliberately keeps it
 	Link.reset(0.0)
 	Link.auto_step = true
 
@@ -530,3 +531,34 @@ func test_debug_f3_during_a_ramp_keeps_ramping() -> void:
 	Debug._unhandled_key_input(key)
 	_step(3.1)
 	check_near(Link.delay, 4.5, 0.0001, "issue #35 finding 5: F3 no longer cancels the ramp")
+
+
+# --- dev_scale (dev panel, - / = keys) ------------------------------------------------
+
+func test_dev_scale_multiplies_the_effective_delay() -> void:
+	Link.dev_scale = 0.5
+	check_near(Link.delay, 1.0, 0.0001, "2.0 * 0.5")
+	check_near(Link.base_delay, 2.0, 0.0001, "base unchanged")
+	check_near(Link.landing_distance(10.0), 20.0, 0.0001, "landing distance follows")
+	Link.delay_scale = 0.5
+	check_near(Link.delay, 0.5, 0.0001, "stacks with delay_scale")
+	Link.send({"type": "jump"})
+	_step(0.45)
+	check_eq(arrived.size(), 0, "not before the effective delay")
+	_step(0.1)
+	check_eq(arrived.size(), 1, "commands use the effective delay")
+	Link.dev_scale = 1.0
+
+
+func test_dev_scale_survives_reset_and_ramps() -> void:
+	Link.dev_scale = 0.5
+	Link.reset(3.0)
+	check_near(Link.dev_scale, 0.5, 0.0001, "reset keeps dev_scale")
+	check_near(Link.delay, 1.5, 0.0001, "new mission delay is scaled")
+	Link.ramp_delay(4.0, 1.0)
+	_step(1.1)
+	check_near(Link.delay, 2.0, 0.0001, "ramp target is scaled too")
+	Link.dev_scale = -1.0
+	check_near(Link.delay, 0.0, 0.0001, "clamped at 0")
+	Link.dev_scale = 1.0
+	check_near(Link.delay, 4.0, 0.0001, "back to the game as designed")

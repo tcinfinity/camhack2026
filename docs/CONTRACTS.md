@@ -30,10 +30,12 @@ signal radio_arrived(line_id: String, lateness: float)
 signal blackout_started(duration: float)
 signal blackout_ended
 
-var delay: float                 # effective one-way delay (s) = base_delay * delay_scale; what everything reads.
+var delay: float                 # effective one-way delay (s) = base_delay * delay_scale * dev_scale; what everything reads.
                                  # Assigning sets the base delay and cancels a running ramp. Changes emit delay_changed.
 var base_delay: float            # read-only: the delay before delay_scale (what ramp_delay moves)
 var delay_scale: float           # default 1.0; e.g. 0.5 for signal boost. A running ramp continues underneath. reset() sets 1.0
+var dev_scale: float             # default 1.0; difficulty/dev multiplier (dev panel, - / = keys). Effective delay =
+                                 # base_delay * delay_scale * dev_scale. NOT reset by reset(); persists across missions
 var downlink_scale: float        # default 1.0; telemetry snapshots and radio lines arrive after delay * downlink_scale
                                  # (0 = live video, only commands delayed). Uplink, landing_distance and in-flight
                                  # commands are unaffected. reset() does NOT change it; Mission._enter_tree sets it
@@ -188,6 +190,12 @@ signal ghost_toggled(on: bool)      # F5; also Debug.show_ghost
 signal spawn_falling_rock           # F7 (run mission listens)
 # F2/F3 call Link.nudge_delay(-/+0.5) (a running ramp continues); F4 calls Link.blackout; F6 calls force_glitch on group "feed_view";
 # F8 cycles GameState.camera_tier Mk I..IV (CB-001); F9 cycles Link.downlink_scale 1.0 / 0.5 / 0.0. Both notify on the HUD.
+# Keys without the Fn row (handled in Debug._input, before any GUI, so the block editor never sees them):
+#   ` or § (key left of 1) toggles the dev panel; - and = lower/raise Link.dev_scale by 0.1 (0.0-1.5, notifies);
+#   Shift+Enter = F1 (skip the current mission or screen).
+# Dev panel (autoload/DevPanel.gd, owned by Debug, CanvasLayer 100 above everything, mouse only, never takes focus):
+#   delay slider (dev_scale), downlink 0/0.5/1, camera Mk I-IV, SKIP MISSION, TRIGGER BLACKOUT, REFILL HULL,
+#   FORCE GLITCH, and a status line (step, Link.now, base and effective delay).
 
 # Audio (placeholder tones)
 func sfx(id: String) -> void        # "alarm" "packet" "impact" "pickup" "powerup" "upload" "click"
