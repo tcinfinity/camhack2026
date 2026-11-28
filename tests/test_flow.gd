@@ -137,6 +137,33 @@ func test_a_surviving_dig_uses_up_only_what_it_used() -> void:
 	check_eq(Economy.amount("iron"), 18, "two probes bought, once")
 
 
+func test_the_tutorial_card_leads_to_the_landing_and_then_the_hub() -> void:
+	await _skip_to("card:after_launch")
+	await _skip(1)
+	check_eq(_main.step, "landing", "the landing after the card")
+	check_eq(_main._mission.scene_file_path, MainScript.SCENES["landing"], "the landing mission")
+	await _skip(1)
+	check_eq(_main.step, "globe", "then straight to the hub")
+
+
+func test_a_hard_landing_costs_one_hull_once() -> void:
+	await _skip_to("landing")
+	# Dropped from just above the ground, fast enough to be hard but not a crash.
+	var sim: LandingSim = _main._mission._sim
+	sim.gusts = false
+	sim.engines = false
+	sim.vel = Vector2.ZERO
+	sim.tilt = Vector2.ZERO
+	sim.alt = 0.01
+	sim.vy = -(Tuning.LANDING_SOFT.x + Tuning.LANDING_HARD.x) * 0.5
+	var limit := Time.get_ticks_msec() + 15000
+	while _main.step == "landing" and Time.get_ticks_msec() < limit:
+		await tree.process_frame
+	check_eq(_main.step, "globe", "on to the hub")
+	check_eq(GameState.results.get("landing", {}).get("outcome"), "hard", "outcome")
+	check_eq(GameState.hull, Tuning.HULL_MAX - Tuning.LANDING_HARD_DAMAGE, "one hit, not two")
+
+
 func test_cards_have_story_lines() -> void:
 	for id: String in ["after_launch", "after_run", "after_mining", "end"]:
 		check(StoryCards.lines(id).size() >= 1, "%s has lines" % id)

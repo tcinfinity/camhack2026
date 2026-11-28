@@ -11,6 +11,7 @@ const ROVER := "Rover"
 
 const MISSION_NAMES := {
 	"launch": "Launch",
+	"landing": "Landing",
 	"run": "Run to the Mine",
 	"mining": "Mining",
 	"dig": "Deep Dig",

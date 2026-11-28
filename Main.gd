@@ -1,20 +1,19 @@
 extends Node
-## Mission flow (CB-002 §13): splash -> launch -> card -> hub (globe) -> loadout
-## -> surface run or deep dig -> results (sieving) -> hub, and round again. New Game goes
+## Mission flow (CB-002 §13): splash -> launch -> card -> dust-storm landing ->
+## hub (globe) -> loadout -> surface run or deep dig -> results (sieving) -> hub, and round again. New Game goes
 ## straight to the launch pad; Load goes to the hub. In --demo and --autoplay the
 ## dig's results lead to the end card instead, then the splash. A surface run is an
 ## endless prospecting run. Finishing a dig marks its site explored. Owner: A.
-##
-## Not in the flow yet: Landing (slots in between card:after_launch and the hub);
-## see _after(). The authored story run (--mission=run) keeps its card.
+## A hard landing costs hull in Landing itself; a crash retries there. The
+## authored story run (--mission=run) keeps its card.
 ##
 ## Flags (after `--`):
 ##   --demo          shorter missions; cards continue by themselves
-##   --mission=<id>  start at launch | run | dig | mining (skips the splash;
+##   --mission=<id>  start at launch | landing | run | dig | mining (skips the splash;
 ##                   run is the authored story run, mining is off the flow)
 ##   --autoplay      attract / soak: the whole flow plays itself (New Game,
-##                   DemoPilot flies Launch and drives the run, the dig and the
-##                   loadout have their own --autoplay); prints a DEMO timing
+##                   DemoPilot flies Launch and drives the run; the landing, the
+##                   dig and the loadout have their own --autoplay); prints a DEMO timing
 ##                   report at the end card
 ##   --soak          with --autoplay: quit at the end card (exit 1 if the run
 ##                   passes SOAK_LIMIT_S of game time). Used by tests/test_demo_soak.gd
@@ -27,20 +26,21 @@ signal step_changed(step: String)
 ## The demo tour, in order. Outside the demo the player chooses at the hub, so
 ## the run and dig parts repeat in any order.
 const STEPS: Array[String] = [
-	"splash", "launch", "card:after_launch", "globe", "loadout", "run", "results:run",
+	"splash", "launch", "card:after_launch", "landing", "globe", "loadout", "run", "results:run",
 	"globe", "loadout", "dig", "results:dig", "end",
 ]
 const SCENES := {
 	"launch": "res://missions/launch/Launch.tscn",
+	"landing": "res://missions/landing/Landing.tscn",
 	"run": "res://missions/run/Run.tscn",
 	"dig": "res://missions/dig/Dig.tscn",
 	"mining": "res://missions/mining/Mining.tscn",
 }
 const LOADOUT := "res://scenes/Loadout.tscn"
 const RESULTS := "res://scenes/Results.tscn"
-const MISSIONS: Array[String] = ["launch", "run", "dig"]
+const MISSIONS: Array[String] = ["launch", "landing", "run", "dig"]
 const AUTOSAVE_AFTER: Array[String] = ["run", "mining", "dig"]
-const SOAK_LIMIT_S := 300.0  # safety cap so a stuck soak run cannot hang CI
+const SOAK_LIMIT_S := 420.0  # safety cap so a stuck soak run cannot hang CI
 
 var step := ""
 var _kind := "run"  # "run" | "dig": what the hub sent to the loadout
@@ -152,7 +152,9 @@ func _after(from: String) -> String:
 		"splash":
 			return "launch"
 		"card:after_launch":
-			return "globe"  # Landing goes in front of this once merged
+			return "landing"
+		"landing":
+			return "globe"  # the hub appears for the first time (CB-002 §1.4)
 		"globe":
 			return "loadout"
 		"loadout":
