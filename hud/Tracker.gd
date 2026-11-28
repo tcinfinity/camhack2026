@@ -15,6 +15,10 @@ const FADE_IN_S := 0.25
 const FADE_OUT_S := 0.3
 const ARM_MAX := 14.0
 const MIN_BOX := 18.0
+## While either side of the projected box is under this (px), only small
+## brackets are drawn, with no leader line or chip, so objects near the
+## vanishing point do not pile up labels. falling_rock always keeps its chip.
+const CHIP_MIN_BOX := 28.0
 const LEADER := Vector2(18.0, -16.0)
 const CHIP_FONT := 13
 const ARROW_MARGIN := 34.0
@@ -96,9 +100,12 @@ func _draw() -> void:
 			_draw_falling_rock(t, node, color)
 			continue
 		if t["alpha"] > 0.01:
-			var box := _box(node, t["opts"].get("size", Vector3.ONE))
+			var extent: Vector3 = t["opts"].get("size", Vector3.ONE)
+			var raw := _box(node, extent, 0.0)
+			var box := _box(node, extent)
 			_brackets(box.grow(box.size.x * (t["grow"] - 1.0) * 0.5), Color(color, t["alpha"]))
-			_chip(box, t["label"], color, t["alpha"])
+			if minf(raw.size.x, raw.size.y) >= CHIP_MIN_BOX:
+				_chip(box, t["label"], color, t["alpha"])
 		if t["opts"].get("edge_arrow", false) and t["alpha"] <= 0.01 and _off_frame_ahead(node):
 			_edge_arrow(node.global_position, color)
 
@@ -140,7 +147,7 @@ func _draw_falling_rock(t: Dictionary, rock: Node3D, color: Color) -> void:
 
 ## Screen rect of a world-space box centred on the node (corners behind the
 ## camera are skipped).
-func _box(node: Node3D, extent: Vector3) -> Rect2:
+func _box(node: Node3D, extent: Vector3, min_box := MIN_BOX) -> Rect2:
 	var cam: Camera3D = feed.camera()
 	var basis := node.global_basis.orthonormalized()
 	var pts := PackedVector2Array()
@@ -155,9 +162,10 @@ func _box(node: Node3D, extent: Vector3) -> Rect2:
 	var r := Rect2(pts[0], Vector2.ZERO)
 	for p in pts:
 		r = r.expand(p)
-	if r.size.x < MIN_BOX or r.size.y < MIN_BOX:
-		r = r.grow_individual(maxf((MIN_BOX - r.size.x) * 0.5, 0.0), maxf((MIN_BOX - r.size.y) * 0.5, 0.0),
-				maxf((MIN_BOX - r.size.x) * 0.5, 0.0), maxf((MIN_BOX - r.size.y) * 0.5, 0.0))
+	if r.size.x < min_box or r.size.y < min_box:
+		var gx := maxf((min_box - r.size.x) * 0.5, 0.0)
+		var gy := maxf((min_box - r.size.y) * 0.5, 0.0)
+		r = r.grow_individual(gx, gy, gx, gy)
 	return r
 
 
