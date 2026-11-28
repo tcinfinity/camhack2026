@@ -17,6 +17,10 @@ var end_distance := INF
 var level: RunLevel = null
 ## Hull at 0: the rover rolls to a stop and waits for the checkpoint restart.
 var wrecked := false
+## The one power-up slot: "" | "shield" | "booster" | "predictor" | "signal_boost".
+var powerup := ""
+var shield := false           # absorbs the next hit
+var boost_left := 0.0         # seconds of booster left
 
 var _air_time := -1.0        # seconds since take-off; negative on the ground
 
@@ -34,9 +38,33 @@ func apply(cmd: Dictionary) -> void:
 		"jump":
 			if _air_time < 0.0:
 				_air_time = 0.0
+		"use_powerup":
+			use_powerup()
+
+
+## Fills the slot if it is empty. Returns true if it was taken.
+func pick_powerup(kind: String) -> bool:
+	if powerup != "" or kind == "":
+		return false
+	powerup = kind
+	return true
+
+
+## Uses what is in the slot; returns its kind ("" if the slot was empty).
+## Shield and booster act on the rover; the mission handles the other two.
+func use_powerup() -> String:
+	var used := powerup
+	powerup = ""
+	match used:
+		"shield":
+			shield = true
+		"booster":
+			boost_left = Tuning.RUN_BOOST_S
+	return used
 
 
 func step(dt: float) -> void:
+	boost_left = maxf(boost_left - dt, 0.0)
 	if arrived():
 		speed = 0.0
 	elif wrecked:
@@ -59,6 +87,8 @@ func step(dt: float) -> void:
 ## Speed of the current step times the slope multiplier under the rover.
 func target_speed() -> float:
 	var mult := 1.0 if level == null else level.speed_mult_at(distance)
+	if boost_left > 0.0:
+		mult *= Tuning.RUN_BOOST_MULT
 	return Tuning.RUN_SPEEDS[speed_step] * mult
 
 
@@ -68,6 +98,9 @@ func road_height() -> float:
 
 ## One hit on the hull.
 func damage() -> void:
+	if shield:
+		shield = false
+		return
 	hull = maxi(hull - 1, 0)
 	if hull == 0:
 		wrecked = true
@@ -92,7 +125,7 @@ func get_true_state() -> Dictionary:
 	return {
 		"position": Vector3(x, road_height() + jump_height, -distance),
 		"lane": lane, "speed": speed, "speed_step": speed_step,
-		"distance": distance, "hull": hull,
+		"distance": distance, "hull": hull, "powerup": powerup, "shield": shield,
 	}
 
 
@@ -109,6 +142,8 @@ static func from_state(state: Dictionary, road: RunLevel, end: float) -> RunRove
 	var pos: Vector3 = state.get("position", Vector3.ZERO)
 	r.x = pos.x
 	r.hull = int(state.get("hull", r.hull))
+	r.powerup = str(state.get("powerup", ""))
+	r.shield = bool(state.get("shield", false))
 	return r
 
 

@@ -21,11 +21,17 @@ const SCENES := {
 	"lava": preload("res://art/lava_crack.tscn"),
 	"ore": preload("res://art/crystal.tscn"),
 	"crate": preload("res://art/crate.tscn"),
+	"powerup": preload("res://art/powerup.tscn"),
 }
-const KINDS := {"rock": "hazard", "lava": "hazard", "ore": "pickup", "crate": "pickup"}
+const KINDS := {"rock": "hazard", "lava": "hazard", "ore": "pickup", "crate": "pickup",
+	"powerup": "powerup"}
 const TRACK_SIZES := {
 	"rock": Vector3(2.2, 1.6, 2.2), "lava": Vector3(2.8, 0.4, 1.0), "ore": Vector3(1.0, 1.4, 1.0),
-	"crate": Vector3(2.4, 1.2, 1.6),
+	"crate": Vector3(2.4, 1.2, 1.6), "powerup": Vector3(1.2, 2.2, 1.2),
+}
+const POWERUP_NAMES := {
+	"shield": "SHIELD", "booster": "BOOSTER", "predictor": "PREDICTOR",
+	"signal_boost": "SIGNAL BOOST",
 }
 
 var items: Array[Dictionary] = []
@@ -37,6 +43,8 @@ func build(level: RunLevel, end: float) -> void:
 	for entry: Dictionary in level.hazards + level.pickups:
 		for item in expand(entry):
 			if item["at"] >= end - Tuning.RUN_ITEM_END_GAP_M or not SCENES.has(item["type"]):
+				continue
+			if item["type"] == "powerup" and not GameState.flag("powerups"):
 				continue
 			item["view"] = _make_view(item)
 			items.append(item)
@@ -60,6 +68,7 @@ static func expand(entry: Dictionary) -> Array[Dictionary]:
 		out.append({
 			"type": type, "kind": KINDS.get(type, "hazard"), "lanes": lanes,
 			"at": float(entry.get("at", 0.0)) + i * float(entry.get("spacing", 0.0)), "side": side,
+			"power": str(entry.get("power", "")),
 			"view": null, "track": -1, "hit": false, "seen": false, "credited": false,
 		})
 	return out
@@ -78,6 +87,9 @@ func collide(rover: RunRover, from: float) -> void:
 		match item["type"]:
 			"ore", "crate":
 				item["hit"] = true
+			"powerup":
+				if rover.pick_powerup(item["power"]):
+					item["hit"] = true
 			"lava":
 				if not rover.airborne():
 					item["hit"] = true
@@ -105,7 +117,7 @@ func update_view(shown: float) -> int:
 					crate_opened.emit(Tuning.RUN_CRATE_ORE)
 					continue
 				item["view"].visible = false
-				if item["kind"] == "pickup":
+				if item["type"] == "ore":
 					item["credited"] = true
 					ore += 1
 		elif ahead <= Tuning.RUN_TRACK_RANGE_M and item["track"] < 0:
@@ -145,6 +157,8 @@ static func label(item: Dictionary) -> String:
 			return "ORE"
 		"crate":
 			return "SUPPLY CRATE · ORE ×%d" % Tuning.RUN_CRATE_ORE
+		"powerup":
+			return POWERUP_NAMES.get(item["power"], "POWER-UP")
 		_:
 			var names := PackedStringArray()
 			for lane in lanes:
