@@ -1,6 +1,7 @@
 extends "res://tests/TestCase.gd"
 ## The Earth part of Launch (CB-002 §1.2): countdown, hold SPACE, ignition,
-## liftoff and the hand-over to the tutorial field. Stepped by hand.
+## liftoff, the cut to orbit, the trans-Mars injection burn and the hand-over to
+## the tutorial field. Stepped by hand.
 
 const DT := 1.0 / 60.0
 const SCENE := "res://missions/launch/Launch.tscn"
@@ -69,7 +70,7 @@ func test_letting_go_during_ignition_recycles_the_count() -> void:
 	check_eq(earth.phase, "ascent", "second try lifts off")
 
 
-func test_releasing_after_liftoff_is_fine_and_the_climb_hands_over() -> void:
+func test_releasing_after_liftoff_is_fine_and_the_cut_ends_in_orbit() -> void:
 	_start()
 	_space(true)
 	_tick(Tuning.EARTH_COUNT_S + 1.0)
@@ -77,33 +78,110 @@ func test_releasing_after_liftoff_is_fine_and_the_climb_hands_over() -> void:
 	_tick(0.5)
 	check_eq(earth.phase, "ascent", "still climbing")
 	check(earth.altitude > 1.0, "off the pad")
-	_tick(Tuning.EARTH_ASCENT_S)
+	check(earth.on_pad(), "pad cameras")
+	_tick(float(earth.beats["high"]))
+	check(not earth.on_pad() and earth._world == null, "cut to the high cameras")
+	check(earth._orbit.is_inside_tree(), "orbit world shown")
+	_tick(float(earth.beats["end"]))
+	check_eq(earth.phase, "tmi", "waiting in orbit")
+	check_eq(earth.engine, 0.0, "engines off in orbit")
+	check_near(earth.flight_data().y, 7.8, 0.01, "orbital speed")
+	check_eq(earth._overlay.prompt, "Start burn toward Mars", "asks for the burn")
+	_tick(20.0)
+	check_eq(launch._phase, "earth", "waits for the player")
+
+
+func test_the_cut_is_45_to_60_s_after_liftoff() -> void:
+	var length: float = Tuning.EARTH_BEATS["end"]
+	check(length >= 45.0 and length <= 60.0, "full cut %.0f s" % length)
+	for beats: Dictionary in [Tuning.EARTH_BEATS, Tuning.EARTH_BEATS_DEMO]:
+		var last := 0.0
+		for id: String in ["high", "maxq", "meco", "sep", "ses", "upper", "seco", "orbit", "end"]:
+			check(beats[id] > last, "%s after the one before" % id)
+			last = beats[id]
+
+
+func test_a_space_held_since_the_pad_does_not_burn() -> void:
+	_start()
+	_space(true)
+	_tick(Tuning.EARTH_COUNT_S + float(earth.beats["end"]) + 3.0)
+	check_eq(earth.phase, "tmi", "in orbit")
+	check_eq(earth.burn, 0.0, "no burn until a new press")
+
+
+func test_burning_into_the_green_leaves_for_mars() -> void:
+	_to_orbit()
+	_space(true)
+	_tick(Tuning.EARTH_TMI_BURN_S)
+	check(earth.engine > 0.0, "engine burning")
+	_space(false)
+	check_eq(earth.phase, "coast", "good burn")
+	check(earth.burn >= Tuning.EARTH_TMI_GREEN.x and earth.burn <= Tuning.EARTH_TMI_GREEN.y,
+		"in the green (%.2f)" % earth.burn)
+	_tick(Tuning.EARTH_TMI_COAST_S + 0.2)
 	check_eq(launch._phase, "field", "the tutorial field took over")
 	check(launch._earth == null and launch._feed.visible, "Earth gone, the field's feed shows")
 	check(launch.is_flying(), "flying")
 	check_near(Link.delay, Tuning.LAUNCH_DELAY_CLIMB, 0.05, "the tutorial's first delay")
 
 
-func test_enter_skips_only_after_liftoff() -> void:
+func test_a_short_burn_can_be_continued() -> void:
+	_to_orbit()
+	_space(true)
+	_tick(Tuning.EARTH_TMI_BURN_S * 0.5)
+	_space(false)
+	_tick(1.0)
+	check_eq(earth.phase, "tmi", "short: still in orbit")
+	var so_far := earth.burn
+	check_near(so_far, 0.5, 0.02, "half done")
+	_space(true)
+	_tick(Tuning.EARTH_TMI_BURN_S * 0.5)
+	_space(false)
+	check_eq(earth.phase, "coast", "finished by the second press")
+
+
+func test_the_computer_cuts_a_burn_held_too_long() -> void:
+	_to_orbit()
+	_space(true)
+	_tick(Tuning.EARTH_TMI_BURN_S * (Tuning.EARTH_TMI_MAX + 0.1))
+	check_eq(earth.phase, "coast", "cut by itself")
+	check_near(earth.burn, Tuning.EARTH_TMI_MAX, 0.001, "at the limit")
+
+
+func test_enter_skips_only_the_cut() -> void:
 	_start()
 	earth.skip()
 	check_eq(earth.phase, "count", "the countdown cannot be skipped")
 	_space(true)
 	_tick(Tuning.EARTH_COUNT_S + 0.5)
+	_space(false)
 	earth.skip()
-	check_eq(launch._phase, "field", "skipped to the tutorial")
+	check_eq(earth.phase, "tmi", "skipped to the burn")
+	check(not earth.on_pad(), "in orbit")
+	earth.skip()
+	check_eq(launch._phase, "earth", "the burn cannot be skipped")
 
 
-func test_autopilot_launches_the_demo_cut_by_itself() -> void:
+func test_autopilot_flies_the_demo_cut_by_itself() -> void:
 	GameState.demo_mode = true
 	_start()
 	earth.autopilot = true
 	var t := 0.0
-	while launch._phase == "earth" and t < 30.0:
-		_tick(0.5)
-		t += 0.5
+	while launch._phase == "earth" and t < 60.0:
+		_tick(0.25)
+		t += 0.25
 	check_eq(launch._phase, "field", "reached the tutorial")
-	check(t <= 15.0, "demo pad and liftoff take %.1f s" % t)
+	check(t <= 25.0, "demo Earth part takes %.1f s" % t)
+	check(earth == null or not is_instance_valid(earth) or earth.burn <= Tuning.EARTH_TMI_GREEN.y,
+		"autopilot burned cleanly")
+
+
+func _to_orbit() -> void:
+	_start()
+	_space(true)
+	_tick(Tuning.EARTH_COUNT_S + 0.5)
+	_space(false)
+	earth.skip()
 
 
 func _start() -> void:

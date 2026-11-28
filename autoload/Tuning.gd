@@ -146,8 +146,21 @@ const EARTH_IGNITION_AT_S := 3.0     # engines light; the count holds here until
 const EARTH_RECYCLE_S := 6.0         # SPACE let go during ignition: back to T-minus this
 const EARTH_ENGINE_SPOOL_S := 2.2    # ignition to full thrust
 const EARTH_ACCEL := 3.2             # m/s^2 after liftoff
-const EARTH_ASCENT_S := 9.0          # liftoff to the hand-over to the tutorial
-const EARTH_ASCENT_DEMO_S := 6.5
+const EARTH_ACCEL_DEMO := 7.0        # the demo clears the tower sooner
+# Seconds after liftoff of each event of the cut to orbit. "high": cut from the
+# pad to the high cameras; "upper": second camera on the second stage; "end": the
+# cut stops and the trans-Mars injection prompt shows.
+const EARTH_BEATS := {"tower": 4.0, "roll": 7.0, "high": 10.0, "maxq": 14.0, "meco": 21.0,
+		"sep": 23.0, "ses": 25.5, "upper": 29.0, "seco": 38.0, "orbit": 41.0, "end": 48.0}
+const EARTH_BEATS_DEMO := {"tower": 3.6, "roll": 2.5, "high": 4.5, "maxq": 5.0, "meco": 6.0,
+		"sep": 6.6, "ses": 7.3, "upper": 7.9, "seco": 9.1, "orbit": 9.7, "end": 10.8}
+# Trans-Mars injection: SPACE burns; the gauge is a share of the planned speed.
+const EARTH_TMI_BURN_S := 7.0         # holding SPACE to reach the planned speed (1.0)
+const EARTH_TMI_BURN_DEMO_S := 3.0
+const EARTH_TMI_GREEN := Vector2(0.92, 1.08)  # release in here
+const EARTH_TMI_MAX := 1.2            # the computer cuts the engine here
+const EARTH_TMI_COAST_S := 4.0        # watching the Earth fall away
+const EARTH_TMI_COAST_DEMO_S := 2.0
 const EARTH_SHAKE_M := 0.5           # camera shake at full thrust on the pad
 const EARTH_FADE_IN_S := 0.6         # the tutorial fades in after the Earth part
 

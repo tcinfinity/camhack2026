@@ -23,5 +23,15 @@
 	"dig_echo_rare": {"text": "Probe's back. That echo isn't rock. That's the good stuff.", "audio": ""},
 	"dig_home": {"text": "Bot's at the shaft. Hauling it up now.", "audio": ""},
 	"dig_lost": {"text": "We've lost the bot. Whatever it was carrying stays down there.", "audio": ""},
-	"run_return": {"text": "Copy, bringing you home. Extraction is ahead: keep it in one piece until you get there.", "audio": ""}
+	"run_return": {"text": "Copy, bringing you home. Extraction is ahead: keep it in one piece until you get there.", "audio": ""},
+	"launch_e_roll": {"text": "Roll programme. Turning onto your heading.", "audio": ""},
+	"launch_e_maxq": {"text": "Max Q. Hardest part of the air, holding fine.", "audio": ""},
+	"launch_e_meco": {"text": "Main engine cutoff. Stand by for staging.", "audio": ""},
+	"launch_e_ses": {"text": "Second stage is lit. Looking good.", "audio": ""},
+	"launch_e_seco": {"text": "Engine cutoff. You're in orbit.", "audio": ""},
+	"launch_e_orbit": {"text": "Take a look. It's the last you'll see of home for a while.", "audio": ""},
+	"launch_e_tmi": {"text": "Go for trans-Mars injection when you're ready.", "audio": ""},
+	"launch_e_tmi_short": {"text": "That's short. We need more speed: hold Space again.", "audio": ""},
+	"launch_e_tmi_good": {"text": "Good burn. You're on your way to Mars.", "audio": ""},
+	"launch_e_tmi_long": {"text": "A touch long. We'll trim it on the way. You're Mars bound.", "audio": ""}
 }
