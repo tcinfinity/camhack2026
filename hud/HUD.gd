@@ -210,7 +210,9 @@ func teach_rect(element_id: String) -> Rect2:
 		"speed":
 			c = _status_panel.row("speed")
 		"cargo":
-			c = _status_panel.row("cargo") if _status_panel.row("cargo") != null else _status_panel.row("ore")
+			c = _status_panel.row("cargo")
+			if not c.visible:  # a run without cargo counts ore
+				c = _status_panel.row("ore")
 	return _content_rect(c) if c != null else Rect2()
 
 
