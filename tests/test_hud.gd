@@ -1,0 +1,65 @@
+extends "res://tests/TestCase.gd"
+## HUD alert logic (§2): notification stacking, banner priority and countdown.
+## Drives the components' advance(dt) directly, so no frames are needed.
+
+
+func before() -> void:
+	HUD.clear()
+	HUD.set_mode("run")
+
+
+func after() -> void:
+	HUD.clear()
+	HUD.set_mode("")
+
+
+func test_notifications_stack_to_max_and_push_out_the_oldest() -> void:
+	for i in 5:
+		HUD.notify("N%d" % i, "info", 3.0)
+	check_eq(HUD._notes.count(), Tuning.NOTIFY_MAX, "capped")
+
+
+func test_notification_holds_then_leaves() -> void:
+	HUD.notify("HELLO", "info", 1.0)
+	HUD._notes.advance(0.2 + 0.9)
+	check_eq(HUD._notes.count(), 1, "still up during hold")
+	HUD._notes.advance(0.2)
+	check_eq(HUD._notes.count(), 0, "leaving after slide-in + hold")
+
+
+func test_banner_priority() -> void:
+	HUD.banner("LOW", "warning")
+	HUD.banner("HIGH", "critical")
+	check_eq(HUD._banner.text, "HIGH", "higher replaces lower")
+	HUD.banner("LOW AGAIN", "warning")
+	check_eq(HUD._banner.text, "HIGH", "lower does not replace higher")
+	HUD.banner("SAME", "critical")
+	check_eq(HUD._banner.text, "SAME", "same level replaces")
+
+
+func test_banner_countdown_removes_itself() -> void:
+	HUD.banner("SOLAR CONJUNCTION IN 10", "warning", 2.0)
+	HUD._banner.advance(1.5)
+	check(HUD._banner.is_active(), "active during countdown")
+	check_near(HUD._banner.remaining, 0.5, 0.001, "counts down")
+	HUD._banner.advance(0.6)
+	check(not HUD._banner.is_active(), "gone at zero")
+	HUD.banner("LOW", "warning")
+	check_eq(HUD._banner.text, "LOW", "a fading banner does not block a new one")
+
+
+func test_clear_banner_and_clear() -> void:
+	HUD.banner("X", "critical")
+	HUD.clear_banner()
+	check(not HUD._banner.is_active(), "clear_banner")
+	HUD.notify("A")
+	HUD.banner("Y", "danger")
+	HUD.clear()
+	check_eq(HUD._notes.count(), 0, "clear drops notifications")
+	check(not HUD._banner.is_active(), "clear drops the banner")
+
+
+func test_radio_lines_resolve_from_json() -> void:
+	check_eq(RadioLines.text("launch_predictor_off"), "Telemetry predictor offline. You're on your own.", "text")
+	check_eq(RadioLines.text("no_such_line"), "no_such_line", "unknown id falls back to the id")
+	check_eq(RadioLines.audio("run_start"), "", "no recorded audio yet")

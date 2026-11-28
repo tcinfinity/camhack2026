@@ -2,7 +2,8 @@ extends Node
 ## Fires every HUD component over a simple Mars feed. Grows with each HUD PR.
 ##
 ## Run:     tools/godot.sh --path . res://hud/test/HudDemo.tscn [-- --mode=mining]
-## Keys:    1 notification · 2 banner · 3 radio line · 4 delay ramp · F4 blackout
+## Keys:    1 notification · 2 banner (random level) · 3 radio line · 4 delay ramp
+##          5 clear banner · F4 blackout
 ## Capture: ... -- --capture=out/hud.png --capture-after=3.2
 ## Commands are sent on a script, so the uplink queue always has chips in it.
 
@@ -24,6 +25,9 @@ func _ready() -> void:
 	Link.set_craft(self)
 	HUD.clear()
 	HUD.set_mode(_mode)
+	HUD.set_telemetry_anchor(_rover)
+	Audio.music(_mode)
+	_script_alerts()
 	match _mode:
 		"run":
 			HUD.set_hints("W/S speed · A/D lane · SPACE jump\nE use power-up")
@@ -32,6 +36,22 @@ func _ready() -> void:
 		"mining":
 			HUD.set_hints("Build a program, then UPLOAD")
 			Link.send({"type": "program", "name": "SURVEY-2", "program": [], "size_bytes": 900})
+
+
+## Fires each alert component on a timeline so one capture at ~3.2 s shows them all.
+func _script_alerts() -> void:
+	var tree := get_tree()
+	if _mode == "mining":
+		HUD.set_program_name("SURVEY-2")
+		Link.radio("mining_start")
+		tree.create_timer(0.3).timeout.connect(HUD.banner.bind("SOLAR CONJUNCTION IN 10", "warning", 10.0))
+		tree.create_timer(0.6).timeout.connect(HUD.notify.bind("SUPPLY CRATE", "pickup", 6.0, "ORE ×3"))
+		return
+	Link.radio("run_crest")
+	tree.create_timer(0.2).timeout.connect(HUD.notify.bind("DELAY NOW 2.3 s", "delay", 6.0))
+	tree.create_timer(0.6).timeout.connect(HUD.notify.bind("CREST AHEAD", "info", 6.0, "then downhill +25% speed"))
+	tree.create_timer(1.0).timeout.connect(HUD.notify.bind("SHIELD READY", "powerup", 6.0))
+	tree.create_timer(1.3).timeout.connect(HUD.banner.bind("VOLCANO ERUPTION · LANES 2–3", "danger", 6.0))
 
 
 func get_true_state() -> Dictionary:
@@ -79,9 +99,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_1:
 			HUD.notify("CREST AHEAD", "info", 3.0, "then downhill +25% speed")
 		KEY_2:
-			HUD.banner("VOLCANO ERUPTION · LANES 2–3", "danger", 5.0)
+			HUD.banner(["IMPACT IMMINENT", "SOLAR CONJUNCTION IN 10", "LOSS OF SIGNAL"][randi() % 3],
+					["warning", "danger", "critical"][randi() % 3], 5.0)
 		KEY_3:
 			Link.radio("run_crest")
+		KEY_5:
+			HUD.clear_banner()
 		KEY_4:
 			Link.ramp_delay(1.0 if Link.delay > 2.0 else 3.5, 4.0)
 
