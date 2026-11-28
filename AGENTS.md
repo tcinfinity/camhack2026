@@ -1,6 +1,6 @@
 # Agent rules — Last Signal
 
-Read these first: `agent-build-prompt.md` (the product brief), `docs/change-briefs/CB-001.md` (approved changes; it wins where it conflicts with the brief), `docs/CONTRACTS.md` (shared APIs), `docs/design/README.md` and the images beside it, `docs/STATUS.md`.
+Read these first: `agent-build-prompt.md` (the product brief), `docs/change-briefs/CB-001.md` and `CB-002.md` (approved changes; the newest wins where they conflict), `docs/CONTRACTS.md` (shared APIs), `docs/design/README.md` and the images beside it, `docs/STATUS.md`.
 
 The lead agent plans, reviews and merges. Timothy is the human owner.
 
@@ -11,7 +11,11 @@ The lead agent plans, reviews and merges. Timothy is the human owner.
 | `autoload/`, `hud/`, `fx/`, audio, `Main.*`, `story/`, `scenes/` | Worker A |
 | `missions/launch/`, `missions/run/`, `art/`, `levels/run_*` | Worker B |
 | `missions/mining/`, `blocks/`, `levels/mining_*`, `levels/sites/`, `tests/test_interpreter.gd` | Worker C |
-| `hud/` restyle (CB-001 §4) and `scenes/Globe.*` | Worker D (short-lived), then Worker A |
+| `hud/` (status light, teach overlay, cargo counters), `scenes/Loadout.*`, `scenes/Results.*` | Worker D |
+| `missions/launch/` cutscene and TMI, `missions/landing/` | Worker E (CB-002) |
+| `missions/dig/`, `data/yields.json` | Worker C |
+| `autoload/Economy.gd`, `Loadout.gd`, `SaveGame.gd`, `scenes/Splash.*`, hub flow, upgrades | Worker A |
+| `autoload/RunState.gd`, endless runs, scooping, uplink pads, tutorial field pacing | Worker B |
 | `project.godot`, `docs/CONTRACTS.md`, `missions/Mission.gd`, `tools/`, `.github/`, `tests/run_tests.gd`, `tests/TestCase.gd` | Lead |
 
 Do not edit files outside your area. Exceptions that need no permission: your own section of `autoload/Tuning.gd`, appending your lines to `story/radio.json`, and your own test files. If you need anything else changed, or a contract changed, write the request in your PR or tell the lead; don't work around it.
