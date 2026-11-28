@@ -1,0 +1,127 @@
+extends Node
+## Fires every HUD component over a simple Mars feed. Grows with each HUD PR.
+##
+## Run:     tools/godot.sh --path . res://hud/test/HudDemo.tscn [-- --mode=mining]
+## Keys:    1 notification · 2 banner · 3 radio line · 4 delay ramp · F4 blackout
+## Capture: ... -- --capture=out/hud.png --capture-after=3.2
+## Commands are sent on a script, so the uplink queue always has chips in it.
+
+const RUN_COMMANDS := ["speed_up", "lane_left", "slow_down", "jump", "lane_right", "use_powerup"]
+const MINING_COMMANDS := ["forward", "turn_left", "drill", "turn_right"]
+const POWERUPS := ["shield", "booster", "predictor", "signal_boost", ""]
+
+var _mode := "run"
+var _t := 0.0
+var _next_send := 0.2
+var _sent := 0
+var _rover: Node3D
+
+
+func _ready() -> void:
+	_mode = GameState.arg_value("--mode", "run")
+	_build_world()
+	Link.reset(2.3 if _mode == "run" else (0.4 if _mode == "launch" else 5.0))
+	Link.set_craft(self)
+	HUD.clear()
+	HUD.set_mode(_mode)
+	match _mode:
+		"run":
+			HUD.set_hints("W/S speed · A/D lane · SPACE jump\nE use power-up")
+		"launch":
+			HUD.set_hints("WASD steer · SPACE throttle")
+		"mining":
+			HUD.set_hints("Build a program, then UPLOAD")
+			Link.send({"type": "program", "name": "SURVEY-2", "program": [], "size_bytes": 900})
+
+
+func get_true_state() -> Dictionary:
+	return {"position": _rover.position}
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	_rover.rotation.y = sin(_t * 0.6) * 0.3
+	if _t >= _next_send:
+		_next_send = _t + (0.8 if _mode != "mining" else 2.2)
+		var pool := MINING_COMMANDS if _mode == "mining" else RUN_COMMANDS
+		if _mode == "launch":
+			Link.send({"type": "axis", "x": [1.0, 0.0, -1.0, 0.0][_sent % 4], "y": [0.0, -1.0, 0.0, 0.0][_sent % 4]})
+		else:
+			Link.send({"type": pool[_sent % pool.size()]})
+		_sent += 1
+	var uphill := fmod(_t, 12.0) < 6.0
+	var step := 4 + int(fmod(_t, 9.0) / 3.0)
+	var hull := 3 - int(_t / 8.0) % 3
+	match _mode:
+		"run":
+			HUD.set_status({
+				"speed": 30.0 + step * 3.0, "speed_step": step, "speed_steps": 7,
+				"slope": 0.5 if uphill else -0.7,
+				"slope_label": "UPHILL +8%" if uphill else "DOWNHILL −12%",
+				"slope_effect": "speed −20% · commands land closer" if uphill else "speed +25% · commands land further",
+				"powerup": POWERUPS[int(_t / 5.0) % POWERUPS.size()],
+				"hull": hull, "hull_max": 3, "ore": 12 + int(_t / 2.0),
+			})
+		"mining":
+			HUD.set_status({
+				"battery": 1.0 - fmod(_t, 30.0) / 30.0, "hull": hull,
+				"ore": int(_t / 2.0), "ore_goal": 20,
+			})
+		_:
+			HUD.set_status({"hull": hull})
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	match key.keycode:
+		KEY_1:
+			HUD.notify("CREST AHEAD", "info", 3.0, "then downhill +25% speed")
+		KEY_2:
+			HUD.banner("VOLCANO ERUPTION · LANES 2–3", "danger", 5.0)
+		KEY_3:
+			Link.radio("run_crest")
+		KEY_4:
+			Link.ramp_delay(1.0 if Link.delay > 2.0 else 3.5, 4.0)
+
+
+func _build_world() -> void:
+	var feed := FeedView.new()
+	add_child(feed)
+	var root := Node3D.new()
+	feed.world.add_child(root)
+	root.add_child(MarsEnvironment.new())
+	var ground := PlaneMesh.new()
+	ground.size = Vector2(600.0, 600.0)
+	root.add_child(LowPoly.part(ground, Color("a04a2e")))
+	var road := BoxMesh.new()
+	road.size = Vector3(7.0, 0.04, 400.0)
+	root.add_child(LowPoly.part(road, Color("73361f"), Vector3(0.0, 0.0, -150.0)))
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.radial_segments = 5
+	cone.rings = 1
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for i in 30:
+		var dist := rng.randf_range(8.0, 140.0)
+		var rock := LowPoly.part(cone, Color("4e2617").lerp(Color("a04a2e"), 0.5 if dist > 50.0 else 0.0))
+		var s := rng.randf_range(6.0, 16.0) if dist > 50.0 else rng.randf_range(0.6, 1.6)
+		rock.scale = Vector3(s * 1.5, s * (0.35 if dist > 50.0 else 0.6), s)
+		rock.position = Vector3((-1.0 if i % 2 == 0 else 1.0) * rng.randf_range(6.0 + dist * 0.1, 10.0 + dist * 0.6), rock.scale.y, -dist)
+		root.add_child(rock)
+	_rover = Node3D.new()
+	var body := BoxMesh.new()
+	body.size = Vector3(1.5, 0.7, 2.0)
+	_rover.add_child(LowPoly.part(body, Color("c9ccd4"), Vector3(0.0, 0.75, 0.0)))
+	var panel := BoxMesh.new()
+	panel.size = Vector3(1.6, 0.06, 1.4)
+	_rover.add_child(LowPoly.part(panel, Color("3e64a6"), Vector3(0.0, 1.14, 0.0)))
+	root.add_child(_rover)
+	var cam := Camera3D.new()
+	cam.fov = 60.0
+	cam.far = 300.0
+	root.add_child(cam)
+	cam.look_at_from_position(Vector3(0.0, 3.4, 5.5), Vector3(0.0, 0.6, -4.0))
+	cam.current = true
