@@ -1,6 +1,8 @@
 extends Node
-## Mission flow: title -> intro -> launch -> card -> run -> card -> mining ->
-## card -> end card -> title. Owner: A.
+## Mission flow: title -> intro -> globe -> launch -> card -> run -> card ->
+## mining -> card -> end card -> title. Owner: A. The globe (CB-001 §5.1)
+## launches a site; finishing Mining marks that site explored, which the globe
+## shows next time round.
 ##
 ## Flags (after `--`):
 ##   --demo          shorter missions; cards continue by themselves
@@ -16,7 +18,7 @@ extends Node
 signal step_changed(step: String)
 
 const STEPS: Array[String] = [
-	"title", "intro", "launch", "card:after_launch", "run", "card:after_run",
+	"title", "intro", "globe", "launch", "card:after_launch", "run", "card:after_run",
 	"mining", "card:after_mining", "end",
 ]
 const SCENES := {
@@ -34,6 +36,7 @@ var _screen: Control = null
 var _screens: CanvasLayer
 var _started_at := 0.0  # wall clock of the first mission, for the end card
 var _autoplay := false
+var _site := Tuning.GLOBE_DEMO_SITE  # the site the globe launched
 var _game_t := 0.0       # game seconds since start (sum of frame deltas)
 var _step_game_t := 0.0
 var _step_wall_t := 0.0
@@ -87,6 +90,8 @@ func _go(i: int) -> void:
 			_show(preload("res://scenes/TitleScreen.gd").new(), "start")
 		"intro":
 			_show(load("res://scenes/Intro.tscn").instantiate(), "finished")
+		"globe":
+			_show_globe()
 		"end":
 			_show(_end_card(), "continued")
 			if _autoplay:
@@ -135,6 +140,9 @@ func _start_mission(id: String) -> void:
 
 func _on_finished(result: Dictionary, id: String) -> void:
 	GameState.results[id] = result
+	if id == "mining" and not result.get("skipped", false):
+		GameState.set_site_state(_site, "explored")
+		GameState.set_site_explored(_site, 1.0)
 	_mission.queue_free()
 	_mission = null
 	_next()
@@ -187,7 +195,26 @@ func _report() -> void:
 	for id in MISSIONS:
 		var r: Dictionary = GameState.results.get(id, {})
 		print("DEMO result %-7s %s" % [id, JSON.stringify(r)])
+	print("DEMO site %s %s %.2f" % [_site, GameState.site_state(_site), GameState.site_explored(_site)])
 	print("DEMO total game %.1f s  wall %.1f s" % [game_total, wall_total])
 	_timings.clear()
 	if GameState.has_arg("--soak"):
 		get_tree().quit.call_deferred(0)
+
+
+## The globe: a site's LAUNCH starts the missions. Under --autoplay it is a
+## short opening shot that picks the demo site by itself.
+func _show_globe() -> void:
+	var globe: Globe = load("res://scenes/Globe.tscn").instantiate()
+	_screen = globe
+	_screens.add_child(globe)
+	globe.launch.connect(func(site_id: String) -> void:
+		_site = site_id
+		_next(), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	if _autoplay:
+		var tree := get_tree()
+		tree.create_timer(Tuning.GLOBE_AUTO_SELECT_S).timeout.connect(func() -> void:
+			if is_instance_valid(globe) and globe.select(Tuning.GLOBE_DEMO_SITE):
+				tree.create_timer(Tuning.GLOBE_AUTO_LAUNCH_S).timeout.connect(func() -> void:
+					if is_instance_valid(globe):
+						globe.confirm()))
