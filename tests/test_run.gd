@@ -350,6 +350,12 @@ func test_lane_guides_light_the_road_ahead_of_the_displayed_rover() -> void:
 	check(RunLaneGuides.alpha_at(Tuning.RUN_GUIDE_RANGE_M) < 0.01, "fades out at the end")
 	check(RunLaneGuides.alpha_at(10.0) > RunLaneGuides.alpha_at(30.0), "fades with distance")
 	check(RunLaneGuides.alpha_at(10.0) < 1.0, "never as solid as a marker")
+	var was := GameState.camera_tier
+	GameState.camera_tier = 4
+	var mk4 := RunLaneGuides.alpha_at(10.0)
+	GameState.camera_tier = 1
+	check(mk4 < RunLaneGuides.alpha_at(10.0), "fainter on sharper camera tiers")
+	GameState.camera_tier = was
 
 
 func test_course_items_expand_from_the_level() -> void:
