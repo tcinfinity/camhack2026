@@ -147,3 +147,89 @@ func test_level_solutions_win() -> void:
 		check_eq(it.state, "done", "%s solution finishes" % id)
 		check(w.is_won(), "%s solution wins" % id)
 		check(w.battery() > 0.3, "%s solution leaves battery to spare" % id)
+
+
+# --- Live hazards (CB-001 §5.3) ----------------------------------------------
+
+func _tiles(cells: Array) -> Array:
+	var out: Array = []
+	for c: Array in cells:
+		out.append(Vector2i(c[0], c[1]))
+	return out
+
+
+func _area(centre: Vector2i) -> Array:
+	var out: Array = []
+	for dy in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			out.append(centre + Vector2i(dx, dy))
+	return out
+
+
+## A 12x12 open map with the base at (0, 0) and the rover moved to `at`.
+func _open_world(at: Vector2i) -> MiningWorld:
+	var w := World.new(_level("B"))
+	w.pos = at
+	return w
+
+
+func test_lava_blocks_like_rock_and_hurts() -> void:
+	var w := _open_world(Vector2i(2, 2))
+	w.set_tile(Vector2i(3, 2), World.LAVA)
+	check(w.check("rock_ahead"), "lava ahead counts as blocked")
+	check(not w.act("forward"), "driving into lava crashes")
+	check_eq(w.pos, Vector2i(2, 2), "did not move")
+	check_eq(w.hull, Tuning.HULL_MAX - 1, "hull")
+
+
+func test_quake_drops_rocks_but_not_on_the_rover_and_stuns_it() -> void:
+	var w := _open_world(Vector2i(5, 5))
+	var changes := w.strike({"type": "quake", "tiles": _area(Vector2i(5, 5)),
+		"rocks": _tiles([[4, 4], [6, 6], [5, 5]])})
+	check_eq(w.tile(Vector2i(4, 4)), World.ROCK, "rock")
+	check_eq(w.tile(Vector2i(6, 6)), World.ROCK, "rock")
+	check(w.tile(Vector2i(5, 5)) != World.ROCK, "never on the rover")
+	check_eq(changes.size(), 2, "two tiles changed")
+	check_eq(w.stunned, Tuning.MINING_QUAKE_STUN_STEPS, "rover in the area is stunned")
+	check_eq(w.hull, Tuning.HULL_MAX, "a quake does not damage")
+
+
+func test_quake_without_listed_rocks_picks_some_and_spares_base_and_rover() -> void:
+	var w := _open_world(Vector2i(1, 1))
+	var area := _area(Vector2i(1, 1))  # includes the base at (0, 0)
+	var changes := w.strike({"type": "quake", "tiles": area, "id": 3})
+	check(changes.size() >= 2, "some rocks appear")
+	check_eq(w.tile(Vector2i(0, 0)), World.BASE, "base spared")
+	check(w.tile(Vector2i(1, 1)) != World.ROCK, "rover spared")
+
+
+func test_quake_outside_the_area_does_not_stun() -> void:
+	var w := _open_world(Vector2i(9, 9))
+	w.strike({"type": "quake", "tiles": _area(Vector2i(3, 3)), "rocks": _tiles([[3, 3]])})
+	check_eq(w.stunned, 0, "not stunned")
+
+
+func test_debris_destroys_tiles_and_damages_a_rover_on_them() -> void:
+	var w := World.new(_level("B.o.."))
+	w.pos = Vector2i(3, 0)
+	w.strike({"type": "debris", "tiles": _tiles([[2, 0], [3, 0]])})
+	check_eq(w.tile(Vector2i(2, 0)), World.ROCK, "the deposit is now rubble")
+	check(w.tile(Vector2i(3, 0)) != World.ROCK, "no rubble under the rover")
+	check_eq(w.hull, Tuning.HULL_MAX - 1, "hit")
+
+
+func test_eruption_turns_tiles_to_lava_except_the_base() -> void:
+	var w := _open_world(Vector2i(1, 0))
+	w.strike({"type": "eruption", "tiles": _tiles([[0, 0], [1, 0], [2, 0]])})
+	check_eq(w.tile(Vector2i(0, 0)), World.BASE, "base spared")
+	check_eq(w.tile(Vector2i(1, 0)), World.LAVA, "lava under the rover")
+	check_eq(w.tile(Vector2i(2, 0)), World.LAVA, "lava")
+	check_eq(w.hull, Tuning.HULL_MAX - 1, "the rover on a lava tile is hurt")
+
+
+func test_eruption_leaves_existing_rock_alone() -> void:
+	var w := World.new(_level("B.#.."))
+	w.pos = Vector2i(4, 4)
+	var changes := w.strike({"type": "eruption", "tiles": _tiles([[1, 0], [2, 0]])})
+	check_eq(w.tile(Vector2i(2, 0)), World.ROCK, "rock stays rock")
+	check_eq(changes.size(), 1, "only the open tile changed")

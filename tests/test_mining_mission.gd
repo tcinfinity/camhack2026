@@ -224,3 +224,76 @@ func test_f1_mid_blackout_leaves_no_radio_line_for_the_next_step() -> void:
 
 func test_mining_starts_its_music() -> void:
 	check_eq(Audio._music_track, "mining", "music track")
+
+
+# --- Live hazards (CB-001 §5.3) ----------------------------------------------
+
+func _around(centre: Vector2i) -> Array:
+	var out: Array = []
+	for dy in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			out.append(centre + Vector2i(dx, dy))
+	return out
+
+
+func test_hazard_warning_is_fair_marked_and_counted_down() -> void:
+	mission.start_level("4a")
+	var area := _around(Vector2i(6, 3))
+	var h: Dictionary = mission.hazards().schedule({"type": "quake", "tiles": area, "lead": 1.0})
+	check_near(h["strike_at"] - h["warned_at"], 2.0 * Tuning.MINING_DELAY + 2.0, 0.001,
+		"lead raised to 2 x delay + 2 s")
+	_run(0.1)
+	check(mission.view().is_area_marked(Vector2i(6, 3)), "the area is marked on the grid")
+	check(HUD._banner.is_active(), "a warning banner is up")
+	check(mission.hazard_track(h["id"]) >= 0, "the area is tracked")
+
+
+func test_quake_strikes_on_mars_at_strike_time_and_earth_sees_it_late() -> void:
+	mission.start_level("4a")
+	var rock := Vector2i(6, 3)
+	var h: Dictionary = mission.hazards().schedule({"type": "quake", "tiles": _around(rock),
+		"rocks": [rock]})
+	_run(float(h["lead"]) - 0.2)
+	check(mission.world().tile(rock) != MiningWorld.ROCK, "not yet")
+	_run(0.4)
+	check_eq(mission.world().tile(rock), MiningWorld.ROCK, "struck on Mars")
+	check(not mission.view().is_area_marked(rock), "the warning marker goes at the strike")
+	check(not mission.view().is_rock_shown(rock), "Earth has not seen it yet")
+	_run(Tuning.MINING_DELAY + 0.5)
+	check(mission.view().is_rock_shown(rock), "Earth sees the new rock one delay later")
+
+
+func test_quake_stuns_a_rover_in_the_area_then_the_program_carries_on() -> void:
+	mission.start_level("4a")
+	var w: MiningWorld = mission.world()
+	var home := w.pos
+	# Waits on the base for 30 steps (15 s), then drives one tile.
+	mission.upload([{"op": "wait", "n": 30}, {"op": "forward", "n": 1}], "TEST")
+	var h: Dictionary = mission.hazards().schedule({"type": "quake", "tiles": _around(home),
+		"rocks": []})  # strikes at 12 s, while the rover waits
+	_run(float(h["lead"]) + 0.1)
+	check(w.stunned >= Tuning.MINING_QUAKE_STUN_STEPS - 1, "stunned at the strike")
+	var unstunned_move_at := Tuning.MINING_DELAY + 0.2 + 30 * Tuning.MINING_STEP_S
+	_run(unstunned_move_at + 0.6 - Link.now)
+	check_eq(w.pos, home, "the stun cost steps: the rover has not moved yet")
+	_run(Tuning.MINING_QUAKE_STUN_STEPS * Tuning.MINING_STEP_S + 0.6)
+	check_eq(w.pos, home + Vector2i(1, 0), "then the program carries on")
+	check_eq(w.stunned, 0, "stun worn off")
+
+
+func test_level_hazards_are_warned_at_their_time() -> void:
+	var level := MiningWorld.load_level("4a")
+	level["hazards"] = [{"type": "eruption", "at": 3.0, "tiles": [[9, 9], [10, 9]]}]
+	mission.start_level_data(level)
+	_run(2.8)
+	check(mission.hazards().pending().is_empty(), "not warned yet")
+	_run(0.4)
+	check_eq(mission.hazards().pending().size(), 1, "warned at 3 s")
+
+
+func test_a_level_restart_drops_pending_hazards() -> void:
+	mission.start_level("4a")
+	mission.hazards().schedule({"type": "debris", "tiles": [Vector2i(5, 5)]})
+	mission.start_level("4a")
+	check(mission.hazards().pending().is_empty(), "nothing carried over")
+	check(not mission.view().is_area_marked(Vector2i(5, 5)), "no marker left")

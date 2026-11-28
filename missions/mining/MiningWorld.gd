@@ -18,7 +18,12 @@ extends RefCounted
 ##   starter           optional program loaded into an empty block editor
 ##   solution          a program (docs/CONTRACTS.md §5) that wins the level; used by the
 ##                     tests and by --autoplay
+##   hazards           optional [{"type": "quake"|"eruption"|"debris", "at": s, "tiles": [[x, y], ...],
+##                     "lead": s, "rocks": [[x, y], ...]}]: live hazards (CB-001 §5.3), warned
+##                     `at` seconds into the level; HazardDirector raises a short lead. A quake
+##                     drops rocks on `rocks` (default: about a third of its tiles).
 ## x grows east, y grows south. Outside the grid counts as rock.
+## Lava ('L', from an eruption) is impassable like rock and hurts; rock_ahead is true for it.
 
 const SIZE := 12
 const GROUND := "."
@@ -26,6 +31,7 @@ const ROCK := "#"
 const ORE := "o"
 const ICE := "i"
 const BASE := "B"
+const LAVA := "L"
 
 const NORTH := 0
 const EAST := 1
@@ -42,6 +48,8 @@ var goal := 1
 var must_return := true
 ## Cells whose deposit has been drilled, as x + y * SIZE, in drilling order.
 var drilled: Array = []
+## Steps the rover still loses after a quake caught it.
+var stunned := 0
 
 var _tiles: Array[String] = []
 
@@ -81,6 +89,60 @@ func set_rock(p: Vector2i) -> void:
 		_tiles[p.x + p.y * SIZE] = ROCK
 
 
+func set_tile(p: Vector2i, ch: String) -> void:
+	if p.x >= 0 and p.y >= 0 and p.x < SIZE and p.y < SIZE:
+		_tiles[p.x + p.y * SIZE] = ch
+
+
+## True where the rover cannot drive: rock, lava, or off the map.
+func blocked(p: Vector2i) -> bool:
+	var ch := tile(p)
+	return ch == ROCK or ch == LAVA
+
+
+## A hazard strikes on Mars (CB-001 §5.3). Returns the tiles it changed, as
+## [[cell, tile], ...] with cell = x + y * SIZE. Never puts rock on the rover or the base.
+func strike(h: Dictionary) -> Array:
+	var changes: Array = []
+	var area: Array = h.get("tiles", [])
+	var inside := pos in area
+	match str(h.get("type", "")):
+		"quake":
+			var rocks: Array = h.get("rocks", _default_rocks(area, int(h.get("id", 0))))
+			for p: Vector2i in rocks:
+				if p != pos and tile(p) != BASE and not blocked(p):
+					_change(p, ROCK, changes)
+			if inside:
+				stunned = Tuning.MINING_QUAKE_STUN_STEPS
+		"debris":
+			for p: Vector2i in area:
+				if p == pos:
+					hull = maxi(hull - 1, 0)
+				elif tile(p) != BASE and not blocked(p):
+					_change(p, ROCK, changes)
+		"eruption":
+			for p: Vector2i in area:
+				if tile(p) != BASE and not blocked(p):
+					_change(p, LAVA, changes)
+			if inside:
+				hull = maxi(hull - 1, 0)
+	return changes
+
+
+func _change(p: Vector2i, ch: String, changes: Array) -> void:
+	set_tile(p, ch)
+	changes.append([p.x + p.y * SIZE, ch])
+
+
+## About a third of the area, picked by a fixed pattern so a level replays the same.
+func _default_rocks(area: Array, salt: int) -> Array:
+	var out: Array = []
+	for p: Vector2i in area:
+		if (p.x * 7 + p.y * 13 + salt) % 3 == 0:
+			out.append(p)
+	return out
+
+
 func ahead() -> Vector2i:
 	return pos + DIRS[dir]
 
@@ -98,7 +160,7 @@ func battery() -> float:
 func check(cond: String) -> bool:
 	match cond:
 		"rock_ahead":
-			return tile(ahead()) == ROCK
+			return blocked(ahead())
 		"ore_here":
 			return tile(pos) == ORE or tile(pos) == ICE
 		"battery_low":
@@ -113,7 +175,7 @@ func act(op: String) -> bool:
 	match op:
 		"forward":
 			_drain(Tuning.MINING_COST_MOVE)
-			if tile(ahead()) == ROCK:
+			if blocked(ahead()):
 				hull = maxi(hull - 1, 0)
 				return false
 			pos = ahead()
