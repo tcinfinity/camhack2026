@@ -379,6 +379,41 @@ func test_camera_upgrade_never_lowers_a_higher_tier() -> void:
 	check_eq(GameState.camera_tier, 4, "left at Mk IV")
 
 
+# Worker C, issue #66 finding 2 (adapted: samples under the real shadow pose,
+# tilt included, rather than a fixed +0.03 m).
+func test_falling_rock_shadow_sits_above_the_bumpy_road() -> void:
+	var level := RunLevel.load_file("res://levels/run_01.json")
+	var sky := RunSky.new()
+	sky._level = level
+	var grown := 1.2 * 1.6   # art/shadow.gd RADIUS at its largest (scorch mark)
+	for e: Dictionary in level.events:
+		if str(e.get("type")) != "falling_rock":
+			continue
+		for lane in Tuning.RUN_LANES:
+			var item := {"lanes": [lane] as Array[int], "at": float(e["at"])}
+			var pose := sky.shadow_pose(item)
+			var buried := 0
+			var samples := 0
+			for ring in 4:
+				for k in 16:
+					var r := grown * (ring + 1) / 4.0
+					var a := TAU * k / 16.0
+					var p := pose * Vector3(r * cos(a), 0.0, r * sin(a))
+					samples += 1
+					if RunTerrain.height(level, p.x, -p.z) >= p.y:
+						buried += 1
+			check(buried == 0, "shadow at %.0f m, lane %d: %d of %d samples buried"
+				% [e["at"], lane + 1, buried, samples])
+	sky.free()
+
+
+func test_volcano_stays_off_the_road_axis() -> void:
+	var o := Tuning.RUN_VOLCANO_OFFSET
+	var half_width := 110.0 * Tuning.RUN_VOLCANO_SCALE.x   # art/volcano.gd base radius
+	check(o.x - half_width > 0.0, "the whole base is to the right of the road")
+	check(Vector2(o.x, o.z).length() + 0.0 < 600.0, "centre inside the camera's far plane")
+
+
 func test_course_items_expand_from_the_level() -> void:
 	var items := RunCourse.expand({"type": "ore", "lane": 2, "at": 10, "count": 3, "spacing": 5})
 	check_eq(items.size(), 3, "a row of three")
