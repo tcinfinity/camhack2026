@@ -9,8 +9,9 @@ const COL_OUTSIDE := Color("7E3A25")
 const COL_ROCK := Color("4E2617")
 const COL_PAD := Color("6C7280")
 const COL_PAD_MARK := Color("FFB547")
-const COL_ORE := Color("5CE1E6")
-const COL_ICE := Color("D6F1FF")
+const COL_ORE := Color("27C9D6")
+const COL_ICE_FROST := Color("5E9FD8")  # frosted slab: pale blue, clearly not Lumenite cyan
+const COL_ICE_BLOCK := Color("3F7FC8")  # ice blocks: a deeper blue so the shapes read
 const COL_LAVA := Color("E2401C")
 const COL_DANGER := Color("FF5B5B")  # warned area: quake and debris
 const COL_DANGER_LAVA := Color("FF8A3D")  # warned area: eruption
@@ -328,22 +329,52 @@ func _rock_mesh() -> ArrayMesh:
 	return st.commit()
 
 
-## A cluster of three crystals. Ore is cyan and glows; ice is pale and squat.
+## Ore (Lumenite) is a cluster of three cyan crystals with a soft glow. Ice is a
+## frosted pale-blue slab over the tile with a few translucent blocks on it: a
+## different shape and colour, and only a faint glow, so the tonemap at Mk II-IV
+## cannot wash either of them out to white (PR #74 finding 11).
 func _make_deposit(ice: bool, variant: int) -> Node3D:
+	return _make_ice(variant) if ice else _make_ore(variant)
+
+
+func _make_ore(variant: int) -> Node3D:
 	var root := Node3D.new()
-	var mat := LowPoly.material(COL_ICE, 0.6) if ice else LowPoly.material(COL_ORE, 1.4)
+	var mat := LowPoly.material(COL_ORE, 0.7)
 	var spots: Array[Vector3] = [Vector3(-0.18, 0.0, 0.1), Vector3(0.16, 0.0, -0.12), Vector3(0.05, 0.0, 0.22)]
 	var heights: Array[float] = [0.55, 0.4, 0.28]
 	for i in 3:
 		var mesh := PrismMesh.new()
-		var h := heights[i] * (0.7 if ice else 1.0)
-		mesh.size = Vector3(0.26, h, 0.26)
+		mesh.size = Vector3(0.26, heights[i], 0.26)
 		mesh.material = mat
 		var crystal := MeshInstance3D.new()
 		crystal.mesh = mesh
-		crystal.position = spots[i] + Vector3(0.0, h * 0.5, 0.0)
+		crystal.position = spots[i] + Vector3(0.0, heights[i] * 0.5, 0.0)
 		crystal.rotation.y = (variant + i * 2) * 0.7
 		root.add_child(crystal)
+	return root
+
+
+func _make_ice(variant: int) -> Node3D:
+	var root := Node3D.new()
+	var frost := LowPoly.material(COL_ICE_FROST, 0.15)
+	frost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	frost.albedo_color = Color(COL_ICE_FROST, 0.85)
+	frost.roughness = 0.35
+	var slab := _box(Vector3(0.88, 0.05, 0.88), frost)
+	slab.position = Vector3(0.0, 0.025, 0.0)
+	root.add_child(slab)
+	var block_mat := LowPoly.material(COL_ICE_BLOCK, 0.25)
+	block_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	block_mat.albedo_color = Color(COL_ICE_BLOCK, 0.8)
+	block_mat.roughness = 0.2
+	var blocks: Array[Vector4] = [  # x, z, edge, height
+		Vector4(-0.16, 0.08, 0.3, 0.26), Vector4(0.17, -0.1, 0.24, 0.18), Vector4(0.06, 0.24, 0.16, 0.12)]
+	for i in blocks.size():
+		var b := blocks[i]
+		var block := _box(Vector3(b.z, b.w, b.z), block_mat)
+		block.position = Vector3(b.x, 0.05 + b.w * 0.5, b.y)
+		block.rotation.y = (variant + i * 3) * 0.5
+		root.add_child(block)
 	return root
 
 
