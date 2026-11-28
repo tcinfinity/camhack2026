@@ -276,6 +276,9 @@ const DIG_SONAR_PERIOD_S := 4.0
 const DIG_PROBE_RADIUS := 6.0      # tiles the echo probe reaches
 const DIG_ECHO_RARE_UNITS := 3     # rare ore inside a "rare" dense echo
 
+# --- Sieving (C) ------------------------------------------------------------
+const REFINERY_MULT: Array[float] = [1.0, 1.25, 1.5, 1.8]  # yield multiplier by refinery tier 0..3
+
 
 ## Picks the demo value when the game runs with --demo.
 func pick(normal: Variant, demo: Variant) -> Variant:
