@@ -20,10 +20,12 @@ extends Mission
 ##
 ## Capture flags: --level=4a|4b|4c picks the start level, --autoplay uploads each
 ## level's solution program (--autoplay=starter: its starter program), --hazard=quake|
-## eruption|debris warns one on the 3x3 tiles three ahead of the rover at 0.5 s, --warp=<seconds> simulates that much time before the first
+## eruption|debris warns one on the 3x3 tiles three ahead of the rover at 0.5 s,
+## --interrupt=abort|retreat sends that interrupt 6 s into the level, --warp=<seconds> simulates that much time before the first
 ## frame (so a mid-run state can be captured at once).
 
 const MiningView := preload("res://missions/mining/MiningView.gd")
+const CAPTURE_INTERRUPT_AT := 6.0  # --interrupt: seconds into the level
 const LIVE_ACTIONS := {
 	"move_up": "forward", "move_left": "turn_left", "move_right": "turn_right", "primary": "drill",
 }
@@ -246,7 +248,11 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	if _ending == "done":
 		return
+	var before := _level_time
 	_level_time += delta
+	if before < CAPTURE_INTERRUPT_AT and _level_time >= CAPTURE_INTERRUPT_AT \
+			and GameState.arg_value("--interrupt") in ["abort", "retreat"]:
+		send_interrupt(GameState.arg_value("--interrupt"))
 	_tick_conjunction(delta)
 	while not _level_hazards.is_empty() and _level_time >= float(_level_hazards[0].get("at", 0.0)):
 		_hazards.schedule(_hazard_def(_level_hazards.pop_front()))
