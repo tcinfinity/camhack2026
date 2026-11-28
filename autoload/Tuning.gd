@@ -72,6 +72,7 @@ const CARD_AUTO_CONTINUE_DEMO_S := 6.0  # --demo: cards continue by themselves
 const INTRO_CARD_S := 5.0             # intro title card when there is no video
 const INTRO_CARD_DEMO_S := 2.5
 const TITLE_AUTO_START_S := 3.0       # --autoplay: the title starts by itself
+const SPLASH_AUTO_S := 2.5            # --autoplay: the splash presses New Game
 const GLOBE_AUTO_SELECT_S := 2.0      # --autoplay: the globe opens Deep Canyon's briefing...
 const GLOBE_AUTO_LAUNCH_S := 1.8      # ...and launches it this much later
 const GLOBE_DEMO_SITE := "deep_canyon"  # the playable site (CB-001 §5.2 demo scope)
