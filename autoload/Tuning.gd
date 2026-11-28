@@ -15,21 +15,27 @@ const DOWNLINK_SCALE := {"launch": 1.0, "run": 1.0, "mining": 1.0}
 ## (0,0) = native, the feed rect in window pixels), linear (upscale filter),
 ## levels (colour levels per channel), dither (Bayer strength), grain (film
 ## grain), scanlines, aa ("" | "fxaa" | "msaa2"), volumetric, ssao, glow (glow
-## intensity), glitch_rate (multiplies how often glitches fire). Mk I is the
+## intensity), lighting ("flat" = the original rig | "sun" = the CB-001 low
+## sun), shadows, sun_scatter (volumetric light shafts strength),
+## glitch_rate (multiplies how often glitches fire). Mk I is the
 ## original PS1 feed exactly (docs/design/01, 04). Owner: A.
 const CAMERA_TIERS: Array[Dictionary] = [
 	{"name": "MK I", "label": "320×180 · 15-BIT", "size": Vector2i(320, 180), "linear": false,
 		"levels": 32.0, "dither": 2.0, "grain": 0.0, "scanlines": 0.025, "aa": "",
-		"volumetric": false, "ssao": false, "glow": 0.6, "glitch_rate": 1.0},
+		"volumetric": false, "ssao": false, "glow": 0.6, "lighting": "flat", "shadows": false,
+		"sun_scatter": 0.0, "glitch_rate": 1.0},
 	{"name": "MK II", "label": "400×225 · 15-BIT", "size": Vector2i(400, 225), "linear": false,
 		"levels": 32.0, "dither": 0.8, "grain": 0.0, "scanlines": 0.012, "aa": "",
-		"volumetric": true, "ssao": true, "glow": 0.8, "glitch_rate": 0.6},
+		"volumetric": true, "ssao": true, "glow": 0.8, "lighting": "sun", "shadows": true,
+		"sun_scatter": 0.6, "glitch_rate": 0.6},
 	{"name": "MK III", "label": "800×450 · FULL COLOUR", "size": Vector2i(800, 450), "linear": true,
 		"levels": 256.0, "dither": 0.0, "grain": 0.035, "scanlines": 0.0, "aa": "fxaa",
-		"volumetric": true, "ssao": true, "glow": 0.9, "glitch_rate": 0.3},
+		"volumetric": true, "ssao": true, "glow": 0.9, "lighting": "sun", "shadows": true,
+		"sun_scatter": 1.0, "glitch_rate": 0.3},
 	{"name": "MK IV", "label": "NATIVE · HDR", "size": Vector2i(0, 0), "linear": true,
 		"levels": 256.0, "dither": 0.0, "grain": 0.0, "scanlines": 0.0, "aa": "msaa2",
-		"volumetric": true, "ssao": true, "glow": 1.0, "glitch_rate": 0.1},
+		"volumetric": true, "ssao": true, "glow": 1.0, "lighting": "sun", "shadows": true,
+		"sun_scatter": 1.0, "glitch_rate": 0.1},
 ]
 ## Tier each mission starts on (Mission sets it on entering the tree). Run upgrades
 ## itself to Mk II part-way (Worker B). F8 cycles tiers while playing.
