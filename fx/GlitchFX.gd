@@ -42,10 +42,11 @@ func suppress(seconds: float) -> void:
 
 
 ## Glitches now if fairness allows; `force` (debug F6) ignores the guards.
-func trigger(force := false) -> bool:
+## `kind` "" picks one at random.
+func trigger(force := false, kind := "") -> bool:
 	if not force and not can_glitch():
 		return false
-	_start(KINDS[rng.randi() % KINDS.size()])
+	_start(kind if kind in KINDS else KINDS[rng.randi() % KINDS.size()])
 	return true
 
 

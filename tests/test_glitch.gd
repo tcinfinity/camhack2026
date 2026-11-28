@@ -76,3 +76,12 @@ func test_force_ignores_guards_and_sets_the_tag() -> void:
 	check(_g.active != "", "forced through suppression")
 	check(_g.tag_until > Link.now, "HUD tag shows")
 	check(_g.frame_id > 0, "frame number")
+
+
+func test_reconnect_after_blackout_is_a_shift_not_a_freeze() -> void:
+	for i in 10:
+		Link.blackout(0.1)
+		_run(0.15)
+		check_eq(_g.active, "shift", "reconnect glitch")
+		check_eq(_feed.world.render_target_update_mode, SubViewport.UPDATE_ALWAYS, "feed live")
+		_run(Tuning.GLITCH_DURATION_MAX + 0.05)
