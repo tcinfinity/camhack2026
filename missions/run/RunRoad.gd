@@ -11,8 +11,10 @@ const SLICE_M := 1.0          # grid spacing along the road
 const FINE_M := 0.3           # grid spacing across the track and its edge
 const FINE_REACH_M := 7.2     # fine columns out to this |x|
 ## Coarser ground columns beyond, as |x| in metres.
-const GROUND_XS: Array[float] = [8.5, 10.5, 13.0, 17.0, 22.0, 30.0, 40.0, 55.0, 75.0, 100.0,
-	140.0, 200.0, 400.0]
+## Denser between 40 and 110 m, where the terraced canyon walls rise.
+const GROUND_XS: Array[float] = [8.5, 10.5, 13.0, 17.0, 22.0, 28.0, 34.0, 40.0, 44.0, 48.0,
+	52.0, 55.0, 58.0, 61.0, 64.0, 67.0, 70.0, 73.0, 76.0, 79.0, 82.0, 86.0, 90.0, 95.0, 100.0,
+	110.0, 140.0, 200.0, 400.0]
 
 static var _cache := {}
 
@@ -59,9 +61,8 @@ static func _mesh(from: float, to: float, level: RunLevel) -> ArrayMesh:
 	colours.resize(rows * cols)
 	for r in rows:
 		var d := (first + r) * SLICE_M
-		var base := level.height_at(d)
 		for c in cols:
-			var h := base + RunTerrain.bump(xs[c], d)
+			var h := RunTerrain.height(level, xs[c], d)
 			heights[r * cols + c] = h
 			verts[r * cols + c] = Vector3(xs[c], h, -d)
 			colours[r * cols + c] = RunTerrain.colour(xs[c], d)

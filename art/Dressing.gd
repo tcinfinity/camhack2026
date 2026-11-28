@@ -9,6 +9,7 @@ const GROUND_A := Color("c2643e")
 const GROUND_B := Color("a04a2e")
 const ROCK := Color("4e2617")
 const LAVA := Color("ff8a3d")
+const LUMENITE := Color("66e0eb")
 const KINDS: Array[String] = ["boulder", "boulder", "dirt", "dirt", "crater", "meteor"]
 
 static var _meshes := {}
@@ -31,6 +32,14 @@ static func make(kind: String, rng: RandomNumberGenerator) -> Node3D:
 			crack.rotation.y = rng.randf() * TAU
 			meteor.add_child(crack)
 			return meteor
+		"crystals":
+			var cluster := Node3D.new()
+			for i in 3:
+				var shard := _piece("shard", LUMENITE, Vector3(0.35, rng.randf_range(0.6, 1.1), 0.35), 0.0)
+				shard.position = Vector3(-0.35 + 0.35 * i, shard.scale.y * 0.4, 0.0)
+				shard.rotation.z = -0.3 + 0.3 * i
+				cluster.add_child(shard)
+			return cluster
 		"hill":
 			var tint := GROUND_A.lerp(GROUND_B, rng.randf())
 			return _piece("hill", tint, Vector3(rng.randf_range(18, 34), rng.randf_range(4, 9),
@@ -45,7 +54,8 @@ static func make(kind: String, rng: RandomNumberGenerator) -> Node3D:
 static func _piece(mesh_id: String, color: Color, size: Vector3, sink: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _mesh(mesh_id)
-	mi.material_override = _material(color, 2.5 if color == LAVA else 0.0)
+	var glow := 2.5 if color == LAVA else (1.8 if color == LUMENITE else 0.0)
+	mi.material_override = _material(color, glow)
 	mi.scale = size
 	mi.position.y = -sink * size.y * 0.5
 	mi.visibility_range_end = Tuning.RUN_DRESSING_DRAW_M
@@ -76,6 +86,10 @@ static func _mesh(id: String) -> Mesh:
 			if id == "disc":
 				c.height = 0.02
 			m = c
+		"shard":
+			var p := PrismMesh.new()
+			p.size = Vector3(1.0, 1.0, 1.0)
+			m = p
 		"crack":
 			var b := BoxMesh.new()
 			b.size = Vector3(0.9, 0.08, 0.12)
