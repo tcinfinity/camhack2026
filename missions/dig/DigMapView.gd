@@ -30,6 +30,10 @@ var estimate := Vector2i.ZERO  # where the bot probably is by now
 var new_tiles := 0
 var now := 0.0
 var ping_period := 4.0
+var news_head := ""  # the latest event, "" once it has had its time
+var _news_sub := ""
+var _news_color := HudStyle.TEXT
+var _news_left := 0.0
 
 
 func _init() -> void:
@@ -50,11 +54,39 @@ static func link_strength(depth: float, shadow_m: float) -> float:
 	return lerpf(1.0, Tuning.DIG_LINK_AT_SHADOW, clampf(depth / shadow_m, 0.0, 1.0))
 
 
+## What just happened, in the header under the sonar note. Not a HUD notification:
+## those stack at the top left, where the derrick stands. kind: a HUD kind.
+func show_news(head: String, sub: String, kind: String, seconds: float) -> void:
+	news_head = head
+	_news_sub = sub
+	_news_color = HudStyle.kind_color(kind)
+	_news_left = seconds
+
+
+## Where the news goes: between the sonar note and the surface, right of the rig.
+func news_rect() -> Rect2:
+	return Rect2(HEADER_X, 150.0, 370.0, ORIGIN.y - 12.0 - 150.0)
+
+
+## The derrick over the shaft, mast to lamp.
+func rig_rect() -> Rect2:
+	var top := _rig_foot()
+	return Rect2(top + Vector2(-18, -47), Vector2(36, 47))
+
+
+func _rig_foot() -> Vector2:
+	var shaft: Vector2i = survey.get("shaft", Vector2i.ZERO)
+	return ORIGIN + Vector2((shaft.x + 0.5) * TILE, -6)
+
+
 static func cell_center(p: Vector2i) -> Vector2:
 	return ORIGIN + (Vector2(p) + Vector2(0.5, 0.5)) * TILE
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_news_left -= delta
+	if _news_left <= 0.0:
+		news_head = ""
 	queue_redraw()  # sonar rings, progress ring and the ping age move
 
 
@@ -67,6 +99,7 @@ func _draw() -> void:
 	_draw_path()
 	_draw_bot()
 	_draw_header()
+	_draw_news()
 
 
 func _draw_ground() -> void:
@@ -96,7 +129,7 @@ func _draw_ground() -> void:
 			12, HudStyle.TEXT_DIM, "mono")
 	# The rig over the shaft, and its cable down to the bottom of the open shaft.
 	var shaft: Vector2i = survey["shaft"]
-	var top := ORIGIN + Vector2((shaft.x + 0.5) * TILE, -6)
+	var top := _rig_foot()
 	var mast := PackedVector2Array([top + Vector2(-16, 0), top + Vector2(-9, -30),
 		top + Vector2(9, -30), top + Vector2(16, 0)])
 	draw_polyline(mast, HudStyle.TEXT_DIM, 2.0, true)
@@ -214,6 +247,16 @@ func _draw_header() -> void:
 		HudStyle.TEXT, "label")
 	_text(Vector2(x + 12, 137), "No live video underground: you see what the sonar saw.", 12,
 		HudStyle.TEXT_DIM, "label")
+
+
+func _draw_news() -> void:
+	if news_head == "":
+		return
+	var area := news_rect()
+	draw_line(area.position, area.position + Vector2(0, area.size.y), _news_color, 2.0)
+	_text(area.position + Vector2(12, 18), news_head, 18, _news_color, "caps_bold")
+	if _news_sub != "":
+		_text(area.position + Vector2(12, 37), _news_sub, 14, HudStyle.TEXT, "label")
 
 
 func _strata_at(y: int) -> String:

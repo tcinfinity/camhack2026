@@ -297,10 +297,10 @@ func _tick_ending(delta: float) -> void:
 	var hold := Tuning.DIG_RESULT_HOLD_S
 	if before > hold and _end_timer <= hold:
 		if _over == "returned":
-			HUD.notify("BOT AT THE SHAFT", "pickup", hold, "%d units aboard" % _banked_total())
+			_view.show_news("BOT AT THE SHAFT", "%d units aboard" % _banked_total(), "pickup", hold)
 			Link.radio("dig_home")
 		else:
-			HUD.notify("BOT LOST", "hazard", hold, "cargo left underground")
+			_view.show_news("BOT LOST", "cargo left underground", "hazard", hold)
 			Audio.sfx("alarm")
 	if _end_timer > 0.0:
 		return
@@ -356,25 +356,25 @@ func _show_news(seen: Dictionary) -> void:
 	if missed > _seen_missed:
 		_seen_missed = missed
 		_sent = {}
-		HUD.notify("NOT HEARD", "hazard", 4.0, "the bot is below the radio shadow")
+		_view.show_news("NOT HEARD", "the bot is below the radio shadow", "hazard", 4.0)
 		_editor.show_note("The bot is below the radio shadow: it did not hear that.", HudStyle.AMBER)
 		_refresh_preview()
 	var unused: int = seen.get("unused", 0)
 	if unused > _seen_unused:
 		_seen_unused = unused
-		HUD.notify("NOTHING IN REACH", "info", 3.0, "kept for later")
+		_view.show_news("NOTHING IN REACH", "kept for later", "info", 3.0)
 	var echoes: Array = seen.get("echo_log", [])
 	for i in range(_seen_echoes, echoes.size()):
 		var found: String = echoes[i]
-		HUD.notify("ECHO PROBE · %s" % {"rare": "RARE ORE", "void": "A VOID", "gas": "GAS"}.get(found, found),
-			"powerup" if found == "rare" else "hazard", 4.0)
+		_view.show_news("ECHO PROBE · %s" % {"rare": "RARE ORE", "void": "A VOID", "gas": "GAS"}.get(found, found),
+			"", "powerup" if found == "rare" else "hazard", 4.0)
 		Audio.sfx("powerup")
 		if found == "rare":
 			Link.radio("dig_echo_rare")
 	_seen_echoes = echoes.size()
 	var hull: int = seen.get("hull", _seen_hull)
 	if hull < _seen_hull:
-		HUD.notify("GAS EXPLOSION", "hazard", 3.0, "hull −%d" % (_seen_hull - hull))
+		_view.show_news("GAS EXPLOSION", "hull −%d" % (_seen_hull - hull), "hazard", 3.0)
 		Audio.sfx("impact")
 	_seen_hull = hull
 	var lost: String = seen.get("lost", "")
