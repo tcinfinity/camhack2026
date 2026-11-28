@@ -11,6 +11,9 @@ const COL_PAD := Color("6C7280")
 const COL_PAD_MARK := Color("FFB547")
 const COL_ORE := Color("5CE1E6")
 const COL_ICE := Color("D6F1FF")
+const COL_LAVA := Color("E2401C")
+const COL_DANGER := Color("FF5B5B")  # warned area: quake and debris
+const COL_DANGER_LAVA := Color("FF8A3D")  # warned area: eruption
 
 const ROVER_SCENE := preload("res://art/rover.tscn")
 const ROVER_SCALE := 0.48  # art/rover.tscn is about 1.9 x 2.3 m; a tile is 1 m
@@ -31,6 +34,11 @@ var _grid: GridMap
 var _deposits := {}  # cell index (x + y * SIZE) -> Node3D
 var _fallen := {}  # cell index -> Node3D: rocks from the rockfall, as Earth has seen them
 var _level_root: Node3D
+var _lava := {}  # cell index -> Node3D: lava tiles Earth has seen
+var _areas := {}  # hazard id -> {"root": Node3D, "marker": Node3D, "cells": Array}
+var _cam: Camera3D
+var _cam_home := Vector3.ZERO
+var _shake := 0.0
 
 
 func _ready() -> void:
@@ -61,6 +69,8 @@ func build(world: MiningWorld) -> void:
 	add_child(_level_root)
 	_deposits.clear()
 	_fallen.clear()
+	_lava.clear()
+	_areas.clear()  # their nodes lived under the old level root
 	_grid = GridMap.new()
 	_grid.mesh_library = _make_library()
 	_grid.cell_size = Vector3.ONE
@@ -122,6 +132,115 @@ func is_rock_shown(p: Vector2i) -> bool:
 		or _grid.get_cell_item(Vector3i(p.x, 0, p.y)) == ITEM_ROCK
 
 
+## A change Earth has just seen in telemetry: a rock ("#") or lava ("L") on a tile.
+## Returns the node drawn (for HUD tracking), or null if nothing new is drawn.
+func apply_change(p: Vector2i, tile: String) -> Node3D:
+	match tile:
+		MiningWorld.ROCK:
+			return drop_rock(p)
+		MiningWorld.LAVA:
+			return set_lava(p)
+	return null
+
+
+func set_lava(p: Vector2i) -> Node3D:
+	var cell := p.x + p.y * MiningWorld.SIZE
+	if _lava.has(cell):
+		return null
+	var pool := _box(Vector3(0.96, 0.06, 0.96), LowPoly.material(COL_LAVA, 1.1))
+	pool.position = cell_to_world(p) + Vector3(0.0, 0.03, 0.0)
+	_level_root.add_child(pool)
+	_lava[cell] = pool
+	var deposit: Node3D = _deposits.get(cell)
+	if deposit != null:
+		deposit.visible = false
+	return pool
+
+
+func is_lava_shown(p: Vector2i) -> bool:
+	return _lava.has(p.x + p.y * MiningWorld.SIZE)
+
+
+## Marks a warned hazard area on the grid. Returns a node at its centre, sized by
+## area_size(), for HUD tracking.
+func mark_area(id: int, tiles: Array, type: String) -> Node3D:
+	clear_area(id)
+	var root := Node3D.new()
+	_level_root.add_child(root)
+	var color := COL_DANGER_LAVA if type == "eruption" else COL_DANGER
+	var mat := LowPoly.material(color, 1.2)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(color, 0.42)
+	var cells: Array = []
+	var centre := Vector3.ZERO
+	for p: Vector2i in tiles:
+		if p.x < 0 or p.y < 0 or p.x >= MiningWorld.SIZE or p.y >= MiningWorld.SIZE:
+			continue
+		var tile := _box(Vector3(0.9, 0.02, 0.9), mat)
+		tile.position = cell_to_world(p) + Vector3(0.0, 0.07, 0.0)
+		tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(tile)
+		cells.append(p.x + p.y * MiningWorld.SIZE)
+		centre += cell_to_world(p)
+	var marker := Node3D.new()
+	marker.position = centre / maxf(cells.size(), 1.0) + Vector3(0.0, 0.3, 0.0)
+	root.add_child(marker)
+	_areas[id] = {"root": root, "marker": marker, "cells": cells}
+	return marker
+
+
+func clear_area(id: int) -> void:
+	var a: Dictionary = _areas.get(id, {})
+	if not a.is_empty():
+		a["root"].queue_free()
+		_areas.erase(id)
+
+
+func is_area_marked(p: Vector2i) -> bool:
+	var cell := p.x + p.y * MiningWorld.SIZE
+	for a: Dictionary in _areas.values():
+		if cell in a["cells"]:
+			return true
+	return false
+
+
+## A bare node at the centre of `tiles`, freed with the level (HUD tracking).
+func area_marker(tiles: Array) -> Node3D:
+	var centre := Vector3.ZERO
+	for p: Vector2i in tiles:
+		centre += cell_to_world(p)
+	var marker := Node3D.new()
+	marker.position = centre / maxf(tiles.size(), 1.0) + Vector3(0.0, 0.3, 0.0)
+	_level_root.add_child(marker)
+	return marker
+
+
+## World-space box covering `tiles`, for HUD.track's size option.
+static func area_size(tiles: Array) -> Vector3:
+	if tiles.is_empty():
+		return Vector3.ONE
+	var lo: Vector2i = tiles[0]
+	var hi: Vector2i = tiles[0]
+	for p: Vector2i in tiles:
+		lo = Vector2i(mini(lo.x, p.x), mini(lo.y, p.y))
+		hi = Vector2i(maxi(hi.x, p.x), maxi(hi.y, p.y))
+	return Vector3(hi.x - lo.x + 1, 0.6, hi.y - lo.y + 1)
+
+
+## Camera shake amplitude in metres (the quake warning); 0 stops it.
+func shake(amount: float) -> void:
+	_shake = amount
+
+
+func _process(_delta: float) -> void:
+	if _cam == null:
+		return
+	if _shake > 0.0:
+		_cam.position = _cam_home + Vector3(randf_range(-_shake, _shake), randf_range(-_shake, _shake) * 0.5, 0.0)
+	else:
+		_cam.position = _cam_home
+
+
 func show_state(state: Dictionary) -> void:
 	_pose(rover, state)
 	var drilled: Array = state.get("drilled", [])
@@ -167,6 +286,8 @@ func _add_camera() -> void:
 	cam.h_offset = Tuning.MINING_CAM_H_OFFSET
 	cam.current = true
 	add_child(cam)
+	_cam = cam
+	_cam_home = cam.position
 
 
 func _make_library() -> MeshLibrary:

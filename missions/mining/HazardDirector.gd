@@ -6,15 +6,18 @@ extends Node
 ## Rule: the warning reaches Earth, and a reply reaches Mars, before the strike:
 ##   strike_at - warned_at >= 2 * Link.delay + WARNING_MARGIN_S
 ## schedule() raises a too-short lead to that minimum; it never shortens one.
-##
-## STUB (lead): timing and signals work; the mission applies the effects.
+## The director only keeps time; the mission applies the effects.
 
 signal hazard_warned(h: Dictionary)
 signal hazard_struck(h: Dictionary)
 
 const WARNING_MARGIN_S := 2.0
 
-var _pending: Array[Dictionary] = []
+## True: the owner calls advance() itself (in step with its own simulation and in
+## headless tests); false: advance() runs every physics tick.
+var manual := false
+
+var _pending: Array[Dictionary] = []  # soonest strike first
 var _next_id := 1
 
 
@@ -34,6 +37,7 @@ func schedule(hazard_def: Dictionary) -> Dictionary:
 	h["warned_at"] = Link.now
 	h["strike_at"] = Link.now + float(h["lead"])
 	_pending.append(h)
+	_pending.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["strike_at"] < b["strike_at"])
 	hazard_warned.emit(h)
 	return h
 
@@ -47,7 +51,12 @@ func clear() -> void:
 	_pending.clear()
 
 
-func _physics_process(_delta: float) -> void:
+## Emits hazard_struck for every hazard whose time has come, in strike order.
+func advance() -> void:
 	while not _pending.is_empty() and float(_pending[0]["strike_at"]) <= Link.now:
 		hazard_struck.emit(_pending.pop_front())
-	_pending.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["strike_at"] < b["strike_at"])
+
+
+func _physics_process(_delta: float) -> void:
+	if not manual:
+		advance()

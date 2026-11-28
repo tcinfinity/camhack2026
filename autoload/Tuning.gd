@@ -182,6 +182,9 @@ const MINING_CAM_H_OFFSET := 1.8  # slides the grid left of the block editor
 const MINING_EDITOR_WIDTH := 470.0  # block editor, right third (HUD space, 1600x900)
 const MINING_EDITOR_TOP := 116.0  # below the link panel
 const MINING_EDITOR_BOTTOM := 100.0  # clears the radio subtitle (bottom centre)
+const MINING_QUAKE_STUN_STEPS := 4  # steps a rover caught in a quake loses
+const MINING_QUAKE_SHAKE_S := 3.0  # the grid shakes over the last seconds before a quake
+const MINING_QUAKE_SHAKE_M := 0.12
 
 
 ## Picks the demo value when the game runs with --demo.
