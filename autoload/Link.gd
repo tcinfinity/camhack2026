@@ -317,29 +317,50 @@ func advance(dt: float) -> void:
 		_snapshot_timer += 1.0 / Tuning.SNAPSHOT_HZ
 		_take_snapshot(dark)
 
+	_expire_confirmed()
 	if dark:
 		return
 	while not _uplink.is_empty() and _uplink[0]["arrive_at"] <= link_time:
 		var e: Dictionary = _uplink.pop_front()
-		# Confirmed once a snapshot taken after the arrival is back on Earth.
-		e["received_at"] = link_time
-		e["confirm_at"] = link_time + _effective_delay * downlink_scale + 1.0 / Tuning.SNAPSHOT_HZ
+		# Snapshots stamped after this moment include the command's effect (this
+		# tick's snapshot was taken before delivery, so it does not).
+		e["received_now"] = now
+		e["fallback_at"] = link_time + _effective_delay * downlink_scale + 1.0 / Tuning.SNAPSHOT_HZ
 		_awaiting.append(e)
 		command_arrived.emit(e["cmd"])
-	while not _awaiting.is_empty() and _awaiting[0]["confirm_at"] <= link_time:
-		var c: Dictionary = _awaiting.pop_front()
-		c["confirmed_now"] = now
-		_confirmed.append(c)
-		command_confirmed.emit(c["cmd"])
-	while not _confirmed.is_empty() and now - float(_confirmed[0]["confirmed_now"]) > Tuning.COMMAND_CONFIRMED_SHOW_S:
-		_confirmed.pop_front()
 	while not _downlink.is_empty() and _downlink[0]["arrive_at"] <= link_time:
 		_arrived.append(_downlink.pop_front())
 		if _arrived.size() > 2:
 			_arrived.pop_front()
+	_confirm_commands()
 	while not _radio.is_empty() and _radio[0]["arrive_at"] <= link_time:
 		var r: Dictionary = _radio.pop_front()
 		radio_arrived.emit(r["line_id"], now - float(r["sent_now"]))
+
+
+## Green only when Earth's picture includes the command: the newest arrived
+## snapshot was taken after the craft received it. Follows delay changes,
+## downlink_scale and blackouts by construction. With no craft (title, tests)
+## there are no snapshots, so a round trip's worth of time stands in.
+func _confirm_commands() -> void:
+	var have_craft := _craft != null and is_instance_valid(_craft)
+	var shown_t := -1.0
+	if not _arrived.is_empty():
+		shown_t = float(_arrived[-1]["state"].get("t", -1.0))
+	while not _awaiting.is_empty():
+		var c: Dictionary = _awaiting[0]
+		var seen := shown_t > float(c["received_now"]) if have_craft else link_time >= float(c["fallback_at"])
+		if not seen:
+			return
+		_awaiting.pop_front()
+		c["confirmed_now"] = now
+		_confirmed.append(c)
+		command_confirmed.emit(c["cmd"])
+
+
+func _expire_confirmed() -> void:
+	while not _confirmed.is_empty() and now - float(_confirmed[0]["confirmed_now"]) > Tuning.COMMAND_CONFIRMED_SHOW_S:
+		_confirmed.pop_front()
 
 
 func _take_snapshot(dark: bool) -> void:
