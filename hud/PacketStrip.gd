@@ -1,16 +1,20 @@
 class_name PacketStrip
 extends Control
-## Earth on the left, Mars on the right, and one arrowhead per packet in flight:
-## cyan moving right for uplink, amber moving left for downlink.
+## Earth on the left, Mars on the right, and one small dot per packet in flight:
+## green above the line moving right for uplink, red below it moving left for
+## downlink.
 ## Reads Link.packets_in_flight() by itself. Owner: A.
 
-const UP := Color("5ce1e6")
-const DOWN := Color("ffb547")
+## Packets are small dots: green uplink moving right, red downlink moving left
+## (cyan sat too close to the ore crystals in the feed).
+const UP := Color("7cffb0")
+const DOWN := Color("ff5b5b")
 const LINE := Color(234 / 255.0, 242 / 255.0, 1.0, 0.25)
 const EARTH := Color("6fa8ff")
 const MARS := Color("ff8a5b")
 const BODY_RADIUS := 8.0
-const ARROW := 6.0
+const DOT_RADIUS := 3.0
+const DOT_OFFSET := 4.0  # uplink rides just above the line, downlink just below
 ## Telemetry leaves about 10 times a second; draw one arrowhead in this many.
 const TELEMETRY_EVERY := 4
 const SUN := Color("ffcf4a")
@@ -47,7 +51,7 @@ func _draw() -> void:
 			continue
 		var t: float = p["progress"]
 		var x := lerpf(left, right, t if up else 1.0 - t)
-		_arrow(Vector2(x, y - 5.0 if up else y + 5.0), 1.0 if up else -1.0, UP if up else DOWN)
+		draw_circle(Vector2(x, y - DOT_OFFSET if up else y + DOT_OFFSET), DOT_RADIUS, UP if up else DOWN, true, -1.0, true)
 
 
 ## Loss of signal: a dashed line cut in the middle by the Sun, with its glow.
@@ -68,11 +72,3 @@ func _draw_blocked(left: float, right: float, y: float) -> void:
 	var label := "LINK BLOCKED BY THE SUN"
 	var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 	draw_string(font, Vector2(mid - w * 0.5, y - 17.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, BLOCKED)
-
-
-func _arrow(tip: Vector2, dir: float, color: Color) -> void:
-	draw_colored_polygon(PackedVector2Array([
-		tip,
-		tip + Vector2(-dir * ARROW * 1.6, -ARROW * 0.8),
-		tip + Vector2(-dir * ARROW * 1.6, ARROW * 0.8),
-	]), color)
