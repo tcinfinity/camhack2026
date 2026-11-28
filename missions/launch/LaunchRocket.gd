@@ -51,6 +51,11 @@ func get_true_state() -> Dictionary:
 	}
 
 
+## One hit on the hull (never below 0).
+func damage() -> void:
+	hull = maxi(hull - 1, 0)
+
+
 static func in_green(level: float) -> bool:
 	return level >= Tuning.LAUNCH_GREEN_MIN and level <= Tuning.LAUNCH_GREEN_MAX
 

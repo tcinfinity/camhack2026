@@ -7,6 +7,11 @@ extends Mission
 ## (LaunchRocket) only changes when commands arrive, and the visible rocket and
 ## the gauge are drawn from Link.displayed_state().
 ##
+## Debris in the climb and asteroids in the field fly at the rocket (drawn live,
+## tracked as hazards). Three hits restart the current phase from its start.
+## Until the radio line "launch_predictor_off" ARRIVES, a dashed outline shows
+## the TRUE position: "est. true position (tutorial only)".
+##
 ## Flags (after `--`): --launch-phase=climb|field starts already launched (captures).
 
 const ROCKET_ART := preload("res://art/rocket.tscn")
@@ -18,6 +23,9 @@ const SPACE_HORIZON := Color("141830")
 const STAR_COUNT := 160
 const CAM_LIFTOFF_POS := Vector3(3.2, 1.6, 8.0)
 const CAM_LIFTOFF_LOOK := Vector3(0.0, 2.8, 0.0)
+const HELPER_SIZE := Vector2(2.6, 2.6)
+const HELPER_LABEL := "est. true position (tutorial only)"
+const NEXT_LINE := "Next stop: Mars. Delay: 2 seconds."
 
 var _rocket := LaunchRocket.new()
 var _phase := "liftoff"       # liftoff | climb | field | done
@@ -27,6 +35,15 @@ var _elapsed := 0.0
 var _last_axis := Vector2.ZERO
 var _delay_line_sent := false
 var _shown_misses := 0
+var _hits := 0                # hits Earth has seen, over all restarts
+var _shown_hull := Tuning.HULL_MAX
+var _restart_in := -1.0
+var _shake := 0.0
+var _helper_on := false
+var _helper_track := -1
+var _predictor_line_sent := false
+var _predictor_off_before: float = Tuning.pick(
+	Tuning.LAUNCH_PREDICTOR_OFF_BEFORE, Tuning.LAUNCH_PREDICTOR_OFF_BEFORE_DEMO)
 var _climb_s: float = Tuning.pick(Tuning.LAUNCH_CLIMB_S, Tuning.LAUNCH_CLIMB_DEMO_S)
 var _field_s: float = Tuning.pick(Tuning.LAUNCH_FIELD_S, Tuning.LAUNCH_FIELD_DEMO_S)
 
@@ -36,13 +53,17 @@ var _pad: Node3D
 var _sky: ProceduralSkyMaterial
 var _stars: MeshInstance3D
 var _gauge: ThrottleGauge
+var _feed: FeedView
+var _field: LaunchField
+var _helper: MeshInstance3D
 
 
 func _ready() -> void:
 	_build_world()
 	Link.reset(0.0)
 	Link.set_craft(self)
-	Link.command_arrived.connect(_rocket.apply)
+	Link.command_arrived.connect(_on_command_arrived)
+	Link.radio_arrived.connect(_on_radio_arrived)
 	HUD.clear()
 	HUD.set_mode("launch")
 	HUD.set_hints("SPACE hold to throttle")
@@ -51,7 +72,7 @@ func _ready() -> void:
 	var skip := GameState.arg_value("--launch-phase")
 	if skip in ["climb", "field"]:
 		_rocket.launched = true
-		_launch_t = Tuning.LAUNCH_PITCH_S
+		_launch_t = Tuning.LAUNCH_PITCH_S + (_climb_s if skip == "field" else 0.0)
 		_enter("climb")
 		if skip == "field":
 			_enter("field")
@@ -61,11 +82,11 @@ func _ready() -> void:
 
 
 func _build_world() -> void:
-	var feed := FeedView.new()
-	add_child(feed)
+	_feed = FeedView.new()
+	add_child(_feed)
 	var world := Node3D.new()
 	world.name = "LaunchWorld"
-	feed.world.add_child(world)
+	_feed.world.add_child(world)
 	world.add_child(_environment())
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-40.0, -30.0, 0.0)
@@ -83,6 +104,10 @@ func _build_world() -> void:
 	world.add_child(_rocket_view)
 	_stars = _make_stars()
 	world.add_child(_stars)
+	_field = LaunchField.new()
+	world.add_child(_field)
+	_helper = _make_helper()
+	world.add_child(_helper)
 	var overlay := CanvasLayer.new()
 	overlay.layer = 5
 	add_child(overlay)
@@ -140,6 +165,16 @@ func send_axis(axis: Vector2) -> void:
 
 func _physics_process(delta: float) -> void:
 	_rocket.step(delta)
+	_field.step(delta, _rocket)
+
+
+func _on_command_arrived(cmd: Dictionary) -> void:
+	_rocket.apply(cmd)
+
+
+func _on_radio_arrived(line_id: String, _lateness: float) -> void:
+	if line_id == "launch_predictor_off":
+		_helper_on = false
 
 
 func _process(delta: float) -> void:
@@ -160,10 +195,69 @@ func _process(delta: float) -> void:
 			if _phase_t >= _climb_s:
 				_enter("field")
 		"field":
+			if not _predictor_line_sent and _phase_t >= _field_s - _predictor_off_before:
+				_predictor_line_sent = true
+				Link.radio("launch_predictor_off")   # the helper goes when it arrives
 			if _phase_t >= _field_s:
 				_enter("done")
+	var hull := int(shown.get("hull", Tuning.HULL_MAX))
+	_watch_hull(hull)
+	if _restart_in >= 0.0:
+		_restart_in -= delta
+		if _restart_in < 0.0:
+			_restart()
+	_field.update_view()
+	if _field.next_arrival_in() <= Tuning.GLITCH_HAZARD_GUARD:
+		_feed.suppress_glitch(Tuning.GLITCH_HAZARD_GUARD)
+	_update_helper()
 	_draw_displayed(delta)
-	HUD.set_status({"hull": int(shown.get("hull", Tuning.HULL_MAX)), "hull_max": Tuning.HULL_MAX})
+	HUD.set_status({"hull": hull, "hull_max": Tuning.HULL_MAX})
+
+
+## Hits and hull breach, as Earth sees them in telemetry.
+func _watch_hull(hull: int) -> void:
+	if hull >= _shown_hull:
+		_shown_hull = hull
+		return
+	_hits += _shown_hull - hull
+	_shown_hull = hull
+	_shake = Tuning.LAUNCH_SHAKE_S
+	Audio.sfx("impact")
+	if hull > 0:
+		HUD.notify("HULL HIT", "hazard", 2.0, "hull %d/%d" % [hull, Tuning.HULL_MAX])
+	elif _restart_in < 0.0 and _phase in ["climb", "field"]:
+		_restart_in = Tuning.LAUNCH_RESTART_S
+		HUD.banner("HULL BREACH · RESTARTING %s" % _phase.to_upper(), "critical",
+			Tuning.LAUNCH_RESTART_S)
+
+
+## Checkpoint: the start of the current phase, with a fresh rocket and link.
+func _restart() -> void:
+	var phase := _phase
+	_rocket = LaunchRocket.new()
+	_rocket.launched = true
+	_field.clear()
+	Link.reset(0.0 if phase == "climb" else Tuning.LAUNCH_DELAY_CLIMB)
+	Link.set_craft(self)
+	_shown_hull = Tuning.HULL_MAX
+	_shown_misses = 0
+	_last_axis = Vector2.ZERO
+	_enter(phase)
+	HUD.notify("CHECKPOINT", "info", 2.5, "hull restored")
+
+
+## The dashed TRUE-position outline (tutorial only), from Link.true_state().
+func _update_helper() -> void:
+	var show := _helper_on and _phase in ["climb", "field"]
+	_helper.visible = show
+	if show:
+		_helper.position = Link.true_state().get("position", Vector3.ZERO)
+		if _helper_track < 0:
+			_helper_track = HUD.track(_helper, "info", HELPER_LABEL,
+				{"size": Vector3(HELPER_SIZE.x, HELPER_SIZE.y, 0.3)})
+	elif _helper_track >= 0:
+		HUD.untrack(_helper_track)
+		_helper_track = -1
 
 
 func _enter(phase: String) -> void:
@@ -174,12 +268,19 @@ func _enter(phase: String) -> void:
 			HUD.set_hints("WASD steer")
 			Link.ramp_delay(Tuning.LAUNCH_DELAY_CLIMB, _climb_s * 0.5)
 			_delay_line_sent = false
+			_field.mode = "debris"
+			_helper_on = true
 		"field":
 			Link.ramp_delay(Tuning.LAUNCH_DELAY_FIELD, _field_s * 0.5)
 			Link.radio("launch_field")
+			_field.mode = "asteroids"
+			_predictor_line_sent = false
+			_helper_on = true
 		"done":
-			finish({"hits": Tuning.HULL_MAX - _rocket.hull, "time": _elapsed,
-				"next": "Next stop: Mars. Delay: 2 seconds."})
+			_field.mode = ""
+			_helper_on = false
+			finish({"title": "LAUNCH COMPLETE", "hits": _hits, "time": _elapsed,
+				"next": NEXT_LINE})
 
 
 func _watch_misses(misses: int) -> void:
@@ -222,6 +323,47 @@ func _draw_displayed(_delta: float) -> void:
 	var chase_look := Vector3(pos.x * f, pos.y * f, -20.0)
 	_camera.position = CAM_LIFTOFF_POS.lerp(chase, p)
 	_camera.look_at(CAM_LIFTOFF_LOOK.lerp(chase_look, p))
+	if _shake > 0.0:
+		_shake = maxf(_shake - _delta, 0.0)
+		var k := _shake / Tuning.LAUNCH_SHAKE_S * Tuning.LAUNCH_SHAKE_M
+		_camera.position += Vector3(randf_range(-k, k), randf_range(-k, k), 0.0)
+
+
+## Dashed white rectangle around where the rocket really is.
+func _make_helper() -> MeshInstance3D:
+	const DASH := 0.32
+	const GAP := 0.2
+	const THICK := 0.06
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.BACK)
+	var h := HELPER_SIZE * 0.5
+	var corners: Array[Vector2] = [Vector2(-h.x, -h.y), Vector2(h.x, -h.y), Vector2(h.x, h.y),
+		Vector2(-h.x, h.y)]
+	for i in 4:
+		var a := corners[i]
+		var b := corners[(i + 1) % 4]
+		var length := a.distance_to(b)
+		var dir := (b - a) / length
+		var side := Vector2(-dir.y, dir.x) * THICK * 0.5
+		var t := 0.0
+		while t < length:
+			var p0 := a + dir * t
+			var p1 := a + dir * minf(t + DASH, length)
+			var quad: Array[Vector2] = [p0 - side, p1 - side, p1 + side, p0 + side]
+			for k: int in [0, 1, 2, 0, 2, 3]:
+				st.add_vertex(Vector3(quad[k].x, quad[k].y, 0.0))
+			t += DASH + GAP
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color(0.92, 0.95, 1.0)
+	mat.disable_fog = true
+	mi.material_override = mat
+	mi.visible = false
+	return mi
 
 
 ## Tiny star points on a far shell, faded in as the sky turns to space.

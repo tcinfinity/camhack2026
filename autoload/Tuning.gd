@@ -41,6 +41,20 @@ const LAUNCH_CAM_FOLLOW := 0.6         # share of the rocket's offset the chase 
 const LAUNCH_CAM_BACK := 7.0
 const LAUNCH_CAM_UP := 1.6
 const LAUNCH_ALTITUDE_ACCEL := 9.0     # m/s^2 the ground drops away after liftoff
+const LAUNCH_ROCKET_RADIUS := 0.7      # hit radius of the rocket seen from behind
+const LAUNCH_SPAWN_Z := 90.0           # rocks appear this far ahead and fly at the camera
+const LAUNCH_ROCK_SPEED := 32.0        # m/s towards the rocket
+const LAUNCH_DEBRIS_EVERY := 1.3       # seconds between debris pieces in the climb
+const LAUNCH_ASTEROID_EVERY := 0.75    # seconds between asteroids in the field
+const LAUNCH_AIM_SHARE := 0.6          # share of rocks aimed near the TRUE rocket
+const LAUNCH_AIM_SPREAD := 2.2         # metres of scatter around that aim point
+const LAUNCH_DEBRIS_SIZE := Vector2(0.8, 1.3)
+const LAUNCH_ASTEROID_SIZE := Vector2(1.4, 2.6)
+const LAUNCH_PREDICTOR_OFF_BEFORE := 10.0   # radio line this long before the field ends
+const LAUNCH_PREDICTOR_OFF_BEFORE_DEMO := 5.0
+const LAUNCH_RESTART_S := 2.0          # banner time before a checkpoint restart
+const LAUNCH_SHAKE_S := 0.35
+const LAUNCH_SHAKE_M := 0.3
 
 # --- Run (B) ----------------------------------------------------------------
 const RUN_DELAY_START := 1.5
