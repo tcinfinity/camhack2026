@@ -43,7 +43,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _capture_later(path: String, after: float) -> void:
 	await get_tree().create_timer(after).timeout
-	await RenderingServer.frame_post_draw
+	# force_draw, not `await frame_post_draw`: when the window is occluded or the
+	# display is asleep Godot stops drawing and that signal never fires.
+	# Twice, so the feed SubViewport and then the window are both current.
+	RenderingServer.force_draw(false)
+	RenderingServer.force_draw(false)
 	var img := get_viewport().get_texture().get_image()
 	var err := img.save_png(path)
 	get_tree().quit(0 if err == OK else 1)
