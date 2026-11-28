@@ -7,6 +7,8 @@ uniform float levels = 32.0;
 // 2.0 gives the visibly grainy checker of docs/design/04.
 uniform float dither_strength = 2.0;
 uniform float scanline_strength = 0.025;
+// Loss of signal: 1 = greyscale frozen frame with static (set by FeedView).
+uniform float lost = 0.0;
 
 const float BAYER[16] = float[](
 	0.0, 8.0, 2.0, 10.0,
@@ -23,5 +25,13 @@ void fragment() {
 	c += threshold * dither_strength / (levels - 1.0);
 	c = floor(c * (levels - 1.0) + 0.5) / (levels - 1.0);
 	c *= 1.0 - scanline_strength * mod(px.y, 2.0);
+	if (lost > 0.0) {
+		float grey = dot(c, vec3(0.299, 0.587, 0.114)) * 0.72;
+		float frame = floor(TIME * 24.0);
+		float n = fract(sin(dot(px + vec2(frame * 17.0, frame * 31.0), vec2(12.9898, 78.233))) * 43758.5453);
+		float band = smoothstep(0.06, 0.0, abs(fract(UV.y - TIME * 0.18) - 0.5));
+		vec3 lost_c = vec3(grey + (n - 0.5) * 0.12 + band * 0.06);
+		c = mix(c, lost_c, lost);
+	}
 	COLOR = vec4(clamp(c, 0.0, 1.0), 1.0);
 }

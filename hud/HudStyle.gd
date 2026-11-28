@@ -67,13 +67,18 @@ static func panel(border := BORDER, bg := PANEL_BG, margin := 14.0) -> StyleBoxF
 	return sb
 
 
-## For text that sits straight on the feed with no panel behind it.
+## For text that sits straight on the feed with no panel: a faint dark plate
+## behind it. (An outline or offset shadow makes 11-12 px text look doubled
+## on the pale sky.)
 static func floating(l: Label) -> Label:
-	# A 1 px shadow, not an outline: an outline makes 11-12 px text look hollow.
-	l.add_theme_color_override("font_shadow_color", Color(PANEL_BG, 0.7))
-	l.add_theme_constant_override("shadow_offset_x", 1)
-	l.add_theme_constant_override("shadow_offset_y", 1)
-	l.add_theme_constant_override("shadow_outline_size", 0)
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(PANEL_BG, 0.42)
+	plate.set_corner_radius_all(2)
+	plate.content_margin_left = 6.0
+	plate.content_margin_right = 6.0
+	plate.content_margin_top = 2.0
+	plate.content_margin_bottom = 2.0
+	l.add_theme_stylebox_override("normal", plate)
 	return l
 
 
@@ -95,6 +100,13 @@ static func ignore_mouse(node: Node) -> void:
 		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for child in node.get_children():
 		ignore_mouse(child)
+
+
+## Earth wall-clock time of day in seconds (with tenths).
+static func earth_now() -> float:
+	var t := Time.get_time_dict_from_system()
+	return t["hour"] * 3600.0 + t["minute"] * 60.0 + t["second"] \
+			+ fmod(Time.get_unix_time_from_system(), 1.0)
 
 
 ## hh:mm:ss.s for a time of day in seconds.

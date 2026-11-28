@@ -25,7 +25,7 @@ func _init() -> void:
 
 func _process(_delta: float) -> void:
 	var ok := anchor != null and is_instance_valid(anchor) and anchor.is_inside_tree() \
-			and feed != null and is_instance_valid(feed)
+			and feed != null and is_instance_valid(feed) and not Link.is_blackout()
 	if ok:
 		ok = not feed.is_behind(anchor.global_position)
 	visible = ok
