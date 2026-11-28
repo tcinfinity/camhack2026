@@ -29,6 +29,8 @@ var _radio: Control
 var _telemetry: Control
 var _tracker: Control
 var _los: Control
+var _glitch_tag: PanelContainer
+var _glitch_label: Label
 
 
 
@@ -44,6 +46,12 @@ func _process(_delta: float) -> void:
 		return
 	# Brackets and the telemetry tag would sit on a frozen frame, so they hide.
 	_tracker.visible = not Link.is_blackout()
+	var glitch: GlitchFX = null
+	if is_instance_valid(_feed) and _feed is FeedView:
+		glitch = _feed.glitch
+	_glitch_tag.visible = glitch != null and Link.now < glitch.tag_until
+	if _glitch_tag.visible:
+		_glitch_label.text = "PACKET LOSS · FRAME %07d REBUILT" % glitch.frame_id
 
 
 ## "" hides the HUD. "launch" | "run" | "mining" pick which panels show.
@@ -174,6 +182,22 @@ func _build() -> void:
 
 	_los = LossOfSignalScript.new()
 	_root.add_child(_los)
+
+	# "PACKET LOSS · FRAME ####### REBUILT", above the uplink queue.
+	_glitch_tag = PanelContainer.new()
+	_glitch_tag.add_theme_stylebox_override("panel", HudStyle.panel(HudStyle.CYAN, HudStyle.PANEL_BG, 0.0))
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 8)
+	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_top", 2)
+	margin.add_theme_constant_override("margin_bottom", 2)
+	_glitch_tag.add_child(margin)
+	_glitch_label = HudStyle.label("", 12, HudStyle.CYAN, "mono")
+	margin.add_child(_glitch_label)
+	_glitch_tag.position = Vector2(HudStyle.INSET, SIDE_PANELS_TOP - 40.0)
+	_glitch_tag.visible = false
+	_root.add_child(_glitch_tag)
+	HudStyle.ignore_mouse(_glitch_tag)
 	Link.command_sent.connect(_on_command_sent)
 	HudStyle.ignore_mouse(_root)
 

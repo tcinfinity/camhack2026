@@ -14,6 +14,8 @@ const POST_SHADER := preload("res://fx/ps1_post.gdshader")
 var world: SubViewport
 var _rect: TextureRect
 var _post: ShaderMaterial
+## Stream glitches; the HUD reads its tag fields.
+var glitch: GlitchFX
 
 
 func _init() -> void:
@@ -38,6 +40,10 @@ func _init() -> void:
 	_post.shader = POST_SHADER
 	_rect.material = _post
 	add_child(_rect)
+	glitch = GlitchFX.new()
+	glitch.name = "GlitchFX"
+	glitch.setup(_post, world)
+	add_child(glitch)
 
 
 func _enter_tree() -> void:
@@ -65,6 +71,7 @@ func _on_blackout_started(_duration: float) -> void:
 func _on_blackout_ended() -> void:
 	world.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_post.set_shader_parameter("lost", 0.0)
+	glitch.trigger()  # the stream reconnects with a hiccup (if fair)
 
 
 func camera() -> Camera3D:
@@ -85,10 +92,10 @@ func is_behind(world_pos: Vector3) -> bool:
 
 
 ## Blocks stream glitches for `seconds` (call when a hazard is about to reach the craft).
-func suppress_glitch(_seconds: float) -> void:
-	pass
+func suppress_glitch(seconds: float) -> void:
+	glitch.suppress(seconds)
 
 
-## Debug F6. STUB.
+## Debug F6: glitch now, ignoring the fairness guards.
 func force_glitch() -> void:
-	pass
+	glitch.trigger(true)
