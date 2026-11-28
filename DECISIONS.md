@@ -34,3 +34,6 @@ Date · decision · reason. Newest at the bottom.
 | 2026-11-28 | 4c is won by collecting the goal alone; 4a and 4b still require the return to base. | A return trip would need a second `if` wrap and break the short live fix. |
 | 2026-11-28 | In mining mode HUD notifications stack on the left; the loss-of-signal card sits between the uplink queue and the block editor, which stays usable during the blackout. | The right third of the screen belongs to the block editor. Run keeps the layout of design 01. |
 | 2026-11-28 | Worker C took over the Run power-ups PR (#18) from Worker B. | C finished M5 and B is on Launch, which is on the demo path. |
+| 2026-11-28 | `--demo --autoplay` plays the whole flow with a bot (`scenes/DemoPilot.gd`); a test fails if the demo exceeds 150 s of game time. | Proves the M6 check without a person and guards the demo length from now on. |
+| 2026-11-28 | Launch asteroid field eased (slower, fewer, less aimed rocks). | It is the tutorial; a simulated slow-reacting player now takes 0 hits in demo length. |
+| 2026-11-28 | The Solkin encounter adds a `reply` command type and stays behind `solkin_encounter` (off). | Stretch content must not risk the demo path. |
