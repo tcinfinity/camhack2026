@@ -9,8 +9,9 @@ const ZIGS := 6
 
 
 func _ready() -> void:
-	add_child(_strip(RIM, 2.0, 0.01, 0.0))
-	add_child(_strip(LAVA, 1.0, 0.02, 3.0))
+	# lifted clear of the road's bumps and ruts (about ±8 cm)
+	add_child(_strip(RIM, 2.0, 0.09, 0.0))
+	add_child(_strip(LAVA, 1.0, 0.1, 3.0))
 	var shard := PrismMesh.new()
 	shard.size = Vector3(0.3, 0.55, 0.3)
 	for i in 3:

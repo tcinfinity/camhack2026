@@ -126,7 +126,7 @@ func _trigger(item: Dictionary, rover: RunRover, seconds: float) -> void:
 	item["impact_at"] = Link.now + seconds
 	var lane: int = item["lanes"][0]
 	var shadow: Node3D = SHADOW.instantiate()
-	shadow.position = _ground(item) + Vector3(0.0, 0.03, 0.0)
+	shadow.position = _ground(item) + Vector3(0.0, 0.1, 0.0)   # clear of road bumps
 	add_child(shadow)
 	item["shadow"] = shadow
 	var body: Node3D = (BOMB if item["type"] == "lava_bomb" else ROCK).instantiate()
@@ -177,7 +177,7 @@ func _glow_strip(item: Dictionary) -> MeshInstance3D:
 	mat.albedo_color = Color(GLOW, 0.55)
 	mat.disable_fog = true
 	strip.material_override = mat
-	strip.position = _ground(item) + Vector3(0.0, 0.05, 0.0)
+	strip.position = _ground(item) + Vector3(0.0, 0.12, 0.0)
 	strip.rotation.x = atan(_level.slope_at(item["at"]))
 	strip.visible = false
 	add_child(strip)

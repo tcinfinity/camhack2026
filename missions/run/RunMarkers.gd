@@ -50,7 +50,7 @@ func update(displayed: Dictionary) -> void:
 			view = _make_view(land["type"])
 			_views[id] = view
 		var d: float = land["distance"]
-		view.position = Vector3(land["x"], level.height_at(d) + LIFT, -d)
+		view.position = Vector3(land["x"], RunTerrain.height(level, land["x"], d) + LIFT, -d)
 		view.rotation.x = atan(level.slope_at(d))
 		var fade := clampf((d - shown) / Tuning.RUN_MARKER_FADE_M, 0.0, 1.0)
 		var pulse := 0.5 + 0.5 * sin(Link.now * TAU * Tuning.RUN_MARKER_PULSE_HZ)
