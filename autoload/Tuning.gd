@@ -47,6 +47,15 @@ const RUN_CAM_BACK := 7.5              # camera behind the displayed rover
 const RUN_CAM_LOOK_AHEAD := 14.0       # the camera aims at the road this far ahead
 const RUN_CAM_LANE_FOLLOW := 0.35      # share of the rover's sideways offset the camera follows
 const RUN_CAM_FOV := 62.0
+const RUN_SLOPE_EPS := 0.005           # grades smaller than this count as flat
+const RUN_SLOPE_WARN_S := 2.0          # slope notification this long before a crest or dip
+const RUN_SLOPE_ICON_FULL := 0.2       # grade shown as a full tilt on the HUD slope icon
+const RUN_PITCH_FOLLOW := 6.0          # 1/s, how fast the drawn rover tilts to the slope
+const RUN_MARKER_STEP_S := 1.0 / 30.0  # marker prediction step
+const RUN_MARKER_FADE_M := 8.0         # markers fade over the last metres before the rover
+const RUN_MARKER_LEAN := 0.6           # radians the standing chevrons lean back from upright
+const RUN_KMH_PER_MPS := 3.6
+const RUN_CAPTURE_SEND_S := 0.5      # --run-send spacing
 
 # --- Mining (C) -------------------------------------------------------------
 const MINING_DELAY := 5.0

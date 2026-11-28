@@ -1,8 +1,8 @@
 class_name RunRoad
 extends RefCounted
 ## Builds the road and the ground beside it as one flat-shaded, vertex-coloured
-## mesh. The road runs along -Z; it is cut into slices so that it can follow a
-## height profile later.
+## mesh. The road runs along -Z, cut into slices that follow the level's height
+## profile.
 
 const ROAD := Color("73361f")
 const EDGE := Color("d9a07a")
@@ -16,7 +16,7 @@ const GROUND_WIDTH := 400.0
 
 
 ## Road from distance `from` to distance `to` (metres along the road).
-static func build(from: float, to: float) -> MeshInstance3D:
+static func build(from: float, to: float, level: RunLevel) -> MeshInstance3D:
 	var half := Tuning.RUN_LANES * Tuning.RUN_LANE_WIDTH * 0.5
 	# Strips across the road, left to right: xs[i]..xs[i + 1] has colours[i].
 	var xs: Array[float] = [-half - EDGE_WIDTH - GROUND_WIDTH, -half - EDGE_WIDTH, -half]
@@ -30,20 +30,21 @@ static func build(from: float, to: float) -> MeshInstance3D:
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.UP)
 	var slice := floori(from / SLICE_M)
 	while slice * SLICE_M < to:
-		var z0 := -slice * SLICE_M
-		var z1 := z0 - SLICE_M
+		var d0 := slice * SLICE_M
+		var h0 := level.height_at(d0)
+		var h1 := level.height_at(d0 + SLICE_M)
+		st.set_normal(Vector3(0.0, SLICE_M, h1 - h0).normalized())
 		for i in colours.size():
 			var colour := colours[i]
 			if colour == DASH and posmod(slice, DASH_EVERY) != 0:
 				colour = ROAD
 			st.set_color(colour)
-			var a := Vector3(xs[i], 0.0, z0)
-			var b := Vector3(xs[i + 1], 0.0, z0)
-			var c := Vector3(xs[i + 1], 0.0, z1)
-			var d := Vector3(xs[i], 0.0, z1)
+			var a := Vector3(xs[i], h0, -d0)
+			var b := Vector3(xs[i + 1], h0, -d0)
+			var c := Vector3(xs[i + 1], h1, -d0 - SLICE_M)
+			var d := Vector3(xs[i], h1, -d0 - SLICE_M)
 			for v: Vector3 in [a, d, c, a, c, b]:
 				st.add_vertex(v)
 		slice += 1
