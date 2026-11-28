@@ -1,0 +1,41 @@
+{
+	"id": "4a",
+	"title": "FIRST UPLOAD",
+	"hint": "Drive to the ore, drill, come home. One program, one upload.",
+	"rows": [
+		"............",
+		"..#......#..",
+		"........#...",
+		"...#........",
+		"............",
+		".....#......",
+		"..B.....o...",
+		"............",
+		"....#....#..",
+		"..........#.",
+		".#....#.....",
+		"............"
+	],
+	"facing": "E",
+	"goal": 1,
+	"battery": 1.0,
+	"solution": [
+		{
+			"op": "forward",
+			"n": 6
+		},
+		{
+			"op": "drill"
+		},
+		{
+			"op": "turn_left"
+		},
+		{
+			"op": "turn_left"
+		},
+		{
+			"op": "forward",
+			"n": 6
+		}
+	]
+}

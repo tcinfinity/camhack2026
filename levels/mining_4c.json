@@ -1,0 +1,137 @@
+{
+	"id": "4c",
+	"title": "CONJUNCTION",
+	"hint": "We lose the link soon. Whatever it runs must look before it moves.",
+	"rows": [
+		"............",
+		"...#....#...",
+		"............",
+		".#....#.....",
+		"..........#.",
+		"............",
+		".B...i....o.",
+		"............",
+		"....#.......",
+		".......#...#",
+		"..#.........",
+		"............"
+	],
+	"facing": "E",
+	"goal": 2,
+	"battery": 1.0,
+	"rockfall": [
+		[
+			3,
+			6
+		],
+		[
+			8,
+			6
+		],
+		[
+			6,
+			8
+		]
+	],
+	"solution": [
+		{
+			"op": "repeat",
+			"n": 2,
+			"body": [
+				{
+					"op": "repeat_until",
+					"cond": "ore_here",
+					"body": [
+						{
+							"op": "if",
+							"cond": "rock_ahead",
+							"then": [
+								{
+									"op": "turn_left"
+								},
+								{
+									"op": "forward",
+									"n": 1
+								},
+								{
+									"op": "turn_right"
+								},
+								{
+									"op": "forward",
+									"n": 2
+								},
+								{
+									"op": "turn_right"
+								},
+								{
+									"op": "forward",
+									"n": 1
+								},
+								{
+									"op": "turn_left"
+								}
+							],
+							"else": [
+								{
+									"op": "forward",
+									"n": 1
+								}
+							]
+						}
+					]
+				},
+				{
+					"op": "drill"
+				}
+			]
+		},
+		{
+			"op": "turn_left"
+		},
+		{
+			"op": "turn_left"
+		},
+		{
+			"op": "repeat_until",
+			"cond": "at_base",
+			"body": [
+				{
+					"op": "if",
+					"cond": "rock_ahead",
+					"then": [
+						{
+							"op": "turn_left"
+						},
+						{
+							"op": "forward",
+							"n": 1
+						},
+						{
+							"op": "turn_right"
+						},
+						{
+							"op": "forward",
+							"n": 2
+						},
+						{
+							"op": "turn_right"
+						},
+						{
+							"op": "forward",
+							"n": 1
+						},
+						{
+							"op": "turn_left"
+						}
+					],
+					"else": [
+						{
+							"op": "forward",
+							"n": 1
+						}
+					]
+				}
+			]
+		}
+	]
+}
