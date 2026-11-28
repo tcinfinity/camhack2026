@@ -66,6 +66,10 @@ const GLITCH_DURATION_MIN := 0.1
 const GLITCH_DURATION_MAX := 0.4
 const GLITCH_HAZARD_GUARD := 1.0
 
+# --- HUD pause-and-teach (D) ---------------------------------------------------
+const TEACH_AUTOPLAY_S := 1.5  # --autoplay: a beat continues by itself after this
+const TEACH_MIN_S := 0.35      # a Space pressed sooner than this is ignored
+
 # --- Flow / story (A) --------------------------------------------------------
 const CARD_LINE_REVEAL_S := 0.7       # story card lines appear one by one
 const CARD_AUTO_CONTINUE_DEMO_S := 6.0  # --demo: cards continue by themselves

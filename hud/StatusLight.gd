@@ -46,6 +46,13 @@ func refresh() -> void:
 		queue_redraw()
 
 
+## The drawn part (the control is wider, to have room for every light), in
+## screen coordinates; used by the teach ring.
+func content_rect() -> Rect2:
+	var w := WORD_X + WORD_W + _lights.size() * (SMALL + SMALL_GAP) + (30.0 if _hidden > 0 else 0.0)
+	return Rect2(global_position, Vector2(w, size.y))
+
+
 func summary() -> String:
 	return _summary
 

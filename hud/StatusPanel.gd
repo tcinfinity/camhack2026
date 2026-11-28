@@ -183,6 +183,11 @@ func _init() -> void:
 	clear()
 
 
+## A row by name ("speed", "slope", "powerup", "hull", "ore"...), or null.
+func row(row_name: String) -> Control:
+	return _rows.get(row_name)
+
+
 func set_mode(mode: String) -> void:
 	_mode = mode
 	_refresh()

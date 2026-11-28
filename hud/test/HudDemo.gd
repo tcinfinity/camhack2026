@@ -8,10 +8,16 @@ extends Node
 ##          add --blackout-at=2.0 for the loss-of-signal screen, or
 ##          --glitch-at=2.9 [--glitch-kind=shift|repeat|freeze] for a glitch,
 ##          --downlink-scale=0 to compare live video (as F8)
+##          --teach=<element id> [--teach-at=3.0] for the pause-and-teach overlay
 ## Commands are sent on a script, so the uplink queue always has chips in it.
 
 const RUN_COMMANDS := ["speed_up", "lane_left", "slow_down", "jump", "lane_right", "use_powerup"]
 const MINING_COMMANDS := ["forward", "turn_left", "drill", "turn_right"]
+const TEACH_LINES := {
+	"delay": "That number is how long our signals take to reach you. It grows the further you go.",
+	"packet_line": "Commands go out to the ship; telemetry comes back.",
+	"status_light": "Red: sent. Yellow: the craft has it. Green: what you see now includes it.",
+}
 const POWERUPS := ["shield", "booster", "predictor", "signal_boost", ""]
 
 var _mode := "run"
@@ -40,6 +46,10 @@ func _ready() -> void:
 	if GameState.has_arg("--downlink-scale"):  # before any radio line is queued
 		Link.downlink_scale = float(GameState.arg_value("--downlink-scale", "1"))
 	_script_alerts()
+	if GameState.has_arg("--teach"):  # pause-and-teach on that element at --teach-at
+		var id := GameState.arg_value("--teach", "delay")
+		get_tree().create_timer(float(GameState.arg_value("--teach-at", "3.0"))).timeout.connect(
+				func() -> void: HUD.teach(id, TEACH_LINES.get(id, "This is the %s." % id.replace("_", " "))))
 	if GameState.has_arg("--downlink-scale"):
 		var scale := Link.downlink_scale
 		get_tree().create_timer(1.6).timeout.connect(func() -> void:
