@@ -14,6 +14,8 @@ extends RefCounted
 ##         Rocks: change lane. Lava cracks: jump. Lanes are 0 (left) .. 2 (right).
 ##     "pickups": [{"type": "ore", "lane": n, "at": m, "count": 3, "spacing": 6}, ...],
 ##         count/spacing (optional) make a row of items along the lane.
+##         {"type": "crate", "side": "left"|"right", "at": m}: beside the road;
+##         passing in the outer lane on that side opens it for ore.
 ##     "events": [...]   things that happen at a distance:
 ##         {"type": "falling_rock", "lane": n (-1 = the rover's lane), "at": m}
 ##         {"type": "eruption", "lanes": [n, ...], "at": m}    lava bombs, banner first

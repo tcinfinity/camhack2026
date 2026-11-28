@@ -74,6 +74,11 @@ const RUN_BOMB_FROM := Vector3(45.0, 0.0, -60.0)  # bombs fly in from the volcan
 const RUN_VOLCANO_OFFSET := Vector3(80.0, -12.0, -240.0)  # from the displayed rover, always on the horizon
 const RUN_ERUPTION_PLUME_S := 3.0      # the plume stays up this long after the bombs land
 const RUN_STORM_FOG := Vector2(3.0, 32.0)  # fog begin/end inside a dust storm
+const RUN_CRATE_ORE := 3
+const RUN_CRATE_X := 7.2              # crates sit this far from the road centre
+const RUN_DRESSING_STEP_M := 9.0       # one small piece per side every this many metres
+const RUN_DRESSING_BIG_CHANCE := 0.25  # chance of a hill or mesa per step
+const RUN_DRESSING_DRAW_M := 140.0     # dressing beyond this is not drawn (fog hides it anyway)
 const RUN_STORM_FADE_MPS := 45.0       # metres of fog distance per second while it thickens or clears
 
 # --- Mining (C) -------------------------------------------------------------

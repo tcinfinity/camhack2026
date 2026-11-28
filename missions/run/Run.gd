@@ -112,8 +112,11 @@ func _build_world() -> void:
 	_markers = world.get_node("Markers")
 	_markers.level = _level
 	_markers.end_distance = _end
+	world.get_node("Dressing").build(_level, -ROAD_BEHIND_M, _end + ROAD_BEYOND_M)
 	_course = world.get_node("Course")
 	_course.build(_level, _end)
+	_course.crate_opened.connect(func(ore: int) -> void:
+		HUD.notify("SUPPLY CRATE · ORE ×%d" % ore, "pickup", 3.0))
 	_sky = world.get_node("Sky")
 	_sky.build(_level, _end)
 	_sky.eruption_started.connect(_on_eruption_started)
