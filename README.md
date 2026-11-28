@@ -9,6 +9,7 @@ Godot 4.6.1, GDScript only.
 ```sh
 tools/godot.sh --path .                       # full flow from the title
 tools/godot.sh --path . -- --demo             # short demo mode (~2 min)
+tools/godot.sh --path . -- --demo --autoplay  # the demo plays itself (attract mode)
 tools/godot.sh --path . -- --mission=run      # start at a mission: launch | run | mining
 tools/godot.sh --path . res://missions/run/Run.tscn   # one scene alone
 tools/check.sh                                # import + tests + headless boot (what CI runs)
@@ -24,6 +25,7 @@ tools/check.sh                                # import + tests + headless boot (
 | A / D | lane left / right (run), move (launch) |
 | Space | throttle (launch), jump (run), continue (cards) |
 | E | use power-up |
+| mouse | drag blocks in the Mining editor; click a palette block to append it |
 | F1 | skip mission |
 | F2 / F3 | delay −/+ 0.5 s |
 | F4 | trigger blackout |
@@ -42,4 +44,8 @@ tools/check.sh                                # import + tests + headless boot (
 
 ## State
 
-Skeleton with working contracts and stubs. Missions are placeholders (Space finishes each one). See `docs/STATUS.md`.
+Tag `demo-v0.1`: the full flow is playable. Title → intro → Launch (throttle, climb, asteroid field) → Run to the Mine (lanes, slopes, command markers, hazards, power-ups, stream glitches) → Mining (block editor, upload, solar-conjunction blackout with rockfall) → end card, with story cards between.
+
+In `--demo` the whole run takes about 2 minutes. Mining in demo mode starts at level 4c with a blind program loaded; wrap its move in `if rock ahead` (three drags) and upload before the conjunction.
+
+Left: a human playtest pass and balance. Behind flags that are off: the Solkin encounter. Not built: upgrade shop, 2-player boss. See `docs/STATUS.md`.
