@@ -80,7 +80,10 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
-	HUD.set_feed(null)
+	# Only if still ours: a FeedView freed in the same frame another one enters
+	# must not unregister the new one.
+	if HUD.get("_feed") == self:
+		HUD.set_feed(null)
 	Link.blackout_started.disconnect(_on_blackout_started)
 	Link.blackout_ended.disconnect(_on_blackout_ended)
 
