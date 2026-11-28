@@ -26,8 +26,6 @@ func test_cargo_shows_unbanked_and_banked_apart() -> void:
 	check_eq(panel._cargo_text.text, "hold 24 / 40", "fill")
 	HUD.set_status({"unbanked": 40})
 	check(panel._cargo_text.text.begins_with("HOLD FULL"), "says the hold is full")
-	HUD.set_status({"ore": 3})
-	check(panel.row("ore").visible, "an explicit ore value still shows")
 	HUD.clear()
 	check(not panel.row("cargo").visible, "clear resets")
 
@@ -56,3 +54,16 @@ func test_landing_and_dig_modes() -> void:
 	check(HUD._radio.centre + HUD._radio.width * 0.5 <= editor_left, "radio line clear of the editor")
 	HUD.set_mode("run")
 	check_eq(HUD._radio.width, HUD._radio.WIDTH, "radio back to full width")
+
+
+func test_a_prospecting_run_hides_the_unused_ore_score() -> void:
+	# Run.status_values always sends "ore", which stays 0 while there is cargo.
+	HUD.set_status({"hull": 3, "ore": 0, "unbanked": 4, "banked": 0, "cargo_max": 8})
+	check(not HUD._status_panel.row("ore").visible, "cargo replaces the ore score")
+	check(HUD._status_panel.row("hull").visible, "the line it shared stays")
+
+
+func test_bank_and_return_have_queue_icons() -> void:
+	var queue: Script = HUD._queue.get_script()
+	check_eq(queue.Chip._look({"type": "bank", "label": "Bank cargo"}), ["bank", "Bank cargo"], "bank")
+	check_eq(queue.Chip._look({"type": "return"}), ["retreat", "Return"], "return")
