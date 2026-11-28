@@ -55,6 +55,7 @@ var _sky: ProceduralSkyMaterial
 var _stars: MeshInstance3D
 var _gauge: ThrottleGauge
 var _feed: FeedView
+var _tag_anchor: Node3D
 var _field: LaunchField
 var _helper: MeshInstance3D
 
@@ -68,7 +69,7 @@ func _ready() -> void:
 	HUD.clear()
 	HUD.set_mode("launch")
 	HUD.set_hints("SPACE hold to throttle")
-	HUD.set_telemetry_anchor(_rocket_view)
+	HUD.set_telemetry_anchor(_tag_anchor)
 	Audio.music("launch")
 	var skip := GameState.arg_value("--launch-phase")
 	if skip in ["climb", "field"]:
@@ -104,6 +105,9 @@ func _build_world() -> void:
 	world.add_child(_pad)
 	_rocket_view = ROCKET_ART.instantiate()
 	world.add_child(_rocket_view)
+	_tag_anchor = Node3D.new()   # the telemetry tag hangs below the rocket, not on its engine
+	_tag_anchor.name = "TelemetryAnchor"
+	world.add_child(_tag_anchor)
 	_stars = _make_stars()
 	world.add_child(_stars)
 	_field = LaunchField.new()
@@ -347,6 +351,10 @@ func _draw_displayed(_delta: float) -> void:
 	var p := 0.0 if _launch_t < 0.0 else smoothstep(0.0, 1.0, _launch_t / Tuning.LAUNCH_PITCH_S)
 	_rocket_view.rotation.x = -PI * 0.5 * p
 	_rocket_view.position = Vector3(pos.x, pos.y, 0.0) + Vector3(0.0, 0.3 * (1.0 - p), 0.0)
+	# Upright, the flame points down, so the tag sits beside the base; as the rocket
+	# pitches over it swings to below the body, clear of the engine either way.
+	_tag_anchor.position = _rocket_view.position + Vector3(Tuning.LAUNCH_TAG_SIDE_M * (1.0 - p),
+		0.4 * (1.0 - p) - Tuning.LAUNCH_TAG_BELOW_M * p, -2.0 * p)
 	_rocket_view.flame = lerpf(1.0, 0.45, p) if _launch_t >= 0.0 else throttle * 0.6
 	var altitude := 0.0 if _launch_t < 0.0 else 0.5 * Tuning.LAUNCH_ALTITUDE_ACCEL * _launch_t * _launch_t
 	_pad.position.y = -0.3 - altitude

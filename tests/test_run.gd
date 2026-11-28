@@ -414,6 +414,34 @@ func test_volcano_stays_off_the_road_axis() -> void:
 	check(Vector2(o.x, o.z).length() + 0.0 < 600.0, "centre inside the camera's far plane")
 
 
+func test_passed_road_items_hide_before_the_camera_reaches_them() -> void:
+	_start()
+	var item: Dictionary = run._course.items[0]
+	run._course.update_view(item["at"] - 10.0)
+	check(item["view"].visible, "visible ahead")
+	run._course.update_view(item["at"] + 0.5)
+	run._course.update_view(item["at"] + Tuning.RUN_ITEM_HIDE_BEHIND_M + 0.1)
+	check(not item["view"].visible, "hidden once the displayed rover is past it")
+
+
+func test_markers_are_gone_before_the_rover_reaches_them() -> void:
+	_start()
+	_tick(4.0)
+	_press("move_left")
+	var shown := 0.0
+	var worst := 0.0
+	for i in roundi((2.0 * Link.delay + 1.0) / DT):
+		_tick(DT)
+		shown = float(Link.displayed_state()["distance"])
+		for view: MeshInstance3D in run._markers.get_children():
+			var ahead := -view.position.z - shown
+			var alpha: float = (view.material_override as StandardMaterial3D).albedo_color.a
+			if ahead < Tuning.RUN_MARKER_GONE_M:
+				worst = maxf(worst, alpha)
+	check(worst < 0.01, "no marker shows within %.0f m of the rover (alpha %.2f)"
+		% [Tuning.RUN_MARKER_GONE_M, worst])
+
+
 func test_course_items_expand_from_the_level() -> void:
 	var items := RunCourse.expand({"type": "ore", "lane": 2, "at": 10, "count": 3, "spacing": 5})
 	check_eq(items.size(), 3, "a row of three")

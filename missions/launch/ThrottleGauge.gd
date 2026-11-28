@@ -11,11 +11,12 @@ var level := 0.0: set = _set_level
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(260.0, 400.0)
-	var title := HudStyle.label("THROTTLE", 13, HudStyle.TEXT_DIM, "caps")
-	title.position = Vector2(0.0, 0.0)
+	# CB-001 HUD style: floating text with the soft shadow, readable over bright sky.
+	var title := HudStyle.text("THROTTLE", HudStyle.LABEL, HudStyle.TEXT, "caps")
+	title.position = Vector2(0.0, -4.0)
 	add_child(title)
-	var hint := HudStyle.label("HOLD SPACE\nRELEASE IN THE GREEN", 13, HudStyle.TEXT, "caps")
-	hint.position = Vector2(BAR.size.x + 16.0, BAR.position.y + BAR.size.y * 0.15)
+	var hint := HudStyle.text("Hold SPACE\nLet go in the green", 24, HudStyle.TEXT, "medium")
+	hint.position = Vector2(BAR.size.x + 18.0, BAR.position.y + BAR.size.y * 0.08)
 	add_child(hint)
 
 
