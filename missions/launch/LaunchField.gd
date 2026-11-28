@@ -16,6 +16,8 @@ const DESPAWN_Z := 15.0
 var mode := ""
 var rocks: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
+## Random rocks wait this long after the mode starts (the tutorial's calm start).
+var hold_s := 0.0
 
 var _spawn_in := 0.0
 
@@ -31,11 +33,18 @@ func clear() -> void:
 		rock["node"].queue_free()
 	rocks.clear()
 	_spawn_in = 0.0
+	hold_s = 0.0
+
+
+## One asteroid straight at (x, y) `distance` metres ahead (the tutorial's easy one).
+func spawn_at(at: Vector2, distance: float, size: float) -> Dictionary:
+	return _add_rock(Vector3(at.x, at.y, -distance), size, false)
 
 
 ## Mars side, every physics tick: spawn, move, and hit the TRUE rocket.
 func step(dt: float, rocket: LaunchRocket) -> void:
-	if mode != "":
+	hold_s = maxf(hold_s - dt, 0.0)
+	if mode != "" and hold_s <= 0.0:
 		_spawn_in -= dt
 		if _spawn_in <= 0.0:
 			_spawn_in += Tuning.LAUNCH_DEBRIS_EVERY if mode == "debris" else Tuning.LAUNCH_ASTEROID_EVERY
@@ -91,16 +100,18 @@ func _spawn(rocket: LaunchRocket) -> void:
 		at = rocket.pos + Vector2(rng.randf_range(-spread, spread), rng.randf_range(-spread, spread))
 	var sizes := Tuning.LAUNCH_DEBRIS_SIZE if mode == "debris" else Tuning.LAUNCH_ASTEROID_SIZE
 	var size := rng.randf_range(sizes.x, sizes.y)
+	_add_rock(Vector3(at.x, at.y, -Tuning.LAUNCH_SPAWN_Z), size, mode == "debris")
+
+
+func _add_rock(pos: Vector3, size: float, debris: bool) -> Dictionary:
 	var node: Node3D = ASTEROID.instantiate()
-	node.debris = mode == "debris"
+	node.debris = debris
 	node.scale = Vector3.ONE * size
 	add_child(node)
-	var rock := {
-		"node": node, "pos": Vector3(at.x, at.y, -Tuning.LAUNCH_SPAWN_Z),
-		"radius": size * 0.5, "track": -1, "crossed": false,
-	}
-	node.position = rock["pos"]
+	var rock := {"node": node, "pos": pos, "radius": size * 0.5, "track": -1, "crossed": false}
+	node.position = pos
 	rocks.append(rock)
+	return rock
 
 
 func _untrack(rock: Dictionary) -> void:

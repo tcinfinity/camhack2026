@@ -20,6 +20,7 @@ func before() -> void:
 
 
 func after() -> void:
+	tree.paused = false   # a teach beat pauses the tree once HUD.teach is real
 	if launch != null:
 		launch.free()
 		launch = null
@@ -145,7 +146,7 @@ func test_close_rock_blocks_glitches_far_rock_does_not() -> void:
 	check(glitch.can_glitch() or glitch._banner_final_second(), "a far rock does not block")
 	var near := far.duplicate()
 	near["node"] = Node3D.new()
-	near["pos"] = Vector3(0.0, 0.0, -20.0)   # 0.6 s out, straight at the rocket
+	near["pos"] = Vector3(0.0, 0.0, -0.6 * Tuning.LAUNCH_ROCK_SPEED)   # 0.6 s out, straight at us
 	launch._field.add_child(near["node"])
 	launch._field.rocks.append(near)
 	_tick(DT)
@@ -198,8 +199,7 @@ func test_demo_launch_fits_about_30_s() -> void:
 
 
 ## Hits a person takes: the whole --demo and normal launch with the human model
-## and four seeds. The demo (the path judges see) allows at most 1 hit; the
-## longer normal field must never breach the hull.
+## and four seeds. It is the tutorial: no hit in the demo, at most one normally.
 func test_field_is_dodgeable_by_a_person() -> void:
 	for demo: bool in [true, false]:
 		for seed_i in 4:
@@ -212,7 +212,7 @@ func test_field_is_dodgeable_by_a_person() -> void:
 			_liftoff()
 			_tick(120.0)
 			var hits: int = result.get("hits", 99)
-			var allowed := 1 if demo else Tuning.HULL_MAX - 1
+			var allowed := 0 if demo else 1
 			check(done and hits <= allowed, "demo=%s seed=%d: %d hits, at most %d allowed"
 				% [demo, seed_i, hits, allowed])
 			launch.free()
@@ -260,6 +260,69 @@ func test_objective_per_phase() -> void:
 	_tick(_climb_s() * 0.5)
 	check_eq(obj._text.text, "Climb out through the debris", "climb text")
 	check_near(obj._progress, launch._phase_t / _climb_s(), 0.01, "share of the climb")
+
+
+# --- CB-002 §1.3: the slow tutorial field ------------------------------------
+
+func test_start_tutorial_works_from_anywhere() -> void:
+	_start()                       # sitting on the pad
+	_tick(0.5)
+	launch.start_tutorial()        # the entry point for the cutscene / TMI before it
+	_tick(0.2)
+	check_eq(launch._phase, "field", "in the field")
+	check(launch.is_flying() and launch._rocket.launched, "ship under way")
+	check_near(Link.delay, Tuning.LAUNCH_DELAY_CLIMB, 0.05, "starts at 0.2 s")
+	check(not launch._gauge.visible and not launch._pad.visible, "no pad or gauge")
+	check(launch._helper.visible, "true-position outline on")
+
+
+func test_delay_ramps_from_0_2_to_1_0_through_the_field() -> void:
+	_start()
+	launch.start_tutorial()
+	var start: float = Link.delay
+	_tick(launch._field_s * 0.5)
+	var middle: float = Link.delay
+	_tick(launch._field_s * 0.4)
+	check_near(start, 0.2, 0.01, "start")
+	check(middle > 0.4 and middle < 0.9, "ramping, %.2f s half way" % middle)
+	check_near(Link.delay, Tuning.LAUNCH_DELAY_FIELD, 0.01, "1.0 s near the end")
+
+
+func test_teach_beats_in_order_once_and_only_one_in_demo() -> void:
+	_start()
+	launch.start_tutorial()
+	for i in 4:
+		launch._teach.update(3.5 * (i + 1), launch._field, launch._rocket)
+	launch._teach.update(99.0, launch._field, launch._rocket)
+	var shown: Array[String] = launch._teach.shown
+	check_eq(shown, ["delay", "packet_line", "status_light", "telemetry_tag", ""] as Array[String],
+		"the five beats of CB-002")
+	launch._restart()
+	launch._teach.update(99.0, launch._field, launch._rocket)
+	check_eq(launch._teach.shown.size(), 5, "not repeated after a checkpoint restart")
+	var demo := LaunchTeach.new(true)
+	demo.update(99.0, launch._field, launch._rocket)
+	demo.update(199.0, launch._field, launch._rocket)
+	check_eq(demo.shown.size(), 1, "one beat in --demo")
+
+
+func test_easy_rock_is_dodged_by_steering_when_it_appears() -> void:
+	_start()
+	launch.start_tutorial()
+	launch._field.hold_s = 99.0
+	_tick(float(LaunchTeach.BEATS[-1]["at"]) + 0.1)   # the last beat: the rock appears
+	check(launch._teach.finished(), "all beats shown")
+	var rocks: Array[Dictionary] = launch.incoming_rocks()
+	check_eq(rocks.size(), 1, "one easy rock in a calm sky")
+	if rocks.size() == 1:
+		var aim := Vector2(rocks[0]["pos"].x, rocks[0]["pos"].y)
+		check(aim.distance_to(launch.true_rocket_pos()) < 1.5, "aimed at the ship")
+	_tick(1.0)                                 # a relaxed reaction
+	launch.send_axis(Vector2(1.0, 0.0))
+	_tick(0.8)
+	launch.send_axis(Vector2.ZERO)
+	_tick(6.0)
+	check_eq(launch._rocket.hull, Tuning.HULL_MAX, "dodged")
 
 
 func _climb_s() -> float:

@@ -12,6 +12,11 @@ extends Mission
 ## Until the radio line "launch_predictor_off" ARRIVES, a dashed outline shows
 ## the TRUE position: "est. true position (tutorial only)".
 ##
+## The field is the tutorial (CB-002 §1.3): slow rocks, pause-and-teach beats
+## (LaunchTeach) and the delay ramping 0.2 -> 1.0 s. start_tutorial() starts it
+## from a clean state; it ends the mission itself. Anything that runs before it
+## (Earth cutscene, orbit, TMI burn) calls start_tutorial() when done.
+##
 ## Flags (after `--`): --launch-phase=climb|field starts already launched (captures).
 
 const ROCKET_ART := preload("res://art/rocket.tscn")
@@ -48,6 +53,7 @@ var _helper_track := -1
 var _predictor_line_sent := false
 var _predictor_off_before: float = Tuning.pick(
 	Tuning.LAUNCH_PREDICTOR_OFF_BEFORE, Tuning.LAUNCH_PREDICTOR_OFF_BEFORE_DEMO)
+var _teach := LaunchTeach.new(GameState.demo_mode)
 var _climb_s: float = Tuning.pick(Tuning.LAUNCH_CLIMB_S, Tuning.LAUNCH_CLIMB_DEMO_S)
 var _field_s: float = Tuning.pick(Tuning.LAUNCH_FIELD_S, Tuning.LAUNCH_FIELD_DEMO_S)
 
@@ -75,17 +81,42 @@ func _ready() -> void:
 	HUD.set_telemetry_anchor(_tag_anchor)
 	_update_objective(Tuning.HULL_MAX)
 	Audio.music("launch")
+	HUD.teach_done.connect(func(_id: String) -> void: _resend_axis.call_deferred())
 	var skip := GameState.arg_value("--launch-phase")
-	if skip in ["climb", "field"]:
+	if skip == "field":
+		start_tutorial()
+	elif skip == "climb":
 		_rocket.launched = true
-		_launch_t = Tuning.LAUNCH_PITCH_S + (_climb_s if skip == "field" else 0.0)
+		_launch_t = Tuning.LAUNCH_PITCH_S
 		_enter("climb")
-		if skip == "field":
-			Link.ramp_delay(Tuning.LAUNCH_DELAY_CLIMB, 0.0)   # the field starts at the climb's 0.3 s
-			_enter("field")
 	else:
 		Link.radio("launch_hold")
 	_draw_displayed(0.0)
+
+
+## ENTRY POINT for whatever runs before the tutorial: starts the asteroid field
+## from a clean state (fresh ship in the chase view, link reset to the tutorial's
+## first delay, beats, helper) whatever came before. The field ends with finish().
+func start_tutorial() -> void:
+	_rocket = LaunchRocket.new()
+	_rocket.launched = true
+	_launch_t = maxf(_launch_t, Tuning.LAUNCH_PITCH_S + _climb_s)   # chase view, ground gone
+	_field.clear()
+	_restart_in = -1.0
+	_shown_hull = Tuning.HULL_MAX
+	_shown_misses = 0
+	_last_axis = Vector2.ZERO
+	Link.reset(Tuning.LAUNCH_DELAY_CLIMB)
+	Link.set_craft(self)
+	HUD.set_hints("WASD steer")
+	_enter("field")
+
+
+## A key held through a teach pause has to be sent again once the game resumes.
+func _resend_axis() -> void:
+	if _phase in ["climb", "field"] and is_inside_tree():
+		send_axis(Vector2(Input.get_axis("move_left", "move_right"),
+			Input.get_axis("move_down", "move_up")))
 
 
 func _build_world() -> void:
@@ -236,10 +267,11 @@ func _process(delta: float) -> void:
 		"climb":
 			if not _delay_line_sent and _phase_t >= _climb_s * 0.5:
 				_delay_line_sent = true
-				Link.radio("launch_delay_03")   # once the delay has reached 0.3 s
+				Link.radio("launch_delay_03")   # once the delay has reached 0.2 s
 			if _phase_t >= _climb_s:
 				_enter("field")
 		"field":
+			_teach.update(_phase_t, _field, _rocket)
 			if not _predictor_line_sent and _phase_t >= _field_s - _predictor_off_before:
 				_predictor_line_sent = true
 				Link.radio("launch_predictor_off")   # the helper goes when it arrives
@@ -308,10 +340,14 @@ func _watch_hull(hull: int) -> void:
 ## Checkpoint: the start of the current phase, with a fresh rocket and link.
 func _restart() -> void:
 	var phase := _phase
+	if phase == "field":
+		start_tutorial()   # the beats already shown stay shown
+		HUD.notify("CHECKPOINT", "info", 2.5, "hull restored")
+		return
 	_rocket = LaunchRocket.new()
 	_rocket.launched = true
 	_field.clear()
-	Link.reset(0.0 if phase == "climb" else Tuning.LAUNCH_DELAY_CLIMB)
+	Link.reset(0.0)
 	Link.set_craft(self)
 	_shown_hull = Tuning.HULL_MAX
 	_shown_misses = 0
@@ -345,9 +381,10 @@ func _enter(phase: String) -> void:
 			_field.mode = "debris"
 			_helper_on = true
 		"field":
-			Link.ramp_delay(Tuning.LAUNCH_DELAY_FIELD, _field_s * 0.5)
+			Link.ramp_delay(Tuning.LAUNCH_DELAY_FIELD, _field_s * Tuning.LAUNCH_FIELD_RAMP_SHARE)
 			Link.radio("launch_field")
 			_field.mode = "asteroids"
+			_field.hold_s = _teach.calm_s() if not _teach.finished() else 0.0
 			_predictor_line_sent = false
 			_helper_on = true
 		"done":
@@ -390,7 +427,7 @@ func _draw_displayed(_delta: float) -> void:
 	_rocket_view.flame = lerpf(1.0, 0.45, p) if _launch_t >= 0.0 else throttle * 0.6
 	var altitude := 0.0 if _launch_t < 0.0 else 0.5 * Tuning.LAUNCH_ALTITUDE_ACCEL * _launch_t * _launch_t
 	_pad.position.y = -0.3 - altitude
-	_pad.visible = altitude < 400.0
+	_pad.visible = altitude < 400.0 and _phase in ["liftoff", "climb"]
 	var space := 0.0
 	if _phase == "climb":
 		space = clampf(_phase_t / _climb_s, 0.0, 1.0)
