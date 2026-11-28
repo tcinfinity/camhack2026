@@ -33,8 +33,10 @@ var _ramp_from := 0.0
 var _ramp_to := 0.0
 var _ramp_time := 0.0
 var _ramp_elapsed := 0.0
+var _ramping := false  # true only while advance() applies the ramp
 var _last_up_arrive := 0.0
 var _last_down_arrive := 0.0
+var _last_radio_arrive := 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -56,6 +58,7 @@ func reset(new_delay := 0.0) -> void:
 	_ramp_time = 0.0
 	_last_up_arrive = 0.0
 	_last_down_arrive = 0.0
+	_last_radio_arrive = 0.0
 	if _blackout_remaining > 0.0:
 		_blackout_remaining = 0.0
 		blackout_ended.emit()
@@ -66,17 +69,25 @@ func reset(new_delay := 0.0) -> void:
 func set_craft(craft: Object) -> void:
 	_craft = craft
 	_arrived.clear()
+	_downlink.clear()  # snapshots of the previous craft must not show up as this one
 
 
 func set_delay(v: float) -> void:
+	if is_nan(v):
+		return
 	v = maxf(v, 0.0)
+	if not _ramping:
+		_ramp_time = 0.0  # a direct assignment wins over a running ramp
 	if is_equal_approx(v, delay):
 		return
 	delay = v
 	delay_changed.emit(delay)
 
 
+## Moves `delay` linearly to `to` over `seconds`. Assigning `delay` directly
+## cancels a running ramp.
 func ramp_delay(to: float, seconds: float) -> void:
+	to = maxf(to, 0.0)
 	if seconds <= 0.0:
 		_ramp_time = 0.0
 		delay = to
@@ -123,9 +134,11 @@ func packets_in_flight() -> Array[Dictionary]:
 
 ## Queues a radio line; radio_arrived fires `delay` seconds later.
 func radio(line_id: String) -> void:
+	var arrive := maxf(link_time + delay, _last_radio_arrive)
+	_last_radio_arrive = arrive
 	_radio.append({
 		"id": _next_id, "line_id": line_id, "sent_at": link_time,
-		"arrive_at": link_time + delay, "sent_now": now,
+		"arrive_at": arrive, "sent_now": now,
 	})
 	_next_id += 1
 
@@ -136,7 +149,7 @@ func displayed_state() -> Dictionary:
 	if _arrived.is_empty():
 		return {}
 	if _arrived.size() == 1:
-		return _arrived[0]["state"]
+		return _arrived[0]["state"].duplicate()
 	var a: Dictionary = _arrived[0]
 	var b: Dictionary = _arrived[1]
 	var span: float = b["arrive_at"] - a["arrive_at"]
@@ -164,7 +177,7 @@ func landing_distance(v: float) -> float:
 
 
 func blackout(duration: float) -> void:
-	if duration <= 0.0:
+	if duration <= 0.0 or is_nan(duration):
 		return
 	var was_active := _blackout_remaining > 0.0
 	_blackout_remaining = duration
@@ -182,11 +195,15 @@ func blackout_remaining() -> float:
 
 ## Steps the link by dt seconds. Called from _physics_process unless auto_step is off.
 func advance(dt: float) -> void:
+	if dt <= 0.0 or is_nan(dt):
+		return
 	now += dt
 	if _ramp_time > 0.0:
 		_ramp_elapsed += dt
 		var k := clampf(_ramp_elapsed / _ramp_time, 0.0, 1.0)
+		_ramping = true
 		delay = lerpf(_ramp_from, _ramp_to, k)
+		_ramping = false
 		if k >= 1.0:
 			_ramp_time = 0.0
 
@@ -194,7 +211,10 @@ func advance(dt: float) -> void:
 	if dark:
 		_blackout_remaining -= dt
 		if _blackout_remaining <= 0.0:
+			# The link is back for the part of this tick after the blackout ended.
+			link_time += -_blackout_remaining
 			_blackout_remaining = 0.0
+			dark = false
 			blackout_ended.emit()
 	else:
 		link_time += dt
