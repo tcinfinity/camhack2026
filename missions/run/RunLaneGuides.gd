@@ -75,8 +75,8 @@ func _dash(x: float, d0: float, d1: float, shown: float, strength: float) -> voi
 	var w := Tuning.RUN_GUIDE_WIDTH_M * 0.5
 	var a0 := Color(CYAN, alpha_at(d0 - shown) * strength)
 	var a1 := Color(CYAN, alpha_at(d1 - shown) * strength)
-	var p0 := Vector3(x, level.height_at(d0) + LIFT, -d0)
-	var p1 := Vector3(x, level.height_at(d1) + LIFT, -d1)
+	var p0 := Vector3(x, RunTerrain.height(level, x, d0) + LIFT, -d0)
+	var p1 := Vector3(x, RunTerrain.height(level, x, d1) + LIFT, -d1)
 	var verts := [p0 + Vector3(-w, 0, 0), p0 + Vector3(w, 0, 0), p1 + Vector3(w, 0, 0),
 		p1 + Vector3(-w, 0, 0)]
 	var cols := [a0, a0, a1, a1]

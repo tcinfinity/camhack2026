@@ -400,13 +400,19 @@ func _make_ghost() -> Node3D:
 func _draw_displayed(delta: float) -> void:
 	var pos: Vector3 = Link.displayed_state().get("position", _start_state["position"])
 	var d := -pos.z
-	_rover_view.position = pos
 	var target_pitch := atan(_level.slope_at(d))
 	_pitch = target_pitch if delta <= 0.0 else lerpf(
 		_pitch, target_pitch, 1.0 - exp(-Tuning.RUN_PITCH_FOLLOW * delta))
-	_rover_view.rotation.x = _pitch
+	# Bumps (visual only): ride on them, pitch and roll with the wheels.
+	var bump := RunTerrain.bump(pos.x, d)
+	var w := Tuning.RUN_WHEEL_X
+	var bump_pitch := atan((RunTerrain.bump(pos.x, d + w) - RunTerrain.bump(pos.x, d - w)) / (2.0 * w))
+	var roll := atan((RunTerrain.bump(pos.x + w, d) - RunTerrain.bump(pos.x - w, d)) / (2.0 * w))
+	_rover_view.position = pos + Vector3(0.0, bump, 0.0)
+	_rover_view.rotation = Vector3(_pitch + bump_pitch * Tuning.RUN_BUMP_TILT, 0.0,
+		roll * Tuning.RUN_BUMP_TILT)
 	var cam_x := pos.x * Tuning.RUN_CAM_LANE_FOLLOW
-	var road_y := _level.height_at(d)
+	var road_y := _level.height_at(d) + bump * Tuning.RUN_BUMP_CAM
 	_camera.position = Vector3(cam_x, road_y + Tuning.RUN_CAM_HEIGHT, pos.z + Tuning.RUN_CAM_BACK)
 	# Aim level with the rover's road height so hills rise and crests drop in view.
 	_camera.look_at(Vector3(cam_x, road_y, pos.z - Tuning.RUN_CAM_LOOK_AHEAD))

@@ -121,7 +121,9 @@ func test_input_reaches_the_rover_only_after_the_delay() -> void:
 
 func test_visible_rover_is_drawn_from_delayed_telemetry() -> void:
 	_start()
-	check_eq(run._rover_view.position, Vector3.ZERO, "start pose before any telemetry")
+	var start: Vector3 = run._rover_view.position
+	check(start.x == 0.0 and start.z == 0.0 and absf(start.y) <= Tuning.RUN_BUMP_M + 0.05,
+		"start pose before any telemetry (on the road's bumps): %s" % start)
 	_tick(10.0)
 	var shown: float = Link.displayed_state()["distance"]
 	var lag: float = run._rover.distance - shown
@@ -266,12 +268,45 @@ func test_road_has_no_painted_lines() -> void:
 	var road := RunRoad.build(0.0, 30.0, level)
 	var colours: PackedColorArray = road.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 	road.free()
+	# No paint: every colour is a blend of dirt, ruts, dust and ground, so none
+	# is lighter than the dust or darker than a rut.
 	var odd := []
 	for c in colours:
-		var ground := c.r >= RunRoad.GROUND_DARK.r - 0.01 and c.r <= RunRoad.GROUND.r + 0.01
-		if c != RunRoad.ROAD and not ground and odd.size() < 3:
+		var ok := c.get_luminance() <= RunTerrain.GROUND_LIGHT.get_luminance() + 0.01 \
+			and c.get_luminance() >= RunTerrain.RUT.get_luminance() - 0.01
+		if not ok and odd.size() < 3:
 			odd.append(c.to_html(false))
-	check(odd.is_empty(), "only road or ground colours, found %s" % [odd])
+	check(odd.is_empty(), "only dirt and ground colours, found %s" % [odd])
+
+
+func test_bumps_are_visual_only() -> void:
+	var level := RunLevel.load_file("res://levels/run_01.json")
+	var worst := 0.0
+	for i in 200:
+		var x := -4.5 + 9.0 * (i % 20) / 19.0
+		var d := 3.7 * i
+		worst = maxf(worst, absf(RunTerrain.bump(x, d)))
+	check(worst > 0.02, "the road is bumpy (%.3f m)" % worst)
+	check(worst <= Tuning.RUN_BUMP_M + RunTerrain.RUT_DEPTH_M + 0.001, "bumps stay small")
+	var rover := RunRover.new()
+	rover.level = level
+	rover.distance = 123.4
+	check_near(rover.get_true_state()["position"].y, level.height_at(123.4), 0.0001,
+		"the TRUE rover never sees bumps")
+	_start()
+	_tick(3.0)
+	var pos: Vector3 = Link.displayed_state()["position"]
+	check_near(run._rover_view.position.y, pos.y + RunTerrain.bump(pos.x, -pos.z), 0.0001,
+		"the drawn rover rides on them")
+
+
+func test_road_mesh_is_cached() -> void:
+	var level := RunLevel.load_file("res://levels/run_01.json")
+	var a := RunRoad.build(0.0, 50.0, level)
+	var b := RunRoad.build(0.0, 50.0, level)
+	check(a.mesh == b.mesh, "same mesh reused")
+	a.free()
+	b.free()
 
 
 func test_lane_guides_light_the_road_ahead_of_the_displayed_rover() -> void:
