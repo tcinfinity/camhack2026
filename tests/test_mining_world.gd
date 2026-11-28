@@ -323,3 +323,34 @@ func test_move_to_safe_tile_hands_the_rover_back_facing_the_same_way() -> void:
 		steps += 1
 	check(not w.check("in_danger_zone"), "safe")
 	check_eq(w.dir, World.EAST, "facing east again, ready to carry on")
+
+
+# --- Deposit art (PR #74 finding 11) --------------------------------------------
+
+func _materials(node: Node) -> Array:
+	var out: Array = []
+	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		var m: Variant = mi.material_override if mi.material_override != null else mi.mesh.surface_get_material(0)
+		if m is StandardMaterial3D:
+			out.append(m)
+	return out
+
+
+func test_ice_reads_as_frosted_blue_ice_not_as_glowing_ore() -> void:
+	var view: Node3D = preload("res://missions/mining/MiningView.gd").new()
+	var ice: Node3D = view._make_deposit(true, 0)
+	var ore: Node3D = view._make_deposit(false, 0)
+	var slab := false
+	for mi: MeshInstance3D in ice.find_children("*", "MeshInstance3D", true, false):
+		var box := mi.mesh as BoxMesh
+		if box != null and box.size.x >= 0.8 and box.size.z >= 0.8 and box.size.y <= 0.08:
+			slab = true
+	check(slab, "ice has a frosted slab over most of the tile")
+	for m: StandardMaterial3D in _materials(ice):
+		check(m.albedo_color.b > m.albedo_color.r, "ice is blue, not white (%s)" % m.albedo_color)
+		check(not m.emission_enabled or m.emission_energy_multiplier <= 0.3, "ice barely glows")
+	for m: StandardMaterial3D in _materials(ore):
+		check(m.emission_energy_multiplier <= 0.8, "ore glow low enough to stay cyan at Mk II-IV")
+	ice.free()
+	ore.free()
+	view.free()
