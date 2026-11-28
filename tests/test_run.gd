@@ -261,6 +261,38 @@ func test_pilot_accessors() -> void:
 		check(item.has("type") and item.has("lanes") and item.has("at"), "keys")
 
 
+func test_road_has_no_painted_lines() -> void:
+	var level := RunLevel.load_file("res://levels/run_01.json")
+	var road := RunRoad.build(0.0, 30.0, level)
+	var colours: PackedColorArray = road.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	road.free()
+	var odd := []
+	for c in colours:
+		var ground := c.r >= RunRoad.GROUND_DARK.r - 0.01 and c.r <= RunRoad.GROUND.r + 0.01
+		if c != RunRoad.ROAD and not ground and odd.size() < 3:
+			odd.append(c.to_html(false))
+	check(odd.is_empty(), "only road or ground colours, found %s" % [odd])
+
+
+func test_lane_guides_light_the_road_ahead_of_the_displayed_rover() -> void:
+	_start()
+	_tick(3.0)
+	var shown: float = Link.displayed_state()["distance"]
+	var arrays: Array = run._guides.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	check(verts.size() > 0, "guides drawn")
+	var xs := {}
+	for v in verts:
+		var ahead := -v.z - shown
+		check(ahead >= Tuning.RUN_GUIDE_START_M - 0.01 and ahead <= Tuning.RUN_GUIDE_RANGE_M + 0.01,
+			"guide %.1f m ahead is outside the lit stretch" % ahead)
+		xs[snappedf(v.x, 0.5)] = true
+	check(xs.size() >= Tuning.RUN_LANES + 1, "a guide on every lane boundary")
+	check(RunLaneGuides.alpha_at(Tuning.RUN_GUIDE_RANGE_M) < 0.01, "fades out at the end")
+	check(RunLaneGuides.alpha_at(10.0) > RunLaneGuides.alpha_at(30.0), "fades with distance")
+	check(RunLaneGuides.alpha_at(10.0) < 1.0, "never as solid as a marker")
+
+
 func test_course_items_expand_from_the_level() -> void:
 	var items := RunCourse.expand({"type": "ore", "lane": 2, "at": 10, "count": 3, "spacing": 5})
 	check_eq(items.size(), 3, "a row of three")

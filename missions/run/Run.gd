@@ -37,6 +37,7 @@ var _rover_view: Node3D
 var _camera: Camera3D
 var _feed: FeedView
 var _markers: RunMarkers
+var _guides: RunLaneGuides
 var _course: RunCourse
 var _sky: RunSky
 var _solkin: RunSolkin        # null unless GameState.flag("solkin_encounter")
@@ -131,6 +132,9 @@ func _build_world() -> void:
 	_camera.fov = Tuning.RUN_CAM_FOV
 	var mine: Node3D = world.get_node("MineEntrance")
 	mine.position = Vector3(0.0, _level.height_at(_end), -(_end - MINE_SETBACK_M))
+	_guides = RunLaneGuides.new()
+	_guides.level = _level
+	world.add_child(_guides)
 	_markers = world.get_node("Markers")
 	_markers.level = _level
 	_markers.end_distance = _end
@@ -198,6 +202,7 @@ func _process(delta: float) -> void:
 		shown = _start_state
 	var shown_d := float(shown["distance"])
 	_draw_displayed(delta)
+	_guides.update(float(shown["distance"]))
 	_markers.update(shown)
 	_update_status(shown)
 	_announce_slopes(shown)
