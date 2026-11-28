@@ -58,6 +58,7 @@ var _elapsed := 0.0
 var _hits := 0                # hits Earth has seen, over all restarts
 var _shown_hull := Tuning.HULL_MAX
 var _shake := 0.0
+var _camera_upgraded := false   # Mk I -> Mk II happens once per mission, kept across restarts
 var _restart_in := -1.0       # counting down to a checkpoint restart
 ## Slope changes ahead: {at, from, to}; each is announced once.
 var _slope_changes: Array[Dictionary] = []
@@ -210,6 +211,7 @@ func _process(delta: float) -> void:
 	_sky.update_view()
 	_update_volcano(shown)
 	_update_storm(shown_d, delta)
+	_maybe_upgrade_camera(shown_d)
 	_update_powerups(shown, delta)
 	if _solkin != null:
 		_solkin.update(shown_d, delta)
@@ -272,6 +274,21 @@ static func lanes_text(lanes: Array[int]) -> String:
 	for lane in lanes:
 		names.append(str(lane + 1))
 	return "LANES " + ", ".join(names)
+
+
+## CB-001 §1: the Run raises the camera tier part-way (Mk I -> Mk II). It never
+## lowers a tier set higher with F8 or --camera-tier.
+func _maybe_upgrade_camera(shown_d: float) -> void:
+	if _camera_upgraded or shown_d < Tuning.RUN_CAMERA_UPGRADE_AT:
+		return
+	_camera_upgraded = true
+	var tier := Tuning.RUN_CAMERA_UPGRADE_TIER
+	if GameState.camera_tier >= tier:
+		return
+	GameState.camera_tier = tier
+	var info: Dictionary = Tuning.CAMERA_TIERS[tier - 1]
+	HUD.notify("CAMERA UPGRADE · %s" % info["name"], "info", 3.5, str(info["label"]))
+	Link.radio("run_camera_upgrade")
 
 
 ## Hits and hull breach, as Earth sees them in telemetry.

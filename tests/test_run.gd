@@ -20,6 +20,7 @@ func before() -> void:
 
 
 func after() -> void:
+	GameState.camera_tier = 1
 	if run != null:
 		run.free()
 		run = null
@@ -356,6 +357,26 @@ func test_lane_guides_light_the_road_ahead_of_the_displayed_rover() -> void:
 	GameState.camera_tier = 1
 	check(mk4 < RunLaneGuides.alpha_at(10.0), "fainter on sharper camera tiers")
 	GameState.camera_tier = was
+
+
+func test_camera_goes_to_mk2_part_way_and_stays_through_a_restart() -> void:
+	_start()
+	check_eq(GameState.camera_tier, 1, "Run starts at Mk I")
+	while float(Link.displayed_state().get("distance", 0.0)) < Tuning.RUN_CAMERA_UPGRADE_AT - 2.0:
+		_tick(DT)
+	check_eq(GameState.camera_tier, 1, "still Mk I before the upgrade point")
+	_tick(0.5)
+	check_eq(GameState.camera_tier, Tuning.RUN_CAMERA_UPGRADE_TIER, "Mk II once the displayed rover passes it")
+	run._start_at(0.0, Link.base_delay)   # checkpoint restart
+	_tick(1.0)
+	check_eq(GameState.camera_tier, Tuning.RUN_CAMERA_UPGRADE_TIER, "kept after a restart")
+
+
+func test_camera_upgrade_never_lowers_a_higher_tier() -> void:
+	_start()
+	GameState.camera_tier = 4   # F8 / --camera-tier
+	run._maybe_upgrade_camera(Tuning.RUN_CAMERA_UPGRADE_AT + 1.0)
+	check_eq(GameState.camera_tier, 4, "left at Mk IV")
 
 
 func test_course_items_expand_from_the_level() -> void:
