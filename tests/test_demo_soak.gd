@@ -1,6 +1,6 @@
 extends "res://tests/TestCase.gd"
-## M6 acceptance: the whole --demo flow plays itself (--autoplay) with no
-## errors and fits the demo budget. Runs a child Godot with --fixed-fps 60, so
+## M6 / M6.5 acceptance: the whole --demo flow (globe opening shot included)
+## plays itself (--autoplay) with no errors and fits the demo budget. Runs a child Godot with --fixed-fps 60, so
 ## each frame is exactly 1/60 s of game time but runs as fast as the CPU can;
 ## Main prints DEMO timing lines and quits at the end card (--soak).
 
@@ -19,15 +19,19 @@ func test_demo_flow_plays_itself_within_150_s() -> void:
 	for bad: String in ["SCRIPT ERROR", "ERROR:", "Parse Error"]:
 		check(not log_text.contains(bad), "log has no '%s'" % bad)
 	var total := -1.0
+	var site_line := ""
 	var results := {}
 	for line in log_text.split("\n"):
-		if line.begins_with("DEMO total game "):
+		if line.begins_with("DEMO site "):
+			site_line = line
+		elif line.begins_with("DEMO total game "):
 			total = float(line.trim_prefix("DEMO total game ").split(" ")[0])
 		elif line.begins_with("DEMO result "):
 			var parts := line.trim_prefix("DEMO result ").split(" ", false, 1)
 			results[parts[0]] = JSON.parse_string(parts[1])
 	check(total > 0.0, "the run reached the end card")
 	check(total <= BUDGET_S, "demo game time %.1f s <= %.0f s" % [total, BUDGET_S])
+	check_eq(site_line, "DEMO site %s explored 1.00" % Tuning.GLOBE_DEMO_SITE, "the globe's site is explored after Mining")
 	for id: String in ["launch", "run", "mining"]:
 		var r: Variant = results.get(id)
 		check(r is Dictionary and not r.get("skipped", false), "%s completed, not skipped" % id)
