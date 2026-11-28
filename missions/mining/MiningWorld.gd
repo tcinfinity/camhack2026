@@ -12,6 +12,7 @@ extends RefCounted
 ##   goal              deposits (ore or ice) to drill before returning to the base pad
 ##   battery           start charge, 0..1
 ##   rockfall          optional [[x, y], ...]: tiles that turn to rock during the blackout
+##   starter           optional program loaded into an empty block editor
 ##   solution          a program (docs/CONTRACTS.md §5) that wins the level; used by the
 ##                     tests and by --autoplay
 ## x grows east, y grows south. Outside the grid counts as rock.

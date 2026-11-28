@@ -37,5 +37,11 @@
 			"op": "forward",
 			"n": 6
 		}
+	],
+	"starter": [
+		{
+			"op": "forward",
+			"n": 2
+		}
 	]
 }

@@ -1,0 +1,49 @@
+class_name BlockGlyph
+extends Control
+## Thin-line icon for a block. Actions reuse HudIcon's shapes (so they match the uplink
+## chips); wait and the control blocks are drawn here.
+
+const WIDTH := 1.6
+
+var op := ""
+var color := HudStyle.TEXT
+
+
+static func make(block_op: String, px := 16.0) -> Control:
+	if block_op in ["forward", "turn_left", "turn_right", "drill"]:
+		var icon := HudIcon.new(block_op, BlockRow.accent_color(block_op), px)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		return icon
+	var g := BlockGlyph.new()
+	g.op = block_op
+	g.color = BlockRow.accent_color(block_op)
+	g.custom_minimum_size = Vector2(px, px)
+	g.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return g
+
+
+func _draw() -> void:
+	var s := size.x
+	var c := size * 0.5
+	match op:
+		"wait":
+			draw_arc(c, s * 0.42, 0.0, TAU, 20, color, WIDTH, true)
+			draw_polyline(PackedVector2Array([c + Vector2(0, -s * 0.26), c, c + Vector2(s * 0.2, 0)]),
+				color, WIDTH, true)
+		"repeat", "repeat_until":
+			# A loop: three-quarter circle with an arrowhead at its end.
+			var r := s * 0.36
+			draw_arc(c, r, -PI * 0.35, PI * 1.35, 18, color, WIDTH, true)
+			var tip := c + Vector2(cos(-PI * 0.35), sin(-PI * 0.35)) * r
+			draw_polyline(PackedVector2Array([tip + Vector2(-s * 0.26, -s * 0.02), tip,
+				tip + Vector2(-s * 0.04, s * 0.24)]), color, WIDTH, true)
+			if op == "repeat_until":
+				draw_line(c + Vector2(-s * 0.12, 0), c + Vector2(s * 0.12, 0), color, WIDTH, true)
+		"if":
+			# A fork: one stem splitting into two branches.
+			var top := Vector2(c.x, s * 0.1)
+			var mid := Vector2(c.x, s * 0.5)
+			draw_line(top, mid, color, WIDTH, true)
+			draw_line(mid, Vector2(s * 0.15, s * 0.9), color, WIDTH, true)
+			draw_line(mid, Vector2(s * 0.85, s * 0.9), color, WIDTH, true)
