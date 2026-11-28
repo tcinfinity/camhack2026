@@ -1,22 +1,16 @@
 extends Node3D
-## Road rock (about 2.4 m across, 1.9 m tall): two flat-shaded low-poly lumps.
+## Road rock (about 2.4 m across, 1.9 m tall): smooth dark domes (CB-001 §2, 09).
 
-const ROCK := Color("4e2617")
-const ROCK_LIGHT := Color("6a3520")
+const ROCK := ArtKit.BOULDER
+const ROCK_LIGHT := Color("54403a")
 
 
 func _ready() -> void:
-	var big := SphereMesh.new()
-	big.radius = 1.2
-	big.height = 1.9
-	big.radial_segments = 6
-	big.rings = 3
-	var lump := LowPoly.part(big, ROCK, Vector3(0.0, 0.8, 0.0))
-	lump.rotation = Vector3(0.2, 0.5, 0.1)
-	add_child(lump)
-	var small := SphereMesh.new()
-	small.radius = 0.5
-	small.height = 0.8
-	small.radial_segments = 5
-	small.rings = 2
-	add_child(LowPoly.part(small, ROCK_LIGHT, Vector3(0.8, 0.3, 0.45)))
+	var big := ArtKit.part(ArtKit.sphere(1.2, 1.9), ArtKit.material(ROCK, 0.85, 0.0, 0.0, 0.25),
+		Vector3(0.0, 0.7, 0.0))
+	big.scale = Vector3(1.0, 0.95, 0.9)
+	big.rotation = Vector3(0.15, 0.5, 0.1)
+	add_child(big)
+	var small := ArtKit.part(ArtKit.sphere(0.5, 0.8, 16), ArtKit.material(ROCK_LIGHT, 0.9),
+		Vector3(0.8, 0.25, 0.45))
+	add_child(small)
