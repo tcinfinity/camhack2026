@@ -44,11 +44,13 @@ static func cached(from: float, to: float, level: RunLevel) -> ArrayMesh:
 	return _cache.get(key(from, to, level))
 
 
-## Turns computed arrays into a mesh and caches it (main thread).
+## Turns computed arrays into a mesh (main thread). An empty key does not cache
+## (endless runs, whose road never repeats).
 static func commit(k: String, mesh_arrays: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh_arrays)
-	_cache[k] = mesh
+	if k != "":
+		_cache[k] = mesh
 	return mesh
 
 

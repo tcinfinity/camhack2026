@@ -31,6 +31,10 @@ extends RefCounted
 ## In --demo only the first Tuning.RUN_LENGTH_DEMO_M metres are driven.
 
 var name := ""
+## Highest speed step available (Loadout "speed_max" - 1 on prospecting runs).
+var top_step := Tuning.RUN_SPEEDS.size() - 1
+## True for a generated road: it also gets faster with distance.
+var is_endless := false
 ## Endless runs: rich soil {lane, at, length} and uplink pad distances.
 var patches: Array = []
 var pads: Array[float] = []
@@ -85,9 +89,12 @@ func slope_at(distance: float) -> float:
 	return segment_at(distance).get("slope", 0.0)
 
 
-## Speed multiplier from the slope at `distance`.
+## Speed multiplier at `distance`: the slope, and on endless runs the distance.
 func speed_mult_at(distance: float) -> float:
-	return speed_mult(slope_at(distance))
+	var mult := speed_mult(slope_at(distance))
+	if is_endless:
+		mult *= RunGenerator.speed_mult(distance)
+	return mult
 
 
 ## {} outside the road.
@@ -112,6 +119,7 @@ static func speed_mult(slope: float) -> float:
 static func endless(level_name: String) -> RunLevel:
 	var level := RunLevel.new()
 	level.name = level_name
+	level.is_endless = true
 	return level
 
 

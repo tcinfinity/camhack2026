@@ -9,5 +9,6 @@
 	"mining_start": {"text": "Five seconds each way. Don't drive it. Program it.", "audio": ""},
 	"mining_conjunction": {"text": "Sun's coming between us. Whatever it's running when we lose you, it keeps running.", "audio": ""},
 	"mining_restored": {"text": "We have you again. That rockfall… the pattern's too clean. It was placed, not fallen.", "audio": ""},
+	"run_prospect": {"text": "Anything you haven't banked at an uplink pad is lost if we lose the rover.", "audio": ""},
 	"run_camera_upgrade": {"text": "Camera firmware patch is up. Mark Two. Enjoy the view.", "audio": ""}
 }
