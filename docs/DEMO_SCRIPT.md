@@ -1,17 +1,17 @@
 # Last Signal: 3-minute demo script
 
 **Start (MacBook, 16:10):** `tools/godot.sh --path . --fullscreen -- --demo`, sound on.
-**Backup:** add `--autoplay`, and the whole run (globe → Launch → Run → Mining) plays itself in about 2 min 10 s while you talk over it.
+**Backup:** add `--autoplay`, and the whole run (splash → Launch → globe → Run → Mining) plays itself in about 2 min 10 s while you talk over it.
 
 **On a 16:10 screen** (1512×982, 1440×900) the 16:9 feed has thin dark bars top and bottom. That is intended: pixels stay square, brackets stay on target, and the HUD uses the full screen. Mirroring to a 16:9 projector at 1920×1080 removes the bars. Do one dry run on the laptop itself: the first launch after an update re-imports for a few seconds.
 
 | Time | Screen | You press | You say (roughly) |
 |---|---|---|---|
-| 0:00 | Title | SPACE | "You're mission control on Earth, driving a rover on Mars. Every command takes time to get there, and every picture you get back is already old. You see the past and control the future." |
-| 0:05 | **Globe** (hologram of Mars) | click the cyan **Deep Canyon** pin (centre), then **SPACE** (or LAUNCH on the briefing) | "Four mining sites. The safe ones are locked; we're going to Deep Canyon: danger four, rare ore, rockfalls… and something called Echo sightings." |
+| 0:00 | **Splash** (Earth at night) | **SPACE** (New Game is selected) | "You're mission control on Earth, driving a rover on Mars. Every command takes time to get there, and every picture you get back is already old. You see the past and control the future." |
 | 0:15 | **Launch**: pad | hold **SPACE**, release in the **green** band | "Delay is zero on the pad. Watch the line at the top left: green dots are my commands going up, red dots are telemetry coming down." |
 | | Asteroid field | **WASD** steer | "Now the delay climbs to 0.6 seconds. The dashed box is where the rocket *really* is: a tutorial aid… and it just switched off." |
 | 0:45 | Card | SPACE | "Next stop Mars: two seconds each way." |
+| 0:48 | **Globe** (hologram of Mars) | click the cyan **Deep Canyon** pin (centre), then **SPACE** (or LAUNCH on the briefing) | "Four mining sites. The safe ones are locked; we're going to Deep Canyon: danger four, rare ore, rockfalls… and something called Echo sightings." |
 | 0:50 | **Run to the Mine** (camera Mk I, the grainy PS1 feed) | **A/D** lane, **W/S** speed, **SPACE** jump | "The rover on screen is two seconds old, and my command lands two seconds from now, so it takes effect *twice* the delay ahead, at the chevrons on the road. I steer at the chevrons, not the rover." |
 | | about 15 s in (170 m): `CAMERA UPGRADE · MK II` and Houston's "Mark Two" line | nothing, it upgrades itself | "Houston just patched the camera firmware: Mark Two." |
 | | right after that, on the straight | **F8** ×2 (Mk III, Mk IV), wait 3 s, **F8** ×2 (back to Mk I, then Mk II) | "Same scene, better camera: Mk III, Mk IV… and this is where we started." See *Camera tiers* below. |
@@ -24,7 +24,7 @@
 | | `SOLAR CONJUNCTION IN …` banner; a `QUAKE` area appears on the board | nothing | "Mars warns us at least twelve seconds ahead, more than a round trip. I could send ABORT or RETREAT, but this program already looks before it moves." |
 | | **Loss of signal** (frozen grey frame, Sun on the signal line, age counting up) | nothing (that's the point) | "Whatever program is on board keeps running. I find out what happened when the signal comes back." |
 | | Link restored (a PACKET LOSS hiccup) | | "A rockfall… right in the rover's path. *Placed*, not fallen. Only a program that looks before it moves survives." |
-| 2:45 | Mining card, end card | SPACE | "Every picture you saw was already old." SPACE on the end card goes back to the title; SPACE again, and after the intro the globe shows Deep Canyon glowing amber, **EXPLORED**. |
+| 2:45 | Mining card, end card | SPACE | "Every picture you saw was already old." SPACE on the end card goes back to the splash. **Load Game** there opens the globe, with Deep Canyon glowing amber, **EXPLORED** (the game autosaves). |
 
 ## Mining 4c: three drags
 
