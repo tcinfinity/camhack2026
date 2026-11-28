@@ -10,6 +10,27 @@
 		{"length": 120, "slope": -0.08},
 		{"length": 150, "slope": 0.0}
 	],
-	"hazards": [],
-	"pickups": []
+	"checkpoints": [250, 460, 615],
+	"hazards": [
+		{"type": "rock", "lane": 1, "at": 95},
+		{"type": "rock", "lanes": [0, 2], "at": 160},
+		{"type": "lava", "lanes": [0, 1, 2], "at": 235},
+		{"type": "rock", "lanes": [1, 2], "at": 330},
+		{"type": "rock", "lanes": [0, 1], "at": 400},
+		{"type": "lava", "lanes": [0, 1, 2], "at": 450},
+		{"type": "rock", "lanes": [1, 2], "at": 535},
+		{"type": "lava", "lanes": [0, 1, 2], "at": 610},
+		{"type": "rock", "lanes": [0, 1], "at": 690},
+		{"type": "rock", "lane": 2, "at": 780},
+		{"type": "lava", "lanes": [0, 1, 2], "at": 830}
+	],
+	"pickups": [
+		{"type": "ore", "lane": 0, "at": 60, "count": 3, "spacing": 6},
+		{"type": "ore", "lane": 1, "at": 180, "count": 3, "spacing": 6},
+		{"type": "ore", "lane": 2, "at": 275, "count": 3, "spacing": 6},
+		{"type": "ore", "lane": 0, "at": 355, "count": 3, "spacing": 6},
+		{"type": "ore", "lane": 2, "at": 500, "count": 3, "spacing": 6},
+		{"type": "ore", "lane": 1, "at": 650, "count": 3, "spacing": 6},
+		{"type": "ore", "lane": 0, "at": 740, "count": 3, "spacing": 6}
+	]
 }

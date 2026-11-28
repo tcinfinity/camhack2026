@@ -15,6 +15,8 @@ var hull := Tuning.HULL_MAX
 var end_distance := INF
 ## Road profile for height and slope speed. null = flat road.
 var level: RunLevel = null
+## Hull at 0: the rover rolls to a stop and waits for the checkpoint restart.
+var wrecked := false
 
 var _air_time := -1.0        # seconds since take-off; negative on the ground
 
@@ -37,6 +39,9 @@ func apply(cmd: Dictionary) -> void:
 func step(dt: float) -> void:
 	if arrived():
 		speed = 0.0
+	elif wrecked:
+		speed = move_toward(speed, 0.0, Tuning.RUN_WRECK_DECEL * dt)
+		distance = minf(distance + speed * dt, end_distance)
 	else:
 		speed = move_toward(speed, target_speed(), Tuning.RUN_ACCEL * dt)
 		distance = minf(distance + speed * dt, end_distance)
@@ -59,6 +64,19 @@ func target_speed() -> float:
 
 func road_height() -> float:
 	return 0.0 if level == null else level.height_at(distance)
+
+
+## One hit on the hull.
+func damage() -> void:
+	hull = maxi(hull - 1, 0)
+	if hull == 0:
+		wrecked = true
+
+
+## The lane the rover is mostly in (it is between lanes while changing).
+func occupied_lane() -> int:
+	var lane_f := x / Tuning.RUN_LANE_WIDTH + (Tuning.RUN_LANES - 1) * 0.5
+	return clampi(roundi(lane_f), 0, Tuning.RUN_LANES - 1)
 
 
 func arrived() -> bool:

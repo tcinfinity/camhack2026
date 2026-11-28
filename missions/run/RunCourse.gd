@@ -1,0 +1,151 @@
+class_name RunCourse
+extends Node3D
+## Hazards and pickups on the road, built from the level file.
+##
+## Two sides, like everything in this mission:
+## - Mars: collide() checks the TRUE rover as it crosses each item.
+## - Earth: update_view() runs on the DISPLAYED distance. A rock that was hit
+##   breaks, and a crystal that was collected disappears, only when the rover on
+##   screen gets there; ore is credited then too. Items are drawn live.
+##
+## Item: {type, kind, lanes: Array[int], at, view, track, hit, seen, credited}.
+
+const SCENES := {
+	"rock": preload("res://art/rock.tscn"),
+	"lava": preload("res://art/lava_crack.tscn"),
+	"ore": preload("res://art/crystal.tscn"),
+}
+const KINDS := {"rock": "hazard", "lava": "hazard", "ore": "pickup"}
+const TRACK_SIZES := {
+	"rock": Vector3(2.2, 1.6, 2.2), "lava": Vector3(2.8, 0.4, 1.0), "ore": Vector3(1.0, 1.4, 1.0),
+}
+
+var items: Array[Dictionary] = []
+var _level: RunLevel
+
+
+func build(level: RunLevel, end: float) -> void:
+	_level = level
+	for entry: Dictionary in level.hazards + level.pickups:
+		for item in expand(entry):
+			if item["at"] >= end - Tuning.RUN_ITEM_END_GAP_M or not SCENES.has(item["type"]):
+				continue
+			item["view"] = _make_view(item)
+			items.append(item)
+	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
+
+
+## One level entry -> items. Keys: type, lane or lanes, at, optional count + spacing.
+static func expand(entry: Dictionary) -> Array[Dictionary]:
+	var lanes: Array[int] = []
+	for lane: Variant in entry.get("lanes", [entry.get("lane", 1)]):
+		lanes.append(int(lane))
+	var out: Array[Dictionary] = []
+	var count := int(entry.get("count", 1))
+	for i in count:
+		var type := str(entry.get("type", ""))
+		out.append({
+			"type": type, "kind": KINDS.get(type, "hazard"), "lanes": lanes,
+			"at": float(entry.get("at", 0.0)) + i * float(entry.get("spacing", 0.0)),
+			"view": null, "track": -1, "hit": false, "seen": false, "credited": false,
+		})
+	return out
+
+
+## Mars side: the TRUE rover moved from distance `from` to rover.distance.
+func collide(rover: RunRover, from: float) -> void:
+	var lane := rover.occupied_lane()
+	for item in items:
+		if item["at"] <= from:
+			continue
+		if item["at"] > rover.distance:
+			break
+		if item["hit"] or lane not in item["lanes"]:
+			continue
+		match item["type"]:
+			"ore":
+				item["hit"] = true
+			"lava":
+				if not rover.airborne():
+					item["hit"] = true
+					rover.damage()
+			_:
+				item["hit"] = true
+				rover.damage()
+
+
+## Earth side, once per frame. Returns how many crystals the displayed rover
+## has just been seen collecting.
+func update_view(shown: float) -> int:
+	var ore := 0
+	for item in items:
+		if item["seen"]:
+			continue
+		var ahead: float = item["at"] - shown
+		if ahead < 0.0:
+			item["seen"] = true
+			_untrack(item)
+			if item["hit"]:
+				item["view"].visible = false
+				if item["kind"] == "pickup" and not item["credited"]:
+					item["credited"] = true
+					ore += 1
+		elif ahead <= Tuning.RUN_TRACK_RANGE_M and item["track"] < 0:
+			item["track"] = HUD.track(item["view"], item["kind"], label(item),
+				{"size": TRACK_SIZES[item["type"]], "edge_arrow": false})
+	return ore
+
+
+## Seconds until the displayed rover reaches the next hazard it has not passed.
+func next_hazard_eta(shown: float, speed: float) -> float:
+	for item in items:
+		if item["kind"] == "hazard" and item["at"] >= shown:
+			return (item["at"] - shown) / maxf(speed, 0.1)
+	return INF
+
+
+## Checkpoint restart: everything after `distance` is back as it was, except
+## ore that was already credited.
+func rewind(distance: float) -> void:
+	for item in items:
+		if item["at"] <= distance or item["credited"]:
+			continue
+		_untrack(item)
+		item["hit"] = false
+		item["seen"] = false
+		item["view"].visible = true
+
+
+static func label(item: Dictionary) -> String:
+	var lanes: Array[int] = item["lanes"]
+	match item["type"]:
+		"lava":
+			if lanes.size() >= Tuning.RUN_LANES:
+				return "LAVA CRACK · JUMP"
+			return "LAVA · LANE %d" % (lanes[0] + 1)
+		"ore":
+			return "ORE"
+		_:
+			var names := PackedStringArray()
+			for lane in lanes:
+				names.append(str(lane + 1))
+			return "ROCK · LANE %s" % "+".join(names)
+
+
+func _make_view(item: Dictionary) -> Node3D:
+	var root := Node3D.new()
+	var d: float = item["at"]
+	root.position = Vector3(0.0, _level.height_at(d), -d)
+	root.rotation.x = atan(_level.slope_at(d))
+	for lane: int in item["lanes"]:
+		var piece: Node3D = SCENES[item["type"]].instantiate()
+		piece.position.x = RunRover.lane_x(lane)
+		root.add_child(piece)
+	add_child(root)
+	return root
+
+
+func _untrack(item: Dictionary) -> void:
+	if item["track"] >= 0:
+		HUD.untrack(item["track"])
+		item["track"] = -1

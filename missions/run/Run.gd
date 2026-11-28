@@ -20,13 +20,20 @@ const ROAD_BEYOND_M := 60.0
 const MINE_SETBACK_M := 4.0   # the rover stops this far inside the entrance
 
 var _level: RunLevel
-var _rover := RunRover.new()
+var _rover: RunRover
 var _end := 0.0
-var _start_pose := Vector3.ZERO
+var _start_state := {}        # what is drawn before the first telemetry arrives
 var _rover_view: Node3D
 var _camera: Camera3D
+var _feed: FeedView
 var _markers: RunMarkers
+var _course: RunCourse
 var _pitch := 0.0
+var _elapsed := 0.0
+var _hits := 0                # hits Earth has seen, over all restarts
+var _shown_hull := Tuning.HULL_MAX
+var _shake := 0.0
+var _restart_in := -1.0       # counting down to a checkpoint restart
 ## Slope changes ahead: {at, from, to}; each is announced once.
 var _slope_changes: Array[Dictionary] = []
 var _next_slope_change := 0
@@ -39,26 +46,41 @@ func _ready() -> void:
 		set_physics_process(false)
 		return
 	_end = minf(_level.length, Tuning.pick(Tuning.RUN_LENGTH_M, Tuning.RUN_LENGTH_DEMO_M))
-	_rover.end_distance = _end
-	_rover.level = _level
-	_rover.distance = clampf(float(GameState.arg_value("--run-start", "0")), 0.0, _end)
-	_start_pose = _rover.get_true_state()["position"]
 	_build_world()
 	_find_slope_changes()
-
-	Link.reset(Tuning.RUN_DELAY_START)
-	Link.set_craft(self)
-	Link.ramp_delay(Tuning.RUN_DELAY_END, _end / Tuning.RUN_SPEEDS[Tuning.RUN_START_STEP])
 	Link.command_arrived.connect(_on_command_arrived)
 	HUD.clear()
 	HUD.set_mode("run")
 	HUD.set_hints("W/S speed · A/D lane · SPACE jump")
 	HUD.set_telemetry_anchor(_rover_view)
+	_start_at(clampf(float(GameState.arg_value("--run-start", "0")), 0.0, _end),
+		Tuning.RUN_DELAY_START)
 	Link.radio("run_start")
 	Audio.music("run")
-	_draw_displayed(0.0)
-	_update_status({})
 	_send_scripted(GameState.arg_value("--run-send"))
+
+
+## (Re)starts the run at `distance` with a fresh rover and a fresh link.
+func _start_at(distance: float, delay: float) -> void:
+	_rover = RunRover.new()
+	_rover.level = _level
+	_rover.end_distance = _end
+	_rover.distance = distance
+	_start_state = _rover.get_true_state()
+	_shown_hull = _rover.hull
+	_restart_in = -1.0
+	_course.rewind(distance)
+	_markers.reset()
+	_next_slope_change = 0
+	while _next_slope_change < _slope_changes.size() \
+			and _slope_changes[_next_slope_change]["at"] <= distance:
+		_next_slope_change += 1
+	Link.reset(delay)
+	Link.set_craft(self)
+	var mid_speed: float = Tuning.RUN_SPEEDS[Tuning.RUN_START_STEP]
+	Link.ramp_delay(Tuning.RUN_DELAY_END, maxf(_end - distance, 1.0) / mid_speed)
+	_draw_displayed(0.0)
+	_update_status(_start_state)
 
 
 func _send_scripted(list: String) -> void:
@@ -68,10 +90,10 @@ func _send_scripted(list: String) -> void:
 
 
 func _build_world() -> void:
-	var feed := FeedView.new()
-	add_child(feed)
+	_feed = FeedView.new()
+	add_child(_feed)
 	var world: Node3D = WORLD.instantiate()
-	feed.world.add_child(world)
+	_feed.world.add_child(world)
 	world.add_child(RunRoad.build(-ROAD_BEHIND_M, _end + ROAD_BEYOND_M, _level))
 	_rover_view = world.get_node("Rover")
 	_camera = world.get_node("Camera")
@@ -81,10 +103,12 @@ func _build_world() -> void:
 	_markers = world.get_node("Markers")
 	_markers.level = _level
 	_markers.end_distance = _end
+	_course = world.get_node("Course")
+	_course.build(_level, _end)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _finished or _level == null:
+	if _finished or _level == null or _restart_in >= 0.0:
 		return
 	for action: String in INPUT_COMMANDS:
 		if event.is_action_pressed(action):
@@ -94,20 +118,53 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	var from := _rover.distance
 	_rover.step(delta)
+	_course.collide(_rover, from)
 
 
 func _process(delta: float) -> void:
+	_elapsed += delta
 	var shown := Link.displayed_state()
+	if shown.is_empty():
+		shown = _start_state
+	var shown_d := float(shown["distance"])
 	_draw_displayed(delta)
 	_markers.update(shown)
 	_update_status(shown)
 	_announce_slopes(shown)
-	if shown.get("distance", 0.0) >= _end - 0.05:
+	_watch_hull(int(shown["hull"]))
+	var ore := _course.update_view(shown_d)
+	if ore > 0:
+		GameState.ore += ore
+		Audio.sfx("pickup")
+	if _course.next_hazard_eta(shown_d, float(shown["speed"])) <= Tuning.GLITCH_HAZARD_GUARD:
+		_feed.suppress_glitch(Tuning.GLITCH_HAZARD_GUARD)
+	if _restart_in >= 0.0:
+		_restart_in -= delta
+		if _restart_in < 0.0:
+			_start_at(_level.checkpoint_before(_rover.distance), Link.delay)
+			HUD.notify("CHECKPOINT", "info", 3.0, "hull restored · link re-established")
+		return
+	if shown_d >= _end - 0.05:
 		GameState.hull = _rover.hull
-		finish({
-			"hits": Tuning.HULL_MAX - _rover.hull, "time": Link.now, "ore": GameState.ore,
-		})
+		finish({"hits": _hits, "time": _elapsed, "ore": GameState.ore})
+
+
+## Hits and hull breach, as Earth sees them in telemetry.
+func _watch_hull(hull: int) -> void:
+	if hull >= _shown_hull:
+		_shown_hull = hull
+		return
+	_hits += _shown_hull - hull
+	_shown_hull = hull
+	_shake = Tuning.RUN_SHAKE_S
+	Audio.sfx("impact")
+	if hull > 0:
+		HUD.notify("HULL HIT", "hazard", 2.5, "hull %d/%d" % [hull, Tuning.HULL_MAX])
+	elif _restart_in < 0.0:
+		_restart_in = Tuning.RUN_RESTART_S
+		HUD.banner("HULL BREACH · RESTARTING AT CHECKPOINT", "critical", Tuning.RUN_RESTART_S)
 
 
 ## Link calls this for every downlink snapshot.
@@ -121,7 +178,7 @@ func _on_command_arrived(cmd: Dictionary) -> void:
 
 ## Places the visible rover and the camera from what Earth has received so far.
 func _draw_displayed(delta: float) -> void:
-	var pos: Vector3 = Link.displayed_state().get("position", _start_pose)
+	var pos: Vector3 = Link.displayed_state().get("position", _start_state["position"])
 	var d := -pos.z
 	_rover_view.position = pos
 	var target_pitch := atan(_level.slope_at(d))
@@ -133,11 +190,15 @@ func _draw_displayed(delta: float) -> void:
 	_camera.position = Vector3(cam_x, road_y + Tuning.RUN_CAM_HEIGHT, pos.z + Tuning.RUN_CAM_BACK)
 	# Aim level with the rover's road height so hills rise and crests drop in view.
 	_camera.look_at(Vector3(cam_x, road_y, pos.z - Tuning.RUN_CAM_LOOK_AHEAD))
+	if _shake > 0.0:
+		_shake = maxf(_shake - delta, 0.0)
+		var k := _shake / Tuning.RUN_SHAKE_S * Tuning.RUN_SHAKE_M
+		_camera.position += Vector3(randf_range(-k, k), randf_range(-k, k), 0.0)
 
 
 ## Status panel, from the DISPLAYED state (what Earth knows).
 func _update_status(shown: Dictionary) -> void:
-	var d := float(shown.get("distance", _rover.distance))
+	var d := float(shown["distance"])
 	var slope := _level.slope_at(d)
 	var status := {
 		"speed": float(shown.get("speed", 0.0)) * Tuning.RUN_KMH_PER_MPS,
@@ -171,9 +232,6 @@ func _find_slope_changes() -> void:
 				and RunLevel.speed_mult(slope) != RunLevel.speed_mult(prev):
 			_slope_changes.append({"at": seg["start"], "from": prev, "to": slope})
 		prev = slope
-	while _next_slope_change < _slope_changes.size() \
-			and _slope_changes[_next_slope_change]["at"] <= _rover.distance:
-		_next_slope_change += 1
 
 
 ## Notifies about Tuning.RUN_SLOPE_WARN_S before the displayed rover reaches a change.
@@ -181,7 +239,7 @@ func _announce_slopes(shown: Dictionary) -> void:
 	if _next_slope_change >= _slope_changes.size():
 		return
 	var change := _slope_changes[_next_slope_change]
-	var d := float(shown.get("distance", _rover.distance))
+	var d := float(shown["distance"])
 	var v := maxf(float(shown.get("speed", 0.0)), 0.1)
 	if (change["at"] - d) / v > Tuning.RUN_SLOPE_WARN_S:
 		return
