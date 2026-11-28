@@ -75,6 +75,11 @@ const TEACH_MIN_S := 0.35      # a Space pressed sooner than this is ignored
 ## keeps clear of it; Dig should lay its editor out with the same width.
 const HUD_DIG_EDITOR_WIDTH := 620.0
 
+# --- Loadout and results screens (D) -------------------------------------------
+const LOADOUT_CONSUMABLE_SLOTS := 3
+const LOADOUT_DRIVE_S_PER_BATTERY := 1.0  # "battery" stat -> seconds, for the estimate
+const LOADOUT_AUTO_S := 2.5               # --autoplay: the screen presses Launch
+
 # --- Flow / story (A) --------------------------------------------------------
 const CARD_LINE_REVEAL_S := 0.7       # story card lines appear one by one
 const CARD_AUTO_CONTINUE_DEMO_S := 6.0  # --demo: cards continue by themselves
