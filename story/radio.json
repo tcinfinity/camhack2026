@@ -18,5 +18,9 @@
 	"launch_e_liftoff": {"text": "Liftoff. We have liftoff.", "audio": ""},
 	"launch_e_tower": {"text": "Tower clear.", "audio": ""},
 	"launch_e_hold": {"text": "Holding at T minus three. We need your go: hold Space.", "audio": ""},
-	"launch_e_abort": {"text": "Engine shutdown. Recycling the count.", "audio": ""}
+	"launch_e_abort": {"text": "Engine shutdown. Recycling the count.", "audio": ""},
+	"dig_start": {"text": "Below eighty metres we lose you. Whatever you upload is all it'll know down there.", "audio": ""},
+	"dig_echo_rare": {"text": "Probe's back. That echo isn't rock. That's the good stuff.", "audio": ""},
+	"dig_home": {"text": "Bot's at the shaft. Hauling it up now.", "audio": ""},
+	"dig_lost": {"text": "We've lost the bot. Whatever it was carrying stays down there.", "audio": ""}
 }

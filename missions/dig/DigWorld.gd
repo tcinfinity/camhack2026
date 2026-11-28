@@ -20,6 +20,7 @@ extends RefCounted
 ##   cargo_max, hull, drill_tier (1..3), battery (capacity, 1 = standard),
 ##   shadow_m (radio shadow depth), time_scale (demo: < 1 is quicker),
 ##   consumables {id: count} (data/consumables.json; echo_probe works now)
+##   sonar_s         seconds between pings
 ##   open            [[x, y], ...]: tunnel already dug
 ##   start           [x, y]: where the bot begins (default the shaft); heading
 ##                   "up" | "right" | "down" | "left"
@@ -67,6 +68,7 @@ var _time_scale := 1.0
 var _action := {}  # {type, t, total, target}
 var _queued: Array[Dictionary] = []  # events from instant things (use), for advance()
 var _ping_t := 0.0
+var _sonar_s := Tuning.DIG_SONAR_PERIOD_S
 
 
 func _init(def: Dictionary) -> void:
@@ -80,6 +82,7 @@ func _init(def: Dictionary) -> void:
 	_drill_speed = Tuning.DIG_DRILL_SPEED[tier - 1]
 	_time_scale = float(def.get("time_scale", 1.0))
 	shadow_m = float(def.get("shadow_m", Tuning.RADIO_SHADOW_M))
+	_sonar_s = float(def.get("sonar_s", Tuning.DIG_SONAR_PERIOD_S))
 	consumables = def.get("consumables", {}).duplicate()
 	var strata: Array = def.get("strata", Tuning.DIG_STRATA)
 	for y in height:
@@ -261,8 +264,8 @@ func advance(dt: float) -> Array[Dictionary]:
 	if lost:
 		return events
 	_ping_t += dt
-	if _ping_t >= Tuning.DIG_SONAR_PERIOD_S - 1e-6:
-		_ping_t -= Tuning.DIG_SONAR_PERIOD_S
+	if _ping_t >= _sonar_s - 1e-6:
+		_ping_t -= _sonar_s
 		events.append({"type": "ping", "new": ping()})
 	if _action.is_empty():
 		if charge <= 0.0:

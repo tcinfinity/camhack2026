@@ -30,6 +30,7 @@ var _footer: Label
 var _state_label: Label
 var _upload_button: Button
 var _probe_button: Button
+var _note_label: Label
 var _interrupts := {}  # "abort" | "retreat" -> Button
 var _rows := {}  # ProgramModel.path_key(block path) -> BlockRow
 var _slots := {}  # ProgramModel.path_key(list path) -> DropSlot
@@ -99,6 +100,9 @@ func _init(editor_kind := "") -> void:
 		_probe_button.pressed.connect(func() -> void: consumable_requested.emit("echo_probe"))
 		dig_row.add_child(_probe_button)
 		set_probes(0)
+		_note_label = HudStyle.label("", 13, HudStyle.TEXT_DIM, "label")
+		_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(_note_label)
 
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 10)
@@ -180,10 +184,16 @@ func set_probes(count: int) -> void:
 		_probe_button.disabled = count <= 0
 
 
-## Dig: the line under the program while the dry run or the link has news.
+## Dig: what the dry run found, or that the bot did not hear an upload.
 func show_note(text: String, color := HudStyle.TEXT_DIM) -> void:
-	_state_label.text = text
-	_state_label.add_theme_color_override("font_color", color)
+	if _note_label != null:
+		_note_label.text = text
+		_note_label.add_theme_color_override("font_color", color)
+
+
+## Dig: the upload button says when the program would arrive.
+func set_arrival(seconds: float) -> void:
+	_upload_button.text = "UPLOAD · ARRIVES IN %.1fs" % seconds
 
 
 func version_name(upload_number: int) -> String:

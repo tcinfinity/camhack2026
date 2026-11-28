@@ -23,7 +23,7 @@ var _hover := false
 func _init(owner_editor: Node, block_ops: Array[String] = OPS) -> void:
 	editor = owner_editor
 	ops = block_ops
-	columns = 3
+	columns = 5 if ops == DIG_OPS else 3  # the dig editor is wider (HUD_DIG_EDITOR_WIDTH)
 	add_theme_constant_override("h_separation", 6)
 	add_theme_constant_override("v_separation", 6)
 	mouse_filter = Control.MOUSE_FILTER_STOP
