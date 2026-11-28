@@ -71,7 +71,9 @@ func _on_blackout_started(_duration: float) -> void:
 func _on_blackout_ended() -> void:
 	world.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_post.set_shader_parameter("lost", 0.0)
-	glitch.trigger()  # the stream reconnects with a hiccup (if fair)
+	# The stream reconnects with a hiccup (if fair). A band shift, not a freeze:
+	# the picture must start moving again the moment the link is back.
+	glitch.trigger(false, "shift")
 
 
 func camera() -> Camera3D:
