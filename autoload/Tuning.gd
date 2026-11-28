@@ -128,6 +128,19 @@ const LAUNCH_SHAKE_S := 0.35
 const LAUNCH_GLITCH_NEAR_M := 2.0      # rocks passing this close to the displayed rocket block glitches
 const LAUNCH_SHAKE_M := 0.3
 
+# --- Earth launch and landing (E) ------------------------------------------
+const EARTH_COUNT_S := 20.0          # the countdown starts at T-minus this
+const EARTH_COUNT_DEMO_S := 6.0
+const EARTH_PROMPT_AT_S := 10.0      # "Hold SPACE to launch" from T-minus this
+const EARTH_IGNITION_AT_S := 3.0     # engines light; the count holds here until SPACE is held
+const EARTH_RECYCLE_S := 6.0         # SPACE let go during ignition: back to T-minus this
+const EARTH_ENGINE_SPOOL_S := 2.2    # ignition to full thrust
+const EARTH_ACCEL := 3.2             # m/s^2 after liftoff
+const EARTH_ASCENT_S := 9.0          # liftoff to the hand-over to the tutorial
+const EARTH_ASCENT_DEMO_S := 6.5
+const EARTH_SHAKE_M := 0.5           # camera shake at full thrust on the pad
+const EARTH_FADE_IN_S := 0.6         # the tutorial fades in after the Earth part
+
 # --- Run (B) ----------------------------------------------------------------
 const RUN_DELAY_START := 1.0          # playtest (Timothy): 1.5 -> 2.5 s was too hard
 const RUN_DELAY_END := 1.6

@@ -1,7 +1,9 @@
 extends Mission
-## Launch (build prompt §5.1): the tutorial. Liftoff with the throttle at delay
-## 0, climb out while the delay ramps to 0.3 s, then the asteroid field while it
-## ramps to 0.6 s.
+## Launch (CB-002 §1.2-1.3). First the Earth part (EarthLaunch: pad, countdown,
+## hold SPACE, liftoff), then the tutorial field.
+##
+## The older throttle-gauge liftoff and debris climb (build prompt §5.1) are no
+## longer on the play path; `earth = false` or --launch-phase=climb reach them.
 ##
 ## Same rules as every mission: input goes through Link.send, the TRUE rocket
 ## (LaunchRocket) only changes when commands arrive, and the visible rocket and
@@ -17,7 +19,7 @@ extends Mission
 ## from a clean state; it ends the mission itself. Anything that runs before it
 ## (Earth cutscene, orbit, TMI burn) calls start_tutorial() when done.
 ##
-## Flags (after `--`): --launch-phase=climb|field starts already launched (captures).
+## Flags (after `--`): --launch-phase=climb|field skips the Earth part (captures).
 
 const ROCKET_ART := preload("res://art/rocket.tscn")
 const PAD_ART := preload("res://art/launch_pad.tscn")
@@ -33,8 +35,12 @@ const GAUGE_OFFSET := Vector2(200.0, -190.0)   # from the screen centre (1600x90
 const HELPER_LABEL := "est. true position (tutorial only)"
 const NEXT_LINE := "Next stop: Mars. Delay: 2 seconds."
 
+## false = start at the old throttle liftoff, without the Earth part (tests).
+var earth := true
+
 var _rocket := LaunchRocket.new()
-var _phase := "liftoff"       # liftoff | climb | field | done
+var _earth: EarthLaunch
+var _phase := "liftoff"       # earth | liftoff | climb | field | done
 var _phase_t := 0.0           # seconds in the current phase (Earth time)
 var _launch_t := -1.0         # seconds since Earth saw liftoff; < 0 before
 var _elapsed := 0.0
@@ -70,6 +76,10 @@ var _helper: MeshInstance3D
 
 
 func _ready() -> void:
+	var skip := GameState.arg_value("--launch-phase")
+	if earth and skip == "":
+		_earth = EarthLaunch.new()
+		add_child(_earth)   # before the tutorial's feed, so the HUD keeps that one
 	_build_world()
 	Link.reset(0.0)
 	Link.set_craft(self)
@@ -82,8 +92,9 @@ func _ready() -> void:
 	_update_objective(Tuning.HULL_MAX)
 	Audio.music("launch")
 	HUD.teach_done.connect(func(_id: String) -> void: _resend_axis.call_deferred())
-	var skip := GameState.arg_value("--launch-phase")
-	if skip == "field":
+	if _earth != null:
+		_start_earth()
+	elif skip == "field":
 		start_tutorial()
 	elif skip == "climb":
 		_rocket.launched = true
@@ -91,13 +102,45 @@ func _ready() -> void:
 		_enter("climb")
 	else:
 		Link.radio("launch_hold")
-	_draw_displayed(0.0)
+	if _earth == null:
+		_draw_displayed(0.0)
+
+
+## The Earth part is on screen: the tutorial's feed waits, hidden and undrawn.
+func _start_earth() -> void:
+	_phase = "earth"
+	_feed.hide()
+	_feed.world.disable_3d = true
+	_gauge.hide()   # the old liftoff's gauge
+	HUD.set_telemetry_anchor(null)
+	_earth.done.connect(start_tutorial)
+	_earth.begin()
+
+
+func _end_earth() -> void:
+	if _earth == null:
+		return
+	_earth.process_mode = Node.PROCESS_MODE_DISABLED
+	_earth.queue_free()
+	_earth = null
+	_feed.show()
+	_feed.world.disable_3d = false
+	HUD.set_telemetry_anchor(_tag_anchor)
+	var black := ColorRect.new()
+	black.color = Color.BLACK
+	black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gauge.get_parent().add_child(black)
+	var tween := black.create_tween()
+	tween.tween_property(black, "color:a", 0.0, Tuning.EARTH_FADE_IN_S)
+	tween.tween_callback(black.queue_free)
 
 
 ## ENTRY POINT for whatever runs before the tutorial: starts the asteroid field
 ## from a clean state (fresh ship in the chase view, link reset to the tutorial's
 ## first delay, beats, helper) whatever came before. The field ends with finish().
 func start_tutorial() -> void:
+	_end_earth()
 	_rocket = LaunchRocket.new()
 	_rocket.launched = true
 	_launch_t = maxf(_launch_t, Tuning.LAUNCH_PITCH_S + _climb_s)   # chase view, ground gone
@@ -240,11 +283,16 @@ func send_axis(axis: Vector2) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _earth != null:
+		return
 	_rocket.step(delta)
 	_field.step(delta, _rocket)
 
 
 func _on_command_arrived(cmd: Dictionary) -> void:
+	if _earth != null:
+		_earth.apply(cmd)
+		return
 	_rocket.apply(cmd)
 
 
@@ -255,6 +303,8 @@ func _on_radio_arrived(line_id: String, _lateness: float) -> void:
 
 func _process(delta: float) -> void:
 	_elapsed += delta
+	if _earth != null:
+		return
 	_phase_t += delta
 	var shown := Link.displayed_state()
 	if _launch_t < 0.0 and shown.get("launched", false):

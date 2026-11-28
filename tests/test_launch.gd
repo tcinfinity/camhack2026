@@ -337,6 +337,7 @@ func _start() -> void:
 	done = false
 	result = {}
 	launch = load(SCENE).instantiate()
+	launch.earth = false   # these test the field and the old liftoff (test_earth_launch.gd has the rest)
 	launch.finished.connect(func(r: Dictionary) -> void:
 		result = r
 		done = true)
