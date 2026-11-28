@@ -33,5 +33,12 @@
 	"launch_e_tmi": {"text": "Go for trans-Mars injection when you're ready.", "audio": ""},
 	"launch_e_tmi_short": {"text": "That's short. We need more speed: hold Space again.", "audio": ""},
 	"launch_e_tmi_good": {"text": "Good burn. You're on your way to Mars.", "audio": ""},
-	"launch_e_tmi_long": {"text": "A touch long. We'll trim it on the way. You're Mars bound.", "audio": ""}
+	"launch_e_tmi_long": {"text": "A touch long. We'll trim it on the way. You're Mars bound.", "audio": ""},
+	"landing_storm": {"text": "Oh no, sudden dust storm! The autopilot's lost radar lock. You're landing this by hand.", "audio": ""},
+	"landing_relay": {"text": "We're patching you through the orbiter. There's still lag.", "audio": ""},
+	"landing_cut": {"text": "Cut the engines just above the ground. Remember your cutoff takes a moment to get there.", "audio": ""},
+	"landing_cutoff": {"text": "Engines off.", "audio": ""},
+	"landing_soft": {"text": "Touchdown. Soft as you like. Welcome to Mars.", "audio": ""},
+	"landing_hard": {"text": "You're down, but that was hard. We'll have repairs to pay for.", "audio": ""},
+	"landing_crash": {"text": "We've lost her. Resetting to the start of the descent.", "audio": ""}
 }
