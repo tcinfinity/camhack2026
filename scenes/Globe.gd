@@ -113,10 +113,10 @@ func _is_prospect(site_id: String) -> bool:
 
 
 ## F1 (Main.skip): launch the open briefing, or the first open site.
-func proceed() -> void:
+func proceed(kind := "run") -> void:
 	if selected == "" and not select(_first_open_site()):
 		return
-	confirm()
+	confirm(kind)
 
 
 func close_briefing() -> void:

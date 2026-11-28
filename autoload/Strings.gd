@@ -13,4 +13,5 @@ const MISSION_NAMES := {
 	"launch": "Launch",
 	"run": "Run to the Mine",
 	"mining": "Mining",
+	"dig": "Deep Dig",
 }

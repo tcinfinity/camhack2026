@@ -1,38 +1,50 @@
 extends Node
-## Mission flow: splash -> launch -> card -> globe (hub) -> run -> card ->
-## mining -> card -> end card -> splash. Owner: A. New Game on the splash goes
-## straight to the launch pad; Load goes to the hub (CB-002 §1). Finishing
-## Mining marks the hub's site explored.
+## Mission flow (CB-002 §13): splash -> launch -> card -> hub (globe) -> loadout
+## -> surface run or deep dig -> results (sieving) -> hub, and round again. New Game goes
+## straight to the launch pad; Load goes to the hub. In --demo and --autoplay the
+## dig's results lead to the end card instead, then the splash. A surface run is an
+## endless prospecting run. Finishing a dig marks its site explored. Owner: A.
+##
+## Not in the flow yet: Landing (slots in between card:after_launch and the hub);
+## see _after(). The authored story run (--mission=run) keeps its card.
 ##
 ## Flags (after `--`):
 ##   --demo          shorter missions; cards continue by themselves
-##   --mission=<id>  start at launch | run | mining (skips the splash)
+##   --mission=<id>  start at launch | run | dig | mining (skips the splash;
+##                   run is the authored story run, mining is off the flow)
 ##   --autoplay      attract / soak: the whole flow plays itself (New Game,
-##                   DemoPilot flies Launch and drives Run, Mining uses its own
-##                   --autoplay); prints a DEMO timing report at the end card
+##                   DemoPilot flies Launch and drives the run, the dig and the
+##                   loadout have their own --autoplay); prints a DEMO timing
+##                   report at the end card
 ##   --soak          with --autoplay: quit at the end card (exit 1 if the run
 ##                   passes SOAK_LIMIT_S of game time). Used by tests/test_demo_soak.gd
-##   --step=<step>   start at any step in STEPS, e.g. card:after_run (captures)
+##   --step=<step>   start at any step in STEPS, e.g. results:dig (captures)
 ## (scenes/Intro.tscn, the opening-video stub, is no longer in the flow.)
 ## F1 skips the current step (a mission finishes with {"skipped": true}).
 
 signal step_changed(step: String)
 
+## The demo tour, in order. Outside the demo the player chooses at the hub, so
+## the run and dig parts repeat in any order.
 const STEPS: Array[String] = [
-	"splash", "launch", "card:after_launch", "globe", "run", "card:after_run",
-	"mining", "card:after_mining", "end",
+	"splash", "launch", "card:after_launch", "globe", "loadout", "run", "results:run",
+	"globe", "loadout", "dig", "results:dig", "end",
 ]
 const SCENES := {
 	"launch": "res://missions/launch/Launch.tscn",
 	"run": "res://missions/run/Run.tscn",
+	"dig": "res://missions/dig/Dig.tscn",
 	"mining": "res://missions/mining/Mining.tscn",
 }
-const MISSIONS: Array[String] = ["launch", "run", "mining"]
+const LOADOUT := "res://scenes/Loadout.tscn"
+const RESULTS := "res://scenes/Results.tscn"
+const MISSIONS: Array[String] = ["launch", "run", "dig"]
 const AUTOSAVE_AFTER: Array[String] = ["run", "mining", "dig"]
 const SOAK_LIMIT_S := 300.0  # safety cap so a stuck soak run cannot hang CI
 
 var step := ""
-var _index := -1
+var _kind := "run"  # "run" | "dig": what the hub sent to the loadout
+var _mission_t := 0.0  # game seconds in the current mission
 var _mission: Mission = null
 var _screen: Control = null
 var _screens: CanvasLayer
@@ -62,14 +74,21 @@ func _ready() -> void:
 	Debug.skip_mission.connect(skip)
 	_autoplay = GameState.has_arg("--autoplay")
 	var start := GameState.arg_value("--mission")
-	var at := STEPS.find(GameState.arg_value("--step"))
-	_go(STEPS.find(start) if start in MISSIONS else maxi(at, 0))
+	if start not in SCENES:
+		start = GameState.arg_value("--step")
+		if start not in STEPS:
+			start = "splash"
+	if start == "dig" or start == "results:dig":
+		_kind = "dig"
+	_go(start)
 
 
 ## F1, and the flow test: finish the mission or continue past the screen.
 func skip() -> void:
 	if _mission != null:
 		_mission.finish({"skipped": true})
+	elif _screen is Globe:
+		_screen.proceed(_hub_kind())
 	elif _screen != null:
 		if _screen.has_method("proceed"):
 			_screen.proceed()
@@ -82,21 +101,23 @@ func skip() -> void:
 func _process(delta: float) -> void:
 	_game_t += delta
 	_track_frame()
+	_end_long_demo_run(delta)
 	if _autoplay and GameState.has_arg("--soak") and _game_t > SOAK_LIMIT_S:
 		push_error("Main: soak run passed %.0f s of game time at step %s" % [SOAK_LIMIT_S, step])
 		get_tree().quit(1)
 
 
-func _go(i: int) -> void:
+func _go(to: String) -> void:
 	_record_step()
 	_clear_screen()
-	_index = i % STEPS.size()
-	step = STEPS[_index]
+	step = to
 	step_changed.emit(step)
-	if step in MISSIONS:
+	if step in SCENES:
 		_start_mission(step)
 		return
 	_reset_between_missions()
+	if step == "globe":
+		_kind = _hub_kind()
 	_preload_next_mission()
 	match step:
 		"splash":
@@ -105,6 +126,10 @@ func _go(i: int) -> void:
 			_show_splash()
 		"globe":
 			_show_globe()
+		"loadout":
+			_show_loadout()
+		"results:run", "results:dig":
+			_show_results(step.trim_prefix("results:"))
 		"end":
 			_show(_end_card(), "continued")
 			if _autoplay:
@@ -120,8 +145,32 @@ func _go(i: int) -> void:
 			_show(card, "continued")
 
 
+## The step that follows `from`. The splash's Load and the loadout's Back go
+## elsewhere (see their screens).
+func _after(from: String) -> String:
+	match from:
+		"splash":
+			return "launch"
+		"card:after_launch":
+			return "globe"  # Landing goes in front of this once merged
+		"globe":
+			return "loadout"
+		"loadout":
+			return _kind
+		"card:after_run", "card:after_mining", "results:run":
+			return "globe"
+		"results:dig":
+			return "end" if GameState.demo_mode or _autoplay else "globe"
+		"end":
+			return "splash"
+	# A mission: prospecting runs and digs are sieved, the rest have story cards.
+	if from == "dig" or (from == "run" and GameState.results.get("run", {}).get("kind", "") != "story"):
+		return "results:" + from
+	return "card:after_" + from
+
+
 func _next() -> void:
-	_go(_index + 1)
+	_go(_after(step))
 
 
 func _show(screen: Control, done_signal: String) -> void:
@@ -137,6 +186,7 @@ func _clear_screen() -> void:
 
 
 func _start_mission(id: String) -> void:
+	_mission_t = 0.0
 	if _started_at <= 0.0:
 		_started_at = Time.get_ticks_msec() / 1000.0
 	GameState.unlock(id)
@@ -155,12 +205,55 @@ func _on_finished(result: Dictionary, id: String) -> void:
 	GameState.results[id] = result
 	if id in AUTOSAVE_AFTER:
 		SaveGame.autosave.call_deferred()  # after the site / economy updates below
-	if id == "mining" and not result.get("skipped", false):
+	var survived: bool = result.get("reason", "returned") == "returned"
+	if id == "dig":
+		_use_up_consumables(_mission)
+	if id in ["dig", "mining"] and survived and not result.get("skipped", false):
 		GameState.set_site_state(_site, "explored")
 		GameState.set_site_explored(_site, 1.0)
+	if id == "run" and RunState.kind == "prospect":
+		_add_deposit(_site)
+	# A skipped mission (F1) or the story run leaves its run open.
+	if RunState.active:
+		RunState.finish("returned")
 	_mission.queue_free()
 	_mission = null
 	_next()
+
+
+## What the dig spent is gone; the rest is still owned. A lost bot has already
+## taken everything with it (Loadout.on_craft_lost empties the selection).
+func _use_up_consumables(dig: Mission) -> void:
+	var left: Dictionary = dig.world().consumables
+	var used := {}
+	for item: String in Loadout.consumables:
+		used[item] = int(Loadout.consumables[item]) - int(left.get(item, 0))
+	Loadout.use_up(used)
+
+
+## A surface run finds the deep deposit under its site, so the hub can offer a
+## dig there (CB-002 §5.1).
+func _add_deposit(site_id: String) -> void:
+	var deposits: Array = GameState.story.get("deposits", [])
+	if site_id not in deposits:
+		GameState.story["deposits"] = deposits + [site_id]
+
+
+## What the hub suggests (and F1 and --autoplay take): a run first, then a dig.
+func _hub_kind() -> String:
+	return "dig" if GameState.results.has("run") and Globe.has_deposit(_site) else "run"
+
+
+## --autoplay: nobody sends RETURN outside --demo, so make sure the run ends.
+func _end_long_demo_run(delta: float) -> void:
+	if _mission == null or step != "run" or not _autoplay:
+		return
+	_mission_t += delta
+	if _mission_t < Tuning.PROSPECT_DEMO_END_S or not RunState.active or RunState.kind != "prospect":
+		return
+	var result := RunState.finish("returned")
+	result.merge({"time": _mission_t, "ore": GameState.ore})
+	_mission.finish(result)
 
 
 ## Missions leave Link, HUD and music running; cards start from a clean slate.
@@ -232,26 +325,51 @@ func _show_splash() -> void:
 	splash.new_game.connect(_next, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	splash.continue_game.connect(func() -> void:
 		GameState.results = {}
-		_go(STEPS.find("globe")), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+		_go("globe"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 
 
-## The globe: a site's LAUNCH starts the missions. Under --autoplay it is a
-## short opening shot that picks the demo site by itself.
+## The hub: a site's surface run or deep dig goes to the loadout. Under
+## --autoplay it is a short shot that picks the demo site by itself.
 func _show_globe() -> void:
 	SaveGame.autosave()  # the hub (CB-002 §1.1)
 	var globe: Globe = load("res://scenes/Globe.tscn").instantiate()
 	_screen = globe
 	_screens.add_child(globe)
-	globe.launch.connect(func(site_id: String, _kind: String) -> void:
-		_site = site_id  # the current flow runs the missions in order either way
+	globe.launch.connect(func(site_id: String, kind: String) -> void:
+		_site = site_id
+		_kind = kind
 		_next(), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	if _autoplay:
+		var kind := _kind
 		var tree := get_tree()
 		tree.create_timer(Tuning.GLOBE_AUTO_SELECT_S).timeout.connect(func() -> void:
 			if is_instance_valid(globe) and globe.select(Tuning.GLOBE_DEMO_SITE):
 				tree.create_timer(Tuning.GLOBE_AUTO_LAUNCH_S).timeout.connect(func() -> void:
 					if is_instance_valid(globe):
-						globe.confirm()))
+						globe.confirm(kind)))
+
+
+## Fitting out. LAUNCH (the screen pays) starts the run or dig; Back returns to
+## the hub.
+func _show_loadout() -> void:
+	var screen: LoadoutScreen = load(LOADOUT).instantiate()
+	screen.site_id = _site
+	screen.kind = _kind
+	_screen = screen
+	_screens.add_child(screen)
+	screen.launch.connect(func(_id: String, _k: String) -> void:
+		var run_kind := "dig" if _kind == "dig" else "prospect"
+		RunState.begin(run_kind, _site, int(Loadout.stats().get("cargo", 8)))
+		_next(), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	screen.back.connect(func() -> void: _go("globe"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+
+
+## The sieve: the screen earns the yields as it opens, so save once it has.
+func _show_results(kind: String) -> void:
+	var screen: ResultsScreen = load(RESULTS).instantiate()
+	screen.result = GameState.results.get(kind, {})
+	_show(screen, "done")
+	SaveGame.autosave()
 
 
 func _track_frame() -> void:
@@ -273,11 +391,11 @@ func _track_frame() -> void:
 ## (measured: cold loads of 37 / 115 / 69 ms for launch / run / mining).
 ## A plain load: Godot 4.7's threaded loader leaks task objects at quit.
 func _preload_next_mission() -> void:
-	for j in range(_index + 1, STEPS.size()):
-		if STEPS[j] in MISSIONS:
-			var id := STEPS[j]
-			if not _scenes.has(id):
-				_scenes[id] = load(SCENES[id])
+	var next := step
+	for i in 4:  # end -> splash -> launch is the longest way to a mission
+		next = _after(next)
+		if next in SCENES:
+			_mission_scene(next)
 			return
 
 
@@ -286,4 +404,3 @@ func _mission_scene(id: String) -> PackedScene:
 	if not _scenes.has(id):
 		_scenes[id] = load(SCENES[id])
 	return _scenes[id]
-
