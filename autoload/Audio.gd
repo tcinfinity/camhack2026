@@ -49,6 +49,8 @@ func _ready() -> void:
 ## Plays a one-shot placeholder sound. ids: "alarm", "packet", "impact", "pickup",
 ## "powerup", "upload", "click".
 func sfx(id: String) -> void:
+	if _silent():
+		return
 	var stream := _sfx_stream(id)
 	if stream == null:
 		push_warning("Audio.sfx: unknown id '%s'" % id)
@@ -65,8 +67,7 @@ func music(track: String) -> void:
 		return
 	_music_track = track
 	_music.stop()
-	# Headless runs have no listener, and a stream still playing at quit leaks.
-	if track == "" or AudioServer.get_driver_name() == "Dummy":
+	if track == "" or _silent():
 		return
 	if MUSIC_FILES.has(track):
 		_music.stream = load(MUSIC_FILES[track])
@@ -76,12 +77,20 @@ func music(track: String) -> void:
 
 
 func _on_radio_arrived(line_id: String, _lateness: float) -> void:
+	if _silent():
+		return
 	var path := RadioLines.audio(line_id)
 	if path != "" and ResourceLoader.exists(path):
 		_radio.stream = load(path)
 	else:
 		_radio.stream = _sfx_stream("radio")
 	_radio.play()
+
+
+## Headless runs (tests, CI) have no listener, and a stream still playing at
+## quit leaks, so nothing is played there.
+func _silent() -> bool:
+	return AudioServer.get_driver_name() == "Dummy"
 
 
 func _on_delay_changed(d: float) -> void:
