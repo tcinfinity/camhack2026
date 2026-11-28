@@ -365,3 +365,173 @@ func test_move_to_safe_tile_takes_no_time_when_already_safe() -> void:
 	var it := Interp.new()
 	it.load_program([{"op": "move_to_safe_tile"}, {"op": "drill"}], w)
 	check_eq(it.step(), "drill", "straight to the next block")
+
+
+# --- Deep dig ops and conditions (CONTRACTS §13) --------------------------------
+
+## A world that records what it is asked, for the dig conditions.
+class DigStub:
+	extends RefCounted
+	var log: Array[String] = []
+	var depth := 0.0
+	var charge := 1.0
+	var flags := {}
+	var used: Array[String] = []
+	var home_in := 3  # return_to_shaft steps until home
+
+	func check(cond: String) -> bool:
+		return flags.get(cond, false)
+
+	func act(op: String) -> bool:
+		log.append(op)
+		if op == "return_to_shaft":
+			home_in -= 1
+		return true
+
+	func battery() -> float:
+		return charge
+
+	func depth_m() -> float:
+		return depth
+
+	func at_shaft() -> bool:
+		return home_in <= 0
+
+	func use(item: String) -> bool:
+		used.append(item)
+		return true
+
+
+func _steps(it: Interp, limit := 50) -> void:
+	for i in limit:
+		if it.state != "running":
+			return
+		it.step()
+
+
+func test_new_dig_actions_run_and_drill_n_repeats() -> void:
+	var w := DigStub.new()
+	var it := Interp.new()
+	it.load_program([{"op": "turn_up"}, {"op": "turn_down"}, {"op": "drill", "n": 2},
+		{"op": "extract"}, {"op": "brace"}, {"op": "drill"}], w)
+	_steps(it)
+	check_eq(w.log, ["turn_up", "turn_down", "drill", "drill", "extract", "brace", "drill"] as Array[String], "log")
+	check_eq(it.state, "done", "state")
+
+
+func test_return_to_shaft_repeats_until_home() -> void:
+	var w := DigStub.new()
+	var it := Interp.new()
+	it.load_program([{"op": "return_to_shaft"}, {"op": "extract"}], w)
+	_steps(it)
+	check_eq(w.log, ["return_to_shaft", "return_to_shaft", "return_to_shaft", "extract"] as Array[String], "log")
+	w = DigStub.new()
+	w.home_in = 0
+	it.load_program([{"op": "return_to_shaft"}], w)
+	check_eq(it.step(), "", "already home: no time")
+
+
+func test_use_names_the_item() -> void:
+	var w := DigStub.new()
+	var it := Interp.new()
+	it.load_program([{"op": "use", "item": "echo_probe"}], w)
+	check_eq(it.step(), "use", "one step")
+	check_eq(w.used, ["echo_probe"] as Array[String], "item")
+	check(w.log.is_empty(), "use() not act()")
+
+
+func test_numbered_conditions_and_any_of() -> void:
+	var w := DigStub.new()
+	var program := [{"op": "if", "cond": {"cond": "depth_gt", "n": 90}, "then": [{"op": "extract"}], "else": [{"op": "brace"}]},
+		{"op": "if", "cond": {"cond": "battery_lt", "n": 20}, "then": [{"op": "extract"}], "else": [{"op": "brace"}]},
+		{"op": "if", "cond": {"any": ["cargo_full", {"cond": "battery_lt", "n": 20}]},
+			"then": [{"op": "extract"}], "else": [{"op": "brace"}]}]
+	var parsed: Array = JSON.parse_string(JSON.stringify(program))
+	w.depth = 88.0
+	w.charge = 0.5
+	var it := Interp.new()
+	it.load_program(parsed, w)
+	_steps(it)
+	check_eq(w.log, ["brace", "brace", "brace"] as Array[String], "all false")
+	w = DigStub.new()
+	w.depth = 96.0
+	w.charge = 0.1
+	w.flags["cargo_full"] = false
+	it.load_program(parsed, w)
+	_steps(it)
+	check_eq(w.log, ["extract", "extract", "extract"] as Array[String], "deep, low, and any-of true")
+	w = DigStub.new()
+	w.flags["cargo_full"] = true
+	it.load_program([parsed[2]], w)
+	_steps(it)
+	check_eq(w.log, ["extract"] as Array[String], "any-of: first true")
+
+
+func test_not_applies_to_a_dig_condition() -> void:
+	var w := DigStub.new()
+	var it := Interp.new()
+	it.load_program([{"op": "if", "cond": "signal_lost", "not": true,
+		"then": [{"op": "extract"}], "else": []}], w)
+	_steps(it)
+	check_eq(w.log, ["extract"] as Array[String], "linked")
+
+
+## The program from design 10, run on a real DigWorld with its time.
+func test_the_design_10_program_mines_and_comes_home() -> void:
+	RunState.begin("dig", "ash_ridge", 6)
+	var w := DigWorld.new({"width": 12, "height": 18, "shaft_x": 2, "cargo_max": 6,
+		"deposits": [{"x": 2, "y": 2, "res": "iron", "n": 3}, {"x": 2, "y": 4, "res": "ice", "n": 3}]})
+	w.run_state = RunState
+	var program := [
+		{"op": "repeat_until", "cond": {"any": ["cargo_full", {"cond": "battery_lt", "n": 20}]}, "body": [
+			{"op": "if", "cond": "gas_ahead", "then": [{"op": "turn_down"}], "else": [
+				{"op": "if", "cond": "hard_rock_ahead", "then": [{"op": "drill", "n": 2}],
+					"else": [{"op": "forward", "n": 1}]}]},
+			{"op": "if", "cond": "ore_here", "then": [{"op": "extract"}], "else": []},
+		]},
+		{"op": "return_to_shaft"},
+	]
+	var it := Interp.new()
+	it.load_program(program, w)
+	var t := 0.0
+	while it.state == "running" and t < 200.0:
+		if not w.busy():
+			it.step()
+		w.advance(0.1)
+		t += 0.1
+	check_eq(it.state, "done", "finished")
+	check(w.at_shaft(), "home")
+	check_eq(w.banked, {"iron": 3, "ice": 3}, "mined both deposits and banked them")
+	check(w.battery() > 0.2, "with battery to spare")
+	RunState.finish("returned")
+
+
+func test_endless_blocked_loops_still_end_on_the_battery() -> void:
+	var w := DigWorld.new({"width": 4, "height": 6, "shaft_x": 0, "battery": 0.2})
+	w.heading = DigWorld.UP
+	var it := Interp.new()
+	it.load_program([{"op": "repeat_until", "cond": "cargo_full", "body": [{"op": "forward", "n": 1}]}], w)
+	var t := 0.0
+	while it.state == "running" and t < 600.0:
+		if not w.busy():
+			it.step()
+		w.advance(0.5)
+		t += 0.5
+	check_eq(it.stop_reason, "battery", "the battery ends it")
+	w.advance(0.1)
+	check(w.lost and w.lost_reason == "battery", "and the bot is lost, not just stopped")
+
+
+func test_the_echo_probe_is_used_from_a_block() -> void:
+	var w := DigWorld.new({"width": 6, "height": 8, "shaft_x": 2, "consumables": {"echo_probe": 1},
+		"echoes": [{"x": 2, "y": 3, "contents": "rare"}]})
+	var it := Interp.new()
+	it.load_program([{"op": "use", "item": "echo_probe"}, {"op": "use", "item": "echo_probe"}], w)
+	it.step()
+	var events: Array = w.advance(0.0)
+	check(events.any(func(e: Dictionary) -> bool: return e["type"] == "echo" and e["contents"] == "rare"),
+		"an echo event with the contents")
+	check_eq(w.tile(Vector2i(2, 3))["echo"], "rare", "revealed")
+	check_eq(w.consumables.get("echo_probe", 0), 0, "used up")
+	it.step()
+	check(w.last_blocked, "none left: blocked, not a crash")
