@@ -116,6 +116,11 @@ const RUN_CRATE_X := 7.2              # crates sit this far from the road centre
 const RUN_DRESSING_STEP_M := 9.0       # one small piece per side every this many metres
 const RUN_DRESSING_BIG_CHANCE := 0.25  # chance of a hill or mesa per step
 const RUN_DRESSING_DRAW_M := 140.0     # dressing beyond this is not drawn (fog hides it anyway)
+const RUN_BOOST_MULT := 1.4            # booster: speed multiplier
+const RUN_BOOST_S := 3.0
+const RUN_PREDICTOR_S := 5.0           # predictor: true position shown this long
+const RUN_SIGNAL_BOOST_S := 5.0        # signal boost: delay halved this long
+const RUN_SIGNAL_BOOST_SCALE := 0.5
 const RUN_STORM_FADE_MPS := 45.0       # metres of fog distance per second while it thickens or clears
 
 # --- Mining (C) -------------------------------------------------------------

@@ -16,6 +16,8 @@ extends RefCounted
 ##         count/spacing (optional) make a row of items along the lane.
 ##         {"type": "crate", "side": "left"|"right", "at": m}: beside the road;
 ##         passing in the outer lane on that side opens it for ore.
+##         {"type": "powerup", "power": "shield"|"booster"|"predictor"|"signal_boost",
+##          "lane": n, "at": m}: fills the rover's one slot if it is empty.
 ##     "events": [...]   things that happen at a distance:
 ##         {"type": "falling_rock", "lane": n (-1 = the rover's lane), "at": m}
 ##         {"type": "eruption", "lanes": [n, ...], "at": m}    lava bombs, banner first

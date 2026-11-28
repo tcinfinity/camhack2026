@@ -14,6 +14,14 @@ const LEVEL_PATH := "res://levels/run_%s.json"
 const INPUT_COMMANDS := {
 	"move_up": "speed_up", "move_down": "slow_down",
 	"move_left": "lane_left", "move_right": "lane_right", "primary": "jump",
+	"use_powerup": "use_powerup",
+}
+const ROVER_ART := preload("res://art/rover.tscn")
+const POWERUP_TEXT := {
+	"shield": ["SHIELD READY", "absorbs one impact"],
+	"booster": ["BOOSTER READY", "short burst of speed"],
+	"predictor": ["PREDICTOR READY", "true position for 5 s"],
+	"signal_boost": ["SIGNAL BOOST READY", "delay halved for 5 s"],
 }
 const ROAD_BEHIND_M := 45.0
 const ROAD_BEYOND_M := 60.0
@@ -35,6 +43,12 @@ var _plume_until := -1.0      # Link.now when the volcano stops erupting
 ## Dust storms from the level: {at, length}.
 var _storms: Array[Dictionary] = []
 var _in_storm := false
+var _ghost: Node3D            # the TRUE rover: predictor power-up, tutorial, F5 only
+var _ghost_track := -1
+var _predictor_left := 0.0
+var _signal_boost_left := 0.0
+var _shown_powerup := ""
+var _shown_shield := false
 var _pitch := 0.0
 var _elapsed := 0.0
 var _hits := 0                # hits Earth has seen, over all restarts
@@ -58,7 +72,7 @@ func _ready() -> void:
 	Link.command_arrived.connect(_on_command_arrived)
 	HUD.clear()
 	HUD.set_mode("run")
-	HUD.set_hints("W/S speed · A/D lane · SPACE jump")
+	HUD.set_hints("W/S speed · A/D lane · SPACE jump\nE use power-up")
 	HUD.set_telemetry_anchor(_rover_view)
 	_start_at(clampf(float(GameState.arg_value("--run-start", "0")), 0.0, _end),
 		Tuning.RUN_DELAY_START)
@@ -76,6 +90,10 @@ func _start_at(distance: float, delay: float) -> void:
 	_start_state = _rover.get_true_state()
 	_shown_hull = _rover.hull
 	_restart_in = -1.0
+	_predictor_left = 0.0
+	_signal_boost_left = 0.0   # Link.reset puts delay_scale back to 1.0
+	_shown_powerup = ""
+	_shown_shield = false
 	_course.rewind(distance)
 	_sky.rewind(distance)
 	_plume_until = -1.0
@@ -121,6 +139,8 @@ func _build_world() -> void:
 	_sky.build(_level, _end)
 	_sky.eruption_started.connect(_on_eruption_started)
 	_volcano = world.get_node("Volcano")
+	_ghost = _make_ghost()
+	world.add_child(_ghost)
 	_env = world.get_node("MarsEnvironment")
 	for e: Dictionary in _level.events:
 		if e.get("type") == "dust_storm" and GameState.flag("dust_storm"):
@@ -159,6 +179,7 @@ func _process(delta: float) -> void:
 	_sky.update_view()
 	_update_volcano(shown)
 	_update_storm(shown_d, delta)
+	_update_powerups(shown, delta)
 	var ore := _course.update_view(shown_d)
 	if ore > 0:
 		GameState.ore += ore
@@ -242,7 +263,61 @@ func get_true_state() -> Dictionary:
 
 
 func _on_command_arrived(cmd: Dictionary) -> void:
-	_rover.apply(cmd)
+	if cmd.get("type") != "use_powerup":
+		_rover.apply(cmd)
+		return
+	match _rover.use_powerup():
+		"predictor":
+			_predictor_left = Tuning.RUN_PREDICTOR_S
+			HUD.notify("PREDICTOR ONLINE", "powerup", 3.0, "est. true position shown")
+		"signal_boost":
+			_signal_boost_left = Tuning.RUN_SIGNAL_BOOST_S
+			Link.delay_scale = Tuning.RUN_SIGNAL_BOOST_SCALE
+			HUD.notify("SIGNAL BOOST", "powerup", 3.0, "delay halved for 5 s")
+
+
+## Slot, ready notices and timed effects. The slot comes from telemetry.
+func _update_powerups(shown: Dictionary, delta: float) -> void:
+	var slot := str(shown.get("powerup", ""))
+	if slot != _shown_powerup and slot != "":
+		var text: Array = POWERUP_TEXT.get(slot, [slot.to_upper(), ""])
+		HUD.notify(text[0], "powerup", 3.0, text[1])
+		Audio.sfx("powerup")
+	_shown_powerup = slot
+	var shield := bool(shown.get("shield", false))
+	if _shown_shield and not shield and int(shown["hull"]) >= _shown_hull:
+		HUD.notify("SHIELD ABSORBED IMPACT", "powerup", 2.5)
+	_shown_shield = shield
+	if _signal_boost_left > 0.0:
+		_signal_boost_left -= delta
+		if _signal_boost_left <= 0.0:
+			Link.delay_scale = 1.0
+	_predictor_left = maxf(_predictor_left - delta, 0.0)
+	var show_ghost := _predictor_left > 0.0 or Debug.show_ghost
+	_ghost.visible = show_ghost
+	if show_ghost:
+		_ghost.position = Link.true_state().get("position", _ghost.position)
+		if _ghost_track < 0:
+			_ghost_track = HUD.track(_ghost, "info", "est. true position",
+				{"size": Vector3(2.0, 2.2, 2.4)})
+	elif _ghost_track >= 0:
+		HUD.untrack(_ghost_track)
+		_ghost_track = -1
+
+
+## A see-through copy of the rover for the true position.
+func _make_ghost() -> Node3D:
+	var ghost: Node3D = ROVER_ART.instantiate()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.92, 0.95, 1.0, 0.35)
+	mat.disable_fog = true
+	for child in ghost.get_children():
+		if child is MeshInstance3D:
+			child.material_override = mat
+	ghost.visible = false
+	return ghost
 
 
 ## Places the visible rover and the camera from what Earth has received so far.
@@ -276,6 +351,8 @@ func _update_status(shown: Dictionary) -> void:
 		"slope": clampf(slope / Tuning.RUN_SLOPE_ICON_FULL, -1.0, 1.0),
 		"hull": int(shown.get("hull", Tuning.HULL_MAX)), "hull_max": Tuning.HULL_MAX,
 		"ore": GameState.ore,
+		"powerup": str(shown.get("powerup", "")) if str(shown.get("powerup", "")) != "" \
+			else ("shield" if shown.get("shield", false) else ""),
 	}
 	status.merge(slope_status(slope))
 	HUD.set_status(status)
