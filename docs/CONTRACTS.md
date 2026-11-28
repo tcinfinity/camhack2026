@@ -356,9 +356,13 @@ func roll_discovery(from_site: String, run_distance_before: float, run_distance_
 func add_survey_distance(metres: float) -> void
 func unlock_progress(site_id: String) -> float   # 0..1
 
-# SaveGame (owner A): user://saves/slot_N.json
+# SaveGame (owner A): user://saves/slot_N.json (headless, --autoplay, --capture: user://saves_auto/)
+signal saved(slot: int)
+const AUTO_SLOT := 1
 func has_slot(slot: int) -> bool; func save(slot: int) -> bool; func load_slot(slot: int) -> bool
+func autosave() -> bool; func new_game() -> void; func slot_info(slot: int) -> Dictionary
 func snapshot() -> Dictionary; func restore(d: Dictionary) -> void
+# GameState.story: Dictionary — story flags kept in the save (e.g. "landed", "story_run_done")
 ```
 
 Rules that every owner must keep:

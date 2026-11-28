@@ -27,6 +27,7 @@ const SCENES := {
 	"mining": "res://missions/mining/Mining.tscn",
 }
 const MISSIONS: Array[String] = ["launch", "run", "mining"]
+const AUTOSAVE_AFTER: Array[String] = ["run", "mining", "dig"]
 const SOAK_LIMIT_S := 300.0  # safety cap so a stuck soak run cannot hang CI
 
 var step := ""
@@ -152,6 +153,8 @@ func _start_mission(id: String) -> void:
 
 func _on_finished(result: Dictionary, id: String) -> void:
 	GameState.results[id] = result
+	if id in AUTOSAVE_AFTER:
+		SaveGame.autosave.call_deferred()  # after the site / economy updates below
 	if id == "mining" and not result.get("skipped", false):
 		GameState.set_site_state(_site, "explored")
 		GameState.set_site_explored(_site, 1.0)
@@ -222,6 +225,7 @@ func _report() -> void:
 ## The globe: a site's LAUNCH starts the missions. Under --autoplay it is a
 ## short opening shot that picks the demo site by itself.
 func _show_globe() -> void:
+	SaveGame.autosave()  # the hub (CB-002 §1.1)
 	var globe: Globe = load("res://scenes/Globe.tscn").instantiate()
 	_screen = globe
 	_screens.add_child(globe)
