@@ -438,3 +438,45 @@ func test_rover_sensors_know_a_warning_at_once() -> void:
 	check(mission.world().check("in_danger_zone"), "and that it is in the area")
 	_run(2.0 * Tuning.MINING_DELAY + 2.5)
 	check(not mission.world().check("eruption_warning"), "gone once it has struck")
+
+
+# --- Sites (CB-001 §5.2) ---------------------------------------------------------
+
+func test_finishing_4c_marks_deep_canyon_explored() -> void:
+	# GameState.reset() leaves sites alone (see the PR), so start from the new-game state.
+	GameState.set_site_state("deep_canyon", "available")
+	GameState.set_site_explored("deep_canyon", 0.0)
+	mission.start_level("4c")
+	mission.upload(_4c("solution"), "TEST")
+	_run(Tuning.MINING_BLACKOUT_WARN + Tuning.MINING_BLACKOUT_DURATION + 15.0)
+	check_eq(results.size(), 1, "mission finished")
+	check_eq(GameState.site_state("deep_canyon"), "explored", "explored")
+	check_near(GameState.site_explored("deep_canyon"), 1.0, 0.001, "fully")
+	check_eq(GameState.site_state("ash_ridge"), "locked", "other sites untouched")
+	GameState.set_site_state("deep_canyon", "available")
+	GameState.set_site_explored("deep_canyon", 0.0)
+
+
+func test_4c_quake_is_fair_and_off_the_route() -> void:
+	mission.start_level("4c")
+	var warned: Array = []
+	mission.hazards().hazard_warned.connect(func(h: Dictionary) -> void: warned.append(h))
+	_run(3.0)
+	check_eq(warned.size(), 1, "Deep Canyon warns a quake early in 4c")
+	if warned.size() == 1:
+		var h: Dictionary = warned[0]
+		check_eq(h["type"], "quake", "a quake")
+		check(float(h["strike_at"]) - float(h["warned_at"]) >= 2.0 * Link.delay + 2.0, "fair lead")
+		for p: Vector2i in h["tiles"]:
+			check(p.y > 7, "away from the route rows (%s)" % p)
+
+
+func test_level_hazards_are_never_warned_during_a_blackout() -> void:
+	var level := MiningWorld.load_level("4a")
+	level["hazards"] = [{"type": "debris", "at": 4.0, "tiles": [[9, 9]]}]
+	mission.start_level_data(level)
+	Link.blackout(10.0)
+	_run(6.0)
+	check(mission.hazards().pending().is_empty(), "held while the link is down")
+	_run(5.0)
+	check_eq(mission.hazards().pending().size(), 1, "warned once the link is back")

@@ -1,0 +1,25 @@
+{
+	"id": "ash_ridge",
+	"name": "Ash Ridge",
+	"danger": 3,
+	"resources": [
+		"Lumenite"
+	],
+	"hazards": [
+		"eruption",
+		"lava_flow"
+	],
+	"unlock": {
+		"type": "upgrade",
+		"value": "heat_shield",
+		"text": "Needs a heat shield"
+	},
+	"camera_tier": 2,
+	"levels": [],
+	"playable": false,
+	"start_state": "locked",
+	"globe": {
+		"lat": 18.0,
+		"lon": -134.0
+	}
+}

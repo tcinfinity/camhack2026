@@ -63,6 +63,7 @@ var _shown_hull := 0
 var _time := 0.0
 var _crashes := 0
 var _ore_total := 0
+var _completed: Array[String] = []  # level ids won this run (for the sites, CB-001 §5.2)
 
 
 func _ready() -> void:
@@ -255,7 +256,9 @@ func _physics_process(delta: float) -> void:
 			and GameState.arg_value("--interrupt") in ["abort", "retreat"]:
 		send_interrupt(GameState.arg_value("--interrupt"))
 	_tick_conjunction(delta)
-	while not _level_hazards.is_empty() and _level_time >= float(_level_hazards[0].get("at", 0.0)):
+	# Earth hears a warning at once, so none is given while the link is down: it waits.
+	while not _level_hazards.is_empty() and not Link.is_blackout() \
+			and _level_time >= float(_level_hazards[0].get("at", 0.0)):
 		_hazards.schedule(_hazard_def(_level_hazards.pop_front()))
 	_hazards.advance()
 	if _ending != "":
@@ -332,10 +335,12 @@ func _tick_ending(delta: float) -> void:
 		return
 	GameState.ore += _world.ore
 	_ore_total += _world.ore
+	_completed.append(str(_level.get("id", "")))
 	if _level_index + 1 < Tuning.MINING_LEVELS.size():
 		_start_level(_level_index + 1)
 	else:
 		GameState.hull = _world.hull
+		MiningSites.record_completed(_completed)  # Deep Canyon hosts 4c
 		_ending = "done"
 		finish({"ore": _ore_total, "hits": _crashes, "time": _time})
 
