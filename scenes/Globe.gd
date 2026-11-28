@@ -84,6 +84,13 @@ func confirm() -> void:
 	launch.emit(selected)
 
 
+## F1 (Main.skip): launch the open briefing, or the first open site.
+func proceed() -> void:
+	if selected == "" and not select(_first_open_site()):
+		return
+	confirm()
+
+
 func close_briefing() -> void:
 	selected = ""
 	_brief.visible = false
