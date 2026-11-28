@@ -85,7 +85,7 @@ const MINING_CAM_TARGET_Z := 0.4
 const MINING_CAM_H_OFFSET := 1.8  # slides the grid left of the block editor
 const MINING_EDITOR_WIDTH := 470.0  # block editor, right third (HUD space, 1600x900)
 const MINING_EDITOR_TOP := 116.0  # below the link panel
-const MINING_EDITOR_BOTTOM := 48.0
+const MINING_EDITOR_BOTTOM := 100.0  # clears the radio subtitle (bottom centre)
 
 
 ## Picks the demo value when the game runs with --demo.
