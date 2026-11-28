@@ -107,7 +107,7 @@ func _init() -> void:
 	var speed_top := _hbox(8)
 	_speed = HudStyle.text("0", 60, HudStyle.TEXT, "mono")
 	speed_top.add_child(_speed)
-	var unit := HudStyle.text("KM/H", 13, HudStyle.TEXT_DIM, "caps")
+	var unit := HudStyle.text("KM/H", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps")
 	HudStyle.share_baseline(unit, _speed)
 	speed_top.add_child(unit)
 	speed.add_child(speed_top)
@@ -122,10 +122,10 @@ func _init() -> void:
 	_slope_icon = SlopeIcon.new()
 	_slope_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	slope_top.add_child(_slope_icon)
-	_slope_label = HudStyle.text("LEVEL", 15, HudStyle.AMBER, "caps_bold")
+	_slope_label = HudStyle.text("LEVEL", HudStyle.LABEL, HudStyle.AMBER, "caps_bold")
 	slope_top.add_child(_slope_label)
 	slope.add_child(slope_top)
-	_slope_effect = HudStyle.text("", 14, HudStyle.TEXT_DIM)
+	_slope_effect = HudStyle.text("", HudStyle.SMALL, HudStyle.TEXT_DIM)
 	slope.add_child(_slope_effect)
 	_add("slope", slope)
 
@@ -136,15 +136,15 @@ func _init() -> void:
 	_power_icon = HudIcon.new("powerup", HudStyle.GREEN, 18.0)
 	_power_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	power_top.add_child(_power_icon)
-	_power_title = HudStyle.text("", 15, HudStyle.GREEN, "caps_bold")
+	_power_title = HudStyle.text("", HudStyle.LABEL, HudStyle.GREEN, "caps_bold")
 	power_top.add_child(_power_title)
 	power.add_child(power_top)
-	_power_text = HudStyle.text("", 14, HudStyle.TEXT_DIM)
+	_power_text = HudStyle.text("", HudStyle.SMALL, HudStyle.TEXT_DIM)
 	power.add_child(_power_text)
 	_add("powerup", power)
 
 	var battery := _hbox(12)
-	battery.add_child(HudStyle.text("BATTERY", 13, HudStyle.TEXT_DIM, "caps"))
+	battery.add_child(HudStyle.text("BATTERY", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps"))
 	_battery_bar = SegBar.new(3.0, 110.0)
 	_battery_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	battery.add_child(_battery_bar)
@@ -156,23 +156,23 @@ func _init() -> void:
 
 	_bottom = _hbox(28)
 	var hull := _hbox(12)
-	hull.add_child(HudStyle.text("HULL", 13, HudStyle.TEXT_DIM, "caps"))
+	hull.add_child(HudStyle.text("HULL", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps"))
 	# An armed shield (used, waiting to absorb the next hit) shows here, so it is
 	# visible even when the power-up slot holds something else.
 	_armed = _hbox(4)
 	var glyph := HudIcon.new("shield", HudStyle.GREEN, 13.0)
 	glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_armed.add_child(glyph)
-	_armed.add_child(HudStyle.text("ARMED", 13, HudStyle.GREEN, "caps_bold"))
+	_armed.add_child(HudStyle.text("ARMED", HudStyle.LABEL, HudStyle.GREEN, "caps_bold"))
 	_armed.visible = false
 	hull.add_child(_armed)
-	_hull_bar = SegBar.new(3.0, 110.0)
+	_hull_bar = SegBar.new(3.0, 96.0)
 	_hull_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hull.add_child(_hull_bar)
 	_rows["hull"] = hull
 	_bottom.add_child(hull)
 	var ore := _hbox(10)
-	ore.add_child(HudStyle.text("ORE", 13, HudStyle.TEXT_DIM, "caps"))
+	ore.add_child(HudStyle.text("ORE", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps"))
 	_ore = HudStyle.text("0", 16, HudStyle.TEXT, "mono_bold")
 	ore.add_child(_ore)
 	_rows["ore"] = ore

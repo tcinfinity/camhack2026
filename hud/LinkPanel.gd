@@ -5,7 +5,7 @@ extends VBoxContainer
 
 const PULSE_SCALE := 1.22
 const PULSE_S := 0.35
-const WIDTH := 372.0
+const WIDTH := 430.0
 
 var _earth: Label
 var _last: Label
@@ -23,10 +23,10 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var clocks := HBoxContainer.new()
-	_earth = HudStyle.text("EARTH 00:00:00.0", 13, HudStyle.TEXT_DIM, "caps")
+	_earth = HudStyle.text("EARTH 00:00:00.0", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps")
 	_earth.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	clocks.add_child(_earth)
-	_last = HudStyle.text("SIGNAL 00:00:00.0", 13, HudStyle.TEXT_DIM, "caps")
+	_last = HudStyle.text("SIGNAL 00:00:00.0", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps")
 	clocks.add_child(_last)
 	add_child(clocks)
 
@@ -45,10 +45,10 @@ func _init() -> void:
 	box.content_margin_top = 1.0
 	box.content_margin_bottom = 1.0
 	badge.add_theme_stylebox_override("panel", box)
-	_tier_name = HudStyle.text("", 13, HudStyle.TEXT, "caps_bold")
+	_tier_name = HudStyle.text("", HudStyle.LABEL, HudStyle.TEXT, "caps_bold")
 	badge.add_child(_tier_name)
 	tier.add_child(badge)
-	_tier_label = HudStyle.text("", 13, HudStyle.TEXT_DIM, "caps_bold")
+	_tier_label = HudStyle.text("", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
 	tier.add_child(_tier_label)
 	add_child(tier)
 
@@ -56,7 +56,7 @@ func _init() -> void:
 	delay.add_theme_constant_override("separation", 12)
 	_delta = HudStyle.text("0.0s", 46, HudStyle.AMBER, "mono")
 	delay.add_child(_delta)
-	_delta_caption = HudStyle.text("ONE-WAY SIGNAL DELAY", 13, HudStyle.TEXT_DIM, "caps")
+	_delta_caption = HudStyle.text("ONE-WAY SIGNAL DELAY", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps")
 	HudStyle.share_baseline(_delta_caption, _delta)
 	delay.add_child(_delta_caption)
 	add_child(delay)

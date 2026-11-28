@@ -20,6 +20,8 @@ const LossOfSignalScript := preload("res://hud/LossOfSignal.gd")
 const TOP := 40.0       # screen top to the link block
 const BOTTOM := 48.0    # screen bottom to the lowest text line
 const STACK_GAP := 28.0 # mining: between the uplink queue and the status panel
+const BANNER_TOP := 34.0
+const BANNER_CLEAR := 28.0  # banner ends to the link block / block editor
 
 var _feed: Node = null
 var _mode := ""
@@ -192,15 +194,12 @@ func _build() -> void:
 	_frame.add_child(_radio)
 	_banner = BannerScript.new()
 	_frame.add_child(_banner)
-	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_KEEP_SIZE)
-	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_banner.position.y = _banner.TOP
 
 	_los = LossOfSignalScript.new()
 	_frame.add_child(_los)
 
 	# "PACKET LOSS · FRAME ####### REBUILT", under the link block.
-	_glitch_tag = HudStyle.text("", 13, HudStyle.CYAN, "caps")
+	_glitch_tag = HudStyle.text("", HudStyle.LABEL, HudStyle.CYAN, "caps")
 	_glitch_tag.position = Vector2(HudStyle.INSET, TOP + _link_panel.get_combined_minimum_size().y + 12.0)
 	_glitch_tag.visible = false
 	_frame.add_child(_glitch_tag)
@@ -219,10 +218,31 @@ func _fit_frame() -> void:
 		_frame.size = r.size
 
 
+## Top-centre, between the link block and its mirror on the right. In mining
+## the banner and the radio line are centred in the space left of the block
+## editor instead.
+func _place_banner() -> void:
+	var left := HudStyle.INSET + _link_panel.get_combined_minimum_size().x + BANNER_CLEAR
+	var right := _frame.size.x - left
+	_radio.centre = -1.0
+	if _mode == "mining":
+		right = _editor_left() - BANNER_CLEAR
+		_radio.centre = (HudStyle.INSET + _queue.size.x + _editor_left()) * 0.5
+	_banner.position = Vector2(left, BANNER_TOP)
+	_banner.size = Vector2(maxf(right - left, 200.0), _banner.HEIGHT)
+	_radio.place()
+
+
+## Mining: where the block editor (right third) starts.
+func _editor_left() -> float:
+	return _frame.size.x - HudStyle.INSET - Tuning.MINING_EDITOR_WIDTH
+
+
 ## Status bottom-right with the in-flight commands bottom-left. In mining the
 ## right third belongs to the block editor, so the status panel sits
 ## bottom-left and the commands stack above it.
 func _place_panels() -> void:
+	_place_banner()
 	var h := _frame.size.y
 	_status_panel.size = _status_panel.get_combined_minimum_size()
 	_queue.size = _queue.get_combined_minimum_size()
