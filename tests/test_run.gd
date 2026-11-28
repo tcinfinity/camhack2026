@@ -297,6 +297,16 @@ func test_collected_ore_is_credited_when_earth_sees_it() -> void:
 	check_eq(GameState.ore, 3, "three crystals credited")
 
 
+func test_supply_crate_opens_when_passed_close() -> void:
+	_start()
+	_press("move_right")   # run_01: crate on the right at 130 m
+	while run._rover.distance < 135.0:
+		_tick(DT)
+	var before := GameState.ore
+	_tick(Link.delay + 0.5)
+	check_eq(GameState.ore - before, Tuning.RUN_CRATE_ORE, "crate ore credited when Earth sees it")
+
+
 func test_hull_breach_restarts_at_the_checkpoint() -> void:
 	_start()
 	run._rover.distance = 300.0          # past the 250 m checkpoint

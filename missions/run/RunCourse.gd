@@ -8,16 +8,24 @@ extends Node3D
 ##   breaks, and a crystal that was collected disappears, only when the rover on
 ##   screen gets there; ore is credited then too. Items are drawn live.
 ##
-## Item: {type, kind, lanes: Array[int], at, view, track, hit, seen, credited}.
+## Supply crates sit beside the road ("side": "left"|"right"); passing close in
+## the outer lane on that side opens one for Tuning.RUN_CRATE_ORE ore.
+##
+## Item: {type, kind, lanes: Array[int], at, side, view, track, hit, seen, credited}.
+
+## Earth has just seen a supply crate opened.
+signal crate_opened(ore: int)
 
 const SCENES := {
 	"rock": preload("res://art/rock.tscn"),
 	"lava": preload("res://art/lava_crack.tscn"),
 	"ore": preload("res://art/crystal.tscn"),
+	"crate": preload("res://art/crate.tscn"),
 }
-const KINDS := {"rock": "hazard", "lava": "hazard", "ore": "pickup"}
+const KINDS := {"rock": "hazard", "lava": "hazard", "ore": "pickup", "crate": "pickup"}
 const TRACK_SIZES := {
 	"rock": Vector3(2.2, 1.6, 2.2), "lava": Vector3(2.8, 0.4, 1.0), "ore": Vector3(1.0, 1.4, 1.0),
+	"crate": Vector3(2.4, 1.2, 1.6),
 }
 
 var items: Array[Dictionary] = []
@@ -38,15 +46,20 @@ func build(level: RunLevel, end: float) -> void:
 ## One level entry -> items. Keys: type, lane or lanes, at, optional count + spacing.
 static func expand(entry: Dictionary) -> Array[Dictionary]:
 	var lanes: Array[int] = []
-	for lane: Variant in entry.get("lanes", [entry.get("lane", 1)]):
-		lanes.append(int(lane))
+	var side := 0
+	if entry.has("side"):
+		side = -1 if entry["side"] == "left" else 1
+		lanes.append(0 if side < 0 else Tuning.RUN_LANES - 1)
+	else:
+		for lane: Variant in entry.get("lanes", [entry.get("lane", 1)]):
+			lanes.append(int(lane))
 	var out: Array[Dictionary] = []
 	var count := int(entry.get("count", 1))
 	for i in count:
 		var type := str(entry.get("type", ""))
 		out.append({
 			"type": type, "kind": KINDS.get(type, "hazard"), "lanes": lanes,
-			"at": float(entry.get("at", 0.0)) + i * float(entry.get("spacing", 0.0)),
+			"at": float(entry.get("at", 0.0)) + i * float(entry.get("spacing", 0.0)), "side": side,
 			"view": null, "track": -1, "hit": false, "seen": false, "credited": false,
 		})
 	return out
@@ -63,7 +76,7 @@ func collide(rover: RunRover, from: float) -> void:
 		if item["hit"] or lane not in item["lanes"]:
 			continue
 		match item["type"]:
-			"ore":
+			"ore", "crate":
 				item["hit"] = true
 			"lava":
 				if not rover.airborne():
@@ -85,9 +98,14 @@ func update_view(shown: float) -> int:
 		if ahead < 0.0:
 			item["seen"] = true
 			_untrack(item)
-			if item["hit"]:
+			if item["hit"] and not item["credited"]:
+				if item["type"] == "crate":
+					item["credited"] = true
+					ore += Tuning.RUN_CRATE_ORE
+					crate_opened.emit(Tuning.RUN_CRATE_ORE)
+					continue
 				item["view"].visible = false
-				if item["kind"] == "pickup" and not item["credited"]:
+				if item["kind"] == "pickup":
 					item["credited"] = true
 					ore += 1
 		elif ahead <= Tuning.RUN_TRACK_RANGE_M and item["track"] < 0:
@@ -125,6 +143,8 @@ static func label(item: Dictionary) -> String:
 			return "LAVA · LANE %d" % (lanes[0] + 1)
 		"ore":
 			return "ORE"
+		"crate":
+			return "SUPPLY CRATE · ORE ×%d" % Tuning.RUN_CRATE_ORE
 		_:
 			var names := PackedStringArray()
 			for lane in lanes:
@@ -140,6 +160,8 @@ func _make_view(item: Dictionary) -> Node3D:
 	for lane: int in item["lanes"]:
 		var piece: Node3D = SCENES[item["type"]].instantiate()
 		piece.position.x = RunRover.lane_x(lane)
+		if item["side"] != 0:
+			piece.position.x = item["side"] * Tuning.RUN_CRATE_X
 		root.add_child(piece)
 	add_child(root)
 	return root

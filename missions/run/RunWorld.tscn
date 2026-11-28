@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="PackedScene" path="res://art/rover.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://art/mine_entrance.tscn" id="2"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://missions/run/RunCourse.gd" id="5"]
 [ext_resource type="Script" path="res://missions/run/RunSky.gd" id="6"]
 [ext_resource type="PackedScene" path="res://art/volcano.tscn" id="7"]
+[ext_resource type="Script" path="res://missions/run/RunDressing.gd" id="8"]
 
 [node name="RunWorld" type="Node3D"]
 
@@ -19,6 +20,9 @@ far = 600.0
 [node name="Rover" parent="." instance=ExtResource("1")]
 
 [node name="MineEntrance" parent="." instance=ExtResource("2")]
+
+[node name="Dressing" type="Node3D" parent="."]
+script = ExtResource("8")
 
 [node name="Course" type="Node3D" parent="."]
 script = ExtResource("5")

@@ -34,6 +34,9 @@
 	],
 	"pickups": [
 		{"type": "ore", "lane": 0, "at": 60, "count": 3, "spacing": 6},
+		{"type": "crate", "side": "right", "at": 130},
+		{"type": "crate", "side": "left", "at": 420},
+		{"type": "crate", "side": "right", "at": 665},
 		{"type": "ore", "lane": 1, "at": 180, "count": 3, "spacing": 6},
 		{"type": "ore", "lane": 2, "at": 275, "count": 3, "spacing": 6},
 		{"type": "ore", "lane": 0, "at": 355, "count": 3, "spacing": 6},
