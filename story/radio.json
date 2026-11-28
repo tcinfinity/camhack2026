@@ -3,7 +3,7 @@
 	"launch_delay_03": {"text": "Signal delay now 0.3 seconds… you'll feel it.", "audio": ""},
 	"launch_field": {"text": "Asteroid field ahead. Denser than predicted.", "audio": ""},
 	"launch_predictor_off": {"text": "Telemetry predictor offline. You're on your own.", "audio": ""},
-	"run_start": {"text": "Delay is 1.5 seconds and climbing. Steer early, not when you see it.", "audio": ""},
+	"run_start": {"text": "Delay is one second and climbing. Steer early, not when you see it.", "audio": ""},
 	"run_crest": {"text": "Rockfall on your right… and that crest will slow you. Speed up now, not when you see it.", "audio": ""},
 	"run_tracks": {"text": "Those tracks beside the road. They aren't ours.", "audio": ""},
 	"mining_start": {"text": "Five seconds each way. Don't drive it. Program it.", "audio": ""},

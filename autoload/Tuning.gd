@@ -106,8 +106,8 @@ const LAUNCH_GLITCH_NEAR_M := 2.0      # rocks passing this close to the display
 const LAUNCH_SHAKE_M := 0.3
 
 # --- Run (B) ----------------------------------------------------------------
-const RUN_DELAY_START := 1.5
-const RUN_DELAY_END := 2.5
+const RUN_DELAY_START := 1.0          # playtest (Timothy): 1.5 -> 2.5 s was too hard
+const RUN_DELAY_END := 1.6
 const RUN_LANES := 3
 const RUN_SLOPE_UP_MULT := 0.8
 const RUN_SLOPE_DOWN_MULT := 1.25
