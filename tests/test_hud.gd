@@ -125,6 +125,19 @@ func test_clock_never_reads_sixty_seconds() -> void:
 	check_eq(HudStyle.clock(3600.0 + 61.25), "01:01:01.2", "hh:mm:ss.s")
 
 
+func test_queue_header_names_the_craft_and_mining_notes_wrap() -> void:
+	HUD.set_mode("launch")
+	check_eq(HUD._queue._title.text, "IN FLIGHT TO ROCKET", "launch flies commands to the rocket")
+	HUD.set_mode("run")
+	check_eq(HUD._queue._title.text, "IN FLIGHT TO ROVER", "run and mining to the rover")
+	HUD.set_mode("mining")
+	HUD.notify("LEVEL 4C · CONJUNCTION", "info", 3.0,
+			"We lose the link soon. Whatever it runs must look before it moves.")
+	var note: Control = HUD._notes._notes[-1]["node"]
+	check(note.get_combined_minimum_size().x <= HUD._notes.MAX_W[true] + 20.0,
+			"a long note wraps inside the left column, clear of the board")
+
+
 func test_radio_lines_resolve_from_json() -> void:
 	check_eq(RadioLines.text("launch_predictor_off"), "Telemetry predictor offline. You're on your own.", "text")
 	check_eq(RadioLines.text("no_such_line"), "no_such_line", "unknown id falls back to the id")

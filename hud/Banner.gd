@@ -119,8 +119,9 @@ func _draw_banner() -> void:
 	var cx := size.x * 0.5
 
 	var label_font := HudStyle.font("caps_bold", HudStyle.LABEL)
+	# Steady, not pulsing, with the strong shadow: small red caps over the sky.
 	HudStyle.draw_text(_paint, label_font, Vector2(0.0, 15.0), LEVEL_NAMES[clampi(level, 0, 2)],
-			HudStyle.LABEL, Color(HudStyle.RED, 0.7 + 0.3 * pulse), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+			HudStyle.LABEL, HudStyle.RED, HORIZONTAL_ALIGNMENT_CENTER, size.x, HudStyle.TRACK_SHADOW)
 
 	# Title (+ countdown), shrunk until it leaves room for the red lines.
 	var count := ""

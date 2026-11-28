@@ -72,6 +72,7 @@ func set_mode(mode: String) -> void:
 	_status_panel.set_mode(mode)
 	_status_panel.set_align_left(mode == "mining")
 	_objective.set_align_left(mode == "mining")
+	_queue.set_craft("ROCKET" if mode == "launch" else "ROVER")
 	_notes.set_left(mode == "mining")
 	# Mining: centred between the uplink queue and the block editor.
 	_los.centre_x = 0.4375 if mode == "mining" else 0.5
@@ -86,6 +87,7 @@ func clear() -> void:
 	_radio.clear()
 	_objective.clear()
 	_telemetry.anchor = null
+	_tracker.avoid = null
 	_los.program_name = ""
 	_los.uploaded_at = -1.0
 	_status = {}
@@ -146,6 +148,7 @@ func clear_banner() -> void:
 ## The node the TELEMETRY T-x.x s chip hangs under (the displayed craft).
 func set_telemetry_anchor(node: Node3D) -> void:
 	_telemetry.anchor = node
+	_tracker.avoid = node  # tracked labels keep off the craft and its tag
 
 
 ## CB-001 §4: the mission objective, top-right (left under the link block in

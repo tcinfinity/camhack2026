@@ -8,6 +8,9 @@ extends Control
 
 const TOP := 216.0  # default top, under the link block (left) and the objective (right)
 const GAP := 14.0
+## Lines wrap at this width: the left column in mining ends before the board,
+## and on the right a long line would reach into the road.
+const MAX_W := {false: 440.0, true: 330.0}
 
 var _left := false
 ## Where the stack starts; HUD moves it down in mining when the objective sits
@@ -52,12 +55,12 @@ func add(text: String, kind: String, seconds: float, subtext: String) -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 0)
 	chip.add_child(box)
-	box.add_child(HudStyle.text(text, HudStyle.LABEL, color, "caps_bold"))
+	box.add_child(_text(text, HudStyle.LABEL, color, "caps_bold"))
 	var lines := subtext.split("\n", false, 1)
 	if lines.size() > 0:
-		box.add_child(HudStyle.text(lines[0], 17, HudStyle.TEXT))
+		box.add_child(_text(lines[0], 17, HudStyle.TEXT))
 	if lines.size() > 1:
-		box.add_child(HudStyle.text(lines[1], HudStyle.SMALL, HudStyle.TEXT_DIM))
+		box.add_child(_text(lines[1], HudStyle.SMALL, HudStyle.TEXT))
 	HudStyle.ignore_mouse(chip)
 	add_child(chip)
 	chip.size = chip.get_combined_minimum_size()
@@ -68,6 +71,17 @@ func add(text: String, kind: String, seconds: float, subtext: String) -> void:
 			if not n["leaving"]:
 				n["leaving"] = true
 				break
+
+
+## Floating text with the strong shadow (notes sit over bright canyon walls and
+## sky), wrapped when wider than the column.
+func _text(content: String, font_size: int, color: Color, kind := "label") -> Label:
+	var l := HudStyle.floating(HudStyle.label(content, font_size, color, kind), HudStyle.TRACK_SHADOW)
+	var max_w: float = MAX_W[_left]
+	if l.get_combined_minimum_size().x > max_w:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = max_w
+	return l
 
 
 func clear() -> void:
