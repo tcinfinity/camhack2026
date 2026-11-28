@@ -102,11 +102,13 @@ func _init() -> void:
 	add_theme_constant_override("separation", 10)
 	custom_minimum_size.x = CHIP_SIZE.x
 	_title = HudStyle.label("UPLINK · IN FLIGHT", 11, HudStyle.TEXT_DIM, "caps")
+	HudStyle.floating(_title)
 	add_child(_title)
 	_area = Control.new()
 	_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_area)
 	_hints = HudStyle.label("", 12, HudStyle.TEXT_DIM, "mono")
+	HudStyle.floating(_hints)
 	_hints.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hints.custom_minimum_size.x = CHIP_SIZE.x
 	add_child(_hints)

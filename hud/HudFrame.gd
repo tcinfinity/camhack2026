@@ -10,6 +10,7 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_feed_label = HudStyle.label("", 12, HudStyle.TEXT_DIM, "mono")
+	HudStyle.floating(_feed_label)
 	_feed_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_feed_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_feed_label.position = Vector2(HudStyle.INSET, -HudStyle.INSET - 16.0)

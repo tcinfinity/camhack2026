@@ -67,6 +67,13 @@ static func panel(border := BORDER, bg := PANEL_BG, margin := 14.0) -> StyleBoxF
 	return sb
 
 
+## For text that sits straight on the feed with no panel behind it.
+static func floating(l: Label) -> Label:
+	l.add_theme_constant_override("outline_size", 4)
+	l.add_theme_color_override("font_outline_color", Color(PANEL_BG, 0.55))
+	return l
+
+
 ## Colour for a track / notification kind.
 static func kind_color(kind: String) -> Color:
 	match kind:
