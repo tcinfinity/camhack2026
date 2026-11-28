@@ -51,6 +51,7 @@ func set_mode(mode: String) -> void:
 	_mode = mode
 	visible = mode != ""
 	_status_panel.set_mode(mode)
+	_notes.set_left(mode == "mining")
 	_place_status()
 
 
