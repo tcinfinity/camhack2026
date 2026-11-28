@@ -3,8 +3,10 @@ shader_type canvas_item;
 
 uniform vec2 feed_size = vec2(320.0, 180.0);
 uniform float levels = 32.0;
-uniform float dither_strength = 1.0;
-uniform float scanline_strength = 0.05;
+// 1.0 spreads the dither over one quantisation step (invisible banding fix);
+// 2.0 gives the visibly grainy checker of docs/design/04.
+uniform float dither_strength = 2.0;
+uniform float scanline_strength = 0.025;
 
 const float BAYER[16] = float[](
 	0.0, 8.0, 2.0, 10.0,
