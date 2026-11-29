@@ -1,23 +1,23 @@
 {
 	"name": "First survey",
 	"segments": [
-		{"length": 320, "slope": 0.0}
+		{"length": 235, "slope": 0.0}
 	],
-	"checkpoints": [105, 180],
+	"checkpoints": [80, 135],
 	"hazards": [
-		{"type": "rock", "lanes": [1], "at": 75},
-		{"type": "crater", "lanes": [0, 1, 2], "at": 205}
+		{"type": "rock", "lanes": [1], "at": 60},
+		{"type": "crater", "lanes": [0, 1, 2], "at": 160}
 	],
 	"events": [
-		{"type": "falling_rock", "lane": -1, "at": 255}
+		{"type": "falling_rock", "lane": -1, "at": 195}
 	],
 	"pickups": [],
 	"patches": [
-		{"lane": 1, "at": 90, "length": 45}
+		{"lane": 1, "at": 72, "length": 30}
 	],
-	"pads": [160],
+	"pads": [120],
 	"beats": [
-		{"id": "run_demo_drive", "at": 36, "element": "world", "focus": "rock"},
-		{"id": "run_demo_pad", "at": 121, "element": "world", "focus": "pad"}
+		{"id": "run_demo_drive", "at": 26, "element": "world", "focus": "rock"},
+		{"id": "run_demo_pad", "at": 84, "element": "world", "focus": "pad"}
 	]
 }

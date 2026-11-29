@@ -8,6 +8,7 @@ extends Mission
 ##          (missiles, then the laser) · J K L interceptor on a lane · E lance
 ## Options: --autoplay, --phase=1..3 (start later), --feed-delay=<s>,
 ##          --camera-tier=N, --silence-seed=N
+## --demo plays a short cut of it (SilenceDemoCut, meta "demo_cut").
 ##
 ## finished: {kind: "silence", won, reason, hits (rover), time}
 ##
@@ -22,6 +23,7 @@ const Fight := preload("res://bosses/silence/SilenceFight.gd")
 const Autoplay := preload("res://bosses/silence/SilenceAutoplay.gd")
 const View := preload("res://bosses/silence/SilenceView.gd")
 const Rhythm := preload("res://bosses/silence/SilenceRhythm.gd")
+const DemoCut := preload("res://bosses/silence/SilenceDemoCut.gd")
 const ROVER := preload("res://art/rover.tscn")
 const BOSS := "silence"
 const ATTEMPTS := "silence_attempts"   # GameState.story: defeats so far
@@ -85,13 +87,18 @@ func _ready() -> void:
 	Link.reset(Tuning.SILENCE_DELAY)
 	GameState.camera_tier = int(GameState.arg_value("--camera-tier", str(CAMERA_TIER)))
 	_level.append_chunk({"slope": 0.0, "length": 100000.0})
-	var seed_value := int(GameState.arg_value("--silence-seed", str(randi() % 100000)))
+	var cut: DemoCut = DemoCut.new(self) if has_meta("demo_cut") else null
+	var seed_value := int(GameState.arg_value("--silence-seed",
+			str(Tuning.SILENCE_DEMO_SEED if cut != null else randi() % 100000)))
 	fight = Fight.new(loadout(), Shipments.missiles(), GameState.solkin_trust,
 			int(GameState.story.get(ATTEMPTS, 0)), seed_value)
 	add_child(fight.arsenal)
 	Link.command_arrived.connect(fight.apply)
 	Link.set_craft(self)
 	_auto = Autoplay.new(fight)
+	if cut != null:
+		cut.setup(fight)
+		add_child(cut)
 	_shown = fight.state()
 	HUD.clear()
 	HUD.set_mode("run")

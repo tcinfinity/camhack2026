@@ -3,9 +3,9 @@ extends Node
 ## the base-arrival beat (once per game) -> hub (globe) -> loadout -> surface run or deep dig -> results (sieving) -> hub, and round again. New Game goes
 ## straight to the launch pad; Load goes to the hub. In --demo and --autoplay the
 ## dig's results lead to the end card instead, then the splash. --demo is cut
-## for a 3 minute slot (DEMO_NEXT): launch -> landing -> a short base arrival ->
-## surface run -> chase -> cliffhanger -> end card, with no card, hub, loadout,
-## results or dig; in normal play the hub offers the chase from chapter 3 (the
+## for a 3 minute slot (DEMO_NEXT): the asteroid field -> landing -> surface run
+## -> chase -> ridge cliffhanger -> a short cut of The Silence, ending on "To be
+## continued" -> end card, with no card, base, hub, loadout, results or dig; in normal play the hub offers the chase from chapter 3 (the
 ## first Echo) until it is won. #232: at the end of the story the hub offers the
 ## final fight: loadout -> silence -> on a win the epilogue (and credits) -> hub;
 ## a wrecked rover gets the "Rover lost" page, any other loss goes back to the
@@ -45,8 +45,10 @@ const STEPS: Array[String] = [
 	"chase", "cliffhanger", "end",
 ]
 ## Where --demo goes instead: from mission to mission, past the cards and the hub.
-const DEMO_NEXT := {"launch": "landing", "landing": "arrival", "arrival": "run",
-		"run": "chase", "chase": "cliffhanger"}
+const DEMO_NEXT := {"launch": "landing", "landing": "run", "run": "chase",
+		"chase": "cliffhanger", "cliffhanger": "silence", "silence": "end"}
+## The missions --demo plays a shorter cut of (they read the "demo_cut" meta).
+const DEMO_CUTS: Array[String] = ["launch", "silence"]
 ## Off the demo tour since CB-004, but still valid for --step.
 const DIG_STEPS: Array[String] = ["dig", "results:dig"]
 ## Steps that are a cutscene: step -> story/cutscenes/<id>.json.
@@ -221,10 +223,11 @@ func _go(to: String) -> void:
 	step = to
 	step_changed.emit(step)
 	# --demo has no page between some steps to do what a page did on the way.
-	if GameState.demo_mode and step == "arrival":
+	if GameState.demo_mode and step == "landing":
 		if not has_node("ChaseWarm"):
 			add_child(ChaseWarm.new())
 		_mission_scene("chase")
+	if GameState.demo_mode and step == "run" and not RunState.active:
 		RunState.begin("prospect", _site, int(Loadout.stats().get("cargo", 8)))
 	if step in SCENES:
 		if GameState.demo_mode:
@@ -271,7 +274,7 @@ func _cutscene_of(at: String) -> String:
 	var id: String = CUTSCENE_STEPS.get(at, "")
 	if at == "cliffhanger" and GameState.results.get("chase", {}).get("reason", "") in ["escaped", "caught"]:
 		id = "cliffhanger_away"
-	if GameState.demo_mode and at in ["arrival", "cliffhanger"]:
+	if GameState.demo_mode and at == "cliffhanger":
 		id += "_demo"
 	return id
 
@@ -357,6 +360,8 @@ func _start_mission(id: String) -> void:
 	_mission.finished.connect(_on_finished.bind(id), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	if id == "run" and RunState.kind == "prospect" and RunTutorial.wanted(GameState.story):
 		_mission.set_meta("tutorial", true)
+	if GameState.demo_mode and id in DEMO_CUTS:
+		_mission.set_meta("demo_cut", true)
 	add_child(_mission)
 	if _autoplay and id in ["launch", "run"]:
 		var pilot := DemoPilot.new()

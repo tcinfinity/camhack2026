@@ -250,9 +250,9 @@ const ARRIVAL_MET := {"approach": 17560800.0, "flip": 17567400.0, "burn": 175680
 const MARS_QUALITY := 0.3             # camera quality at Mars
 # Entry cutscene and "prepare for landing", before the landing controls.
 const ENTRY_S := 8.0
-const ENTRY_DEMO_S := 3.5
+const ENTRY_DEMO_S := 2.0
 const ENTRY_PREPARE_S := 4.0
-const ENTRY_PREPARE_DEMO_S := 2.5
+const ENTRY_PREPARE_DEMO_S := 1.5
 const LANDING_QUALITY := 0.55         # camera quality on the way down
 const EARTH_SHAKE_M := 0.5           # camera shake at full thrust on the pad
 const EARTH_FADE_IN_S := 0.6         # the tutorial fades in after the Earth part
@@ -288,7 +288,7 @@ const LANDING_SOFT := Vector3(4.5, 2.4, 0.23)
 const LANDING_HARD := Vector3(8.0, 5.5, 0.41)
 const LANDING_HARD_DAMAGE := 1        # hull lost in a hard landing
 const LANDING_OUTCOME_S := 5.5        # the result on screen (and heard) before moving on
-const LANDING_OUTCOME_DEMO_S := 5.5
+const LANDING_OUTCOME_DEMO_S := 4.5
 const LANDING_RETRY_S := 3.0          # banner after a crash, then from the descent start
 const LANDING_SKIP_AFTER := 2         # failed landings in a game before the crash screen offers a skip
 const LANDING_SKIP_GUARD_S := 1.0     # keys pressed this soon after the crash were meant for the lander
@@ -574,6 +574,13 @@ const SILENCE_CORE_BEAT_S := 2.4
 const SILENCE_CORE_SLIDE_S := 0.35
 const SILENCE_LANCE_RELOAD_S := 1.2
 const SILENCE_TRUST_NEEDED := 2        # readiness
+# --demo's cut of the fight (SilenceDemoCut), the end of the tour.
+const SILENCE_DEMO_NODES := 4          # missiles to land before IN SYNC ...
+const SILENCE_DEMO_SYNC_AT_S := 30.0   # ... which comes by now in any case
+const SILENCE_DEMO_SYNC_S := 15.0       # IN SYNC until the cut
+const SILENCE_DEMO_CORE_HITS := 9       # more than can be landed by then: it stays mid-fight
+const SILENCE_DEMO_CARD_S := 3.5       # "To be continued"
+const SILENCE_DEMO_SEED := 7           # --demo always gets the same volleys
 
 # --- Mining (C) -------------------------------------------------------------
 const MINING_DELAY := 5.0
