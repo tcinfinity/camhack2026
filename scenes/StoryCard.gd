@@ -111,8 +111,10 @@ func setup(header: String, stats: String, card_id: String, rows: Array = []) -> 
 	_bar.position = Vector2(0.0, -0.5)
 	track.add_child(_bar)
 	HudStyle.ignore_mouse(box)
+	var spoken := Audio.voice_lines(StoryCards.lines(card_id), "narrator")
 	if GameState.demo_mode or GameState.has_arg("--autoplay"):
-		_auto = Tuning.CARD_AUTO_CONTINUE_DEMO_S
+		# wait for the narrator, but not more than one extra card's worth
+		_auto = clampf(spoken + 0.8, Tuning.CARD_AUTO_CONTINUE_DEMO_S, Tuning.CARD_AUTO_CONTINUE_DEMO_S * 2.0)
 
 
 ## Dark mission-control backdrop, as on the globe: a gradient and a faint grid.
@@ -181,6 +183,7 @@ func proceed() -> void:
 	if _done:
 		return
 	_done = true
+	Audio.stop_voice()
 	Audio.sfx("click")
 	continued.emit()
 

@@ -1,0 +1,176 @@
+[
+	{
+		"file": "3f11ba95a803.mp3",
+		"role": "control",
+		"speak": "Hold to throttle up. Let go in the green.",
+		"text": "Hold to throttle up. Let go in the green."
+	},
+	{
+		"file": "263e37165324.mp3",
+		"role": "control",
+		"speak": "Signal delay now 0.2 seconds… you'll feel it.",
+		"text": "Signal delay now 0.2 seconds… you'll feel it."
+	},
+	{
+		"file": "57120a803cc4.mp3",
+		"role": "control",
+		"speak": "Asteroid field ahead. Denser than predicted.",
+		"text": "Asteroid field ahead. Denser than predicted."
+	},
+	{
+		"file": "47ec0c31ff11.mp3",
+		"role": "control",
+		"speak": "Telemetry predictor offline. You're on your own.",
+		"text": "Telemetry predictor offline. You're on your own."
+	},
+	{
+		"file": "fba4ee8448b3.mp3",
+		"role": "control",
+		"speak": "Delay is one second and climbing. Steer early, not when you see it.",
+		"text": "Delay is one second and climbing. Steer early, not when you see it."
+	},
+	{
+		"file": "ee954e77b387.mp3",
+		"role": "control",
+		"speak": "Rockfall on your right… and that crest will slow you. Speed up now, not when you see it.",
+		"text": "Rockfall on your right… and that crest will slow you. Speed up now, not when you see it."
+	},
+	{
+		"file": "809195dca98b.mp3",
+		"role": "control",
+		"speak": "Those tracks beside the road. They aren't ours.",
+		"text": "Those tracks beside the road. They aren't ours."
+	},
+	{
+		"file": "20e3f95d8af0.mp3",
+		"role": "control",
+		"speak": "Five seconds each way. Don't drive it. Program it.",
+		"text": "Five seconds each way. Don't drive it. Program it."
+	},
+	{
+		"file": "a12d1dd7cfba.mp3",
+		"role": "control",
+		"speak": "Sun's coming between us. Whatever it's running when we lose you, it keeps running.",
+		"text": "Sun's coming between us. Whatever it's running when we lose you, it keeps running."
+	},
+	{
+		"file": "8dd2f7d10edc.mp3",
+		"role": "control",
+		"speak": "We have you again. That rockfall… the pattern's too clean. It was placed, not fallen.",
+		"text": "We have you again. That rockfall… the pattern's too clean. It was placed, not fallen."
+	},
+	{
+		"file": "98a004864c67.mp3",
+		"role": "control",
+		"speak": "Camera firmware patch is up. Mark Two. Enjoy the view.",
+		"text": "Camera firmware patch is up. Mark Two. Enjoy the view."
+	},
+	{
+		"file": "d5c176f7b009.mp3",
+		"role": "control",
+		"speak": "That number is how long our signals take to reach you. It grows the further you go.",
+		"text": "That number is how long our signals take to reach you. It grows the further you go."
+	},
+	{
+		"file": "cf3a1ca63b83.mp3",
+		"role": "control",
+		"speak": "This is the link. Your commands go out to the ship, its telemetry comes back.",
+		"text": "This is the link. Your commands go out to the ship, its telemetry comes back."
+	},
+	{
+		"file": "5f1d372bd8c0.mp3",
+		"role": "control",
+		"speak": "Every command shows here. Red: on its way. Yellow: the ship has it. Green: you can see it happen.",
+		"text": "Every command shows here. Red: on its way. Yellow: the ship has it. Green: you can see it happen."
+	},
+	{
+		"file": "a966368a1234.mp3",
+		"role": "control",
+		"speak": "The ship on your screen is where it was. The dashed outline is where it is now.",
+		"text": "The ship on your screen is where it was. The dashed outline is where it is now."
+	},
+	{
+		"file": "e04ed9a7e786.mp3",
+		"role": "control",
+		"speak": "Rock ahead. Steer early with W, A, S, D: your command takes a moment to arrive.",
+		"text": "Rock ahead. Steer early with W A S D: your command takes a moment to arrive."
+	},
+	{
+		"file": "817bb052cf29.mp3",
+		"role": "control",
+		"speak": "The ship you see is where it was. The dashed outline is where it is now. Steer early.",
+		"text": "The ship you see is where it was. The dashed outline is where it is now. Steer early."
+	},
+	{
+		"file": "63fd07b8515c.mp3",
+		"role": "narrator",
+		"speak": "You see the past. You control the future.",
+		"text": "You see the past. You control the future."
+	},
+	{
+		"file": "fa903b22bdba.mp3",
+		"role": "narrator",
+		"speak": "Earth sends. Mars answers. Late.",
+		"text": "Earth sends. Mars answers. Late."
+	},
+	{
+		"file": "0e823fcc5492.mp3",
+		"role": "narrator",
+		"speak": "That asteroid field is denser than predicted…",
+		"text": "That asteroid field is denser than predicted…"
+	},
+	{
+		"file": "3d85fc5b85b4.mp3",
+		"role": "narrator",
+		"speak": "On approach: a freak dust storm, right over the landing site.",
+		"text": "On approach: a freak dust storm, right over the landing site."
+	},
+	{
+		"file": "f6d5ad42133a.mp3",
+		"role": "narrator",
+		"speak": "Next stop: Mars. Delay: 2 seconds.",
+		"text": "Next stop: Mars. Delay: 2 seconds."
+	},
+	{
+		"file": "ffd9f752608b.mp3",
+		"role": "narrator",
+		"speak": "Strange tracks run beside the road. Not ours.",
+		"text": "Strange tracks run beside the road. Not ours."
+	},
+	{
+		"file": "10fe6c7f1f02.mp3",
+		"role": "narrator",
+		"speak": "On the ridge, for a few frames of old telemetry, something stood and watched.",
+		"text": "On the ridge, for a few frames of old telemetry, something stood and watched."
+	},
+	{
+		"file": "c96824984b70.mp3",
+		"role": "narrator",
+		"speak": "The Lumenite crystals trap light and release it later.",
+		"text": "The Lumenite crystals trap light and release it later."
+	},
+	{
+		"file": "bdcc563687de.mp3",
+		"role": "narrator",
+		"speak": "The rockfall during the blackout was placed, not fallen.",
+		"text": "The rockfall during the blackout was placed, not fallen."
+	},
+	{
+		"file": "e75366b51a88.mp3",
+		"role": "narrator",
+		"speak": "Every picture you saw was already old.",
+		"text": "Every picture you saw was already old."
+	},
+	{
+		"file": "98bcc04be4b7.mp3",
+		"role": "narrator",
+		"speak": "Somewhere out there, something has been watching the same delay.",
+		"text": "Somewhere out there, something has been watching the same delay."
+	},
+	{
+		"file": "c3cc3b6f9e81.mp3",
+		"role": "solkin",
+		"speak": "You carry a light that is not yours. Will you share the path, or take it?",
+		"text": "You carry a light that is not yours. Will you share the path, or take it?"
+	}
+]
