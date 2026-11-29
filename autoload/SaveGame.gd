@@ -4,13 +4,20 @@ extends Node
 ## GameState's lasting values. Autosave happens at the hub and after each run or
 ## dig (Main calls autosave()).
 ##
+## Format: one JSON object with "version". An older one is brought up to date by
+## migrate(); a broken or newer file is never loaded. Each save keeps the one
+## before as slot_N.json.bak, which is used if the slot itself cannot be read.
+## --demo, --mission and --step never touch the player's saves either.
+##
 ## Tests, CI, --autoplay and --capture write to a separate folder per process
 ## (user://saves_test_<pid>/, removed on exit), so they never overwrite a player's
 ## save or each other's: every worktree on a machine shares user://.
 
 signal saved(slot: int)
 
-const VERSION := 3
+const VERSION := 4
+## Command-line flags under which the player's saves are left alone.
+const SCRATCH_ARGS: Array[String] = ["--demo", "--autoplay", "--capture", "--mission", "--step"]
 const DIR := "user://saves"
 const SCRATCH_PREFIX := "user://saves_test_"
 const AUTO_SLOT := 1  # one autosave slot for now
@@ -21,9 +28,13 @@ var _new_sites := {}  # GameState.sites as a new game starts
 
 func _ready() -> void:
 	_new_sites = GameState.sites.duplicate(true)
-	if DisplayServer.get_name() == "headless" or GameState.has_arg("--autoplay") or GameState.has_arg("--capture"):
+	if uses_scratch(DisplayServer.get_name() == "headless", OS.get_cmdline_user_args()):
 		dir = SCRATCH_PREFIX + str(OS.get_process_id())
 		_remove_scratch()  # left by a killed process that had this id
+
+
+static func uses_scratch(headless: bool, args: PackedStringArray) -> bool:
+	return headless or Array(args).any(func(a: String) -> bool: return a.get_slice("=", 0) in SCRATCH_ARGS)
 
 
 func _exit_tree() -> void:
@@ -43,13 +54,21 @@ func path(slot: int) -> String:
 	return "%s/slot_%d.json" % [dir, slot]
 
 
+## True if there is any saved game file, readable or not.
 func has_slot(slot: int) -> bool:
-	return FileAccess.file_exists(path(slot))
+	return FileAccess.file_exists(path(slot)) or FileAccess.file_exists(path(slot) + ".bak")
 
 
-## {"saved_at": unix time, "data": snapshot} summary for the splash, or {}.
+## "empty" | "ok" | "backup" (the slot is unreadable, the save before it is good)
+## | "damaged" | "newer" (written by a later version of the game).
+func status(slot: int) -> String:
+	return _read(slot)["status"]
+
+
+## {"saved_at": unix time, "economy", "story"} for the splash, or {} if nothing
+## can be loaded.
 func slot_info(slot: int) -> Dictionary:
-	var d := _read(slot)
+	var d: Dictionary = _read(slot)["data"]
 	if d.is_empty():
 		return {}
 	return {"saved_at": float(d.get("saved_at", 0.0)), "economy": d.get("economy", {}), "story": d.get("story", {})}
@@ -77,7 +96,23 @@ func snapshot() -> Dictionary:
 	}
 
 
-func restore(d: Dictionary) -> void:
+## A save of any earlier version as this version's dictionary.
+static func migrate(old: Dictionary) -> Dictionary:
+	var d := old.duplicate(true)
+	for from: int in range(int(d.get("version", 1)), VERSION):
+		match from:
+			1:  # CB-002: the story, trust and what is owned
+				d.merge({"story": {}, "solkin_trust": 0, "garage": {}})
+			2:  # CB-003: the base and the chapter
+				d.merge({"buildings": {}, "echo_shards": 0, "water": 0, "propellant": 0, "chapter": 1})
+			3:  # shipments and the garage joined without a version of their own
+				d.merge({"shipments": {}, "garage": {}})
+	d["version"] = VERSION
+	return d
+
+
+func restore(save_data: Dictionary) -> void:
+	var d := migrate(save_data)
 	Economy.from_dict(d.get("economy", {}))
 	Loadout.from_dict(d.get("loadout", {}))
 	Loadout.restore_garage(d.get("garage", {}))
@@ -91,7 +126,6 @@ func restore(d: Dictionary) -> void:
 	GameState.unlocked_missions.assign(d.get("unlocked_missions", ["launch"]))
 	GameState.solkin_trust = int(d.get("solkin_trust", 0))
 	GameState.story = (d.get("story", {}) as Dictionary).duplicate(true)
-	# CB-003 (version 3); older saves take the new-game values.
 	GameState.reset_base()
 	var buildings: Dictionary = d.get("buildings", {})
 	for id: String in buildings:
@@ -119,6 +153,8 @@ func new_game() -> void:
 
 
 ## Saves to a temporary file first, so a crash cannot leave a half-written slot.
+## The save it replaces becomes the backup; an unreadable one is set aside
+## instead, so it never overwrites a good backup.
 func save(slot: int) -> bool:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var tmp := path(slot) + ".tmp"
@@ -128,6 +164,11 @@ func save(slot: int) -> bool:
 		return false
 	f.store_string(JSON.stringify(snapshot(), "\t"))
 	f.close()
+	match _inspect(path(slot))["status"]:
+		"ok":
+			DirAccess.copy_absolute(path(slot), path(slot) + ".bak")
+		"damaged", "newer":
+			DirAccess.rename_absolute(path(slot), path(slot) + ".unreadable")
 	if DirAccess.rename_absolute(tmp, path(slot)) != OK:
 		push_warning("SaveGame: cannot replace %s" % path(slot))
 		return false
@@ -140,21 +181,92 @@ func autosave() -> bool:
 
 
 func load_slot(slot: int) -> bool:
-	var d := _read(slot)
-	if d.is_empty():
+	var found := _read(slot)
+	if found["data"].is_empty():
+		if found["status"] != "empty":
+			push_warning("SaveGame: %s is %s" % [path(slot), found["status"]])
 		return false
-	restore(d)
+	restore(found["data"])
 	return true
 
 
+## {"status": see status(), "data": the save to load, {} if none}
 func _read(slot: int) -> Dictionary:
-	if not has_slot(slot):
-		return {}
+	var main := _inspect(path(slot))
+	if main["status"] in ["ok", "newer"]:
+		return main
+	var backup := _inspect(path(slot) + ".bak")
+	if backup["status"] == "ok":
+		return {"status": "backup", "data": backup["data"]}
+	return main
+
+
+func _inspect(file: String) -> Dictionary:
+	if not FileAccess.file_exists(file):
+		return {"status": "empty", "data": {}}
 	# JSON.new().parse reports a broken file by return code; parse_string would
 	# print an engine ERROR.
 	var json := JSON.new()
-	var parsed: Variant = json.data if json.parse(FileAccess.get_file_as_string(path(slot))) == OK else null
-	if not parsed is Dictionary:
-		push_warning("SaveGame: %s is not a save file" % path(slot))
-		return {}
-	return parsed
+	if json.parse(FileAccess.get_file_as_string(file)) != OK or not json.data is Dictionary:
+		return {"status": "damaged", "data": {}}
+	var d: Dictionary = json.data
+	if _num(d.get("version", 1)) and int(d.get("version", 1)) > VERSION:
+		return {"status": "newer", "data": {}}
+	if not _sound(d):
+		return {"status": "damaged", "data": {}}
+	return {"status": "ok", "data": d}
+
+
+## True if every part restore() and the game read has the type they expect, so
+## a damaged file is refused whole rather than half restored.
+static func _sound(d: Dictionary) -> bool:
+	if not d.get("economy") is Dictionary:
+		return false
+	for key: String in ["version", "saved_at", "camera_tier", "solkin_trust", "echo_shards", "water",
+			"propellant", "chapter"]:
+		if not _num(d.get(key, 0)):
+			return false
+	for key: String in ["loadout", "garage", "prospects", "sites", "story", "buildings", "shipments"]:
+		if not d.get(key, {}) is Dictionary:
+			return false
+	var loadout: Dictionary = d.get("loadout", {})
+	var garage: Dictionary = d.get("garage", {})
+	var story: Dictionary = d.get("story", {})
+	return _counts(d["economy"]) and _counts(d.get("buildings", {})) and _strings(d.get("unlocked_missions", [])) \
+			and loadout.get("chassis", "") is String and _strings(loadout.get("modules", [])) \
+			and _counts(loadout.get("consumables", {})) and _strings(garage.get("chassis", [])) \
+			and _strings(garage.get("modules", [])) and _counts(garage.get("consumables", {})) \
+			and _records(d.get("sites", {}), [], ["explored"]) \
+			and _records(d.get("prospects", {}), ["found"], ["progress_m", "target_m"]) \
+			and _counts({"distance_m": story.get("distance_m", 0), "spent": story.get("spent", 0),
+					"earth_missiles": story.get("earth_missiles", 0)}) \
+			and _strings(story.get("deposits", [])) and _strings(story.get("buildings_finished", [])) \
+			and story.get("digs", {}) is Dictionary and story.get("building_pending", {}) is Dictionary \
+			and _records(story.get("building_pending", {}), [], ["tier", "runs_left"]) \
+			and _shipments(d.get("shipments", {}).get("in_transit", []))
+
+
+static func _num(v: Variant) -> bool:
+	return v is float or v is int
+
+
+static func _counts(v: Variant) -> bool:
+	return v is Dictionary and v.values().all(_num)
+
+
+static func _strings(v: Variant) -> bool:
+	return v is Array and v.all(func(s: Variant) -> bool: return s is String)
+
+
+## {id: {…}}: every entry has the `needed` keys and the given numbers.
+static func _records(table: Dictionary, needed: Array, numbers: Array) -> bool:
+	return table.values().all(func(r: Variant) -> bool:
+		return r is Dictionary and needed.all(func(k: String) -> bool: return r.has(k)) \
+				and numbers.all(func(k: String) -> bool: return _num(r.get(k))))
+
+
+static func _shipments(list: Variant) -> bool:
+	return list is Array and list.all(func(s: Variant) -> bool:
+		return s is Dictionary and s.get("recipe") is String and s.get("doomed") is bool \
+				and ["id", "batches", "done"].all(func(k: String) -> bool: return _num(s.get(k))) \
+				and s.get("runs") is Array and s["runs"].size() == 3 and s["runs"].all(_num))

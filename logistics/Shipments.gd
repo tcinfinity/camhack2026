@@ -109,8 +109,15 @@ func to_dict() -> Dictionary:
 
 
 ## {} (an older save, or a new game) means nothing is on its way.
+## JSON gives numbers back as floats; a recipe that no longer exists is dropped.
 func from_dict(d: Dictionary) -> void:
-	_list.assign((d.get("in_transit", []) as Array).duplicate(true))
+	_list.clear()
+	for s: Dictionary in d.get("in_transit", []):
+		if not data()["recipes"].has(s.get("recipe", "")):
+			continue
+		_list.append({"id": int(s["id"]), "recipe": s["recipe"], "batches": int(s["batches"]),
+				"done": int(s["done"]), "doomed": bool(s["doomed"]),
+				"runs": (s["runs"] as Array).map(func(n: Variant) -> int: return int(n))})
 
 
 func _refusal(cargo: Dictionary) -> String:

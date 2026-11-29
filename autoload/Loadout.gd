@@ -146,9 +146,15 @@ func to_dict() -> Dictionary:
 
 
 func from_dict(d: Dictionary) -> void:
+	# A save may name things the tables no longer have.
 	chassis = str(d.get("chassis", FREE_CHASSIS))
-	modules.assign(d.get("modules", []))
+	if not table("chassis").has(chassis):
+		chassis = FREE_CHASSIS
+	modules.assign(d.get("modules", []).filter(func(id: String) -> bool: return table("modules").has(id)))
 	consumables = _counts(d.get("consumables", {}))
+	for id: String in consumables.keys():
+		if not table("consumables").has(id):
+			consumables.erase(id)
 	changed.emit()
 
 
