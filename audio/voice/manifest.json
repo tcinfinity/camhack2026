@@ -18,10 +18,10 @@
 		"text": "Asteroid field ahead. Denser than predicted."
 	},
 	{
-		"file": "68b5b0f9815d.mp3",
+		"file": "b993f832c711.mp3",
 		"role": "control",
-		"speak": "Mars ahead. You're seeing it before we are.",
-		"text": "Mars ahead. You're seeing it before we are."
+		"speak": "Mars ahead. Remember, your commands arrive late.",
+		"text": "Mars ahead. Remember, your commands arrive late."
 	},
 	{
 		"file": "47ec0c31ff11.mp3",
@@ -288,6 +288,24 @@
 		"text": "We've lost her. Resetting to the start of the descent."
 	},
 	{
+		"file": "e1eae57c8da5.mp3",
+		"role": "control",
+		"speak": "Hold up. There's a light by the road, and it isn't one of ours.",
+		"text": "Hold up. There's a light by the road, and it isn't one of ours."
+	},
+	{
+		"file": "294845133c9f.mp3",
+		"role": "control",
+		"speak": "Whatever that is, don't move. Let it look.",
+		"text": "Whatever that is, don't move. Let it look."
+	},
+	{
+		"file": "e4f64f247879.mp3",
+		"role": "control",
+		"speak": "We saw it two seconds after you did. Log everything. And go carefully.",
+		"text": "We saw it two seconds after you did. Log everything. And go carefully."
+	},
+	{
 		"file": "d5c176f7b009.mp3",
 		"role": "control",
 		"speak": "That number is how long our signals take to reach you. It grows the further you go.",
@@ -306,10 +324,10 @@
 		"text": "Every command shows here. Red: on its way. Yellow: the ship has it. Green: you can see it happen."
 	},
 	{
-		"file": "a966368a1234.mp3",
+		"file": "69e99c4d1b46.mp3",
 		"role": "control",
-		"speak": "The ship on your screen is where it was. The dashed outline is where it is now.",
-		"text": "The ship on your screen is where it was. The dashed outline is where it is now."
+		"speak": "Your view is live, but your commands arrive late. Each one waits here until the ship has it.",
+		"text": "Your view is live, but your commands arrive late. Each one waits here until the ship has it."
 	},
 	{
 		"file": "e04ed9a7e786.mp3",
@@ -318,10 +336,10 @@
 		"text": "Rock ahead. Steer early with W A S D: your command takes a moment to arrive."
 	},
 	{
-		"file": "817bb052cf29.mp3",
+		"file": "5cfb173c6a07.mp3",
 		"role": "control",
-		"speak": "The ship you see is where it was. The dashed outline is where it is now. Steer early.",
-		"text": "The ship you see is where it was. The dashed outline is where it is now. Steer early."
+		"speak": "Your commands arrive late. This is how late. Steer early.",
+		"text": "Your commands arrive late. This is how late. Steer early."
 	},
 	{
 		"file": "63fd07b8515c.mp3",
@@ -360,10 +378,10 @@
 		"text": "Strange tracks run beside the road. Not ours."
 	},
 	{
-		"file": "10fe6c7f1f02.mp3",
+		"file": "36c97d91901e.mp3",
 		"role": "narrator",
-		"speak": "On the ridge, for a few frames of old telemetry, something stood and watched.",
-		"text": "On the ridge, for a few frames of old telemetry, something stood and watched."
+		"speak": "On the ridge, for a few frames of the feed, something stood and watched.",
+		"text": "On the ridge, for a few frames of the feed, something stood and watched."
 	},
 	{
 		"file": "c96824984b70.mp3",
@@ -378,10 +396,10 @@
 		"text": "The rockfall during the blackout was placed, not fallen."
 	},
 	{
-		"file": "e75366b51a88.mp3",
+		"file": "bedc64312545.mp3",
 		"role": "narrator",
-		"speak": "Every picture you saw was already old.",
-		"text": "Every picture you saw was already old."
+		"speak": "Every order you gave arrived late.",
+		"text": "Every order you gave arrived late."
 	},
 	{
 		"file": "98bcc04be4b7.mp3",

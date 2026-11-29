@@ -329,7 +329,7 @@ func _step() -> void:
 func _end(kind: String) -> void:
 	_ending = kind
 	_interp.stop()
-	_end_timer = Link.delay + Tuning.MINING_RESULT_HOLD_S
+	_end_timer = Tuning.FEED_DELAY + Tuning.MINING_RESULT_HOLD_S
 
 
 func _tick_ending(delta: float) -> void:

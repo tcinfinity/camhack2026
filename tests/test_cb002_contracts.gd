@@ -13,6 +13,7 @@ func before() -> void:
 
 
 func after() -> void:
+	Tuning.FEED_DELAY = 0.0
 	Economy.reset()
 	Loadout.from_dict({})
 	SiteRegistry.from_dict({})
@@ -75,6 +76,7 @@ func test_prospect_is_found_by_the_pity_distance_and_unlocks_by_total_distance()
 
 
 func test_command_goes_sent_received_confirmed_then_idle() -> void:
+	Tuning.FEED_DELAY = 2.0  # the delayed-feed model
 	check_eq(Link.command_status(), "idle", "nothing in flight")
 	Link.send({"type": "jump"})
 	check_eq(Link.command_status(), "sent", "sent")

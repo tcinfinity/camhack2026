@@ -29,11 +29,6 @@ var delay_scale := 1.0: set = set_delay_scale
 ## effective delay = base_delay * delay_scale * dev_scale. NOT reset by
 ## reset(); it persists across missions. 1.0 = the game as designed.
 var dev_scale := 1.0: set = set_dev_scale
-## Multiplies the DOWNLINK delay only: telemetry snapshots and radio lines arrive
-## after delay * downlink_scale (0 = live video, only commands are delayed;
-## 1 = normal). Uplink, landing_distance and in-flight commands are unaffected.
-## reset() does NOT change it; Mission sets it from Tuning.DOWNLINK_SCALE.
-var downlink_scale := 1.0: set = set_downlink_scale
 var now := 0.0
 var link_time := 0.0
 ## Every true-state snapshot of this mission run, oldest first. Each has "t" (= now).
@@ -106,12 +101,6 @@ func set_delay(v: float) -> void:
 		_ramp_time = 0.0  # a direct assignment wins over a running ramp
 	_base_delay = maxf(v, 0.0)
 	_apply_delay()
-
-
-func set_downlink_scale(v: float) -> void:
-	if is_nan(v):
-		return
-	downlink_scale = maxf(v, 0.0)
 
 
 func set_delay_scale(v: float) -> void:
@@ -228,9 +217,10 @@ func packets_in_flight() -> Array[Dictionary]:
 	return out
 
 
-## Queues a radio line; radio_arrived fires `delay` seconds later.
+## Queues a radio line; radio_arrived fires Tuning.FEED_DELAY seconds later (the
+## downlink: 0 = live).
 func radio(line_id: String) -> void:
-	var arrive := maxf(link_time + delay * downlink_scale, _last_radio_arrive)
+	var arrive := maxf(link_time + Tuning.FEED_DELAY, _last_radio_arrive)
 	_last_radio_arrive = arrive
 	_radio.append({
 		"id": _next_id, "line_id": line_id, "sent_at": link_time,
@@ -260,10 +250,10 @@ func true_state() -> Dictionary:
 	return _craft.get_true_state()
 
 
-## Seconds of age of what is on screen (>= delay; grows during a blackout).
+## Seconds of age of what is on screen (>= Tuning.FEED_DELAY; grows in a blackout).
 func displayed_age() -> float:
 	if _arrived.is_empty():
-		return delay * downlink_scale
+		return Tuning.FEED_DELAY
 	return now - float(_arrived[-1]["state"].get("t", now))
 
 
@@ -335,7 +325,7 @@ func advance(dt: float) -> void:
 		# Snapshots stamped after this moment include the command's effect (this
 		# tick's snapshot was taken before delivery, so it does not).
 		e["received_now"] = now
-		e["fallback_at"] = link_time + _effective_delay * downlink_scale + 1.0 / Tuning.SNAPSHOT_HZ
+		e["fallback_at"] = link_time + Tuning.FEED_DELAY + 1.0 / Tuning.SNAPSHOT_HZ
 		_awaiting.append(e)
 		command_arrived.emit(e["cmd"])
 	while not _downlink.is_empty() and _downlink[0]["arrive_at"] <= link_time:
@@ -350,8 +340,8 @@ func advance(dt: float) -> void:
 
 ## Green only when Earth's picture includes the command: the newest arrived
 ## snapshot was taken after the craft received it. Follows delay changes,
-## downlink_scale and blackouts by construction. With no craft (title, tests)
-## there are no snapshots, so a round trip's worth of time stands in.
+## FEED_DELAY and blackouts by construction. With no craft (title, tests)
+## there are no snapshots, so the feed delay stands in.
 func _confirm_commands() -> void:
 	var have_craft := _craft != null and is_instance_valid(_craft)
 	var shown_t := -1.0
@@ -381,7 +371,7 @@ func _take_snapshot(dark: bool) -> void:
 	history.append(state)
 	if dark:
 		return  # nothing leaves Mars during a blackout; history still records it
-	var arrive := maxf(link_time + delay * downlink_scale, _last_down_arrive)
+	var arrive := maxf(link_time + Tuning.FEED_DELAY, _last_down_arrive)
 	_last_down_arrive = arrive
 	_downlink.append({"id": _next_id, "state": state, "sent_at": link_time, "arrive_at": arrive})
 	_next_id += 1

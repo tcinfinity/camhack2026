@@ -354,7 +354,8 @@ func _process(delta: float) -> void:
 				_enter("field")
 		"field":
 			_teach.update(_phase_t, _field, _rocket)
-			if not _predictor_line_sent and _phase_t >= _field_s - _predictor_off_before:
+			if Tuning.FEED_DELAY > 0.0 and not _predictor_line_sent \
+					and _phase_t >= _field_s - _predictor_off_before:
 				_predictor_line_sent = true
 				Link.radio("launch_predictor_off")   # the helper goes when it arrives
 			if _phase_t >= _field_s:
@@ -446,7 +447,7 @@ func _restart() -> void:
 
 ## The dashed TRUE-position outline (tutorial only), from Link.true_state().
 func _update_helper() -> void:
-	var show := _helper_on and _phase in ["climb", "field"]
+	var show := _helper_on and _phase in ["climb", "field"] and Tuning.FEED_DELAY > 0.0
 	_helper.visible = show
 	if show:
 		_helper.position = Link.true_state().get("position", Vector3.ZERO)

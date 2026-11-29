@@ -86,7 +86,7 @@ func test_empty_hull_restarts_the_level() -> void:
 	Link.send({"type": "forward"})
 	for i in Tuning.HULL_MAX:
 		Link.send({"type": "forward"})
-		_run(Tuning.MINING_DELAY + 2.0)
+		_run(Tuning.MINING_DELAY + (2.0 if i < Tuning.HULL_MAX - 1 else 0.5))
 	check_eq(mission.get_true_state()["hull"], 0, "hull gone after hitting the edge three times")
 	_run(Tuning.MINING_DELAY + Tuning.MINING_RESULT_HOLD_S)
 	check_eq(mission.level_id(), "4a", "same level")
@@ -258,7 +258,7 @@ func test_quake_strikes_on_mars_at_strike_time_and_earth_sees_it_late() -> void:
 	_run(0.4)
 	check_eq(mission.world().tile(rock), MiningWorld.ROCK, "struck on Mars")
 	check(not mission.view().is_area_marked(rock), "the warning marker goes at the strike")
-	_run(Tuning.MINING_DELAY * Link.downlink_scale + 0.5)
+	_run(Tuning.FEED_DELAY + 0.5)
 	check(mission.view().is_rock_shown(rock), "Earth sees the new rock one downlink delay later")
 
 

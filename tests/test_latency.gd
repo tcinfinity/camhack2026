@@ -1,6 +1,6 @@
 extends "res://tests/TestCase.gd"
-## Press -> visible move: with the missions' live video (Tuning.DOWNLINK_SCALE
-## 0.0), the rover on screen moves Link.delay after the key press, not 2 x delay.
+## Press -> visible move: with the live video (Tuning.FEED_DELAY
+## 0), the rover on screen moves Link.delay after the key press, not 2 x delay.
 ## (Up to one telemetry snapshot interval plus interpolation is added on top.)
 
 const DT := 1.0 / 60.0
@@ -20,14 +20,12 @@ func after() -> void:
 		run = null
 	GameState.camera_tier = 1
 	HUD.set_mode("")
-	Link.downlink_scale = 1.0
 	Link.reset(0.0)
 	Link.auto_step = true
 
 
-func test_missions_show_live_video() -> void:
-	for id: String in ["launch", "landing", "run", "mining", "dig"]:
-		check_near(Tuning.DOWNLINK_SCALE.get(id, 1.0), 0.0, 0.0001, "%s downlink scale" % id)
+func test_the_feed_is_live_by_default() -> void:
+	check_near(Tuning.FEED_DELAY, 0.0, 0.0001, "only commands are late")
 
 
 func test_run_lane_change_shows_after_the_delay() -> void:

@@ -20,6 +20,7 @@ func before() -> void:
 
 
 func after() -> void:
+	Tuning.FEED_DELAY = 0.0
 	_free()
 	Loadout.chassis = _chassis
 	Loadout.modules.assign(_modules)
@@ -88,7 +89,7 @@ func test_bank_command_launches_at_the_next_pad_from_any_lane() -> void:
 func test_hud_cargo_comes_from_telemetry_one_delay_late() -> void:
 	Loadout.set_chassis("prospector")
 	_start("plains_of_dust", 11)
-	Link.downlink_scale = 1.0  # the mission sets 0 (live video); this covers delayed telemetry
+	Tuning.FEED_DELAY = Link.delay  # a late picture
 	_tick(Link.delay + 0.5)   # telemetry is flowing
 	RunState.scoop(5)
 	_tick(0.2)

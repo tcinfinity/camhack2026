@@ -270,7 +270,6 @@ func _end_long_demo_run(delta: float) -> void:
 ## Missions leave Link, HUD and music running; cards start from a clean slate.
 func _reset_between_missions() -> void:
 	Link.reset(0.0)
-	Link.downlink_scale = 1.0  # reset() leaves it alone; each mission sets its own
 	HUD.clear()
 	HUD.set_mode("")
 	Audio.music("menu")   # the soundtrack carries the cards and the hub

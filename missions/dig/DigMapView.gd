@@ -242,7 +242,7 @@ func _draw_header() -> void:
 		HudStyle.TEXT_DIM if strength > 0.0 else HudStyle.AMBER, "label")
 	draw_line(Vector2(x, 88), Vector2(x, 138), HudStyle.CYAN, 2.0)
 	_text(Vector2(x + 12, 102), "SONAR PING", 14, HudStyle.CYAN, "caps_bold")
-	var next := ping_period - fmod(maxf(now - float(survey.get("at", 0.0)) - Link.delay, 0.0), ping_period)
+	var next := ping_period - fmod(maxf(now - float(survey.get("at", 0.0)) - Tuning.FEED_DELAY, 0.0), ping_period)
 	_text(Vector2(x + 12, 120), "%d new tiles mapped · next ping in %.1fs" % [new_tiles, next], 15,
 		HudStyle.TEXT, "label")
 	_text(Vector2(x + 12, 137), "No live video underground: you see what the sonar saw.", 12,
