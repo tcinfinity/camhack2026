@@ -4,21 +4,21 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ul7ummmd3i4r"
 path.bptc="res://.godot/imported/earth_lights_water.png-f22d256e6483ec86672c4bfa03023db3.bptc.ctex"
+path.astc="res://.godot/imported/earth_lights_water.png-f22d256e6483ec86672c4bfa03023db3.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/earth/earth_lights_water.png"
-dest_files=["res://.godot/imported/earth_lights_water.png-f22d256e6483ec86672c4bfa03023db3.bptc.ctex"]
+dest_files=["res://.godot/imported/earth_lights_water.png-f22d256e6483ec86672c4bfa03023db3.bptc.ctex", "res://.godot/imported/earth_lights_water.png-f22d256e6483ec86672c4bfa03023db3.astc.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=true
-compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -27,8 +27,6 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
-mipmaps/preserve_alpha_test_coverage=false
-mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0
