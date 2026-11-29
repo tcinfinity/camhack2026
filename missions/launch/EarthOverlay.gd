@@ -29,13 +29,14 @@ var gauge_text := ""     # Δv so far
 var gauge_target := ""   # and the planned value, smaller
 var prompt_alpha := 1.0
 var transit := 0.0       # 0..1 the "in transit" card over the black
-var hint := ""            # bottom-right corner
+var skip_hint := SkipHint.new()
 var fade := 0.0           # 0..1 to black
 
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(skip_hint)
 
 
 func _draw() -> void:
@@ -64,9 +65,6 @@ func _draw() -> void:
 				PROMPT_SIZE, Color(colour, pulse), HORIZONTAL_ALIGNMENT_CENTER, WIDTH)
 			SolidBar.draw(self, Rect2(cx - HOLD_SIZE.x * 0.5, y + 22.0, HOLD_SIZE.x, HOLD_SIZE.y), prompt_fill,
 				HudStyle.GREEN if prompt_fill >= 1.0 else HudStyle.AMBER)
-	if hint != "":
-		HudStyle.draw_text(self, caps, Vector2(size.x - 448.0, size.y - 96.0), hint, HudStyle.LABEL,
-			HudStyle.TEXT_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 400.0)
 	if transit > 0.0:
 		_draw_transit(caps)
 

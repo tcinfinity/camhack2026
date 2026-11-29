@@ -2,7 +2,7 @@ class_name CutscenePlayer
 extends CanvasLayer
 ## Plays one CutsceneScript over whatever is running (CB-003 §7.1). The game
 ## underneath pauses and its HUD hides; the scene is rendered through FeedView at
-## the current camera tier. Space skips from the second viewing on (or in --demo),
+## the current camera tier. Enter skips from the second viewing on (or in --demo),
 ## but not in the first SKIP_GRACE_S; the debug skip always works.
 ##
 ##   var p := CutscenePlayer.play("first_solkin")   # null if there is no file
@@ -13,7 +13,7 @@ signal finished(id: String)
 const BARS := 74.0            # letterbox bar height, HUD space
 const ANSWER_LETTER_S := 0.18
 const CARD_FADE_S := 0.6
-const SKIP_GRACE_S := 1.8     # a jump still being pressed is not a skip
+const SKIP_GRACE_S := 1.8     # an early press is not a skip
 const RadioSubtitleScript := preload("res://hud/RadioSubtitle.gd")
 const BaseSet := preload("res://cutscenes/sets/BaseSet.gd")
 const CaveSet := preload("res://cutscenes/sets/CaveSet.gd")
@@ -34,7 +34,7 @@ var _subtitle: Label
 var _decode_tag: Label
 var _decoded: Label
 var _replies: VBoxContainer
-var _skip_hint: Label
+var _skip_hint: SkipHint
 var _card: Control            # the closing title card, if the script has one
 var _radio: Control
 var _cued := -1.0
@@ -156,7 +156,7 @@ func skip() -> void:
 func _input(event: InputEvent) -> void:
 	if _menu_open():
 		return  # its keys are its own
-	if event.is_action_pressed("primary"):
+	if SkipHint.pressed(event):
 		request_skip()
 		get_viewport().set_input_as_handled()
 		return
@@ -245,7 +245,7 @@ func _apply() -> void:
 	if line != null:
 		_decode_tag.text = "%s · LIGHT DECODED %.1fs LATE" % [Strings.FRIENDLY_MARTIANS.to_upper(), line.lag]
 	_replies.visible = _waiting()
-	_skip_hint.visible = _may_skip() and t >= SKIP_GRACE_S
+	_skip_hint.can_skip = _may_skip() and t >= SKIP_GRACE_S
 	var card: Dictionary = script_.data.get("card", {})
 	if _card != null:
 		var since := t - float(card.get("t", 0.0))
@@ -345,17 +345,13 @@ func _build_overlay() -> void:
 	radio_area.add_child(_radio)
 	_radio.set_process(false)
 
-	_skip_hint = HudStyle.text("Space · skip", 15, HudStyle.TEXT_DIM, "caps")
-	# Top right: the "Esc for settings" hint has the top left.
-	_skip_hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_skip_hint.offset_left = -HudStyle.INSET - 200.0
-	_skip_hint.offset_right = -HudStyle.INSET
-	_skip_hint.offset_top = 26.0
-	_skip_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_skip_hint = SkipHint.new()
+	_skip_hint.delay_s = 0.0  # SKIP_GRACE_S is the wait
 	ui.add_child(_skip_hint)
 	var card: Dictionary = script_.data.get("card", {})
 	if not card.is_empty():
 		_build_card(ui, card)
+	ui.move_child(_skip_hint, -1)  # over a closing card too
 	HudStyle.ignore_mouse(ui)
 
 
@@ -381,7 +377,6 @@ func _build_card(ui: Control, card: Dictionary) -> void:
 	if float(card.get("dim", 1.0)) < 1.0:
 		# Seen through: the card has the words, so no second copy under it.
 		_radio.get_parent().hide()
-		ui.move_child(_skip_hint, -1)
 
 
 ## A centred full-width label `offset` px from the top (edge 0) or bottom (1).

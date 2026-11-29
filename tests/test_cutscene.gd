@@ -220,7 +220,7 @@ func test_the_settings_menu_holds_the_cutscene() -> void:
 	menu.open()
 	p.advance(9.0)
 	check_eq(p.t, 0.0, "held while the menu is open")
-	check(not p.request_skip(), "Space belongs to the menu")
+	check(not p.request_skip(), "Enter belongs to the menu")
 	menu.close()
 	p.advance(1.0)
 	check_near(p.t, 1.0, 0.001, "then carries on")
@@ -247,22 +247,22 @@ func test_a_skippable_cutscene_skips_on_the_first_view_and_ends_on_its_card() ->
 	check_eq(_done, ["t"] as Array[String])
 
 
-## SPACE is jump in the chase and skip here (#215 4).
-func test_a_jump_still_being_pressed_does_not_skip_the_cutscene() -> void:
+## An early press is not a skip (#215 4).
+func test_a_press_in_the_first_moments_does_not_skip_the_cutscene() -> void:
 	var p := _open({"duration": 6.0, "skippable": true})
-	_press_space(p)
+	_press_enter(p)
 	p.advance(1.0)
-	_press_space(p)
-	check(_done.is_empty(), "skipped by a jump %.1f s in" % p.t)
+	_press_enter(p)
+	check(_done.is_empty(), "skipped %.1f s in" % p.t)
 	p.advance(1.0)
-	_press_space(p)
+	_press_enter(p)
 	check_eq(_done, ["t"] as Array[String], "a later press skips")
 
 
-func _press_space(p: Node) -> void:
+func _press_enter(p: Node) -> void:
 	var event := InputEventKey.new()
-	event.keycode = KEY_SPACE
-	event.physical_keycode = KEY_SPACE
+	event.keycode = KEY_ENTER
+	event.physical_keycode = KEY_ENTER
 	event.pressed = true
 	p._input(event)
 
