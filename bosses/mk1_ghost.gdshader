@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode cull_disabled;
 
 uniform vec4 albedo : source_color = vec4(1.0);
+uniform sampler2D albedo_texture : source_color, hint_default_white;
 uniform float strength : hint_range(0.0, 1.0) = 1.0;
 
 void vertex() {
@@ -23,7 +24,8 @@ void fragment() {
 	ivec2 cell = ivec2(FRAGCOORD.xy / 3.0) % 2;
 	float dither = (float(cell.x * 2 + cell.y * 3 - cell.x * cell.y * 4) / 4.0 - 0.375) * strength;
 	float levels = mix(32.0, 4.0, strength);
-	ALBEDO = floor(albedo.rgb * levels + 0.5 + dither) / levels;
+	vec3 colour = albedo.rgb * texture(albedo_texture, UV).rgb;
+	ALBEDO = floor(colour * levels + 0.5 + dither) / levels;
 	EMISSION = ALBEDO * 0.2 * strength;
 	ROUGHNESS = 0.6;
 }
