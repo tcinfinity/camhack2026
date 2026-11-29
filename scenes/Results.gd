@@ -12,8 +12,7 @@ extends Control
 signal done
 
 const Sieve := preload("res://data/Sieve.gd")
-const COLORS := {"iron": Color("c4673b"), "ice": HudStyle.CYAN, "lumenite": HudStyle.GREEN,
-		"rare": HudStyle.AMBER}
+const COLORS := ResourceIcon.COLORS
 const HEADLINES := {"returned": "Back safe", "destroyed": "Rover destroyed", "battery": "Battery empty"}
 const PLANT_SIZE := Vector2(960.0, 300.0)
 const BIN_W := 240.0  # PLANT_SIZE.x / the four resources
@@ -135,6 +134,7 @@ func _build() -> void:
 	for r: String in Economy.RESOURCES:
 		var bin := VBoxContainer.new()
 		bin.custom_minimum_size.x = BIN_W
+		bin.add_child(ResourceIcon.make(r, 40))
 		bin.add_child(_line(Globe.RESOURCE_NAMES[r], 13, COLORS[r], "caps_bold"))
 		_counts[r] = _line("", 34, HudStyle.TEXT, "mono")
 		bin.add_child(_counts[r])
