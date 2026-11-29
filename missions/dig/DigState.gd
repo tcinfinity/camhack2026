@@ -88,7 +88,7 @@ func tile(layer_id: int, cell: Vector2i) -> Dictionary:
 
 
 ## A copy of what sonar knows of the rover's layer, safe to send to Earth: {layer,
-## size, shaft, rover, heading, tiles: {cell: tile()} mapped only, fog: Image}.
+## size, shaft, rover, heading, depth_m, rock, tiles: {cell: tile()} mapped only, fog: Image}.
 func survey() -> Dictionary:
 	var tiles := {}
 	var dims := size(layer)
@@ -98,7 +98,21 @@ func survey() -> Dictionary:
 			if not t.is_empty():
 				tiles[Vector2i(x, y)] = t
 	return {"layer": layer, "size": dims, "shaft": shaft, "rover": rover_cell, "heading": heading,
-		"tiles": tiles, "fog": sonar.distance_to_unmapped(layer) if _layers.has(layer) else null}
+		"depth_m": depth_m(), "rock": _layers[layer]["rock"] if _layers.has(layer) else "", "tiles": tiles, "fog": sonar.distance_to_unmapped(layer) if _layers.has(layer) else null}
+
+
+## The true tile, mapped or not: for the scripted player (DigPilot) only.
+func truth(layer_id: int, cell: Vector2i) -> Dictionary:
+	return _tile(layer_id, cell).duplicate(true) if _inside(layer_id, cell) else {}
+
+
+func layer_ids() -> Array:
+	return _layers.keys()
+
+
+## Whether the base can take the lift to a layer (opts.can_enter).
+func can_enter(layer_id: int) -> bool:
+	return layer_id == 0 or (_layers.has(layer_id) and (not _can_enter.is_valid() or _can_enter.call(layer_id)["ok"]))
 
 
 func size(layer_id: int) -> Vector2i:
@@ -393,9 +407,7 @@ func _go() -> void:
 
 
 func _lift(to: int) -> void:
-	var known := to == 0 or _layers.has(to)
-	var open: bool = to == 0 or not _can_enter.is_valid() or _can_enter.call(to)["ok"]
-	if not at_shaft() or to == layer or not known or not open:
+	if not at_shaft() or to == layer or not can_enter(to):
 		_blocked()
 		return
 	_start("lift", Tuning.DIG_LIFT_S * absi(to - layer), to)
