@@ -304,6 +304,8 @@ func _on_radio_arrived(line_id: String, _lateness: float) -> void:
 func _process(delta: float) -> void:
 	_elapsed += delta
 	if _earth != null:
+		# The HUD's camera tag reads this feed (hidden): keep it with the one on screen.
+		_feed.set_quality(_earth._feed.quality)
 		return
 	_phase_t += delta
 	var shown := Link.displayed_state()

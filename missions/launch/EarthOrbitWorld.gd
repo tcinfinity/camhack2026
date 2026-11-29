@@ -137,7 +137,8 @@ func _frame(shot: String, t: float, pitch: float, shake: Vector3) -> void:
 	camera.position = pos + shake
 	camera.basis = Basis.looking_at(target + shake * 0.4 - camera.position)
 	# Turn a little right: the rocket sits left of the clock column.
-	camera.rotate_y(-FRAME_LEFT)
+	# Staging is long: turn further so both halves stay clear of the clock.
+	camera.rotate_y(-(FRAME_LEFT + (0.13 if shot == "staging" else 0.0)))
 	_stars.position = camera.position
 
 
