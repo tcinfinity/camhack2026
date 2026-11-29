@@ -9,7 +9,8 @@ extends Node
 ## starts again if it ever loses.
 ##
 ## Keys: TAB (or F1, Shift+Enter) skips, anywhere and at any moment;
-## Shift+TAB goes back one section. Nothing dead-ends: a lost mission moves on.
+## Shift+TAB goes back one section. The launch is two steps: TAB on the way up
+## jumps to the asteroid field, and Shift+TAB there goes back to the pad. Nothing dead-ends: a lost mission moves on.
 ## Every section starts from a new game in scratch saves, so a section can be
 ## repeated and the player's slots are never written.
 ##
@@ -63,6 +64,7 @@ var _layer := CanvasLayer.new()
 var _hint: Label
 var _generation := 0   # bumps on every move, so a late signal cannot move twice
 var _section_s := 0.0
+var _sub := ""   # the launch's step: "pad" | "field"
 var _total_s := 0.0
 var _tbc_left := 0.0
 var _losses := 0
@@ -121,8 +123,8 @@ func _input(event: InputEvent) -> void:
 	if not key.pressed or key.echo:
 		return
 	if key.shift_pressed:
-		if _at >= 0:
-			_go(maxi(_at - 1, 0))
+		if _at >= 0:   # from the asteroid field, back to the pad first
+			_go(_at if _in_field() else maxi(_at - 1, 0))
 	else:
 		Debug.skip()   # as F1: anything else holding the game closes on it too
 
@@ -138,10 +140,16 @@ func _skip(generation: int) -> void:
 	_release()
 	if on_title():
 		_open()
+	elif section() == "launch" and _mission != null and _mission.in_prologue():
+		_mission.skip_to_field()
 	elif _mission != null:
 		_mission.finish({"skipped": true})
 	else:
 		_go(_at + 1)
+
+
+func _in_field() -> bool:
+	return section() == "launch" and _mission != null and not _mission.in_prologue()
 
 
 ## Closes whatever is holding the game: settings, a cutscene, a teach beat.
@@ -162,6 +170,7 @@ func _go(index: int) -> void:
 	section_changed.emit(id)
 	_hint.visible = id != "end"   # nothing left to skip
 	_losses = 0
+	_sub = "pad" if id == "launch" else ""
 	if TITLES.has(id):
 		_show_title(TITLES[id])
 	else:
@@ -372,6 +381,9 @@ func _show_end() -> void:
 
 func _process(delta: float) -> void:
 	_section_s += delta
+	if _sub == "pad" and _in_field():
+		_report()
+		_sub = "field"
 	if on_title() and not get_tree().paused:
 		_title_left -= delta
 		if _title_left <= 0.0:
@@ -399,7 +411,8 @@ func _report() -> void:
 	if _at >= 0 and section() != "end" and _section_s > 0.0:
 		_total_s += _section_s
 		if _autoplay:
-			print("PRESENT section %-8s %6.1f s" % [section(), _section_s])
+			var name_now := section() if _sub == "" else "%s:%s" % [section(), _sub]
+			print("PRESENT section %-13s %6.1f s" % [name_now, _section_s])
 	_section_s = 0.0
 
 
