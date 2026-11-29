@@ -240,11 +240,6 @@ const LANDING_RETRY_S := 3.0          # banner after a crash, then from the desc
 # --- Combat (WS-2) ----------------------------------------------------------
 const RELAY_DELAY_MULT := 0.6    # CB-003 §4.2: orbital laser, times Link.delay
 
-# --- Ice and Polar Rim (CB-003 §2; WS-4) ------------------------------------
-const ICE_NOTICE_S := 2.0              # ICE · LOW GRIP about this long ahead ...
-const ICE_NOTICE_MARGIN_S := 0.5       # ... and always this much more than d + FEED_DELAY
-const POLAR_BATTERY_DRAIN_MULT := 1.5  # cold drains the battery faster
-
 # --- Run (B) ----------------------------------------------------------------
 const RUN_DELAY_START := 1.0          # playtest (Timothy): 1.5 -> 2.5 s was too hard
 const RUN_DELAY_END := 1.6
@@ -442,3 +437,9 @@ const REFINERY_MULT: Array[float] = [1.0, 1.25, 1.5, 1.8]  # yield multiplier by
 ## Picks the demo value when the game runs with --demo.
 func pick(normal: Variant, demo: Variant) -> Variant:
 	return demo if GameState.demo_mode else normal
+
+# --- Ice and Polar Rim (CB-003 §2; WS-4) ------------------------------------
+# Keep WS-4 values in this block at the end of the file (fewer merge conflicts).
+const ICE_NOTICE_S := 2.0              # ICE · LOW GRIP about this long ahead ...
+const ICE_NOTICE_MARGIN_S := 0.5       # ... and always this much more than d + FEED_DELAY
+const POLAR_BATTERY_DRAIN_MULT := 1.5  # cold drains the battery faster
