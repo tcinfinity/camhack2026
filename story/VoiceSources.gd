@@ -58,6 +58,23 @@ static func collect() -> Array:
 	return lines
 
 
+## "file line N: why" for each JSON file holding lines that does not parse. With
+## no `paths`, all of them. tools/voice_lines.gd stops on any.
+static func problems(paths: Array = []) -> Array:
+	if paths.is_empty():
+		paths = ["res://story/radio.json", "res://story/teach.json",
+				"res://story/titles.json", "res://story/cards.json"]
+		for f in DirAccess.get_files_at("res://levels"):
+			if f.ends_with(".json"):
+				paths.append("res://levels/" + f)
+	var out: Array = []
+	for path: String in paths:
+		var json := JSON.new()
+		if json.parse(FileAccess.get_file_as_string(path)) != OK:
+			out.append("%s line %d: %s" % [path, json.get_error_line() + 1, json.get_error_message()])
+	return out
+
+
 ## The new manifest: `lines` (from collect()) with the recording each one already
 ## has in `old`: its own (by id), else one of the same words (a renamed line, or
 ## the old manifest that had no ids). {file, hash (of the words recorded, "" =
