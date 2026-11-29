@@ -68,7 +68,7 @@ func test_the_story_gate_is_named_and_the_next_goal_shown() -> void:
 	base.select("armoury")
 	check(base.ui.build_button.disabled)
 	check("Needs the story: chapter 3" in _text())
-	check("NEXT: drive the story run" in _text())
+	check(StoryDirector.next_goal() in _text())
 
 
 func test_the_stores_and_shards_are_listed() -> void:
