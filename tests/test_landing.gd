@@ -99,6 +99,32 @@ func test_mission_starts_with_the_relay_delay_and_its_own_hud_mode() -> void:
 	check_near(landing._sim.alt, Tuning.LANDING_START_ALT_M, 0.001, "at the top")
 
 
+func test_entry_then_prepare_come_before_the_controls() -> void:
+	landing = load(SCENE).instantiate()
+	tree.root.add_child(landing)
+	var entry: MarsEntry = landing._intro
+	check(entry != null and entry.phase == "entry", "entry cutscene first")
+	check(not landing._layer.visible, "no gauges yet")
+	var alt: float = landing._sim.alt
+	_key(KEY_E, true)
+	_tick(0.5)
+	check_eq(Link.in_flight_commands().size(), 0, "no input yet")
+	check_eq(landing._sim.alt, alt, "the lander waits")
+	_entry_tick(Tuning.ENTRY_S + 0.1)
+	check_eq(entry.phase, "prepare", "prepare for landing")
+	check(landing._feed.visible and not landing._layer.visible, "over the nose camera")
+	_entry_tick(Tuning.ENTRY_PREPARE_S + 0.1)
+	check(landing._intro == null, "controls live")
+	_tick(0.5)
+	check(landing._sim.alt < alt, "descending")
+
+
+func _entry_tick(seconds: float) -> void:
+	for i in roundi(seconds / DT):
+		if landing._intro != null:
+			landing._intro.step(DT)
+
+
 func test_commands_reach_the_lander_only_after_the_delay() -> void:
 	_start()
 	Link.send({"type": "cutoff"})
@@ -218,6 +244,7 @@ func _fly(sim: LandingSim, seconds: float) -> void:
 
 func _start() -> void:
 	landing = load(SCENE).instantiate()
+	landing.intro = false
 	landing.finished.connect(func(r: Dictionary) -> void: results.append(r))
 	tree.root.add_child(landing)
 	landing.autopilot = false

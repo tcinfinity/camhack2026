@@ -8,17 +8,23 @@ extends Mission
 ## change the TRUE lander (LandingSim); the picture and the gauges are drawn from
 ## Link.displayed_state().
 ##
+## It opens with MarsEntry (entry cutscene, then "prepare for landing"); the
+## lander holds still and takes no input until that is done. `intro` = false or
+## --landing-phase=fly goes straight to the controls. A crash retry skips it.
+##
 ## result.outcome: "soft" | "hard" (costs LANDING_HARD_DAMAGE hull). A "crash"
 ## retries from the descent start and is never a result.
 ##
 ## Under --autoplay it flies itself (autopilot): it steps a copy of the true
 ## lander ahead by the commands in flight and steers from there.
 
+const HINTS := "WASD tilt · SPACE / SHIFT throttle · E cut engines"
 const CUT_HINT_ALT_M := 18.0   # Houston's cutoff reminder
 const AUTOPILOT_CUT_ALT_M := 0.6
 const AUTOPILOT_THINK_S := 0.3   # steers no more often than this, like a player
 
 var autopilot := GameState.has_arg("--autoplay")
+var intro := GameState.arg_value("--landing-phase") != "fly"
 var crashes := 0
 
 var _sim: LandingSim
@@ -38,6 +44,8 @@ var _feed: FeedView
 var _world: LandingWorld
 var _gauges: LandingGauges
 var _rumble: EarthRumble
+var _intro: MarsEntry
+var _layer: CanvasLayer
 
 
 func _ready() -> void:
@@ -45,9 +53,11 @@ func _ready() -> void:
 	add_child(_feed)
 	_world = LandingWorld.new()
 	_feed.world.add_child(_world)
+	_feed.set_quality(Tuning.LANDING_QUALITY)
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)
+	_layer = layer
 	_gauges = LandingGauges.new()
 	layer.add_child(_gauges)
 	_rumble = EarthRumble.new()
@@ -55,6 +65,40 @@ func _ready() -> void:
 	Link.command_arrived.connect(_on_command_arrived)
 	Audio.music("launch")
 	_begin()
+	if intro:
+		_start_intro()
+	else:
+		_storm()
+
+
+## The lander waits, hidden, while the entry plays.
+func _start_intro() -> void:
+	_intro = MarsEntry.new()
+	add_child(_intro)   # its feed is the HUD's until the nose camera takes over
+	_intro.prepare.connect(_show_nose)
+	_intro.done.connect(_take_control)
+	_feed.hide()
+	_layer.hide()
+	HUD.set_hints("")
+	Link.radio("landing_entry")
+
+
+func _show_nose() -> void:
+	_feed.show()
+	HUD.set_feed(_feed)
+	_storm()
+
+
+func _take_control() -> void:
+	if not _feed.visible:
+		_show_nose()
+	_intro.queue_free()
+	_intro = null
+	_layer.show()
+	HUD.set_hints(HINTS)
+
+
+func _storm() -> void:
 	HUD.notify("DUST STORM", "hazard", 4.0, "radar lock lost · land by hand")
 	Link.radio("landing_storm")
 	Link.radio("landing_relay")
@@ -74,7 +118,7 @@ func _begin() -> void:
 	Link.set_craft(self)
 	HUD.clear()
 	HUD.set_mode("landing")
-	HUD.set_hints("WASD tilt · SPACE / SHIFT throttle · E cut engines")
+	HUD.set_hints(HINTS)
 	HUD.set_status({"hull": GameState.hull, "hull_max": Tuning.HULL_MAX})
 	_start_state = get_true_state()
 	_draw(0.0)
@@ -99,7 +143,7 @@ func _on_command_arrived(cmd: Dictionary) -> void:
 # --- Input -------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _finished or _seen != "":
+	if _finished or _seen != "" or _intro != null:
 		return
 	if event.is_action_pressed("use_powerup"):
 		Link.send({"type": "cutoff", "label": "Engine cutoff"})
@@ -144,7 +188,7 @@ func _command_throttle(dir: int) -> void:
 # --- Simulation and what Earth sees ------------------------------------------
 
 func _physics_process(delta: float) -> void:
-	if _finished:
+	if _finished or _intro != null:
 		return
 	_elapsed += delta
 	if autopilot and _seen == "":
@@ -161,6 +205,8 @@ func _process(delta: float) -> void:
 
 
 func _draw(delta: float) -> void:
+	if _intro != null and _intro.phase == "entry":
+		return
 	var shown := Link.displayed_state()
 	if shown.is_empty():
 		shown = _start_state

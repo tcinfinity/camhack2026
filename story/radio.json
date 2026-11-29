@@ -39,6 +39,7 @@
 	"arrival_good": {"text": "In the corridor. Turning for the insertion burn.", "audio": ""},
 	"arrival_assist": {"text": "Outside the corridor. The computer is taking up the rest.", "audio": ""},
 	"arrival_orbit": {"text": "Captured. You're in orbit around Mars.", "audio": ""},
+	"landing_entry": {"text": "Entry interface. Ride it down; there's nothing to do but watch.", "audio": ""},
 	"landing_storm": {"text": "Oh no, sudden dust storm! The autopilot's lost radar lock. You're landing this by hand.", "audio": ""},
 	"landing_relay": {"text": "We're patching you through the orbiter. There's still lag.", "audio": ""},
 	"landing_cut": {"text": "Cut the engines just above the ground. Remember your cutoff takes a moment to get there.", "audio": ""},
