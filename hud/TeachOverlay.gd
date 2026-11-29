@@ -11,6 +11,7 @@ const TEXT_W := 760.0
 const RING_PAD := Vector2(10.0, 4.0)  # tight above and below: rows sit close
 const DIM := Color(0.03, 0.02, 0.04, 0.66)
 const FADE_S := 0.2
+const RING_GAP := 24.0   # text kept this far from the ring
 
 ## Element id -> Rect2 to ring, in screen coordinates (empty = no ring).
 var target: Callable
@@ -151,9 +152,22 @@ func _layout() -> void:
 	var y := screen.y * 0.42
 	if ring.has_area():
 		y = screen.y * (0.30 if ring.get_center().y > screen.y * 0.5 else 0.62)
+		y = _clear_of(ring, y, _box.size.y, screen.y)
 	_box.position = Vector2((screen.x - _box.size.x) * 0.5, y)
 	_paint.modulate.a = clampf(_t / FADE_S, 0.0, 1.0)
 	_paint.queue_redraw()
+
+
+## `y`, or for a tall ring that it would lie across, just under or over the
+## ring: whichever side has more room.
+static func _clear_of(ring: Rect2, y: float, height: float, screen_h: float) -> float:
+	if y + height <= ring.position.y or y >= ring.end.y:
+		return y
+	var under := screen_h - ring.end.y
+	var over := ring.position.y
+	if maxf(under, over) < height + RING_GAP:
+		return y
+	return ring.end.y + RING_GAP if under >= over else over - RING_GAP - height
 
 
 ## The dim, with a hole over the element, and a gently breathing ring round it.

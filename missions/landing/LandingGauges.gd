@@ -69,8 +69,8 @@ func _draw() -> void:
 		_draw_reticle(drift, tilt, grade(drift.length(), soft.y, hard.y), grade(tilt.length(), soft.z, hard.z))
 	var off := Vector2(at.x, at.z).length()
 	var x := size.x - RIGHT - COLUMN_W
-	var y := size.y * 0.31   # under the HUD's notifications
-	y = _row(x, y, "ALTITUDE", "%.1f m" % maxf(at.y, 0.0), HudStyle.AMBER, 52)
+	var y := size.y * 0.335   # under the HUD's notifications
+	y = _row(x, y, "ALTITUDE", "%.1f m" % maxf(at.y, 0.0), HudStyle.AMBER, 40)
 	var descent := maxf(-vel.y, 0.0)
 	y = _row(x, y, "DRIFT", "%.1f m/s" % drift.length(), grade(drift.length(), soft.y, hard.y), 30)
 	y = _row(x, y, "TILT", "%.0f°" % rad_to_deg(tilt.length()), grade(tilt.length(), soft.z, hard.z), 30)
@@ -202,7 +202,7 @@ func _row(x: float, y: float, label: String, value: String, colour: Color, value
 		HudStyle.LABEL, HudStyle.TEXT_DIM, HORIZONTAL_ALIGNMENT_RIGHT, COLUMN_W)
 	HudStyle.draw_text(self, HudStyle.font("mono", value_size), Vector2(x, y + value_size + 2.0), value,
 		value_size, colour, HORIZONTAL_ALIGNMENT_RIGHT, COLUMN_W)
-	return y + value_size + 26.0
+	return y + value_size + 22.0
 
 
 ## Centre: a ring, an arrow showing where the lander is sliding (steer against
