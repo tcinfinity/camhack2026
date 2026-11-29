@@ -21,7 +21,7 @@ var blackout_events: Array = []
 
 func before() -> void:
 	Link.auto_step = false
-	Link.downlink_scale = 1.0  # missions set 0 (live video); these tests cover the full model
+	Tuning.FEED_DELAY = 2.0  # the delayed-feed model, f = d
 	Link.reset(2.0)
 	arrived = []
 	radio_lines = []
@@ -35,6 +35,7 @@ func before() -> void:
 
 
 func after() -> void:
+	Tuning.FEED_DELAY = 0.0
 	Link.command_arrived.disconnect(_on_arrived)
 	Link.radio_arrived.disconnect(_on_radio)
 	Link.delay_changed.disconnect(_on_delay)
@@ -128,7 +129,7 @@ func test_landing_distance() -> void:
 	for f: float in [0.0, Link.delay]:
 		Tuning.FEED_DELAY = f
 		check_near(Link.landing_distance(10.0), 10.0 * (2.0 + f), 0.0001, "v * (d + %.0f)" % f)
-	Tuning.FEED_DELAY = 0.0
+	Tuning.FEED_DELAY = 2.0
 
 
 # --- ramp ---------------------------------------------------------------------
@@ -205,7 +206,7 @@ func test_radio_lateness_includes_blackout() -> void:
 func test_radio_order_is_preserved_when_delay_drops() -> void:
 	Link.radio("a")
 	_step(0.5)
-	Link.delay = 0.2
+	Tuning.FEED_DELAY = 0.2
 	Link.radio("b")
 	_step(2.0)
 	check_eq(radio_lines.size(), 2, "both lines")

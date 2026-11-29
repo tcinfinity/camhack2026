@@ -4,7 +4,7 @@ extends CanvasLayer
 ## with the key left of 1 (` on US, § on UK MacBooks). Owner: A.
 ##
 ## Crisp overlay above everything (layer 100): delay slider (Link.dev_scale),
-## return delay (Link.downlink_scale), camera Mk I-IV, SKIP MISSION, TRIGGER
+## feed delay (Tuning.FEED_DELAY), camera Mk I-IV, SKIP MISSION, TRIGGER
 ## BLACKOUT, REFILL HULL, FORCE GLITCH, and a status line. Mouse only: nothing
 ## takes keyboard focus, so WASD / Space / Enter always reach the game.
 
@@ -62,10 +62,10 @@ func _ready() -> void:
 	_slider.value_changed.connect(func(v: float) -> void: Link.dev_scale = v)
 	box.add_child(_slider)
 
-	box.add_child(_section("Return delay (telemetry)"))
+	box.add_child(_section("Feed delay (telemetry)"))
 	var down := HBoxContainer.new()
-	for v: float in [0.0, 0.5, 1.0]:
-		var b := _button("×%.1f" % v, func() -> void: Link.downlink_scale = v, true)
+	for v: float in Debug.FEED_STEPS:
+		var b := _button("%.1f s" % v, func() -> void: Tuning.FEED_DELAY = v, true)
 		_down_buttons[v] = b
 		down.add_child(b)
 	box.add_child(down)
@@ -106,7 +106,7 @@ func _process(_delta: float) -> void:
 		_slider.set_value_no_signal(Link.dev_scale)
 	_delay_value.text = "%.2f  →  %.1f s" % [Link.dev_scale, Link.delay]
 	for v: float in _down_buttons:
-		_down_buttons[v].button_pressed = is_equal_approx(Link.downlink_scale, v)
+		_down_buttons[v].button_pressed = is_equal_approx(Tuning.FEED_DELAY, v)
 	for i in _tier_buttons.size():
 		_tier_buttons[i].button_pressed = GameState.camera_tier == i + 1
 	_status.text = "%s · now %.1f s\nbase %.2f s · effective %.2f s%s" % [

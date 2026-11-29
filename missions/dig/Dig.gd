@@ -305,7 +305,7 @@ func _end(reason: String) -> void:
 	_over = reason
 	_interp.stop()
 	_take_map()
-	_end_timer = Link.delay + Tuning.DIG_RESULT_HOLD_S
+	_end_timer = Tuning.FEED_DELAY + Tuning.DIG_RESULT_HOLD_S
 
 
 func _tick_ending(delta: float) -> void:

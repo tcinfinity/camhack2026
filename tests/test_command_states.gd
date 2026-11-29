@@ -20,7 +20,7 @@ var confirmed: Array = []
 func before() -> void:
 	Link.auto_step = false
 	Link.dev_scale = 1.0
-	Link.downlink_scale = 1.0
+	Tuning.FEED_DELAY = 2.0
 	Link.reset(2.0)
 	craft = Craft.new()
 	Link.set_craft(craft)
@@ -33,7 +33,7 @@ func after() -> void:
 	Link.command_arrived.disconnect(_on_arrived)
 	Link.command_confirmed.disconnect(_on_confirmed)
 	Link.dev_scale = 1.0
-	Link.downlink_scale = 1.0
+	Tuning.FEED_DELAY = 0.0
 	Link.reset(0.0)
 	Link.auto_step = true
 
@@ -118,8 +118,8 @@ func test_command_sent_during_blackout_stays_sent() -> void:
 	check_eq(Link.command_status(), "sent", "summary")
 
 
-func test_downlink_scale_0_confirms_one_snapshot_after_receipt() -> void:
-	Link.downlink_scale = 0.0
+func test_live_feed_confirms_one_snapshot_after_receipt() -> void:
+	Tuning.FEED_DELAY = 0.0
 	Link.send({"type": "a"})
 	_step(2.02)
 	var arrive_t := Link.now
@@ -173,6 +173,7 @@ func test_reset_clears_every_state() -> void:
 
 func test_without_a_craft_commands_still_confirm() -> void:
 	Link.reset(1.0)  # no set_craft: title, cards, tests
+	Tuning.FEED_DELAY = 1.0
 	var id := Link.send({"type": "a"})
 	_step(1.05)
 	check_eq(_state_of(id), "received", "received")

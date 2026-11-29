@@ -22,7 +22,8 @@ func _init() -> void:
 
 func _process(_delta: float) -> void:
 	var ok := anchor != null and is_instance_valid(anchor) and anchor.is_inside_tree() \
-			and feed != null and is_instance_valid(feed) and not Link.is_blackout()
+			and feed != null and is_instance_valid(feed) and not Link.is_blackout() \
+			and Tuning.FEED_DELAY > 0.0  # a live picture has no age to show
 	if ok:
 		ok = not feed.is_behind(anchor.global_position)
 	visible = ok

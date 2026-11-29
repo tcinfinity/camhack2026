@@ -24,6 +24,7 @@ func after() -> void:
 	if launch != null:
 		launch.free()
 		launch = null
+	Tuning.FEED_DELAY = 0.0
 	Link.reset(0.0)
 	Link.auto_step = true
 	HUD.set_mode("")
@@ -153,7 +154,17 @@ func test_close_rock_blocks_glitches_far_rock_does_not() -> void:
 	check(not glitch.can_glitch(), "a close rock under 1 s away blocks glitches")
 
 
+func test_no_true_position_outline_or_telemetry_tag_on_a_live_feed() -> void:
+	_start()
+	launch.start_tutorial()
+	_tick(0.5)
+	check(not launch._helper.visible, "the outline would sit on the ship")
+	await tree.process_frame
+	check(not HUD.teach_rect("telemetry_tag").has_area(), "no T-x.x s on a live picture")
+
+
 func test_helper_turns_off_when_the_radio_line_arrives() -> void:
+	Tuning.FEED_DELAY = 0.5
 	GameState.demo_mode = true
 	bot = true
 	_start()
@@ -163,7 +174,7 @@ func test_helper_turns_off_when_the_radio_line_arrives() -> void:
 	while not launch._predictor_line_sent and not done:
 		_tick(DT)
 	check(launch._helper.visible, "still on right after the line is sent")
-	_tick(Link.delay + 0.1)
+	_tick(Tuning.FEED_DELAY + 0.1)
 	check(not launch._helper.visible, "off once the line has arrived")
 
 
@@ -265,6 +276,7 @@ func test_objective_per_phase() -> void:
 # --- CB-002 §1.3: the slow tutorial field ------------------------------------
 
 func test_start_tutorial_works_from_anywhere() -> void:
+	Tuning.FEED_DELAY = 0.5        # the outline shows only on a late picture
 	_start()                       # sitting on the pad
 	_tick(0.5)
 	launch.start_tutorial()        # the entry point for the cutscene / TMI before it
@@ -297,7 +309,7 @@ func test_teach_beats_in_order_once_and_only_one_in_demo() -> void:
 		HUD.clear()  # dismiss the beat, as Space would
 	launch._teach.update(99.0, launch._field, launch._rocket)
 	var shown: Array[String] = launch._teach.shown
-	check_eq(shown, ["delay", "packet_line", "status_light", "telemetry_tag", ""] as Array[String],
+	check_eq(shown, ["delay", "packet_line", "status_light", "queue", ""] as Array[String],
 		"the five beats of CB-002")
 	HUD.clear()
 	launch._restart()

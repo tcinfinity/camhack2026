@@ -37,10 +37,6 @@ var base_delay: float            # read-only: the delay before delay_scale (what
 var delay_scale: float           # default 1.0; e.g. 0.5 for signal boost. A running ramp continues underneath. reset() sets 1.0
 var dev_scale: float             # default 1.0; difficulty/dev multiplier (dev panel, - / = keys). Effective delay =
                                  # base_delay * delay_scale * dev_scale. NOT reset by reset(); persists across missions
-var downlink_scale: float        # default 1.0; telemetry snapshots and radio lines arrive after delay * downlink_scale
-                                 # (0 = live video, only commands delayed). Uplink, landing_distance and in-flight
-                                 # commands are unaffected. reset() does NOT change it; Mission._enter_tree sets it
-                                 # from Tuning.DOWNLINK_SCALE[<mission id from the scene path>]; Main sets 1.0 between missions.
 var now: float
 var link_time: float
 var history: Array[Dictionary]   # every true-state snapshot this run, each with "t"
@@ -55,7 +51,7 @@ func in_flight_commands() -> Array[Dictionary]  # {id, cmd, sent_at, arrive_at, 
 func command_states() -> Array[Dictionary]      # CB-002: {id, cmd, state, sent_at, arrive_at}; state "sent"|"received"|"confirmed"
 func command_status() -> String                 # CB-002 summary: "idle"|"sent"|"received"|"confirmed"
 func packets_in_flight() -> Array[Dictionary]   # {kind:"up"|"down", what:"cmd"|"telemetry"|"radio", progress, id}
-func radio(line_id: String) -> void          # id from story/radio.json; arrives `delay` late
+func radio(line_id: String) -> void          # id from story/radio.json; arrives Tuning.FEED_DELAY late
 func displayed_state() -> Dictionary         # what Earth sees; {} until the first snapshot arrives
 func true_state() -> Dictionary              # live; ghost / tutorial / predictor ONLY
 func displayed_age() -> float                # age in seconds of what is on screen
@@ -204,12 +200,12 @@ signal skip_mission                 # F1 (Main handles it)
 signal ghost_toggled(on: bool)      # F5; also Debug.show_ghost
 signal spawn_falling_rock           # F7 (run mission listens)
 # F2/F3 call Link.nudge_delay(-/+0.5) (a running ramp continues); F4 calls Link.blackout; F6 calls force_glitch on group "feed_view";
-# F8 cycles GameState.camera_tier Mk I..IV (CB-001); F9 cycles Link.downlink_scale 1.0 / 0.5 / 0.0. Both notify on the HUD.
+# F8 cycles GameState.camera_tier Mk I..IV (CB-001); F9 cycles Tuning.FEED_DELAY 0 / 0.5 / 2.0 s. Both notify on the HUD.
 # Keys without the Fn row (handled in Debug._input, before any GUI, so the block editor never sees them):
 #   ` or § (key left of 1) toggles the dev panel; - and = lower/raise Link.dev_scale by 0.1 (0.0-1.5, notifies);
 #   Shift+Enter = F1 (skip the current mission or screen).
 # Dev panel (autoload/DevPanel.gd, owned by Debug, CanvasLayer 100 above everything, mouse only, never takes focus):
-#   delay slider (dev_scale), downlink 0/0.5/1, camera Mk I-IV, SKIP MISSION, TRIGGER BLACKOUT, REFILL HULL,
+#   delay slider (dev_scale), feed delay 0/0.5/2 s, camera Mk I-IV, SKIP MISSION, TRIGGER BLACKOUT, REFILL HULL,
 #   FORCE GLITCH, and a status line (step, Link.now, base and effective delay).
 
 # Audio (placeholder tones)
@@ -441,7 +437,7 @@ All bodies below are **stubs** (safe no-ops) unless noted; the workstream that o
 | `HazardDirector.min_warning_lead(d)` | `d + f + 2` |
 | Shot lead time (combat) | `d + f + t_flight` |
 
-**Not yet wired:** the picture is still delayed by `Link.downlink_scale` (`Tuning.DOWNLINK_SCALE`, 1.0). The follow-up "make the feed follow FEED_DELAY" changes that.
+`FEED_DELAY` is the **only** downlink delay: telemetry and radio, in every mission (`Link.downlink_scale` and `Tuning.DOWNLINK_SCALE` are gone). At 0 the `T−x.x s` tag and the tutorial's true-position outline are hidden. Only commands are late.
 
 Other `Tuning` values: `TACHYON_DELAY` 0.1 s, `EARTH_MISSILE_DELAY` 3.0 (**times** `d`), `ICE_PATCH_MAX_SECONDS` 2.0, `ICE_EXIT_CLEAR_SECONDS` 1.0, `BUILD_COMPLETES_AFTER_RUNS` 1, `GRAPHICS_QUALITY` "low".
 

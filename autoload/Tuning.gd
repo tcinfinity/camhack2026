@@ -5,9 +5,9 @@ extends Node
 # --- Link -------------------------------------------------------------------
 const SNAPSHOT_HZ := 10.0
 const BANDWIDTH_BYTES_PER_S := 400.0  # program upload: transit = delay + size / this
-## CB-003 §0: age of the video feed in seconds (0 = live; only commands are
-## delayed). Landing distances and warning leads use d + FEED_DELAY. A var so
-## tests can try both models. The feed itself does not follow it yet.
+## CB-003 §0: age of the video feed in seconds, the ONE source of the downlink
+## delay for every mission (telemetry and radio). 0 = live video: only commands
+## are late. Landing distances and warning leads use d + FEED_DELAY.
 var FEED_DELAY := 0.0
 const TACHYON_DELAY := 0.1        # CB-003 §4.2: Tachyon lance, seconds
 const EARTH_MISSILE_DELAY := 3.0  # CB-003 §4.2: times Link.delay
@@ -15,9 +15,6 @@ const ICE_PATCH_MAX_SECONDS := 2.0    # CB-003 §2.2
 const ICE_EXIT_CLEAR_SECONDS := 1.0
 const BUILD_COMPLETES_AFTER_RUNS := 1  # CB-003 §1.2: 0 = instant
 const GRAPHICS_QUALITY := "low"        # CB-003 §8: "low" | "high" | "ultra"
-## Link.downlink_scale per mission (set by Mission on entering the tree).
-## 1.0 = telemetry as late as commands; 0.0 = live video, only commands late.
-const DOWNLINK_SCALE := {"launch": 0.0, "landing": 0.0, "run": 0.0, "mining": 0.0, "dig": 0.0}
 
 # --- Camera tiers (CB-001 §1; owner A) ----------------------------------------
 ## Index = tier - 1. size (0,0) means the window size. Worker A owns the numbers.

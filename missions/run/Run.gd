@@ -3,7 +3,7 @@ extends Mission
 ##
 ## The TRUE rover (RunRover) is simulated here and only ever changed by commands
 ## that arrive through Link. The rover on screen and the camera are drawn from
-## Link.displayed_state(), so they are `delay` seconds old.
+## Link.displayed_state(), so they are Tuning.FEED_DELAY seconds old (0 = live).
 ##
 ## Two kinds of run (CB-002 §2): the authored story run (levels/run_*.json) and
 ## endless prospecting (RunEndless), picked by RunState.kind when the flow began
@@ -510,7 +510,7 @@ func get_true_state() -> Dictionary:
 	return state
 
 
-## Earth hears about the battery like everything else: one delay late.
+## Earth hears about the battery like everything else: through the feed.
 func _watch_battery(shown: Dictionary) -> void:
 	var left := float(shown.get("battery", 1.0))
 	if left <= 0.0 and _restart_in < 0.0:

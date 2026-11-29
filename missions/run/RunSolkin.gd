@@ -86,7 +86,7 @@ func on_reply_arrived(cmd: Dictionary) -> void:
 	for e in encounters:
 		if e["choice"] == int(cmd.get("choice", -1)) and e["state"] != WAIT:
 			var good := bool(e["replies"][e["choice"]].get("good", false))
-			_pending.append({"good": good, "show_at": Link.now + Link.delay})
+			_pending.append({"good": good, "show_at": Link.now + Tuning.FEED_DELAY})
 			return
 
 

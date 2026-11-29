@@ -13,7 +13,7 @@ var _craft: Craft
 
 func before() -> void:
 	Link.auto_step = false
-	Link.downlink_scale = 1.0  # a mission test before may have left 0 (live video)
+	Tuning.FEED_DELAY = 1.0  # the delayed-feed model, f = d
 	Link.reset(1.0)
 	_craft = Craft.new()
 	Link.set_craft(_craft)
@@ -22,6 +22,7 @@ func before() -> void:
 
 
 func after() -> void:
+	Tuning.FEED_DELAY = 0.0
 	Link.reset(0.0)
 	Link.auto_step = true
 	HUD.clear()
