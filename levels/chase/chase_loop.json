@@ -1,0 +1,11 @@
+{
+	"chunks": {
+		"arena": {"length": 240, "slope": 0.0,
+			"hazards": [
+				{"type": "rock", "lanes": [1], "at": 55},
+				{"type": "rock", "lanes": [0, 2], "at": 120},
+				{"type": "lava", "lanes": [0, 1, 2], "at": 185}
+			]
+		}
+	}
+}
