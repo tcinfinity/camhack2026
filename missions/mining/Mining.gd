@@ -13,7 +13,7 @@ extends Mission
 ## plus one rock planted `rockfall_ahead` tiles in front of the TRUE rover. Earth only sees
 ## the rocks when telemetry carries them (key `fallen`), after the link returns.
 ##
-## Live hazards (CB-001 §5.3): HazardDirector times them (warning lead >= 2 x delay + 2 s).
+## Live hazards (CB-001 §5.3): HazardDirector times them (warning lead >= delay + FEED_DELAY + 2 s).
 ## The warning is told to Earth at once (banner, marked tiles, tracked countdown); the
 ## strike lands on Mars at strike_at (MiningWorld.strike) and Earth sees what changed
 ## through telemetry (key `changes`), one delay later like everything else.

@@ -6,12 +6,12 @@ Changing anything here needs the lead's approval, an update to this file in the 
 
 Stubs for everything below are on `main`, compile, and return sensible defaults.
 
-**Change briefs** in `docs/change-briefs/` sit on top of the build prompt; where they conflict, the brief wins. CB-001 (camera tiers, minimal HUD, natural terrain, mining sites and live hazards) is adopted: its contract additions are marked *CB-001* below and collected in §9–§10. CB-002 (opening sequence, endless surface runs, economy, deep digs) is adopted on top of it and wins where they conflict: see §11–§13.
+**Change briefs** in `docs/change-briefs/` sit on top of the build prompt; where they conflict, the brief wins. CB-001 (camera tiers, minimal HUD, natural terrain, mining sites and live hazards) is adopted: its contract additions are marked *CB-001* below and collected in §9–§10. CB-002 (opening sequence, endless surface runs, economy, deep digs) is adopted on top of it and wins where they conflict: see §11–§13. CB-003 (base, ice, Earth logistics, combat, bosses, story) is adopted on top: its contracts and stubs are in §14.
 
 ## 0. Ground rules
 
 - Godot **4.7.2**, GDScript only. Run it with `tools/godot.sh` (never a bare `godot`).
-- Autoload order: `Tuning, Strings, Controls, GameState, Link, Economy, Loadout, RunState, SiteRegistry, SaveGame, Audio, HUD, Debug`. Only the lead edits `project.godot`.
+- Autoload order: `Tuning, Strings, Controls, GameState, Link, Economy, Loadout, RunState, SiteRegistry, Buildings, Shipments, StoryDirector, Cutscene, Combat, Bosses, SaveGame, Audio, HUD, Debug`. Only the lead edits `project.godot`.
 - Input actions (registered in `Controls.gd`): `move_up` (W/↑), `move_down` (S/↓), `move_left` (A/←), `move_right` (D/→), `primary` (Space), `use_powerup` (E).
 - Every gameplay number lives in `autoload/Tuning.gd`, in your area's section. Use `Tuning.pick(normal, demo)` for values that are shorter in demo mode.
 - Player-facing names (Solkin, Echoes, Lumenite, HOUSTON…) come from `Strings.gd`.
@@ -50,7 +50,7 @@ func reset(new_delay := 0.0) -> void         # call at the start of every missio
 func set_craft(craft: Object) -> void        # craft implements get_true_state() -> Dictionary
 func ramp_delay(to: float, seconds: float) -> void
 func nudge_delay(d: float) -> void          # shift base delay and a running ramp's endpoints by d (>= 0); ramp continues
-func send(cmd: Dictionary) -> int            # returns the command id
+func send(cmd: Dictionary, delay_mode := "link") -> int   # returns the command id; delay_mode: §14
 func in_flight_commands() -> Array[Dictionary]  # {id, cmd, sent_at, arrive_at, remaining, progress}
 func command_states() -> Array[Dictionary]      # CB-002: {id, cmd, state, sent_at, arrive_at}; state "sent"|"received"|"confirmed"
 func command_status() -> String                 # CB-002 summary: "idle"|"sent"|"received"|"confirmed"
@@ -59,7 +59,8 @@ func radio(line_id: String) -> void          # id from story/radio.json; arrives
 func displayed_state() -> Dictionary         # what Earth sees; {} until the first snapshot arrives
 func true_state() -> Dictionary              # live; ghost / tutorial / predictor ONLY
 func displayed_age() -> float                # age in seconds of what is on screen
-func landing_distance(v: float) -> float     # 2 * v * delay
+func landing_distance(v: float) -> float     # v * (delay + Tuning.FEED_DELAY), CB-003 §0
+func set_delay_override(delay_s: float, seconds: float) -> void   # CB-003, §14
 func blackout(duration: float) -> void
 func is_blackout() -> bool
 func blackout_remaining() -> float
@@ -149,6 +150,9 @@ func project(world_pos: Vector3) -> Vector2   # world -> HUD/screen coordinates
 func is_behind(world_pos: Vector3) -> bool
 func suppress_glitch(seconds: float) -> void  # call when a hazard is ≤ 1 s from the craft
 func force_glitch() -> void
+func set_quality(q: float) -> void            # #121: 1.0 native .. 0.0 about Mk I, instead of tiers; cheap to tween
+func clear_quality() -> void                  # back to the camera tier's picture
+var quality: float                            # -1.0 while the tier is in charge
 var tier: int                                 # CB-001: the tier being shown (1-4)
 func apply_tier(tier: int) -> void            # CB-001: called on GameState.camera_tier_changed; must work at runtime
 ```
@@ -296,7 +300,7 @@ The feed quality is the player's camera tier. Same scene and assets at every tie
 ```gdscript
 signal hazard_warned(h: Dictionary)
 signal hazard_struck(h: Dictionary)
-static func min_warning_lead(delay: float) -> float      # 2 * delay + 2
+static func min_warning_lead(delay: float) -> float      # delay + Tuning.FEED_DELAY + 2
 func schedule(hazard_def: Dictionary) -> Dictionary      # emits hazard_warned at once; returns h
 func pending() -> Array[Dictionary]
 func clear() -> void
@@ -418,3 +422,84 @@ HUD colours (to be confirmed with Timothy at the first playtest): white idle, re
 Conditions: `gas_ahead`, `hard_rock_ahead`, `ore_here`, `in_danger_zone`, `signal_lost`, `cargo_full`, and two with a number: `{"cond": "depth_gt", "n": 90}`, `{"cond": "battery_lt", "n": 20}`. A block's `cond` may be a string, such a dictionary, or `{"any": [cond, …]}` (true if any is). `else if` is an `if` inside an `else`.
 
 **Demo path (`--demo`, about 3 minutes):** splash → launch cut (~15 s) → TMI and tutorial with one teach beat (~20 s) → landing (~20 s) → hub → surface run with one bank and the unbanked warning (~40 s) → results → deep dig with upload, the blind stretch below 80 m and an echo-probe reveal (~40 s). The soak limit rises to 210 s.
+
+## 14. CB-003 contracts
+
+All bodies below are **stubs** (safe no-ops) unless noted; the workstream that owns the folder fills them in without changing the signatures. `tests/test_cb003_contracts.gd` pins them.
+
+### 14.1 Signal model
+
+`Tuning.FEED_DELAY` (var, default **0**) is the age of the video feed, `f`. `d = Link.delay`. Never hard-code `2 * d`.
+
+| Quantity | Formula |
+|---|---|
+| `Link.landing_distance(v)` | `v * (d + f)` |
+| `HazardDirector.min_warning_lead(d)` | `d + f + 2` |
+| Shot lead time (combat) | `d + f + t_flight` |
+
+**Not yet wired:** the picture is still delayed by `Link.downlink_scale` (`Tuning.DOWNLINK_SCALE`, 1.0). The follow-up "make the feed follow FEED_DELAY" changes that.
+
+Other `Tuning` values: `TACHYON_DELAY` 0.1 s, `EARTH_MISSILE_DELAY` 3.0 (**times** `d`), `ICE_PATCH_MAX_SECONDS` 2.0, `ICE_EXIT_CLEAR_SECONDS` 1.0, `BUILD_COMPLETES_AFTER_RUNS` 1, `GRAPHICS_QUALITY` "low".
+
+### 14.2 Link
+
+```gdscript
+func send(cmd: Dictionary, delay_mode := "link") -> int     # "link"|"relay"|"earth"|"tachyon"|"none"; STUB: all travel at d
+func set_delay_override(delay_s: float, seconds: float) -> void   # STUB: no-op
+```
+
+### 14.3 Autoloads and classes
+
+```gdscript
+# Buildings (res://base/Buildings.gd), data/buildings.json
+signal building_changed(id: String, tier: int)
+func tier(id: String) -> int                  # works: GameState.buildings
+func can_build(id: String) -> Dictionary      # {ok, reason}
+func build(id: String) -> void
+func pending() -> Array[Dictionary]
+func complete_pending() -> void               # after each run / dig
+
+# Shipments (res://logistics/Shipments.gd), data/earth_recipes.json
+signal shipment_arrived(items: Dictionary)
+func send(payload: Dictionary) -> void
+func in_transit() -> Array[Dictionary]
+func advance() -> void                        # once per run
+
+# StoryDirector (res://autoload/StoryDirector.gd)
+signal chapter_started(n: int)
+func flag(flag_name: String) -> bool          # works: GameState.story
+func set_flag(flag_name: String) -> void      # works
+func on_event(event_name: String) -> void     # "run_finished", "building_built", "boss_defeated", …
+func next_goal() -> String
+
+# Cutscene (res://cutscenes/Cutscene.gd)
+signal cutscene_finished(id: String)
+func play(id: String) -> void                 # stub: emits cutscene_finished on the next frame
+
+# Surfaces (class_name, res://mechanics/surfaces/Surfaces.gd)
+static func get_modifiers(kind: String) -> Dictionary   # {defer_until_exit: [command types], lane_change_mult, allows_lane_change_on_surface}
+
+# Combat (res://combat/Combat.gd), data/weapons.json
+func fire(weapon_id: String, target: Vector3) -> int    # {"type": "fire", weapon, lane, t_target} via Link.send; -1 = nothing sent
+func target_marker(weapon_id: String, target: Vector3) -> Dictionary   # {pos: Vector3, eta: float}
+# class_name Weapon (Resource): id, source, delay_mode, flight_time, damage, aoe, reload, heat, ammo, charges
+# class_name Damageable (Node): hp, weak_windows: Array[Dictionary]; signals damaged(amount), defeated
+
+# Bosses (res://bosses/Bosses.gd)
+func readiness(boss_id: String) -> Array[Dictionary]    # [{item, done}]
+# class_name BossDef (Resource): id, arena_chunk, phases, patterns, weak_point_cadence
+
+# class_name EnemyDefs (res://enemies/EnemyDefs.gd): placeholder
+static func hazard_defs() -> Array[Dictionary]          # HazardDirector hazard_defs
+
+# SiteRegistry additions (stored in GameState.sites[id], so saved)
+func telemetry_lost(site_id: String) -> bool
+func boss_id(site_id: String) -> String
+func set_telemetry_lost(site_id: String, lost: bool, boss := "") -> void
+```
+
+### 14.4 State, saves and data
+
+- `GameState`: `buildings` (id → tier), `echo_shards`, `water`, `propellant`, `chapter` (1), `reset_base()`. Story flags stay in `GameState.story`.
+- `SaveGame.VERSION` is 3. Version 2 saves load; the new fields take their new-game values.
+- `data/buildings.json`, `weapons.json`, `earth_recipes.json` are empty objects for now. CB-003's "`upgrades.json` gains `requires`" is on the real upgrade tables: every entry of `data/chassis.json` and `data/modules.json` has `"requires": {building_id: tier}` (empty = no requirement; not enforced yet).

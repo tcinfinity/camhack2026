@@ -38,7 +38,7 @@ func test_sites_have_states() -> void:
 	GameState.set_site_state("deep_canyon", "available")
 
 
-func test_hazard_warning_lead_is_at_least_round_trip_plus_margin() -> void:
+func test_hazard_warning_lead_is_at_least_delay_plus_feed_delay_plus_margin() -> void:
 	Link.auto_step = false
 	Link.reset(5.0)
 	var d := HazardDirector.new()
@@ -49,10 +49,10 @@ func test_hazard_warning_lead_is_at_least_round_trip_plus_margin() -> void:
 	d.hazard_struck.connect(func(h: Dictionary) -> void: struck.append(h))
 	var h := d.schedule({"type": "quake", "tiles": [], "lead": 3.0})
 	check_eq(warned.size(), 1, "warned at once")
-	check_near(h["strike_at"] - h["warned_at"], 12.0, 0.001, "lead raised to 2 * delay + 2")
+	check_near(h["strike_at"] - h["warned_at"], 5.0 + Tuning.FEED_DELAY + 2.0, 0.001, "lead raised to d + f + 2")
 	var long := d.schedule({"type": "debris", "tiles": [], "lead": 20.0})
 	check_near(long["lead"], 20.0, 0.001, "a longer lead is kept")
-	for i in int(11.9 * 60.0):
+	for i in int((float(h["lead"]) - 0.1) * 60.0):
 		Link.advance(1.0 / 60.0)
 		d._physics_process(1.0 / 60.0)
 	check_eq(struck.size(), 0, "not before the lead")

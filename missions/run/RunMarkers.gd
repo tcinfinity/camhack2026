@@ -8,7 +8,7 @@ extends Node3D
 ## landing point is predicted from exactly that: a copy of the DISPLAYED rover is
 ## stepped forward to each command's arrival time, applying earlier commands on
 ## the way. On a flat road at constant speed a fresh command lands
-## Link.landing_distance(v) = 2 * v * delay ahead of the displayed rover; queued
+## Link.landing_distance(v) = v * (delay + FEED_DELAY) ahead of the displayed rover; queued
 ## speed changes and slopes move the markers, which is intended (§5.2).
 
 const CYAN := Color("5ce1e6")

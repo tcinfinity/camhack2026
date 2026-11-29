@@ -133,8 +133,19 @@ func test_visible_rover_is_drawn_from_delayed_telemetry() -> void:
 	check_near(run._rover_view.position.z, -shown, 0.001, "view follows displayed_state")
 
 
-func test_fresh_marker_lands_at_landing_distance() -> void:
+func test_fresh_marker_lands_at_landing_distance_with_a_live_feed() -> void:
+	_fresh_marker(0.0)
+
+
+func test_fresh_marker_lands_at_landing_distance_with_a_delayed_feed() -> void:
+	_fresh_marker(1.0)
+
+
+## `feed` is the feed delay as a fraction of d.
+func _fresh_marker(feed: float) -> void:
 	_start()
+	Link.downlink_scale = feed
+	Tuning.FEED_DELAY = feed * Link.delay
 	_tick(4.0)  # flat road, constant speed
 	_press("move_left")
 	_tick(DT)
@@ -145,6 +156,7 @@ func test_fresh_marker_lands_at_landing_distance() -> void:
 	if got.size() == 1:
 		check_near(got[0] - float(shown["distance"]), Link.landing_distance(v), 2.0,
 			"marker ahead of the displayed rover")
+	Tuning.FEED_DELAY = 0.0
 
 
 func test_queued_slow_down_pulls_later_markers_closer() -> void:
@@ -159,8 +171,9 @@ func test_queued_slow_down_pulls_later_markers_closer() -> void:
 	check_eq(got.size(), 2, "two markers")
 	if got.size() == 2:
 		var ahead: float = got[1] - float(Link.displayed_state()["distance"])
-		check(ahead < Link.landing_distance(v) - 2.0,
-			"lane marker %.1f m ahead, unslowed %.1f m" % [ahead, Link.landing_distance(v)])
+		# The feed itself is still d old (follow-up: it will follow FEED_DELAY).
+		var unslowed := v * (Link.delay + Link.delay * Link.downlink_scale)
+		check(ahead < unslowed - 2.0, "lane marker %.1f m ahead, unslowed %.1f m" % [ahead, unslowed])
 
 
 func test_markers_go_once_the_effect_is_on_screen() -> void:

@@ -69,7 +69,7 @@ func test_scale_0_uplink_view_is_unchanged() -> void:
 	var flying := Link.in_flight_commands()
 	check_eq(flying.size(), 1, "command in flight")
 	check_near(flying[0]["remaining"], 1.5, 0.02, "remaining uses the full delay")
-	check_near(Link.landing_distance(10.0), 40.0, 0.0001, "landing_distance unchanged")
+	check_near(Link.landing_distance(10.0), 10.0 * (2.0 + Tuning.FEED_DELAY), 0.0001, "landing_distance unchanged")
 
 
 func test_scale_0_radio_is_live_and_no_telemetry_is_in_flight() -> void:
