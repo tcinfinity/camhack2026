@@ -52,10 +52,7 @@ func build(hazards: Array[Dictionary]) -> void:
 	add_child(_markers)
 	_dust = RunDust.new()
 	add_child(_dust)
-	for h in hazards:
-		var item: Node3D = HAZARDS[h["type"]].instantiate()
-		item.position = on_road(int(h["lane"]), float(h["at"]))
-		add_child(item)
+	add_hazards(hazards)
 	rover = ROVER.instantiate()
 	add_child(rover)
 	pursuer = _make_pursuer()
@@ -71,19 +68,29 @@ func build(hazards: Array[Dictionary]) -> void:
 		_fakes.append(fake)
 
 
+func add_hazards(hazards: Array[Dictionary]) -> void:
+	for h in hazards:
+		var item: Node3D = HAZARDS[h["type"]].instantiate()
+		item.position = on_road(int(h["lane"]), float(h["at"]))
+		add_child(item)
+
+
 ## `shown` is the telemetry on screen.
 func update(shown: Dictionary, delta: float) -> void:
 	var pos: Vector3 = shown["position"]
 	var d := -pos.z
 	rover.position = pos + Vector3(0.0, RunTerrain.bump(pos.x, d), 0.0)
 	var down: bool = shown["outcome"] == "destroyed"
-	var behind := d - float(shown["gap"])
+	pursuer.rotation.z = 1.4 if down else 0.0
+	_aim_camera(pos.x, d, shown, delta)
+	var echo_at := _echo_m(shown)
 	if down and echo_tracked():   # the wreck drops out of shot, past the subtitle
 		HUD.untrack(_echo_track)
 		_echo_track = -1
 	var closing := inverse_lerp(Tuning.CHASE_GAP_M, Tuning.CHASE_RAM_GAP_M, float(shown["gap"]))
 	_pulse.set_closeness(0.0 if shown["outcome"] != "" else lerpf(FAR_HEARTBEAT, 1.0, clampf(closing, 0.0, 1.0)))
-	_place_echo(pursuer, float(shown["pursuer_x"]), behind, delta, down)
+	_place_echo(pursuer, float(shown["pursuer_x"]), echo_at, delta)
+	_gait(pursuer, "idle" if down else _echo_gait(shown), _echo_speed(shown))
 	var lanes: Array = shown["fakes"]
 	for i in _fakes.size():
 		var fake := _fakes[i]
@@ -93,16 +100,44 @@ func update(shown: Dictionary, delta: float) -> void:
 			var x := RunRover.lane_x(int(lanes[i]))
 			if appearing:
 				fake.position.x = x
-			_place_echo(fake, x, behind, delta, false)
+			_place_echo(fake, x, echo_at, delta)
+			_gait(fake, _echo_gait(shown), _echo_speed(shown))
 			Ghost.apply(fake, GameState.camera_tier)
-	var cam_x := pos.x * Tuning.RUN_CAM_LANE_FOLLOW
-	_camera.position = Vector3(cam_x, CAM_HEIGHT, pos.z + CAM_BACK)
-	_camera.look_at(Vector3(cam_x, 0.0, pos.z - CAM_LOOK_AHEAD))
 	_guides.update(d)
 	_markers.update(shown)
 	_scenery.follow(d)
 	_dust.follow(rover.position, float(shown["speed"]), pos.y > 0.15)
 	_shake.apply(_camera, delta, feed == null or feed.glitch.can_glitch())
+
+
+## Road distance of the Echo on screen.
+func _echo_m(shown: Dictionary) -> float:
+	return -(shown["position"] as Vector3).z - float(shown["gap"])
+
+
+func _echo_gait(_shown: Dictionary) -> String:
+	return "run"
+
+
+func _aim_camera(rover_x: float, d: float, _shown: Dictionary, _delta: float) -> void:
+	var cam_x := rover_x * Tuning.RUN_CAM_LANE_FOLLOW
+	_camera.position = Vector3(cam_x, CAM_HEIGHT, -d + CAM_BACK)
+	_camera.look_at(Vector3(cam_x, 0.0, -d - CAM_LOOK_AHEAD))
+
+
+## The Echo's ground speed (m/s): the rover's, less what it drops back at after
+## closing in. Its feet are matched to this.
+func _echo_speed(shown: Dictionary) -> float:
+	var speed := float(shown["speed"])
+	if float(shown["gap"]) < Tuning.CHASE_GAP_M - 0.05:
+		speed -= Tuning.CHASE_GAP_RECOVER_MPS
+	return maxf(speed, 0.0)
+
+
+## How an Echo moves: "idle" | "walk" | "run", at `speed_mps` over the ground.
+func _gait(echo: Node3D, gait: String, speed_mps: float) -> void:
+	(echo as Pursuer).play(gait)
+	(echo as Pursuer).set_speed(speed_mps)
 
 
 func echo_tracked() -> bool:
@@ -150,10 +185,8 @@ func on_road(lane: int, distance: float) -> Vector3:
 	return Vector3(x, ChaseArena.height(x, distance), -distance)
 
 
-func _place_echo(echo: Node3D, x: float, distance: float, delta: float, down: bool) -> void:
-	echo.position = Vector3(move_toward(echo.position.x, x, delta * CHANGE_LANE_MPS), 0.0, -distance)
-	echo.rotation.z = 1.4 if down else 0.0
-	(echo as Pursuer).pace = 0.0 if down else 1.0
+func _place_echo(echo: Node3D, x: float, d: float, delta: float) -> void:
+	echo.position = Vector3(move_toward(echo.position.x, x, delta * CHANGE_LANE_MPS), 0.0, -d)
 
 
 func _make_pursuer() -> Node3D:

@@ -1,5 +1,5 @@
 extends "res://tests/TestCase.gd"
-## The "encounter" chase's rules: stop, look, charge, then the chase in reverse.
+## The "encounter" chase's rules: stop, look, charge, turn round, flee.
 
 const DT := 1.0 / 60.0
 const Rules := preload("res://missions/chase/ChaseEncounterRules.gd")
@@ -28,7 +28,7 @@ func _road(at: float, type := "rock", lane := 1) -> Array[Dictionary]:
 
 func test_it_stops_looks_charges_and_reverses_in_that_order() -> void:
 	var rules := Rules.new()
-	check_eq(_run(rules, 10.0), ["stop", "look", "charge", "chase"])
+	check_eq(_run(rules, 12.0), ["stop", "look", "charge", "chase"])
 
 
 func test_it_walks_up_from_ahead_and_the_rover_comes_to_a_stop_short_of_it() -> void:
@@ -56,26 +56,45 @@ func test_the_drive_is_held_from_the_stop_until_the_rover_reverses() -> void:
 		check_eq(rules.rover.lane, 0, "held in %s" % phase)
 	_until(rules, "chase")
 	rules.apply({"type": "lane_right"})
-	check_eq(rules.rover.lane, 1, "drives again in reverse")
+	check_eq(rules.rover.lane, 1, "drives again once turned")
 
 
-func test_the_chase_starts_with_the_echo_at_its_usual_gap_up_the_road() -> void:
+func test_the_chase_starts_with_it_behind_and_it_gains_the_whole_time() -> void:
 	var rules := Rules.new()
 	var intro := _until(rules, "chase")
-	check(intro > 7.0 and intro < 10.0, "intro %.1f s" % intro)
+	check(intro > 8.0 and intro < 11.0, "intro %.1f s" % intro)
 	check_eq(rules.time, 0.0, "the chase clock starts here")
-	var s := rules.state()
-	check_eq(s["gap"], Tuning.CHASE_GAP_M)
-	check_eq(Rules.road_m(rules.pursuer_distance(), rules.pivot), rules.pivot + Tuning.CHASE_GAP_M)
+	check_eq(rules.state()["gap"], Tuning.CHASE_ENC_GAP_M)
+	var last := rules.gap
+	for i in 5:
+		_run(rules, 5.0)
+		check(rules.gap < last - 0.8, "gaining: %.1f after %.0f s" % [rules.gap, rules.time])
+		last = rules.gap
+	check(last > Tuning.CHASE_ENC_FLOOR_M, "still short of the rover")
 
 
-func test_reversing_goes_back_down_the_road_into_the_hazards() -> void:
-	var rules := Rules.new(_road(40.0))
+func test_it_cannot_catch_the_rover_while_missiles_remain_and_can_after() -> void:
+	var hazards: Array[Dictionary] = []
+	for i in 8:
+		hazards.append_array(_road(20.0 + i * 8.0))
+	var rules := Rules.new(hazards)
 	_until(rules, "chase")
-	var types := _run(rules, 5.0)
-	check(types.has("rock"), "hit the rock behind")
-	check(Rules.road_m(rules.rover.distance, rules.pivot) < rules.pivot - 20.0, "went back")
-	check(Rules.road_m(rules.rover.distance, rules.pivot) > 0.0)
+	check(not _run(rules, 10.0).has("ram"), "rammed")
+	check(rules.gap >= Tuning.CHASE_ENC_FLOOR_M, "gap %.1f" % rules.gap)
+	rules.missile_fired()
+	rules.resolve([], 0)            # the last one misses
+	_run(rules, 8.0)
+	check_eq(rules.outcome, "caught")
+
+
+func test_the_hazards_are_ahead_after_the_turn_with_time_to_act() -> void:
+	var rules := Rules.new(_road(55.0))
+	_until(rules, "chase")
+	var to_go: float = rules.hazards[0]["at"] - rules.rover.distance
+	# CB-003 fairness at the slowest feed (f = d), cruising, after the 0.6 s fade.
+	check(to_go / Tuning.RUN_SPEEDS[Tuning.RUN_START_STEP] > Tuning.CHASE_DELAY * 2.0 + 1.5 + 0.6,
+		"%.0f m" % to_go)
+	check(_run(rules, 6.0).has("rock"), "driven into")
 
 
 func test_it_escapes_after_its_own_length_of_chase() -> void:
@@ -85,34 +104,3 @@ func test_it_escapes_after_its_own_length_of_chase() -> void:
 	check_eq(rules.outcome, "")
 	_run(rules, 2.0)
 	check_eq(rules.outcome, "escaped")
-
-
-func test_every_hazard_is_warned_of_d_plus_f_plus_a_second_and_a_half_ahead() -> void:
-	var old := Tuning.FEED_DELAY
-	for f: float in [0.0, Tuning.CHASE_DELAY]:
-		Tuning.FEED_DELAY = f
-		var rules := Rules.new(_road(55.0))
-		_until(rules, "chase")
-		var states: Array[Dictionary] = []
-		var warned := -1.0
-		var hit := -1.0
-		var t := 0.0
-		while hit < 0.0 and t < 15.0:
-			t += DT
-			if rules.step(DT).any(func(e: Dictionary) -> bool: return e["type"] == "rock"):
-				hit = t
-			states.append(rules.state())
-			var late := states.size() - 1 - roundi(f / DT)   # what Earth sees now
-			if warned < 0.0 and late >= 0 \
-					and not Rules.warnings(rules.hazards, states[late], Tuning.CHASE_DELAY).is_empty():
-				warned = t
-		check(warned > 0.0 and hit > 0.0, "warned and hit, f %.1f" % f)
-		# Seen on the feed, the hit comes f after Mars.
-		check(hit + f - warned >= Tuning.CHASE_DELAY + f + 1.5,
-			"%.2f s of warning, f %.1f" % [hit + f - warned, f])
-	Tuning.FEED_DELAY = old
-
-
-func test_no_warnings_before_the_chase() -> void:
-	var rules := Rules.new(_road(5.0))
-	check(Rules.warnings(_road(rules.rover.distance + 5.0), rules.state(), 1.0).is_empty())

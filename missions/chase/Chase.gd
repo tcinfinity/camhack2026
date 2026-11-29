@@ -3,9 +3,15 @@ extends Mission
 ## a fast interceptor launched from Earth. Mark a lane, keep the Echo on your
 ## tracks through it, and steer out just before it lands. Two real hits.
 ##
+## Two variants (Tuning.CHASE_VARIANT):
+##   "encounter"  it walks up from ahead, the rover stops, it charges, a fade,
+##                and the rover flees with it behind, gaining
+##   "pursuit"    the chase from the start, the Echo behind
+##
 ## Run:     tools/godot.sh --path . res://missions/chase/Chase.tscn [-- --autoplay]
 ## Keys:    A/D lane · SPACE jump (late by the delay) · 1/2/3 mark that lane
-## Options: --feed-delay=<s> (default Tuning.FEED_DELAY), --camera-tier=N
+## Options: --variant=encounter|pursuit, --feed-delay=<s> (default
+##          Tuning.FEED_DELAY), --camera-tier=N
 ## Capture: ... -- --autoplay --capture=out/chase.png --capture-after=14.0
 ##
 ## finished: {kind: "chase", reason: "destroyed"|"escaped"|"caught",
@@ -15,15 +21,29 @@ const Rules := preload("res://missions/chase/ChaseRules.gd")
 const View := preload("res://missions/chase/ChaseView.gd")
 const Interceptor := preload("res://combat/Interceptor.gd")
 const ChaseStrikeView := preload("res://missions/chase/ChaseStrikeView.gd")
+const EncounterRules := preload("res://missions/chase/ChaseEncounterRules.gd")
+const EncounterView := preload("res://missions/chase/ChaseEncounterView.gd")
 const HINTS := "A/D lane · SPACE jump · 1 2 3 call a missile\nIt follows your tracks: steer out late"
 const INPUT_COMMANDS := {"move_left": "lane_left", "move_right": "lane_right", "primary": "jump"}
 const CUE_LEAVE_S := 0.6       # aim for the lane change to act this long before the blast
 const CUE_EARLY_S := 1.0       # "steer out" shows this long before the key is due
 const READY_LINE_S := 4.0
 const STANDALONE_RESTART_S := 6.0
-const AUTOPLAY_STRIKES: Array[float] = [11.0, 22.0]   # seconds: when it marks
+## Seconds of chase at which the scripted win marks.
+const AUTOPLAY_STRIKES := {"pursuit": [11.0, 22.0], "encounter": [4.8, 14.5]}
+## What Earth says and shows as each phase of the encounter reaches the feed:
+## phase -> [banner, radio line]
+const BEATS := {
+	"stop": ["STOPPING THE ROVER", "chase_stop"],
+	"charge": ["IT'S COMING STRAIGHT AT YOU", "chase_charge"],
+	"chase": ["TURN IT ROUND", "chase_reverse"],
+}
+const AHEAD_LINE_S := 0.8
+const HELD_HINTS := "DRIVE HELD BY HOUSTON\nYour commands queue but do not drive"
+const REVERSE_HINTS := "A/D lane · SPACE jump · 1 2 3 call a missile\nIt is behind you, and gaining"
 const AUTOPLAY_DODGE_M := 9.0
 
+var variant: String = Tuning.CHASE_VARIANT
 var rules: Rules
 var interceptor: Interceptor
 var autoplay := false
@@ -41,14 +61,19 @@ var _said_clear := 0           # strike id the "get clear" line was said for
 var _over_for := 0.0
 var _jumped_at := -INF
 var _old_feed_delay := 0.0
+var _phase := "chase"          # the encounter's phase on the feed
+var _said_ahead := false
+var _ready_at := READY_LINE_S  # Link.now of the "no weapons" lines
 
 
 func _ready() -> void:
 	autoplay = autoplay or GameState.has_arg("--autoplay")
 	_old_feed_delay = Tuning.FEED_DELAY
 	Tuning.FEED_DELAY = maxf(float(GameState.arg_value("--feed-delay", str(Tuning.FEED_DELAY))), 0.0)
+	variant = GameState.arg_value("--variant", variant)
+	var encounter := variant == "encounter"
 	var hazards := track_hazards()
-	rules = Rules.new(hazards)
+	rules = EncounterRules.new(hazards) if encounter else Rules.new(hazards)
 	_start_state = rules.state()
 	Link.reset(Tuning.CHASE_DELAY)
 	Link.set_craft(self)
@@ -59,16 +84,20 @@ func _ready() -> void:
 	HUD.set_hints(HINTS)
 	var feed := FeedView.new()
 	add_child(feed)
-	_view = View.new()
+	_view = EncounterView.new() if encounter else View.new()
 	_view.feed = feed
 	feed.world.add_child(_view)
-	_view.build(hazards)
+	# The encounter lays its hazards when the rover turns back.
+	_view.build([] as Array[Dictionary] if encounter else hazards)
 	_view.update(_start_state, 0.0)
 	HUD.set_telemetry_anchor(_view.rover)
 	_add_interceptor(feed)
-	HUD.banner("THE ECHO IS FOLLOWING YOU", "danger", 4.0)
-	HUD.notify("NO WEAPONS ABOARD", "hazard", 5.0, "Earth is readying an interceptor")
-	Link.radio("chase_start")
+	if encounter:
+		_start_encounter()
+	else:
+		HUD.banner("THE ECHO IS FOLLOWING YOU", "danger", 4.0)
+		HUD.notify("NO WEAPONS ABOARD", "hazard", 5.0, "Earth is readying an interceptor")
+		Link.radio("chase_start")
 	Audio.music("run")
 
 
@@ -105,7 +134,9 @@ func send(type: String) -> void:
 
 
 func result() -> Dictionary:
-	return {"kind": "chase", "reason": rules.outcome, "hits": rules.rover_hits, "time": rules.time,
+	var intro: float = rules.intro_time if rules is EncounterRules else 0.0
+	return {"kind": "chase", "reason": rules.outcome, "hits": rules.rover_hits,
+		"time": intro + rules.time,
 		"missiles_used": Tuning.CHASE_MISSILES - interceptor.missiles}
 
 
@@ -137,7 +168,9 @@ func _process(delta: float) -> void:
 	_view.update(_shown(), delta)
 	while not _events.is_empty() and _events[0]["at"] <= Link.now:
 		_show(_events.pop_front()["type"])
-	if not _said_ready and Link.now >= READY_LINE_S and seen_outcome == "":
+	if variant == "encounter":
+		_follow_encounter()
+	if not _said_ready and Link.now >= _ready_at and seen_outcome == "":
 		_said_ready = true
 		Link.radio("chase_unarmed")
 		Link.radio("chase_interceptor_ready")
@@ -241,6 +274,9 @@ func _update_hud(cue: String) -> void:
 	var detail := "Press 1, 2 or 3 to call a missile"
 	if seen_outcome != "":
 		detail = "The chase is over"
+	elif _phase != "chase":
+		detail = "Something on the track ahead" if _phase == "approach" \
+			else "DRIVE HELD · commands are not moving the rover"
 	elif cue == "stay":
 		detail = "Stay in lane %d so it follows you" % (_strike["lane"] + 1)
 	elif cue == "steer":
@@ -250,19 +286,66 @@ func _update_hud(cue: String) -> void:
 	elif interceptor.missiles == 0:
 		detail = "No missiles left"
 	HUD.set_objective("CHASE · MISSILES %d" % interceptor.missiles, detail,
-		clampf((rules.time - Tuning.FEED_DELAY) / Tuning.CHASE_SECONDS, 0.0, 1.0),
-		"Echo %.0f m behind · hits %d/%d" % [shown["gap"], shown["pursuer_hits"],
-			Tuning.CHASE_HITS_TO_DESTROY])
+		clampf((rules.time - Tuning.FEED_DELAY) / rules.limit, 0.0, 1.0),
+		_echo_line(shown))
 	HUD.set_status({"hull": shown["hull"], "hull_max": Tuning.HULL_MAX,
 		"speed": float(shown["speed"]) * 3.6})
 
 
+func _echo_line(shown: Dictionary) -> String:
+	if _phase != "chase":
+		return "Echo %.0f m ahead" % shown["ahead"]
+	return "Echo %.0f m behind · hits %d/%d" % [shown["gap"], shown["pursuer_hits"],
+		Tuning.CHASE_HITS_TO_DESTROY]
+
+
+func _start_encounter() -> void:
+	_phase = "approach"
+	_ready_at = INF
+	interceptor.keys = false
+	HUD.set_hints("A/D lane · SPACE jump")
+
+
+## Moves the screen and Houston on as the feed reaches each phase.
+func _follow_encounter() -> void:
+	var shown := _shown()
+	if not _said_ahead and Link.now >= AHEAD_LINE_S:
+		_said_ahead = true
+		HUD.banner("SOMETHING AHEAD", "warning", 3.0)
+		Link.radio("chase_ahead")
+	var phase: String = shown["phase"]
+	if phase != _phase:
+		_phase = phase
+		if BEATS.has(phase):
+			HUD.banner(BEATS[phase][0], "danger", 2.0)
+			Link.radio(BEATS[phase][1])
+		if phase == "stop":
+			HUD.set_hints(HELD_HINTS)
+			HUD.notify("DRIVE HELD", "hazard", 4.0, "Houston has stopped the rover")
+		elif phase == "chase":
+			_turned_round(shown)
+
+
+func _turned_round(shown: Dictionary) -> void:
+	_view.add_hazards(rules.hazards)
+	interceptor.keys = true
+	_ready_at = Link.now + READY_LINE_S * 0.5
+	HUD.set_hints(REVERSE_HINTS)
+	HUD.notify("NO WEAPONS ABOARD", "hazard", 4.0, "Earth is readying an interceptor")
+	# The commands sent while held did nothing: count only those still on the way.
+	_lane = int(shown["lane"])
+	for c in Link.in_flight_commands():
+		var step: int = {"lane_left": -1, "lane_right": 1}.get(c["cmd"]["type"], 0)
+		_lane = clampi(_lane + step, 0, Tuning.RUN_LANES - 1)
+
+
 ## The scripted win: dodge rocks, jump cracks, mark its own lane, swerve late.
 func _play() -> void:
-	if seen_outcome != "" or rules.outcome != "":
+	if seen_outcome != "" or rules.outcome != "" or _phase != "chase":
 		return
 	var used := Tuning.CHASE_MISSILES - interceptor.missiles
-	if used < AUTOPLAY_STRIKES.size() and Link.now >= AUTOPLAY_STRIKES[used]:
+	var strikes: Array = AUTOPLAY_STRIKES[variant]
+	if used < strikes.size() and rules.time >= strikes[used]:
 		interceptor.strike(_lane)
 	# Where the rover will be when a command sent now arrives.
 	var at: float = rules.rover.distance + rules.rover.speed * Link.delay

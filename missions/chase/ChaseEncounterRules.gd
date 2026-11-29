@@ -1,20 +1,20 @@
 extends "res://missions/chase/ChaseRules.gd"
 ## The "encounter" chase on Mars. The rover drives up the road and the Echo walks
-## towards it from ahead; the rover stops; the Echo charges; the rover reverses,
-## and from there the rules are ChaseRules'. Phases: "approach" | "stop" |
-## "look" | "charge" | "chase". step() also returns {type: <new phase>}.
+## towards it from ahead; the rover stops; the Echo charges; the rover turns
+## round and flees, the Echo behind it and gaining, and from there the rules are
+## ChaseRules'. Phases: "approach" | "stop" | "look" | "charge" | "chase".
+## step() also returns {type: <new phase>}.
 ##
-## rover.distance is metres TRAVELLED, so it still rises in reverse: the road
-## distance is then 2 * pivot - travelled (see road_m()).
+## rover.distance is metres travelled; the turn is hidden by Earth's fade, so it
+## simply carries on.
 
 const HELD: Array[String] = ["stop", "look", "charge"]   # the drive takes no commands
-const WARN_LEAD_S := 1.5       # CB-003 fairness: d + f + this
 
 var phase := "approach"
 var phase_time := 0.0
 var intro_time := 0.0
 var ahead := Tuning.CHASE_ENC_APPEAR_M   # the Echo's metres up the road, until the chase
-var pivot := 0.0                         # road distance where it stopped
+var pivot := 0.0                         # metres driven when it turned round
 
 var _road: Array[Dictionary] = []        # hazards, metres from where it stopped
 
@@ -23,7 +23,7 @@ func _init(road_hazards: Array[Dictionary] = []) -> void:
 	super([])
 	_road = road_hazards
 	limit = Tuning.CHASE_ENC_SECONDS
-	rover.distance = Tuning.CHASE_ENC_START_M
+	floor_gap = Tuning.CHASE_ENC_FLOOR_M
 
 
 func apply(cmd: Dictionary) -> void:
@@ -59,37 +59,19 @@ func step(dt: float) -> Array[Dictionary]:
 			_brake(dt)
 			ahead = maxf(ahead - Tuning.CHASE_ENC_RUN_MPS * dt, Tuning.CHASE_GAP_M)
 			if ahead <= Tuning.CHASE_GAP_M:
-				_reverse(events)
+				_turn_round(events)
 	return events
 
 
-## Road distance of a point `travelled` metres along the rover's own path.
-static func road_m(travelled: float, turned_at: float) -> float:
-	return travelled if turned_at <= 0.0 else 2.0 * turned_at - travelled
+## It closes the whole time: staging, never a catch while missiles remain.
+func usual_gap() -> float:
+	return lerpf(Tuning.CHASE_ENC_GAP_M, Tuning.CHASE_ENC_END_GAP_M, clampf(time / limit, 0.0, 1.0))
 
 
 func state() -> Dictionary:
 	var s := super()
-	s.merge({"phase": phase, "pivot": pivot, "ahead": ahead})
+	s.merge({"phase": phase, "ahead": ahead})
 	return s
-
-
-## Earth side: the hazards to warn of on telemetry `shown`, nearest first, one a
-## lane: {lane, type, seconds}. They come from behind the camera, so each warning
-## leads its hazard by at least d + f + 1.5 s.
-static func warnings(road_hazards: Array[Dictionary], shown: Dictionary, delay: float) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	if shown.get("phase", "") != "chase" or shown.get("outcome", "") != "":
-		return out
-	var lead := delay + Tuning.FEED_DELAY + WARN_LEAD_S + Tuning.CHASE_ENC_WARN_EXTRA_S
-	var cruise: float = Tuning.RUN_SPEEDS[int(shown["speed_step"])]
-	var lanes := {}
-	for h in road_hazards:
-		var seconds: float = (float(h["at"]) - float(shown["distance"])) / cruise
-		if seconds > 0.0 and seconds <= lead and not lanes.has(h["lane"]):
-			lanes[h["lane"]] = true
-			out.append({"lane": h["lane"], "type": h["type"], "seconds": seconds})
-	return out
 
 
 ## Slows to a stop on the scripted brake; lane changes and jumps already under
@@ -109,10 +91,10 @@ func _enter(next: String, events: Array[Dictionary]) -> void:
 	events.append({"type": next})
 
 
-## The Echo is CHASE_GAP_M up the road: from here it is behind the rover's travel.
-func _reverse(events: Array[Dictionary]) -> void:
+## Turned round: the Echo is behind, and the road's hazards are ahead.
+func _turn_round(events: Array[Dictionary]) -> void:
 	pivot = rover.distance
-	gap = Tuning.CHASE_GAP_M
+	gap = Tuning.CHASE_ENC_GAP_M
 	hazards = []
 	for h in _road:
 		hazards.append(h.merged({"at": float(h["at"]) + pivot}, true))

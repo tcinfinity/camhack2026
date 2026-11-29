@@ -18,6 +18,7 @@ var rover_hits := 0
 ## "" while it runs, then "destroyed" (the Echo) | "escaped" | "caught".
 var outcome := ""
 var limit := Tuning.CHASE_SECONDS   # seconds of chase before it has escaped
+var floor_gap := 0.0           # while missiles remain it gets no closer than this
 ## {type: "rock"|"crack", lane, at}, sorted by distance. A crack can be jumped.
 var hazards: Array[Dictionary] = []
 
@@ -51,17 +52,22 @@ func step(dt: float) -> Array[Dictionary]:
 	if _charging:
 		gap -= Tuning.CHASE_CHARGE_MPS * dt
 	else:
-		gap = minf(gap + Tuning.CHASE_GAP_RECOVER_MPS * dt, Tuning.CHASE_GAP_M)
+		gap = maxf(minf(gap + Tuning.CHASE_GAP_RECOVER_MPS * dt, usual_gap()), floor_gap)
 	if gap <= Tuning.CHASE_RAM_GAP_M:
 		_damage()
 		events.append({"type": "ram"})
 		if _charging:
 			_end("caught", events)
 		else:
-			gap = Tuning.CHASE_GAP_M
+			gap = usual_gap()
 	if outcome == "" and time >= limit and not _in_air and not _charging:
 		_end("escaped", events)
 	return events
+
+
+## The distance it drops back to after closing.
+func usual_gap() -> float:
+	return Tuning.CHASE_GAP_M
 
 
 func missile_fired() -> void:
