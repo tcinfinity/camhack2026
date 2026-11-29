@@ -17,7 +17,9 @@ const COL_DANGER := Color("FF5B5B")  # warned area: quake and debris
 const COL_DANGER_LAVA := Color("FF8A3D")  # warned area: eruption
 
 const ROVER_SCENE := preload("res://art/rover.tscn")
-const ROVER_SCALE := 0.48  # art/rover.tscn is about 1.9 x 2.3 m; a tile is 1 m
+const ROVER_SCALE := 0.48  # art/rover.tscn is about 2.4 x 2.6 m; a tile is 1 m
+const ROVER_OUTLINE := 0.025  # m, the outline around the rover's silhouette
+const COL_ROVER_OUTLINE := Color("1c0d09")
 
 const ITEM_GROUND_A := 0
 const ITEM_GROUND_B := 1
@@ -391,9 +393,31 @@ func _make_rover(as_ghost: bool) -> Node3D:
 			var part: MeshInstance3D = node
 			part.material_override = mat
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else:
+		_outline(model)
 	var root := Node3D.new()
 	root.add_child(model)
 	return root
+
+
+## A thin dark outline around the rover's big parts (body, deck, head, wheels) so its
+## silhouette stays readable from the map camera, even next to dark rock.
+func _outline(model: Node3D) -> void:
+	var rim := StandardMaterial3D.new()
+	rim.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rim.cull_mode = BaseMaterial3D.CULL_FRONT
+	rim.grow = true
+	rim.grow_amount = ROVER_OUTLINE / ROVER_SCALE
+	rim.albedo_color = COL_ROVER_OUTLINE
+	for node in model.get_children():
+		var part := node as MeshInstance3D
+		if part == null or not (part.name.begins_with("Wheel") or part.name in ["Chassis", "Deck", "Head"]):
+			continue
+		var mat := part.material_override as BaseMaterial3D
+		if mat != null:
+			mat = mat.duplicate()  # the model shares materials between parts
+			mat.next_pass = rim
+			part.material_override = mat
 
 
 func _box(size: Vector3, material: Material) -> MeshInstance3D:

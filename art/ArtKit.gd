@@ -79,6 +79,20 @@ static func cylinder(radius: float, height: float, segments := 20) -> Mesh:
 	return _meshes[key]
 
 
+## A cone or tapered cylinder (drill bits, nozzles): `bottom` radius to `top`.
+static func cone(bottom: float, top: float, height: float, segments := 16) -> Mesh:
+	var key := "cone|%.3f|%.3f|%.3f|%d" % [bottom, top, height, segments]
+	if not _meshes.has(key):
+		var c := CylinderMesh.new()
+		c.top_radius = top
+		c.bottom_radius = bottom
+		c.height = height
+		c.radial_segments = segments
+		c.rings = 1
+		_meshes[key] = c
+	return _meshes[key]
+
+
 ## A physically based material. `rim` (0..1) adds a light-coloured edge glow,
 ## which keeps back-lit shapes readable with the low sun in front of the camera.
 static func material(color: Color, roughness := 0.8, metallic := 0.0, emission := 0.0,
