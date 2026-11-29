@@ -51,7 +51,7 @@ func _make_belt(rng: RandomNumberGenerator) -> void:
 	var shapes := 3
 	var per_shape := Tuning.LAUNCH_SCENERY_ROCKS / shapes
 	var material := AsteroidMesh.material().duplicate() as ShaderMaterial
-	material.set_shader_parameter("brightness", 0.6)   # dimmer than the threats
+	material.set_shader_parameter("brightness", 0.45)   # dimmer than the threats
 	material.set_shader_parameter("haze_start", 20.0)
 	material.set_shader_parameter("haze_end", 230.0)
 	for shape in shapes:
