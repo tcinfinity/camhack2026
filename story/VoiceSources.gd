@@ -8,6 +8,8 @@ extends RefCounted
 ## "solkin" (the Martians).
 
 const VOICE := preload("res://story/VoiceLines.gd")
+## The ids of story/titles.json that are played; the rest is on screen only.
+const SPOKEN_TITLES := ["tagline", "intro"]
 
 ## [{id, role, text, speak, shown?}], in the order they are listed. "speak" is
 ## the written "speak" beside a line, else its text.
@@ -31,7 +33,7 @@ static func collect() -> Array:
 		add.call("teach:" + id, str(teach[id]["text"]), "control", str(teach[id].get("speak", "")))
 	# Narrator: titles and story cards.
 	var titles: Dictionary = _json("res://story/titles.json")
-	for id: String in titles:
+	for id: String in SPOKEN_TITLES:
 		add.call("title:" + id, str(titles[id]["text"]), "narrator", str(titles[id].get("speak", "")))
 	var cards: Dictionary = _json("res://story/cards.json")
 	for id: String in cards:

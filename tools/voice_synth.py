@@ -1,6 +1,5 @@
 """Records the lines in audio/voice/manifest.json. The engine comes from
-VOICE_BACKEND (default edge-tts, needs internet); see voice_backends.py for the
-others. Run tools/voice.sh, which updates the manifest first, sets up the
+VOICE_BACKEND (default Kokoro, local); see voice_backends.py for the others. Run tools/voice.sh, which updates the manifest first, sets up the
 engine's uv environment and imports afterwards.
 
     voice_synth.py              # missing and stale lines only
