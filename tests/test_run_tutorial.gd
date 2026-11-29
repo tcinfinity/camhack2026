@@ -167,6 +167,26 @@ func test_a_teach_beat_can_ring_something_in_the_world() -> void:
 	check(not HUD.teach_rect("world").has_area(), "dropped with the mission")
 
 
+func test_it_ends_at_a_cave_mouth_the_track_runs_into() -> void:
+	_start()
+	var mine: Node3D = run._feed.world.find_child("MineEntrance", true, false)
+	var cave: Node3D = run._feed.world.find_child("CaveEntrance", true, false)
+	check(mine != null and not mine.visible, "no built mine")
+	if cave == null:
+		check(false, "no cave")
+		return
+	check(-cave.position.z > run._end + 6.0, "the rover stops outside it")
+	var face: MeshInstance3D = cave.get_node("Face")
+	var lanes := Tuning.RUN_LANES * Tuning.RUN_LANE_WIDTH * 0.5
+	var box := face.mesh.get_aabb()
+	check(box.size.x > 40.0 and box.size.y > 15.0, "a cliff: %s" % box)
+	var blocked := 0
+	for v: Vector3 in face.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if absf(v.x) < lanes and v.y > -0.5 and v.y < 3.5:
+			blocked += 1
+	check_eq(blocked, 0, "the mouth clears every lane")
+
+
 # --- helpers ---------------------------------------------------------------------
 
 ## Everything on the road, by distance: {type, at, hazard}.
