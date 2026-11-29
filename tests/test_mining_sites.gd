@@ -20,15 +20,14 @@ func test_the_four_sites_load_with_every_key() -> void:
 		check(str(site.get("unlock", {}).get("text", "")) != "", "%s explains its unlock" % id)
 
 
-func test_deep_canyon_hosts_4c_and_is_the_only_playable_site() -> void:
+func test_deep_canyon_hosts_4c_and_is_the_only_open_site() -> void:
 	check_eq(MiningSites.site_for_level("4c"), "deep_canyon", "4c lives in Deep Canyon")
 	for id in MiningSites.ids():
 		var site := MiningSites.load_site(id)
+		check(site["playable"], "%s can be launched once open" % id)
 		if id == "deep_canyon":
-			check(site["playable"], "playable")
 			check_eq(site["start_state"], "available", "available")
 		else:
-			check(not site["playable"], "%s is data only" % id)
 			check_eq(site["start_state"], "locked", "%s is locked" % id)
 			check(site["levels"].is_empty(), "%s hosts no level yet" % id)
 		for level: String in site["levels"]:

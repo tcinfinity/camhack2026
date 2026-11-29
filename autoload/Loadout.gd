@@ -69,6 +69,11 @@ func cost() -> Dictionary:
 	return total
 
 
+## True for a chassis or module already paid for and not lost (the free chassis always).
+func owns(id: String) -> bool:
+	return id == FREE_CHASSIS or id in _owned_chassis or id in _owned_modules
+
+
 ## The craft's numbers after modules: hull, cargo, battery, speed_steps, camera_tier, …
 func stats() -> Dictionary:
 	var s: Dictionary = table("chassis").get(chassis, {}).get("stats", {}).duplicate()

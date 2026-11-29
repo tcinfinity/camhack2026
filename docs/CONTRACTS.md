@@ -320,6 +320,7 @@ func amount(resource: String) -> int
 func inventory() -> Dictionary
 func can_afford(cost: Dictionary) -> bool
 func spend(cost: Dictionary) -> bool          # all or nothing
+func spent() -> int                           # units ever spent this game (GameState.story["spent"])
 func earn(amounts: Dictionary) -> void
 func reset() -> void; func to_dict() -> Dictionary; func from_dict(d: Dictionary) -> void
 
@@ -334,6 +335,7 @@ func cost() -> Dictionary                     # what is still to pay: owned chas
 func stats() -> Dictionary                    # hull, cargo, battery, speed_max, camera_tier, shield, sensors, recall …
 func buy() -> bool                            # Economy.spend(cost()), then the loadout is owned (the "garage")
 func on_craft_lost() -> void                  # chassis, fitted modules and carried consumables leave the garage; chassis back to the Scrap Bot
+func owns(id: String) -> bool                 # chassis or module already paid for
 func use_up(used: Dictionary) -> void         # consumables spent on a dig the bot survived (id -> count)
 func garage_dict() -> Dictionary; func restore_garage(d: Dictionary) -> void   # saved as `garage`; older saves load with nothing owned
 
@@ -356,6 +358,8 @@ func next_prospect(from_site: String) -> String
 func is_found(site_id: String) -> bool
 func roll_discovery(from_site: String, run_distance_before: float, run_distance_now: float) -> String
 func add_survey_distance(metres: float) -> void
+func check_unlocks() -> void                  # opens "ore" (Economy.spent()) and "story" sites; the hub calls it
+func requirement_progress(site_id) -> String  # "12 / 20" or ""
 func unlock_progress(site_id: String) -> float   # 0..1
 
 # SaveGame (owner A): user://saves/slot_N.json (headless, --autoplay, --capture: user://saves_auto/)
@@ -374,7 +378,7 @@ Rules that every owner must keep:
 - Banking and returning are commands (`bank`, `return`) and travel with the delay. Driving over an uplink pad banks by itself.
 - Scooping, banking and the cargo shown on the HUD follow the usual rule: Mars decides, Earth sees it one delay later.
 - Sieving happens on the results screen only: banked regolith × `data/yields.json[site]` × refinery tier → `Economy.earn`. No minigame.
-- Discovery: missions call `SiteRegistry.roll_discovery` as a run's distance grows and `add_survey_distance` when a run ends. Numbers are in `Tuning` (`PROSPECT_*`, `SITE_UNLOCK_DISTANCE_M`).
+- Discovery: Main calls `SiteRegistry.add_survey_distance` then `roll_discovery` when a prospecting run ends (only `survey` sites are prospects). Numbers are in `Tuning` (`PROSPECT_*`, `SITE_UNLOCK_DISTANCE_M`).
 - Every price and stat lives in `res://data/*.json` or `Tuning.gd`.
 - Autosave at the hub and after each run or dig (`SaveGame.save(slot)`).
 

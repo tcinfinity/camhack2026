@@ -54,6 +54,7 @@ func _ready() -> void:
 	_build_world()
 	_build_overlay()
 	_build_briefing()
+	SiteRegistry.check_unlocks()
 	GameState.site_changed.connect(func(_id: String) -> void: _refresh_states())
 	_refresh_states()
 	Economy.changed.connect(_refresh_resources)
@@ -578,7 +579,8 @@ func _draw_overlay() -> void:
 			state_text += " · %d%%" % roundi(explored * 100.0)
 		HudStyle.draw_text(o, f_small, at + Vector2(0.0, 32.0), state_text, 11, Color(col, a))
 		if id == hovered and st == "locked" and str(s.get("unlock", "")) != "":
-			HudStyle.draw_text(o, HudStyle.font("label"), at + Vector2(0.0, 50.0), str(s["unlock"]), 14, HudStyle.TEXT)
+			HudStyle.draw_text(o, HudStyle.font("label"), at + Vector2(0.0, 50.0), "  ·  ".join([str(s["unlock"]),
+					SiteRegistry.requirement_progress(id)]).trim_suffix("  ·  "), 14, HudStyle.TEXT)
 
 
 ## A found but unsurveyed site is only a "?" until it unlocks.

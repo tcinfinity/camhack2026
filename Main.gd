@@ -213,8 +213,11 @@ func _on_finished(result: Dictionary, id: String) -> void:
 	if id in ["dig", "mining"] and survived and not result.get("skipped", false):
 		GameState.set_site_state(_site, "explored")
 		GameState.set_site_explored(_site, 1.0)
+	if id in ["dig", "mining"] and not result.get("skipped", false):
+		GameState.story["mining_complete"] = true
 	if id == "run" and RunState.kind == "prospect":
 		_add_deposit(_site)
+		_survey(float(result.get("distance", 0.0)))
 	# A skipped mission (F1) or the story run leaves its run open.
 	if RunState.active:
 		RunState.finish("returned")
@@ -239,6 +242,12 @@ func _add_deposit(site_id: String) -> void:
 	var deposits: Array = GameState.story.get("deposits", [])
 	if site_id not in deposits:
 		GameState.story["deposits"] = deposits + [site_id]
+
+
+## A prospecting run surveys the prospects already found, then may find one.
+func _survey(distance: float) -> void:
+	SiteRegistry.add_survey_distance(distance)
+	SiteRegistry.roll_discovery(_site, 0.0, distance)
 
 
 ## What the hub suggests (and F1 and --autoplay take): a run first, then a dig.

@@ -12,11 +12,11 @@
 	"unlock": {
 		"type": "story",
 		"value": "mining_complete",
-		"text": "After the first mining run"
+		"text": "After your first deep dig"
 	},
 	"camera_tier": 2,
 	"levels": [],
-	"playable": false,
+	"playable": true,
 	"start_state": "locked",
 	"globe": {
 		"lat": 80.0,

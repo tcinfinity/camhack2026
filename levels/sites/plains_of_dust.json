@@ -12,11 +12,11 @@
 	"unlock": {
 		"type": "ore",
 		"value": 20,
-		"text": "Spend 20 ore at the base"
+		"text": "Spend 20 resources at the base"
 	},
 	"camera_tier": 1,
 	"levels": [],
-	"playable": false,
+	"playable": true,
 	"start_state": "locked",
 	"globe": {
 		"lat": 12.0,
