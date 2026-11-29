@@ -53,6 +53,7 @@ const SCENES := {
 }
 const RunDebrief := preload("res://story/RunDebrief.gd")
 const EchoDebrief := preload("res://story/EchoDebrief.gd")
+const ChaseTalk := preload("res://story/ChaseTalk.gd")
 const ChaseWarm := preload("res://missions/chase/ChaseWarm.gd")
 const LOADOUT := "res://scenes/Loadout.tscn"
 const RESULTS := "res://scenes/Results.tscn"
@@ -110,7 +111,7 @@ func _ready() -> void:
 	var start := GameState.arg_value("--mission")
 	if start not in SCENES:
 		start = GameState.arg_value("--step")
-		if start not in STEPS and start not in DIG_STEPS:
+		if start not in STEPS and start not in DIG_STEPS and start != "results:chase":
 			start = "splash"
 	if start == "dig" or start == "results:dig":
 		_kind = "dig"
@@ -227,6 +228,8 @@ func _go(to: String) -> void:
 			Cutscene.play(_cutscene_of(step))  # _on_cutscene_finished moves on
 		"results:run", "results:dig":
 			_show_results(step.trim_prefix("results:"))
+		"results:chase":
+			_show_chase_home()
 		"end":
 			_show(_end_card(), "continued")
 			if _autoplay:
@@ -272,9 +275,12 @@ func _after(from: String) -> String:
 			return "loadout" if GameState.results.get("run", {}).get("tutorial", false) else "globe"
 		"card:after_run", "card:after_mining":
 			return "globe"
-		"chase":  # the demo always goes on; otherwise only a wreck has a cliffhanger
-			var won: bool = GameState.results.get("chase", {}).get("reason", "") == "destroyed"
-			return "cliffhanger" if won or GameState.demo_mode else "globe"
+		"chase":  # a win drives home first; then the demo always goes on
+			if GameState.results.get("chase", {}).get("reason", "") == "destroyed":
+				return "results:chase"
+			return "cliffhanger" if GameState.demo_mode else "globe"
+		"results:chase":
+			return "cliffhanger"
 		"cliffhanger":
 			return "end" if GameState.demo_mode or (_autoplay and not _full) else "globe"
 		"results:dig":
@@ -584,6 +590,16 @@ func _show_results(kind: String) -> void:
 	screen.result = GameState.results.get(kind, {})
 	screen.refinery_tier = Buildings.tier("refinery")
 	_show(screen, "done")
+	SaveGame.autosave()
+
+
+## The chase was won: the "Back safe" page, with Houston on what that was. The
+## chase carries no cargo, so it earns nothing.
+func _show_chase_home() -> void:
+	var screen: ResultsScreen = load(RESULTS).instantiate()
+	screen.result = {"reason": "returned", "kind": "chase", "site_id": _site, "banked": 0, "lost": 0}
+	_show(screen, "done")
+	screen.add_child(ChaseTalk.new(screen))
 	SaveGame.autosave()
 
 

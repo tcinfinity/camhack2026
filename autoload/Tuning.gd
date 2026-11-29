@@ -301,7 +301,11 @@ const CHASE_HAZARD_SPEED := 7.0        # ... and drops the rover to this speed (
 const CHASE_MISS_CLOSE_M := 4.0        # a missed missile lets it close this much
 const CHASE_FOLLOW_LAG_S := 1.2        # it takes the rover's lane this much later
 const CHASE_BLAST_HALF_M := 16.0       # half the marked stretch of lane; longer than the gap
-const CHASE_END_HOLD_S := 3.0          # the outcome on screen before finished()
+const CHASE_END_HOLD_S := 3.0          # a lost chase: the outcome on screen before finished()
+# The kill: a beat, then the rover zooms off up a cleared road, camera held.
+const CHASE_OFF_BEAT_S := 0.6
+const CHASE_OFF_S := 4.0
+const CHASE_OFF_M := 170.0             # this far up the road, into the haze
 const CHASE_TRACK_LOOPS := 4           # of levels/chase/chase_loop.json: more than a run can drive
 # The "encounter" variant: it walks up from ahead, the rover stops, it charges, the rover flees.
 const CHASE_ENC_APPEAR_M := 81.0       # it appears this far ahead

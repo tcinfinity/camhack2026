@@ -34,6 +34,10 @@ var _fakes: Array[Node3D] = []
 var _pulse := ChaseProximity.new()
 var _shake := ChaseShake.new()
 var _echo_track := -1
+var _items: Array[Node3D] = []   # the hazards on the road
+var _off := -1.0                 # seconds into the drive-off; < 0 before it
+var _off_from := Vector3.ZERO
+var _off_speed := 0.0
 
 
 func build(hazards: Array[Dictionary]) -> void:
@@ -73,16 +77,39 @@ func add_hazards(hazards: Array[Dictionary]) -> void:
 		var item: Node3D = HAZARDS[h["type"]].instantiate()
 		item.position = on_road(int(h["lane"]), float(h["at"]))
 		add_child(item)
+		_items.append(item)
+
+
+## Takes away every hazard beyond road distance `from_m`.
+func clear_road(from_m: float) -> void:
+	for item: Node3D in _items.filter(func(n: Node3D) -> bool: return -n.position.z > from_m):
+		_items.erase(item)
+		item.queue_free()
+
+
+## The rover zooms off up the road and into the haze; the camera stays put.
+func drive_off(speed_mps: float) -> void:
+	_off = 0.0
+	_off_from = rover.position
+	_off_speed = speed_mps
+	_guides.visible = false
+	_markers.visible = false
 
 
 ## `shown` is the telemetry on screen.
 func update(shown: Dictionary, delta: float) -> void:
 	var pos: Vector3 = shown["position"]
-	var d := -pos.z
-	rover.position = pos + Vector3(0.0, RunTerrain.bump(pos.x, d), 0.0)
+	var driving_off := _off >= 0.0
+	# Once it drives off, the road and the camera stay where they were.
+	var d := -_off_from.z if driving_off else -pos.z
+	if driving_off:
+		_advance_off(delta)
+	else:
+		rover.position = pos + Vector3(0.0, RunTerrain.bump(pos.x, d), 0.0)
 	var down: bool = shown["outcome"] == "destroyed"
 	pursuer.rotation.z = 1.4 if down else 0.0
-	_aim_camera(pos.x, d, shown, delta)
+	if not driving_off:
+		_aim_camera(pos.x, d, shown, delta)
 	var echo_at := _echo_m(shown)
 	if down and echo_tracked():   # the wreck drops out of shot, past the subtitle
 		HUD.untrack(_echo_track)
@@ -103,11 +130,22 @@ func update(shown: Dictionary, delta: float) -> void:
 			_place_echo(fake, x, echo_at, delta)
 			_gait(fake, _echo_gait(shown), _echo_speed(shown))
 			Ghost.apply(fake, GameState.camera_tier)
-	_guides.update(d)
-	_markers.update(shown)
+	if not driving_off:
+		_guides.update(d)
+		_markers.update(shown)
 	_scenery.follow(d)
-	_dust.follow(rover.position, float(shown["speed"]), pos.y > 0.15)
+	_dust.follow(rover.position, float(shown["speed"]), not driving_off and pos.y > 0.15)
 	_shake.apply(_camera, delta, feed == null or feed.glitch.can_glitch())
+
+
+## Eased: from the speed it had, ever faster.
+func _advance_off(delta: float) -> void:
+	_off = minf(_off + delta, Tuning.CHASE_OFF_S)
+	var p := _off / Tuning.CHASE_OFF_S
+	var gone := _off_speed * _off + (Tuning.CHASE_OFF_M - _off_speed * Tuning.CHASE_OFF_S) * p * p * p
+	var d := -_off_from.z + gone
+	var x := _off_from.x
+	rover.position = Vector3(x, move_toward(rover.position.y, RunTerrain.bump(x, d), delta * 4.0), -d)
 
 
 ## Road distance of the Echo on screen.

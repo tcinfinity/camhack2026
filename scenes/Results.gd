@@ -21,6 +21,7 @@ var refinery_tier := 0
 var sequence: BankedSequence  # null on the "Rover lost" page
 var scene: BankedScene        # likewise
 var wreck: WreckScene         # null on the "Back safe" page
+var waiting := false          # someone is still talking: --autoplay stays on
 var dings := 0                # counter ticks heard, and final chimes
 var chimes := 0
 
@@ -44,7 +45,8 @@ func _ready() -> void:
 	Economy.earn(_yields)
 	var here: Array = Sieve.minerals(str(result.get("site_id", "")), "dig") if _layer() == "dig" \
 			else Sieve.surface_row(result).keys()
-	_shown = Economy.RESOURCES.filter(func(r: String) -> bool: return _yields[r] > 0 or r in here)
+	_shown = Economy.RESOURCES.filter(func(r: String) -> bool:
+		return not _from_chase() and (_yields[r] > 0 or r in here))
 	if result.get("reason", "returned") == "returned":
 		sequence = BankedSequence.new(_yields)
 		_build_banked()
@@ -62,7 +64,7 @@ func advance(delta: float) -> void:
 	if _is_final():
 		_idle += delta
 		var wait := Tuning.BANKED_AUTO_CONTINUE_S if sequence != null else Tuning.LOST_AUTO_CONTINUE_S
-		if GameState.has_arg("--autoplay") and _idle >= wait:
+		if GameState.has_arg("--autoplay") and _idle >= wait and not waiting:
 			_finish()
 	_t += delta
 	_refresh()
@@ -172,8 +174,11 @@ func _build_banked() -> void:
 
 	var head := _add_head("Back safe", HudStyle.TEXT)
 	var banked := int(result.get("banked", 0))
-	head.add_child(HudStyle.text("%d units banked safely" % banked if banked > 0
-			else "Nothing was banked, so there is nothing to sieve", 20, HudStyle.TEXT))
+	var news := "%d units banked safely" % banked if banked > 0 \
+			else "Nothing was banked, so there is nothing to sieve"
+	if _from_chase():
+		news = "The rover got away"
+	head.add_child(HudStyle.text(news, 20, HudStyle.TEXT))
 	var left := int(result.get("lost", 0))
 	if left > 0:
 		head.add_child(HudStyle.text("%d unbanked units left behind" % left, 17, HudStyle.AMBER))
@@ -202,8 +207,14 @@ func _build_banked() -> void:
 	foot.add_child(bins)
 	_stage_label = HudStyle.text("", 13, HudStyle.CYAN, "caps_bold")
 	_stage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stage_label.visible = not _from_chase()   # nothing in the box to talk about
 	foot.add_child(_stage_label)
 	foot.add_child(_continue_button())
+
+
+## The page after a won chase: no cargo, only the rover home.
+func _from_chase() -> bool:
+	return result.get("kind", "") == "chase"
 
 
 ## Which of the site's two tables this result was paid from.

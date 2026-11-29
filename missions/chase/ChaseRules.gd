@@ -133,6 +133,12 @@ func pursuer_distance() -> float:
 	return _destroyed_at if outcome == "destroyed" else rover.distance - gap
 
 
+## The Echo is down: nothing is left on the road beyond it.
+func clear_road() -> void:
+	var from := pursuer_distance()
+	hazards = hazards.filter(func(h: Dictionary) -> bool: return float(h["at"]) <= from)
+
+
 ## Lanes of the copies it projects once hurt (the second beat).
 func fake_lanes() -> Array[int]:
 	var lanes: Array[int] = []
