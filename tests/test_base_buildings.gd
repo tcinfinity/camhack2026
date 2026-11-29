@@ -151,6 +151,10 @@ func test_the_real_table_gates_as_the_brief_says() -> void:
 	check(armoury[2]["cost"].has("echo_shards") and armoury[2]["cost"].has("lumenite"))
 	check_eq(Buildings.info("optics_lab")["tiers"][2]["flag"], "precision_optics", "Mk IV from Earth")
 	check_eq(Buildings.info("comms_array")["tiers"][2]["flag"], "relay_satellite")
+	# CB-003 §7.2: the flags StoryDirector sets when a chapter starts
+	check_eq(armoury[0]["flag"], "unlocked_armoury", "chapter 3")
+	check_eq(Buildings.info("sensor_mast")["tiers"][1]["flag"], "unlocked_sensor_mast_t2", "chapter 4")
+	check_eq(Buildings.info("greenhouse")["tiers"][0]["flag"], "unlocked_greenhouse", "chapter 4")
 	for table: String in ["chassis", "modules"]:
 		for id: String in Loadout.table(table):
 			for building: String in Loadout.table(table)[id]["requires"]:
