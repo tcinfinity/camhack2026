@@ -2,6 +2,7 @@
 	"_comment": "CB-005 volcanic map. 'cinder' is the site on surface runs; 'hell' is the final-boss area. Owner: volcanic environment.",
 	"id": "cinder_fields",
 	"name": "Cinder Fields",
+	"run_sites": ["ash_ridge", "cinder_fields"],
 	"presets": {
 		"cinder": {
 			"fog": {"begin": 30.0, "end": 230.0, "colour": "4a1c14"},

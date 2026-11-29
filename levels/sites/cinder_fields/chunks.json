@@ -1,0 +1,43 @@
+{
+	"_comment": "CB-005 volcanic roads (format of levels/run_chunks.json). Checked by LavaRules.unfair. Owner: volcanic environment.",
+	"chunks": {
+		"start": {"length": 80, "slope": 0.0, "patches": [{"lane": 1, "at": 45, "length": 14}]},
+		"pad": {"length": 50, "slope": 0.0, "pad": 25},
+		"one_rock": {"length": 80, "slope": 0.0,
+			"hazards": [{"type": "rock", "lanes": [1], "at": 40}],
+			"patches": [{"lane": 0, "at": 48, "length": 16}]},
+		"crack": {"length": 80, "slope": 0.0,
+			"hazards": [{"type": "lava", "lanes": [0, 1, 2], "at": 40}],
+			"patches": [{"lane": 2, "at": 52, "length": 14}]},
+		"climb": {"length": 90, "slope": 0.08,
+			"hazards": [{"type": "rock", "lanes": [0], "at": 45}],
+			"patches": [{"lane": 2, "at": 50, "length": 16}]},
+		"descent": {"length": 90, "slope": -0.08,
+			"patches": [{"lane": 1, "at": 30, "length": 20}]},
+		"bomb": {"length": 100, "slope": 0.0,
+			"events": [{"type": "lava_bomb", "lane": 1, "at": 60}],
+			"patches": [{"lane": 0, "at": 68, "length": 18}]},
+		"twin_bombs": {"length": 110, "slope": 0.0,
+			"events": [{"type": "lava_bomb", "lanes": [0, 2], "at": 65}],
+			"patches": [{"lane": 1, "at": 70, "length": 22}]},
+		"flow_left": {"length": 110, "slope": 0.0,
+			"events": [{"type": "lava_flow", "side": "left", "reach": 2, "at": 70}],
+			"patches": [{"lane": 2, "at": 74, "length": 20}]},
+		"flow_right": {"length": 110, "slope": 0.0,
+			"events": [{"type": "lava_flow", "side": "right", "reach": 2, "at": 70}],
+			"patches": [{"lane": 0, "at": 74, "length": 20}]},
+		"ash": {"length": 100, "slope": 0.0,
+			"events": [{"type": "ash_cloud", "at": 15}],
+			"patches": [{"lane": 1, "at": 60, "length": 18}]},
+		"gauntlet": {"length": 150, "slope": -0.08,
+			"hazards": [{"type": "rock", "lanes": [1, 2], "at": 25}],
+			"events": [{"type": "lava_flow", "side": "left", "reach": 1, "at": 75},
+				{"type": "lava_bomb", "lanes": [1, 2], "at": 120}],
+			"patches": [{"lane": 0, "at": 124, "length": 16}]}
+	},
+	"tiers": [
+		["one_rock", "crack", "descent", "bomb"],
+		["bomb", "flow_left", "flow_right", "climb", "descent", "ash", "one_rock"],
+		["twin_bombs", "flow_left", "flow_right", "gauntlet", "ash", "crack"]
+	]
+}
