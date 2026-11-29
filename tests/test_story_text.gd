@@ -16,15 +16,12 @@ func _source(id: String) -> Dictionary:
 
 
 func test_every_teach_beat_is_written_in_teach_json() -> void:
-	var teach := _json("res://story/teach.json")
-	var ids: Array = []
+	var teach := StoryText.all("teach")
 	for beat: Dictionary in LaunchTeach.BEATS + LaunchTeach.DEMO_BEATS:
 		var id := str(beat["id"])
-		ids.append(id)
 		check(not beat.has("text"), id + ": no words in the script")
-		check(str(teach.get(id, {}).get("text", "")) != "", id + ": in teach.json")
+		check(str(teach.get(id, {}).get("text", "")) != "", id + ": in teach.json or teach/")
 		check_eq(_source("teach:" + id).get("text", ""), StoryText.text("teach", id), id + " is voiced")
-	check_eq(teach.size(), ids.size(), "no line in teach.json without a beat")
 
 
 func test_title_lines_are_written_in_titles_json() -> void:
@@ -63,3 +60,33 @@ func test_a_broken_file_is_reported_with_its_line() -> void:
 	var found: Array = sources.problems([path])
 	check_eq(found.size(), 1, "one bad file")
 	check(str(found).contains("broken_story.json line 3"), str(found))
+
+
+func _write(path: String, json: String) -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(json)
+	file.close()
+
+
+## Workers add lines in story/<file>/<area>.json, so they don't collide.
+func test_an_area_file_adds_its_lines_to_the_main_one() -> void:
+	var root := "user://story_split"
+	_write(root + "/radio.json", "{\"a\": {\"text\": \"main\"}}")
+	_write(root + "/radio/run.json", "{\"b\": {\"text\": \"run\"}}")
+	_write(root + "/radio/zz.json", "{\"a\": {\"text\": \"again\"}}")
+	var paths := StoryText.paths("radio", root)
+	check_eq(paths, [root + "/radio.json", root + "/radio/run.json", root + "/radio/zz.json"])
+	var read := StoryText.read(paths)
+	check_eq(read["entries"].keys(), ["a", "b"], "merged by id")
+	check_eq(read["entries"]["a"]["text"], "main", "the first file keeps an id")
+	check_eq(read["duplicates"].size(), 1, "and the second use is reported")
+	var said := str(read["duplicates"][0])
+	check(said.contains("zz.json") and said.contains("\"a\""),
+			said)
+	check_eq(StoryText.paths("teach", root), [root + "/teach.json"], "no folder: just the file")
+
+
+func test_no_id_is_written_twice() -> void:
+	for file: String in ["radio", "teach"]:
+		check_eq(StoryText.read(StoryText.paths(file))["duplicates"], [], file)

@@ -12,6 +12,22 @@ files. Edit the words between the quotes; leave the ids (the names on the left) 
 | What the Solkin say | `levels/run_01.json` → `message` |
 | Cutscene captions (shown only, never spoken) | `story/cutscenes/*.json` → `subtitles` |
 
+## Adding lines
+
+Put new radio and teach lines in your own area's file, so two people's changes
+don't collide: `story/radio/<area>.json` and `story/teach/<area>.json` (for
+example `story/radio/run.json`). Same format as the main file:
+
+```json
+{
+	"run_teach_bank": {"text": "Stop on the pad to bank your haul.", "audio": ""}
+}
+```
+
+All of them are read together with `radio.json` and `teach.json`. Each id must
+be used only once across them; a repeat fails the tests. To change an existing
+line, search `story/` for its id.
+
 ## Shown text and spoken text
 
 - `"text"` is what appears on screen.
