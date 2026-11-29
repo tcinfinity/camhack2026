@@ -86,6 +86,21 @@ func update_view(delta: float, shown: Dictionary) -> void:
 	_update_canisters(delta)
 
 
+## The drawn patch or pad ("patch" | "pad") next beyond `d`; null if none.
+func view_ahead(kind: String, d: float) -> Node3D:
+	for entry: Dictionary in _patches if kind == "patch" else _pads:
+		if entry["at"] > d:
+			if kind == "pad":
+				return entry["view"]
+			# the patch's mesh is laid along the road: ring its middle
+			var middle := Node3D.new()
+			var at: float = entry["at"] + entry["length"] * 0.5
+			middle.position = Vector3(RunRover.lane_x(entry["lane"]), _level.height_at(at), -at)
+			entry["view"].add_child(middle)
+			return middle
+	return null
+
+
 ## Frees what the displayed rover has left behind.
 func prune(before: float) -> void:
 	while not _patches.is_empty() and _patches[0]["at"] + _patches[0]["length"] < before:

@@ -197,6 +197,7 @@ func _hit(d: Dictionary) -> void:
 	d["cues"]["hit"] = true
 	HUD.untrack(d["track"])
 	d["mark"].visible = false
+	WeaponShake.of(self).kick(s["weapon"], _road(s, s["at"]))
 	if s["weapon"] == LASER:
 		sfx.play("beam")
 		return
@@ -251,6 +252,7 @@ func _pose_beam(d: Dictionary, since: float) -> void:
 		beam.scale.x = lerpf(0.04, 0.22, charge * charge) * flicker
 		beam.scale.z = beam.scale.x
 		_alpha(beam, lerpf(0.35, 0.85, charge))
+		WeaponShake.of(self).tremor(LASER, charge)
 		core.visible = false
 		return
 	var head := _head(s, since)
@@ -259,6 +261,7 @@ func _pose_beam(d: Dictionary, since: float) -> void:
 	beam.visible = firing
 	core.visible = firing
 	if firing:
+		WeaponShake.of(self).tremor(LASER, 1.0, 0.75)   # the beam still burning
 		var shake := 1.0 + 0.15 * sin(Link.now * 90.0)
 		for mesh: MeshInstance3D in [beam, core]:
 			_stretch(mesh, sky, head)

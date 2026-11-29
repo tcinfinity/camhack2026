@@ -391,6 +391,8 @@ Each command is `sent` (in flight to the craft), then `received` (the craft has 
 
 HUD colours (to be confirmed with Timothy at the first playtest): white idle, red sent, yellow received, green confirmed. `in_flight_commands()` is unchanged and still lists only commands not yet at the craft, so road markers and existing code keep working.
 
+CB-005: element id `"world"` rings the rect `HUD.teach_focus` (a Callable returning a screen Rect2) gives, for something in the feed; `HUD.clear()` drops it.
+
 `HUD.teach(element_id, text)` pauses the tree (the HUD and Link stop; nothing moves), dims the screen, rings the element and shows Houston's text; Space continues and `teach_done` fires. Missions `await HUD.teach_done`. Under `--autoplay` it continues by itself after a short hold.
 
 ## 13. Flow, missions and deep digs (CB-002 §1, §4, §5)

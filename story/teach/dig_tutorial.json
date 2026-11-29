@@ -1,0 +1,7 @@
+{
+	"dig_teach_program": {"text": "You can't drive down here, the signal's too slow. Give the rover a program instead, one block at a time."},
+	"dig_teach_map": {"text": "This is all its sonar has mapped so far. Whatever rock it hasn't heard, we can't see either."},
+	"dig_teach_upload": {"text": "There's a program ready to go. Press Upload, and the rover will run it on its own."},
+	"dig_teach_watch": {"text": "It's running. The lit block is what it was doing when that picture left Mars."},
+	"dig_teach_shadow": {"text": "Below this line it can't hear us at all, so whatever it's running had better bring it home."}
+}

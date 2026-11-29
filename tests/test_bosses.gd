@@ -93,7 +93,7 @@ func test_briefing_is_a_soft_gate_with_recommendations() -> void:
 	check(Bosses.briefing("mirror")["recommended"].all(func(i: Dictionary) -> bool: return i["done"]),
 			"all ready")
 	GameState.solkin_trust = 0
-	check(Bosses.readiness("silence").is_empty(), "final boss not written yet")
+	check(not Bosses.readiness("silence").is_empty(), "the final boss has a checklist")
 	check(Bosses.def("nobody") == null)
 
 

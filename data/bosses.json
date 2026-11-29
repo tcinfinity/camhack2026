@@ -15,6 +15,14 @@
 				{"item": "Optics Lab tier 2: Camera Mk III", "building": "optics_lab", "tier": 2},
 				{"item": "The Solkin's trust", "trust": 1}
 			]
+		},
+		"silence": {
+			"name": "The Silence", "site": "deep_canyon",
+			"recommended": [
+				{"item": "Armoury tier 3: Tachyon lance", "building": "armoury", "tier": 3},
+				{"item": "Comms Array tier 3: relay satellite", "building": "comms_array", "tier": 3},
+				{"item": "The Solkin's trust", "trust": 2}
+			]
 		}
 	},
 	"chunks": {

@@ -377,6 +377,10 @@ func _build_card(ui: Control, card: Dictionary) -> void:
 				else HudStyle.text(str(texts[i]), 22, HudStyle.TEXT_DIM, "medium")
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(label)
+	if float(card.get("dim", 1.0)) < 1.0:
+		# Seen through: the card has the words, so no second copy under it.
+		_radio.get_parent().hide()
+		ui.move_child(_skip_hint, -1)
 
 
 ## A centred full-width label `offset` px from the top (edge 0) or bottom (1).

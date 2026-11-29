@@ -213,3 +213,16 @@ func test_the_first_lumenite_seen_is_a_discovery_once() -> void:
 	mission._show_news({"minerals": {"lumenite": 4}})
 	check_eq(mission._view.discovery, "", "only the first time")
 	GameState.story.erase("lumenite_found")
+
+
+## A mined-out site can only send the bot home with nothing. That still has to
+## end the dig: there is no other way out of it.
+func test_a_bot_that_comes_home_empty_handed_ends_the_dig() -> void:
+	mission.editor().set_program([{"op": "return_to_shaft"}])
+	mission.editor().upload()
+	var t := _until(func() -> bool: return not results.is_empty(), 200.0)
+	check_eq(results.size(), 1, "finished (after %d s)" % t)
+	if results.size() != 1:
+		return
+	check_eq(results[0]["reason"], "returned")
+	check_eq(results[0]["ore"], 0, "nothing aboard")

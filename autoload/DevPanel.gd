@@ -87,6 +87,7 @@ func _ready() -> void:
 	a2.add_child(_button("Refill hull", func() -> void: Debug.refill_hull()))
 	a2.add_child(_button("Force glitch", func() -> void: get_tree().call_group("feed_view", "force_glitch")))
 	box.add_child(a2)
+	box.add_child(_button("Final boss (dev kit)", func() -> void: Bosses.dev_final_boss()))
 
 	_status = HudStyle.label("", 12, HudStyle.TEXT, "mono")
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

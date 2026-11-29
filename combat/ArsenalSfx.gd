@@ -2,12 +2,14 @@ class_name ArsenalSfx
 extends Node
 ## The orbital weapons' sounds, synthesised like ChaseSfx and played on the
 ## "SFX" bus: "call" (the platform answers), "incoming" (rods falling), "impact",
-## "charge" (the array spinning up), "beam" (the sweep). Owner: WS-2.
+## "charge" (the array spinning up), "beam" (the sweep), "rumble" (the ground
+## after any big weapon, for WeaponShake). Owner: WS-2.
 
 signal played(id: String)
 
 const MIX_RATE := 22050
-const LENGTHS := {"call": 0.5, "incoming": 1.2, "impact": 1.6, "charge": 2.5, "beam": 1.6}
+const LENGTHS := {"call": 0.5, "incoming": 1.2, "impact": 1.6, "charge": 2.5, "beam": 1.6,
+		"rumble": 1.1}
 
 static var _streams := {}
 var _players: Array[AudioStreamPlayer] = []
@@ -22,7 +24,7 @@ func _ready() -> void:
 		_players.append(p)
 
 
-func play(id: String) -> void:
+func play(id: String, volume_db := 0.0) -> void:
 	played.emit(id)
 	# Nothing is heard headless, and a stream still playing at quit leaks.
 	if _players.is_empty() or AudioServer.get_driver_name() == "Dummy":
@@ -30,6 +32,7 @@ func play(id: String) -> void:
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
 	p.stream = stream(id)
+	p.volume_db = volume_db
 	p.play()
 
 
@@ -73,6 +76,9 @@ static func _synth(id: String) -> AudioStreamWAV:
 				phase += (190.0 + 8.0 * sin(TAU * 31.0 * t)) / MIX_RATE
 				s = (fmod(phase, 1.0) - 0.5) * 0.7 + sin(TAU * phase * 6.01) * 0.2 + noise * 0.15
 				s *= 1.0 - p * p
+			"rumble":    # mostly felt: filtered noise over a low throb
+				low += (noise - low) * 0.025
+				s = (low * 3.0 + sin(TAU * 38.0 * t) * 0.5) * exp(-2.6 * t)
 		var env := minf(1.0, minf(i / 60.0, (frames - i) / 300.0))
 		data.encode_s16(i * 2, int(clampf(s * env, -1.0, 1.0) * 30000.0))
 	var wav := AudioStreamWAV.new()

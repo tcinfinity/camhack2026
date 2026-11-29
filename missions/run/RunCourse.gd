@@ -1,6 +1,7 @@
 class_name RunCourse
 extends Node3D
 ## Hazards and pickups on the road, built from the level file.
+## Rocks are dodged; lava cracks and craters are jumped.
 ##
 ## Two sides, like everything in this mission:
 ## - Mars: collide() checks the TRUE rover as it crosses each item.
@@ -20,14 +21,17 @@ signal crate_opened(ore: int)
 const SCENES := {
 	"rock": preload("res://art/rock.tscn"),
 	"lava": preload("res://art/lava_crack.tscn"),
+	"crater": preload("res://art/crater.tscn"),
 	"ore": preload("res://art/crystal.tscn"),
 	"crate": preload("res://art/crate.tscn"),
 	"powerup": preload("res://art/powerup.tscn"),
 }
-const KINDS := {"rock": "hazard", "lava": "hazard", "ore": "pickup", "crate": "pickup",
+const KINDS := {"rock": "hazard", "lava": "hazard", "crater": "hazard", "ore": "pickup",
+	"crate": "pickup",
 	"powerup": "powerup"}
 const TRACK_SIZES := {
 	"rock": Vector3(2.4, 2.0, 2.2), "lava": Vector3(2.8, 0.4, 1.0), "ore": Vector3(1.0, 1.4, 1.0),
+	"crater": Vector3(2.8, 0.6, 3.2),
 	"crate": Vector3(2.4, 1.2, 1.6), "powerup": Vector3(1.2, 2.2, 1.2),
 }
 const POWERUP_NAMES := {
@@ -107,7 +111,7 @@ func collide(rover: RunRover, from: float) -> void:
 			"powerup":
 				if rover.pick_powerup(item["power"]):
 					item["hit"] = true
-			"lava":
+			"lava", "crater":
 				if not rover.airborne():
 					item["hit"] = true
 					rover.damage()
@@ -154,7 +158,7 @@ func boxes(item: Dictionary) -> Array[Dictionary]:
 	var view: Node3D = item["view"]
 	var size: Vector3 = TRACK_SIZES[item["type"]]
 	var lanes: Array[int] = item["lanes"]
-	if item["type"] == "lava" and lanes.size() >= Tuning.RUN_LANES:
+	if item["type"] in ["lava", "crater"] and lanes.size() >= Tuning.RUN_LANES:
 		size.x += (lanes.size() - 1) * Tuning.RUN_LANE_WIDTH
 		return [{"node": view, "size": size, "label": label(item)}]
 	var out: Array[Dictionary] = []
@@ -192,6 +196,10 @@ static func label(item: Dictionary) -> String:
 			if lanes.size() >= Tuning.RUN_LANES:
 				return "LAVA CRACK · JUMP"
 			return "LAVA · LANE %d" % (lanes[0] + 1)
+		"crater":
+			if lanes.size() >= Tuning.RUN_LANES:
+				return "CRATER · JUMP"
+			return "CRATER · LANE %d" % (lanes[0] + 1)
 		"ore":
 			return "ORE"
 		"crate":

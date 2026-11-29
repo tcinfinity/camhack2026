@@ -33,7 +33,8 @@ func _on_fired(s: Dictionary) -> void:
 	_marker.add_child(_decal)
 
 
-func _on_shown(_strike: Dictionary, _hit_ids: Array) -> void:
+func _on_shown(s: Dictionary, _hit_ids: Array) -> void:
+	WeaponShake.of(self).kick("chase_interceptor", _ground.call(s["lane"], s["at"]))
 	HUD.untrack(_track)
 	_track = -1
 	_marker.visible = false

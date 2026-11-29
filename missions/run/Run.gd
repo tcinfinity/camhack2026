@@ -8,6 +8,9 @@ extends Mission
 ## Two kinds of run (CB-002 §2): the authored story run (levels/run_*.json) and
 ## endless prospecting (RunEndless), picked by RunState.kind when the flow began
 ## a run, or by --run-kind=prospect [--site=<id>] [--run-seed=<n>] standalone.
+## The first prospecting run of a game is the tutorial instead (CB-005, meta
+## "tutorial" set by Main, or --run-tutorial): an authored road (RunTutorial)
+## with cargo, pause-and-teach beats and checkpoints, so nothing is lost.
 ##
 ## Prospecting adds cargo (RunCargo): B sends BANK, R sends RETURN, and the run
 ## ends when Earth sees the rover reach extraction, lose its hull or run flat.
@@ -36,6 +39,8 @@ const POWERUP_TEXT := {
 const ROAD_BEHIND_M := 45.0
 const ROAD_BEYOND_M := 60.0
 const MINE_SETBACK_M := 4.0   # the rover stops this far inside the entrance
+const CAVE := preload("res://art/cave_entrance.tscn")
+const CAVE_AHEAD_M := 19.0    # the tutorial's rover stops this far short of the cave mouth
 
 var _level: RunLevel
 var _rover: RunRover
@@ -74,12 +79,16 @@ var _shock := RunShock.new()   # shake and dust from impacts (CB-005)
 var _storm_fog := Vector2(Tuning.MARS_FOG_BEGIN, Tuning.MARS_FOG_END)  # without the impact dust
 var _camera_upgraded := false   # Mk I -> Mk II happens once per mission, kept across restarts
 var _restart_in := -1.0
-var _endless: RunEndless      # null on the authored story run
+var _endless: RunEndless      # null on the authored story run and the tutorial
+var _tutorial: RunTutorial    # null except on the first surface run
+var _end_held := 0.0          # tutorial: seconds stood at the end
 var _echo: EchoEncounter      # null unless the flag "echo_hurler" is on (CB-003 §5)
 var _stats := {}              # Loadout.stats() on prospecting runs
-var _cargo: RunCargo          # null on the authored story run
+var _cargo: RunCargo          # null on the authored story run only
 var _ice: IceTrack            # null off icy sites
 var _ice_view: IceView
+var _volcanic: VolcanicRun     # null off volcanic sites
+var _clear_fog := Vector2(Tuning.MARS_FOG_BEGIN, Tuning.MARS_FOG_END)  # outside storms
 var _bank_sent := false
 var _return_sent := false
 var _battery_warned := false
@@ -94,7 +103,9 @@ var _next_slope_change := 0
 
 func _ready() -> void:
 	var kind := GameState.arg_value("--run-kind", RunState.kind if RunState.active else "story")
-	if kind == "prospect":
+	if get_meta("tutorial", false) or GameState.has_arg("--run-tutorial"):
+		_setup_tutorial()
+	elif kind == "prospect":
 		_setup_prospect()
 	else:
 		_level = RunLevel.load_file(LEVEL_PATH % GameState.arg_value("--run-level", "01"))
@@ -108,16 +119,22 @@ func _ready() -> void:
 	Link.command_arrived.connect(_on_command_arrived)
 	HUD.clear()
 	HUD.set_mode("run")
-	HUD.set_hints("W/S speed · A/D lane · SPACE jump\nE use power-up"
-		+ ("" if _endless == null else " · B bank · R return (saves %d%%)"
-			% roundi(Tuning.RUN_RETURN_SALVAGE_SHARE * 100.0)))
+	var cargo_keys := "" if _cargo == null else " · B bank"
+	if _endless != null:
+		cargo_keys += " · R return (saves %d%%)" % roundi(Tuning.RUN_RETURN_SALVAGE_SHARE * 100.0)
+	HUD.set_hints("W/S speed · A/D lane · SPACE jump\nE use power-up" + cargo_keys)
 	HUD.set_telemetry_anchor(_rover_view)
 	var start := clampf(float(GameState.arg_value("--run-start", "0")), 0.0, _end)
+	if _tutorial != null:
+		_tutorial.skip_to(start)
 	_start_at(start, Tuning.RUN_DELAY_START if _endless == null
 		else RunDifficulty.delay_at(start, _level.difficulty))
 	_update_objective(float(_start_state["distance"]), _start_state)
 	_rover.pick_powerup(GameState.arg_value("--run-powerup"))
-	Link.radio("run_start" if _endless == null else "run_prospect")
+	if _tutorial != null:
+		Link.radio("run_tutorial_start")
+	else:
+		Link.radio("run_start" if _endless == null else "run_prospect")
 	if _level.difficulty > 0:
 		_announce_difficulty()
 	Audio.music("run")
@@ -152,6 +169,28 @@ func _announce_difficulty() -> void:
 	if not GameState.story.get("heard_run_harder", false):
 		GameState.story["heard_run_harder"] = true
 		Link.radio("run_harder")
+
+
+## The tutorial: a prospecting run's cargo and loadout on an authored road.
+func _setup_tutorial() -> void:
+	_stats = Loadout.stats()
+	_hull_max = maxi(int(_stats.get("hull", Tuning.HULL_MAX)), 1)
+	if not RunState.active:
+		RunState.begin("prospect", GameState.arg_value("--site", "deep_canyon"),
+			int(_stats.get("cargo", 8)))
+	_tutorial = RunTutorial.new(GameState.demo_mode)
+	_level = _tutorial.level
+	_end = _level.length
+	GameState.camera_tier = int(_stats.get("camera_tier", 1))
+	_camera_upgraded = true
+
+
+func is_tutorial() -> bool:
+	return _tutorial != null
+
+
+func tutorial() -> RunTutorial:
+	return _tutorial
 
 
 ## The Echo Hurler on prospecting runs (enemies/), behind a flag that is off:
@@ -196,13 +235,19 @@ func _add_storms(events: Array) -> void:
 func _end_prospect(reason: String) -> void:
 	if _finished:
 		return
-	var result := RunState.finish(reason, Tuning.RUN_RETURN_SALVAGE_SHARE)
+	# the tutorial ends standing still at its goal: the whole hold comes home
+	var result := RunState.finish(reason,
+		1.0 if _tutorial != null else Tuning.RUN_RETURN_SALVAGE_SHARE)
 	RunDifficulty.record(reason)
 	var craft_lost := reason == "destroyed"
 	if craft_lost:
 		Loadout.on_craft_lost()
 	result.merge({"hits": _hits, "time": _elapsed, "ore": GameState.ore,
 		"pad_banks": _cargo.pad_banks, "craft_lost": craft_lost})
+	if _tutorial != null:
+		result["tutorial"] = true
+		if not GameState.demo_mode:
+			GameState.story["teach_first_dig"] = true  # the dig it leads to (DigTeach)
 	finish(result)
 
 
@@ -242,7 +287,7 @@ func _start_at(distance: float, delay: float) -> void:
 		_next_slope_change += 1
 	Link.reset(delay)
 	Link.set_craft(self)
-	if _endless == null:   # endless runs: RunEndless follows the distance
+	if _endless == null and _tutorial == null:   # the story run's delay climbs
 		var mid_speed: float = Tuning.RUN_SPEEDS[Tuning.RUN_START_STEP]
 		Link.ramp_delay(Tuning.RUN_DELAY_END, maxf(_end - distance, 1.0) / mid_speed)
 	_draw_displayed(0.0)
@@ -276,10 +321,14 @@ func _build_world() -> void:
 	_camera = world.get_node("Camera")
 	_camera.fov = Tuning.RUN_CAM_FOV
 	var mine: Node3D = world.get_node("MineEntrance")
-	if _endless == null:
+	if _endless == null and _tutorial == null:
 		mine.position = Vector3(0.0, _level.height_at(_end), -(_end - MINE_SETBACK_M))
 	else:
 		mine.visible = false
+	if _tutorial != null:   # nothing built yet: a cave in a cliff (CB-005 §2)
+		var cave: Node3D = CAVE.instantiate()
+		cave.position = Vector3(0.0, _level.height_at(_end), -(_end + CAVE_AHEAD_M))
+		world.add_child(cave)
 	_guides = RunLaneGuides.new()
 	_guides.level = _level
 	world.add_child(_guides)
@@ -301,9 +350,11 @@ func _build_world() -> void:
 		_sky.build(_level, _end)
 	else:
 		_endless.attach(road, _course, world.get_node("Sky"), dressing, -ROAD_BEHIND_M, near)
+	if _endless != null or _tutorial != null:
 		_cargo = RunCargo.new()
 		world.add_child(_cargo)
 		_cargo.build(_level)
+	if _endless != null:
 		_add_echo(world)
 	_sky.eruption_started.connect(_on_eruption_started)
 	_sky.impacted.connect(func(at: Vector3) -> void: _shock.hit(_camera.position.distance_to(at)))
@@ -327,6 +378,16 @@ func _build_world() -> void:
 		_ice_view = IceView.new()
 		world.add_child(_ice_view)
 		_ice_view.build(_level, _ice)
+	if _endless != null and VolcanicSite.uses(_endless.gen.site_id):
+		_volcanic = VolcanicRun.new()
+		world.add_child(_volcanic)
+		_volcanic.setup(_level, _env, road)
+		_volcano.visible = false
+		_horizon.visible = false
+		_dust.visible = false
+		var fog: Dictionary = VolcanicLook.preset("cinder")["fog"]
+		_clear_fog = Vector2(float(fog["begin"]), float(fog["end"]))
+		_storm_fog = _clear_fog
 	_storms.clear()
 	_add_storms(_level.events)
 	Debug.spawn_falling_rock.connect(func() -> void: _sky.spawn_rock(_rover))
@@ -346,7 +407,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var key := event as InputEventKey
 	if _cargo != null and key != null and key.pressed and not key.echo \
-			and key.physical_keycode in [KEY_B, KEY_R]:
+			and (key.physical_keycode == KEY_B
+				or key.physical_keycode == KEY_R and _endless != null):
 		if key.physical_keycode == KEY_B:
 			_send_bank()
 		else:
@@ -402,6 +464,8 @@ func _physics_process(delta: float) -> void:
 	_rover.step(delta)
 	_course.collide(_rover, from)
 	_sky.tick(_rover)
+	if _volcanic != null:
+		_volcanic.tick(_rover)
 	if _cargo != null and RunState.active:
 		_cargo.collide(_rover, from)
 		RunState.add_distance(_rover.distance - from)
@@ -424,6 +488,9 @@ func _process(delta: float) -> void:
 			_markers.end_distance = int(shown["return_at"])
 		if GameState.demo_mode and _restart_in < 0.0:
 			_demo_calls(shown_d)
+	elif _cargo != null:
+		_cargo.update_view(delta, shown)
+		_cargo.prune(shown_d - Tuning.RUN_BEHIND_M)
 	_draw_displayed(delta)
 	_shock.step(delta, _camera, _shock_is_fair(shown))
 	if _echo != null:
@@ -438,6 +505,8 @@ func _process(delta: float) -> void:
 		_ice_view.prune(shown_d - Tuning.RUN_BEHIND_M)
 	_watch_hull(int(shown["hull"]))
 	_sky.update_view()
+	if _volcanic != null:
+		_volcanic.update(_camera, shown_d)
 	_update_volcano(shown)
 	_update_storm(shown_d, delta)
 	_maybe_upgrade_camera(shown_d)
@@ -452,7 +521,7 @@ func _process(delta: float) -> void:
 	if ore > 0:
 		GameState.ore += ore
 		Audio.sfx("pickup")
-	var eta := minf(_course.next_hazard_eta(shown_d, float(shown["speed"])), _sky.next_impact_in())
+	var eta := minf(_course.next_hazard_eta(shown_d, float(shown["speed"])), _next_impact_in())
 	if eta <= Tuning.GLITCH_HAZARD_GUARD:
 		_feed.suppress_glitch(Tuning.GLITCH_HAZARD_GUARD)
 	if _restart_in >= 0.0:
@@ -469,9 +538,30 @@ func _process(delta: float) -> void:
 		GameState.hull = _rover.hull
 		_end_prospect("returned")
 		return
-	if shown_d >= _end - 0.05:
+	if _tutorial != null:
+		_update_tutorial(shown_d, delta)
+	elif shown_d >= _end - 0.05:
 		GameState.hull = _rover.hull
 		finish({"hits": _hits, "time": _elapsed, "ore": GameState.ore})
+
+
+## Lessons as Earth reaches them; at the end, Houston has their say first.
+func _update_tutorial(shown_d: float, delta: float) -> void:
+	var beat := {} if HUD.is_teaching() else _tutorial.due(shown_d)
+	if not beat.is_empty():
+		_tutorial.show_beat(beat, _feed, RunTutorial.focus_on(str(beat.get("focus", "")),
+			shown_d, _course, _sky, _cargo))
+	if GameState.demo_mode and not _bank_sent and not _level.pads.is_empty() \
+			and shown_d >= _level.pads[0] - Tuning.RUN_DEMO_BANK_BEFORE_M:
+		_send_bank()
+	if shown_d < _end - 0.05:
+		return
+	if _end_held <= 0.0:
+		Link.radio("run_cave")
+	_end_held += delta
+	if _end_held >= Tuning.RUN_TUTORIAL_END_S:
+		GameState.hull = _rover.hull
+		_end_prospect("returned")
 
 
 func _on_eruption_started(lanes: Array[int], seconds: float) -> void:
@@ -498,7 +588,7 @@ func _update_storm(shown_d: float, delta: float) -> void:
 		HUD.notify("DUST STORM", "hazard", 3.0, "visibility down · trust the markers")
 	_in_storm = inside
 	var target := Tuning.RUN_STORM_FOG if inside \
-			else Vector2(Tuning.MARS_FOG_BEGIN, Tuning.MARS_FOG_END)
+			else _clear_fog
 	var step := Tuning.RUN_STORM_FADE_MPS * delta
 	_storm_fog = Vector2(move_toward(_storm_fog.x, target.x, step),
 		move_toward(_storm_fog.y, target.y, step))
@@ -512,8 +602,14 @@ func _shock_is_fair(shown: Dictionary) -> bool:
 	if not GameState.flag("glitches") or Link.is_blackout():
 		return false
 	var eta := minf(_course.next_hazard_eta(float(shown["distance"]), float(shown.get("speed", 0.0))),
-		_sky.next_impact_in())
+		_next_impact_in())
 	return eta > Tuning.GLITCH_HAZARD_GUARD
+
+
+## Seconds until the next thing from above (or the side) strikes.
+func _next_impact_in() -> float:
+	var eta := _sky.next_impact_in()
+	return eta if _volcanic == null else minf(eta, _volcanic.next_impact_in())
 
 
 ## [0, 1] -> "LANES 1–2", [2] -> "LANE 3".
@@ -581,13 +677,24 @@ func hazards() -> Array[Dictionary]:
 	for item: Dictionary in _course.items + _sky.items:
 		if item["kind"] == "hazard":
 			out.append(item)
+	if _volcanic != null:
+		# copies, in RunSky's terms: warned or active lava counts as FALLING
+		for item: Dictionary in _volcanic.hazards.items:
+			if item["type"] != "ash_cloud":
+				var state := RunSky.FALLING
+				if item["state"] == LavaHazards.WAIT:
+					state = RunSky.WAIT
+				elif item["state"] == LavaHazards.DONE:
+					state = RunSky.DONE
+				out.append({"type": item["type"], "kind": "hazard", "lanes": item["lanes"],
+					"at": item["at"], "state": state})
 	return out
 
 
 ## Link calls this for every downlink snapshot.
 func get_true_state() -> Dictionary:
 	var state := _rover.get_true_state()
-	if _endless != null:
+	if _cargo != null:
 		state["unbanked"] = RunState.unbanked
 		state["banked"] = RunState.banked
 	return state
@@ -747,11 +854,13 @@ func _update_objective(shown_d: float, shown: Dictionary) -> void:
 		return
 	var progress := clampf(shown_d / maxf(_end, 1.0), 0.0, 1.0)
 	var detail := remaining_text(_end - shown_d)
+	var title := "RUN TO THE MINE" if _tutorial == null else "SURVEY THE RIDGE"
+	var goal := "Reach the mine entrance" if _tutorial == null else "Find what is under the ridge"
 	if detail == _objective_detail and absf(progress - _objective_progress) < 0.002:
 		return
 	_objective_detail = detail
 	_objective_progress = progress
-	HUD.set_objective("RUN TO THE MINE", "Reach the mine entrance", progress, detail)
+	HUD.set_objective(title, goal, progress, detail)
 
 
 ## Metres the battery Earth sees still covers on this site (the cold drains it).
@@ -821,10 +930,11 @@ func status_values(shown: Dictionary) -> Dictionary:
 		"shield_armed": bool(shown.get("shield", false)),   # new key: see PR, routed to Worker A
 	}
 	status.merge(slope_status(slope))
-	if _endless != null:
+	if _cargo != null:
 		status["unbanked"] = int(shown.get("unbanked", 0))
 		status["banked"] = int(shown.get("banked", 0))
 		status["cargo_max"] = RunState.cargo_max
+	if _endless != null:
 		status["battery"] = float(shown.get("battery", 1.0))
 	return status
 

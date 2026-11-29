@@ -1,0 +1,11 @@
+{
+	"silence_start": {"text": "That's it. The Silence. Earth's missiles are slow to get there, so aim where that node is going to be.", "audio": ""},
+	"silence_static": {"text": "It's flooding your feed with copies. Fire the laser only at the one the Solkin mark.", "audio": ""},
+	"silence_surge": {"text": "Delay's climbing. Hold on. The Solkin are doing something.", "audio": ""},
+	"silence_sync": {"text": "No delay. None. They've linked you straight through. Drive it yourself, and finish it.", "audio": ""},
+	"silence_titan": {"text": "That one fills the whole road. Call an interceptor down a lane, then drive through the gap.", "audio": ""},
+	"boss_silence_down": {"text": "It's broken. Listen... the link is coming back. All of it.", "audio": ""},
+	"silence_lost": {"text": "We've lost the rover. The Silence is weaker than it was. Rebuild, and go again.", "audio": ""},
+	"silence_lost_missiles": {"text": "That was our last missile. Ship more home before you try again.", "audio": ""},
+	"silence_lost_sync": {"text": "We fell out of sync. Next time make every shot count.", "audio": ""}
+}
