@@ -1,8 +1,12 @@
 extends "res://tests/TestCase.gd"
-## Probe: how long Run._ready blocks at mission start (#77). Prints the timings;
-## the bound is generous because CI machines are slower than a desktop.
+## Probe: how long Run._ready blocks at mission start (#77), and the scene's
+## one-time load, which Main does earlier while a still screen is up. Prints the
+## timings; the bounds are generous because CI machines are slower than a desktop.
 
+const RUN := "res://missions/run/Run.tscn"
 const READY_BOUND_MS := 400.0
+## Measured ~250 ms on a desktop (115 ms when #77 was written).
+const LOAD_BOUND_MS := 600.0
 
 
 func after() -> void:
@@ -11,22 +15,41 @@ func after() -> void:
 	GameState.demo_mode = false
 
 
+## The scene is loaded first, as Main loads the next mission's (Main.gd
+## _preload_next_mission): what is timed is what blocks the mission's start.
 func test_run_ready_cost() -> void:
+	var scene: PackedScene = load(RUN)
 	for demo: bool in [true, false]:
 		GameState.demo_mode = demo
 		RunRoad.clear_cache()
 		var t := Time.get_ticks_usec()
-		var run: Node = load("res://missions/run/Run.tscn").instantiate()
+		var run: Node = scene.instantiate()
 		tree.root.add_child(run)
 		var cold := (Time.get_ticks_usec() - t) / 1000.0
 		run.free()
 		t = Time.get_ticks_usec()
-		run = load("res://missions/run/Run.tscn").instantiate()
+		run = scene.instantiate()
 		tree.root.add_child(run)
 		var warm := (Time.get_ticks_usec() - t) / 1000.0
 		run.free()
 		print("    probe Run._ready demo=%s: cold %.0f ms, warm %.0f ms" % [demo, cold, warm])
 		check(cold < READY_BOUND_MS, "cold _ready %.0f ms" % cold)
+
+
+## The load itself, in a fresh process: in this one an earlier test may already
+## have loaded the scene, and a cached load costs nothing.
+func test_run_scene_load_cost() -> void:
+	var out: Array = []
+	var code := OS.execute(OS.get_executable_path(), PackedStringArray([
+		"--headless", "--path", ProjectSettings.globalize_path("res://"),
+		"-s", "res://tests/probe_scene_load.gd", "--", "--probe-scene=" + RUN]), out, true)
+	var lines := "\n".join(out).split("\n")
+	var found := Array(lines).filter(func(l: String) -> bool: return l.begins_with("LOAD_MS "))
+	check(code == 0 and found.size() == 1, "the probe ran: %s" % "\n".join(out).right(400))
+	if found.size() == 1:
+		var ms := float(str(found[0]).get_slice(" ", 1))
+		print("    probe Run.tscn first load: %.0f ms" % ms)
+		check(ms < LOAD_BOUND_MS, "first load %.0f ms" % ms)
 
 
 func test_fast_row_matches_the_terrain_functions() -> void:
