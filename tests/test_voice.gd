@@ -32,7 +32,7 @@ func test_teach_beats_are_voiced() -> void:
 func test_story_cards_and_titles_are_voiced() -> void:
 	var cards: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(StoryCards.PATH))
 	for id: String in cards:
-		for l in StoryCards.lines(id):
+		for l in StoryCards.spoken(id):
 			_has(l, "card " + id)
 	_has(Strings.TAGLINE, "tagline")
 	_has(VoiceLines.INTRO_LINE, "intro")
@@ -64,7 +64,37 @@ func test_voice_reports_clip_length_and_skips_unknown_lines() -> void:
 	var len := Audio.voice("Hold to throttle up. Let go in the green.")
 	check(len > 1.0 and len < 6.0, "a real clip has a length (%.2f s)" % len)
 	check_eq(Audio.voice("no such line"), 0.0, "an unrecorded line is silent")
-	var both := Audio.voice_lines(StoryCards.lines("end"))
+	var both := Audio.voice_lines([LaunchTeach.BEATS[0]["text"], LaunchTeach.BEATS[1]["text"]] as Array[String])
 	check(both > len, "a card's lines add up")
 	Audio.stop_voice()
 	check(not Audio.is_speaking(), "stopped")
+
+
+## The narrator talks about the card; it does not read the page back.
+func test_every_story_card_has_its_own_spoken_line() -> void:
+	var cards: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(StoryCards.PATH))
+	for id: String in cards:
+		var spoken := StoryCards.spoken(id)
+		check_eq(spoken.size(), 1, id + ": one spoken line")
+		var said := " ".join(spoken).to_lower()
+		check(said != "" and said.length() <= 160, id + ": short")
+		for shown in StoryCards.lines(id):
+			check(not said.contains(shown.to_lower().trim_suffix(".").trim_suffix("…")),
+					"%s does not read out \"%s\"" % [id, shown])
+
+
+func test_manifest_keeps_the_shown_text_beside_the_spoken_one() -> void:
+	var manifest: Array = JSON.parse_string(FileAccess.get_file_as_string(VoiceLines.DIR + "manifest.json"))
+	var by_text := {}
+	for line: Dictionary in manifest:
+		by_text[str(line["text"])] = line
+	var entry: Dictionary = by_text.get(StoryCards.spoken("after_launch")[0], {})
+	check_eq(entry.get("shown", ""), " ".join(StoryCards.lines("after_launch")), "the printed page")
+
+
+## "5… 4": one clip per number, so each can land on its second.
+func test_countdown_numbers_are_separate_clips() -> void:
+	for pair: Array in [["launch_e_t5", "five"], ["launch_e_t4", "four"]]:
+		var text := RadioLines.text(pair[0])
+		check_eq(text.to_lower().trim_suffix("…").trim_suffix("."), pair[1], "one number")
+		check(VoiceLines.has(text), pair[1] + " is recorded")

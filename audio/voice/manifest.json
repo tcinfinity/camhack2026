@@ -90,10 +90,16 @@
 		"text": "T minus ten. Hold Space through ignition when you're ready."
 	},
 	{
-		"file": "cf57dc51c3b0.mp3",
+		"file": "098961f91f64.mp3",
 		"role": "control",
-		"speak": "Five… four…",
-		"text": "Five… four…"
+		"speak": "Five.",
+		"text": "Five…"
+	},
+	{
+		"file": "22a8a357e70e.mp3",
+		"role": "control",
+		"speak": "Four.",
+		"text": "Four…"
 	},
 	{
 		"file": "fc4f49b33661.mp3",
@@ -300,10 +306,28 @@
 		"text": "Whatever that is, don't move. Let it look."
 	},
 	{
-		"file": "e4f64f247879.mp3",
+		"file": "d457fb24d5b9.mp3",
 		"role": "control",
-		"speak": "We saw it two seconds after you did. Log everything. And go carefully.",
-		"text": "We saw it two seconds after you did. Log everything. And go carefully."
+		"speak": "We're never as quick as whatever that was. Log everything, and go carefully.",
+		"text": "We're never as quick as whatever that was. Log everything, and go carefully."
+	},
+	{
+		"file": "18203fae3a58.mp3",
+		"role": "control",
+		"speak": "Movement on the ridge, left side. Our map says nothing lives up there.",
+		"text": "Movement on the ridge, left side. Our map says nothing lives up there."
+	},
+	{
+		"file": "459d27022257.mp3",
+		"role": "control",
+		"speak": "That isn't a Solkin. Our frames tear every time it moves.",
+		"text": "That isn't a Solkin. Our frames tear every time it moves."
+	},
+	{
+		"file": "3fa7b22f454f.mp3",
+		"role": "control",
+		"speak": "We keep hearing it back on the link. Call it an Echo. Expect more, and keep moving.",
+		"text": "We keep hearing it back on the link. Call it an Echo. Expect more, and keep moving."
 	},
 	{
 		"file": "d5c176f7b009.mp3",
@@ -354,58 +378,32 @@
 		"text": "Earth sends. Mars answers. Late."
 	},
 	{
-		"file": "0e823fcc5492.mp3",
+		"file": "e0d3549cec73.mp3",
 		"role": "narrator",
-		"speak": "That asteroid field is denser than predicted…",
-		"text": "That asteroid field is denser than predicted…"
+		"shown": "That asteroid field is denser than predicted… On approach: a freak dust storm, right over the landing site. Next stop: Mars. Delay: 2 seconds.",
+		"speak": "Good flying. The worst of the rocks are behind you. Get some rest; the landing won't be gentle.",
+		"text": "Good flying. The worst of the rocks are behind you. Get some rest; the landing won't be gentle."
 	},
 	{
-		"file": "3d85fc5b85b4.mp3",
+		"file": "cbbf812314c4.mp3",
 		"role": "narrator",
-		"speak": "On approach: a freak dust storm, right over the landing site.",
-		"text": "On approach: a freak dust storm, right over the landing site."
+		"shown": "Strange tracks run beside the road. Not ours. On the ridge, for a few frames of the feed, something stood and watched.",
+		"speak": "Drive complete. We're going back over that footage, and nobody here likes what's in it.",
+		"text": "Drive complete. We're going back over that footage, and nobody here likes what's in it."
 	},
 	{
-		"file": "f6d5ad42133a.mp3",
+		"file": "8cdc42eccb63.mp3",
 		"role": "narrator",
-		"speak": "Next stop: Mars. Delay: 2 seconds.",
-		"text": "Next stop: Mars. Delay: 2 seconds."
+		"shown": "The Lumenite crystals trap light and release it later. The rockfall during the blackout was placed, not fallen.",
+		"speak": "Dig secured. The lab has the samples now. We need to talk about what happened while you were dark.",
+		"text": "Dig secured. The lab has the samples now. We need to talk about what happened while you were dark."
 	},
 	{
-		"file": "ffd9f752608b.mp3",
+		"file": "b4ceb073a6ed.mp3",
 		"role": "narrator",
-		"speak": "Strange tracks run beside the road. Not ours.",
-		"text": "Strange tracks run beside the road. Not ours."
-	},
-	{
-		"file": "36c97d91901e.mp3",
-		"role": "narrator",
-		"speak": "On the ridge, for a few frames of the feed, something stood and watched.",
-		"text": "On the ridge, for a few frames of the feed, something stood and watched."
-	},
-	{
-		"file": "c96824984b70.mp3",
-		"role": "narrator",
-		"speak": "The Lumenite crystals trap light and release it later.",
-		"text": "The Lumenite crystals trap light and release it later."
-	},
-	{
-		"file": "bdcc563687de.mp3",
-		"role": "narrator",
-		"speak": "The rockfall during the blackout was placed, not fallen.",
-		"text": "The rockfall during the blackout was placed, not fallen."
-	},
-	{
-		"file": "bedc64312545.mp3",
-		"role": "narrator",
-		"speak": "Every order you gave arrived late.",
-		"text": "Every order you gave arrived late."
-	},
-	{
-		"file": "98bcc04be4b7.mp3",
-		"role": "narrator",
-		"speak": "Somewhere out there, something has been watching the same delay.",
-		"text": "Somewhere out there, something has been watching the same delay."
+		"shown": "Every order you gave arrived late. Somewhere out there, something has been watching the same delay.",
+		"speak": "That's the end of this transmission. Stay by the radio. We may not be the only ones calling.",
+		"text": "That's the end of this transmission. Stay by the radio. We may not be the only ones calling."
 	},
 	{
 		"file": "c3cc3b6f9e81.mp3",

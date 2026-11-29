@@ -1,6 +1,7 @@
 class_name StoryCards
 extends RefCounted
-## Reads story/cards.json once: {card_id: {"lines": [String], "image": String}}.
+## Reads story/cards.json once:
+## {card_id: {"lines": [String], "spoken": String, "image": String}}.
 ## Owner: A.
 
 const PATH := "res://story/cards.json"
@@ -13,6 +14,15 @@ static func lines(card_id: String) -> Array[String]:
 	for l: Variant in _entry(card_id).get("lines", []):
 		out.append(str(l))
 	return out
+
+
+## What the narrator says over the card: its own short line, so the page is not
+## read back word for word. A card without one has its lines read.
+static func spoken(card_id: String) -> Array[String]:
+	var line := str(_entry(card_id).get("spoken", ""))
+	if line == "":
+		return lines(card_id)
+	return [line]
 
 
 ## res:// path of the card's image, or "" when there is none.

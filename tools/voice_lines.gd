@@ -18,6 +18,8 @@ const VOICE := preload("res://story/VoiceLines.gd")
 const SPEAK := {
 	"Rock ahead. Steer early with W A S D: your command takes a moment to arrive.":
 		"Rock ahead. Steer early with W, A, S, D: your command takes a moment to arrive.",
+	"Five…": "Five.",
+	"Four…": "Four.",
 }
 
 
@@ -27,13 +29,16 @@ func _initialize() -> void:
 	var teach: GDScript = load("res://missions/launch/LaunchTeach.gd")
 	var lines: Array[Dictionary] = []
 	var seen := {}
-	var add := func(text: String, role: String) -> void:
+	var add := func(text: String, role: String, shown := "") -> void:
 		text = text.strip_edges()
 		if text == "" or seen.has(text):
 			return
 		seen[text] = true
-		lines.append({"file": VOICE.path(text).get_file(), "role": role, "text": text,
-				"speak": str(SPEAK.get(text, text))})
+		var line := {"file": VOICE.path(text).get_file(), "role": role, "text": text,
+				"speak": str(SPEAK.get(text, text))}
+		if shown != "":
+			line["shown"] = shown   # what is on screen while this is said
+		lines.append(line)
 
 	# Houston: radio lines and the tutorial's teach beats.
 	var radio: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://story/radio.json"))
@@ -46,7 +51,11 @@ func _initialize() -> void:
 	add.call(VOICE.INTRO_LINE, "narrator")
 	var cards: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://story/cards.json"))
 	for id: String in cards:
-		for l: Variant in cards[id].get("lines", []):
+		var shown: Array = cards[id].get("lines", [])
+		if cards[id].has("spoken"):
+			add.call(str(cards[id]["spoken"]), "narrator", " ".join(PackedStringArray(shown)))
+			continue
+		for l: Variant in shown:
 			add.call(str(l), "narrator")
 	# Solkin: encounter messages in the authored levels.
 	for f in DirAccess.get_files_at("res://levels"):

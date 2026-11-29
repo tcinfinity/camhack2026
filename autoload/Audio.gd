@@ -7,7 +7,8 @@ extends Node
 ##   Music - a delay whose time and feedback grow with Link.delay, so the music
 ##           drifts out of sync as the delay grows
 ##   SFX
-##   Comms - Houston's voice-over: a gentle radio band (180 Hz - 6 kHz), compressed
+##   Comms - Houston's voice-over through RadioFilter: subtle near Earth, worse
+##           from Mars (narrower, more static, slight dropouts)
 ##   Voice - the narrator, dry with a touch of room
 ##   Solkin - the Martians: pitched down, with a long, wide echo
 ## Swap points for recorded audio: put a file path in SFX_FILES / MUSIC_FILES
@@ -32,6 +33,8 @@ const MUSIC_ROOTS := {"launch": 220.0, "run": 196.0, "mining": 174.6}
 const SFX_VOICES := 8
 const MUSIC_DB := -14.0        # the generated tones
 const MUSIC_FILE_DB := -11.0   # recorded tracks, under the voice-over
+const DROPOUT_S := 0.07        # how long a radio dropout lasts
+const DROPOUT_DB := -30.0
 
 var _sfx: Dictionary = {}   # id -> AudioStream
 var _players: Array[AudioStreamPlayer] = []
@@ -43,6 +46,9 @@ var _music_delay: AudioEffectDelay
 var _voice: AudioStreamPlayer
 var _voice_queue: Array[String] = []
 var _voice_role := ""
+var _static: AudioStreamPlayer
+var _radio_location := "menu"
+var _dropout_left := 0.0
 
 
 func _ready() -> void:
@@ -61,8 +67,14 @@ func _ready() -> void:
 	_radio.bus = "Radio"
 	add_child(_radio)
 	_voice = AudioStreamPlayer.new()
-	_voice.finished.connect(_next_voice)
+	_voice.finished.connect(_on_voice_finished)
 	add_child(_voice)
+	_static = AudioStreamPlayer.new()
+	_static.bus = "Comms"
+	_static.stream = _static_loop()
+	add_child(_static)
+	set_radio_location(_radio_location)
+	get_tree().node_added.connect(_on_node_added)
 	Link.delay_changed.connect(_on_delay_changed)
 	Link.radio_arrived.connect(_on_radio_arrived)
 	_on_delay_changed(Link.delay)
@@ -122,10 +134,9 @@ func _on_radio_arrived(line_id: String, _lateness: float) -> void:
 	var path := RadioLines.audio(line_id)
 	if path != "" and ResourceLoader.exists(path):
 		_radio.stream = load(path)
-	else:
-		_radio.stream = _sfx_stream("radio")  # the squelch, then Houston speaks
-		voice(RadioLines.text(line_id), "control")
-	_radio.play()
+		_radio.play()
+	elif voice(RadioLines.text(line_id), "control") <= 0.0:
+		_squelch()  # not recorded yet: the link still clicks
 
 
 ## Speaks a line of dialogue with its recorded voice-over, cutting off whatever
@@ -154,19 +165,85 @@ func stop_voice() -> void:
 	_voice_queue.clear()
 	if _voice != null:
 		_voice.stop()
+		_static.stop()
 
 
 func is_speaking() -> bool:
 	return _voice != null and _voice.playing
 
 
+## The bus the line being (or last) spoken uses.
+func voice_bus() -> String:
+	return {"control": "Comms", "narrator": "Voice", "solkin": "Solkin"}.get(_voice_role, "Voice")
+
+
+## Where Houston is heard from: a mission id, or "menu" (Earth's side).
+func set_radio_location(location: String) -> void:
+	_radio_location = location
+	var bus := AudioServer.get_bus_index("Comms")
+	RadioFilter.apply(bus, RadioFilter.strength(location))
+	_static.volume_db = RadioFilter.params(RadioFilter.strength(location))["static_db"]
+
+
+func radio_location() -> String:
+	return _radio_location
+
+
+## A mission scene (res://missions/<id>/...) sets the radio while it is in the tree.
+func _on_node_added(node: Node) -> void:
+	if not node is Mission:
+		return
+	var parts := node.scene_file_path.trim_prefix("res://").split("/")
+	if parts.size() < 2 or parts[0] != "missions":
+		return
+	var id := parts[1]
+	set_radio_location(id)
+	node.tree_exiting.connect(func() -> void:
+		if _radio_location == id:
+			set_radio_location("menu"), CONNECT_ONE_SHOT)
+
+
 func _next_voice() -> void:
+	_voice.volume_db = 0.0
+	_dropout_left = 0.0
 	if _voice_queue.is_empty() or _silent():
 		_voice_queue.clear()
+		_static.stop()
 		return
 	_voice.stream = _voice_stream(_voice_queue.pop_front())
-	_voice.bus = {"control": "Comms", "narrator": "Voice", "solkin": "Solkin"}.get(_voice_role, "Voice")
+	_voice.bus = voice_bus()
 	_voice.play()
+	if _voice_role == "control":
+		_squelch()
+		_static.play()
+	else:
+		_static.stop()
+
+
+func _on_voice_finished() -> void:
+	if _voice_role == "control":
+		_squelch()  # the key click as Houston lets go
+	_next_voice()
+
+
+func _squelch() -> void:
+	if _silent():
+		return
+	_radio.stream = _sfx_stream("radio")
+	_radio.play()
+
+
+## Slight dropouts on a bad link, while Houston is talking.
+func _process(delta: float) -> void:
+	if not _voice.playing or _voice_role != "control":
+		return
+	if _dropout_left > 0.0:
+		_dropout_left -= delta
+		if _dropout_left <= 0.0:
+			_voice.volume_db = 0.0
+	elif randf() < RadioFilter.params(RadioFilter.strength(_radio_location))["dropouts_per_s"] * delta:
+		_dropout_left = DROPOUT_S
+		_voice.volume_db = DROPOUT_DB
 
 
 func _voice_stream(text: String) -> AudioStream:
@@ -209,17 +286,7 @@ func _make_buses() -> void:
 				dist.drive = 0.25
 				AudioServer.add_bus_effect(idx, dist)
 			"Comms":
-				# a headset over a long link, but light enough to keep the voice human
-				var high := AudioEffectHighPassFilter.new()
-				high.cutoff_hz = 180.0
-				AudioServer.add_bus_effect(idx, high)
-				var low := AudioEffectLowPassFilter.new()
-				low.cutoff_hz = 6000.0
-				AudioServer.add_bus_effect(idx, low)
-				var comp := AudioEffectCompressor.new()
-				comp.threshold = -16.0
-				comp.ratio = 4.0
-				AudioServer.add_bus_effect(idx, comp)
+				RadioFilter.build(idx)
 			"Voice":
 				var room := AudioEffectReverb.new()
 				room.room_size = 0.25
@@ -311,6 +378,24 @@ func _wav(notes: Array, wave: String) -> AudioStreamWAV:
 	return wav
 
 
+## Two seconds of faint hiss, looped under Houston's lines.
+func _static_loop() -> AudioStreamWAV:
+	var data := PackedByteArray()
+	data.resize(2 * MIX_RATE * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2
+	for i in data.size() / 2:
+		data.encode_s16(i * 2, int(rng.randf_range(-1.0, 1.0) * 16000.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = MIX_RATE
+	wav.stereo = false
+	wav.data = data
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = data.size() / 2
+	return wav
+
+
 ## An 8-second soft arpeggio loop on `root` Hz.
 func _music_loop(root: float) -> AudioStreamWAV:
 	var steps := [0, 7, 12, 15, 12, 7, 3, 10]
@@ -339,5 +424,5 @@ func _notification(what: int) -> void:
 func _stop_all() -> void:
 	_music_track = ""
 	_voice_queue.clear()
-	for p: AudioStreamPlayer in _players + [_music, _radio, _voice]:
+	for p: AudioStreamPlayer in _players + [_music, _radio, _voice, _static]:
 		p.stop()
