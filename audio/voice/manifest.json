@@ -1629,15 +1629,6 @@
 		"voiced_by": "kokoro:am_michael|0.95"
 	},
 	{
-		"file": "63fd07b8515c.mp3",
-		"hash": "63fd07b8515c",
-		"id": "title:tagline",
-		"role": "narrator",
-		"speak": "You see the past. You control the future.",
-		"text": "You see the past. You control the future.",
-		"voiced_by": "kokoro:bf_emma|0.92"
-	},
-	{
 		"file": "fa903b22bdba.mp3",
 		"hash": "fa903b22bdba",
 		"id": "title:intro",

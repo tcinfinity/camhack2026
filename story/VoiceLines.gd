@@ -6,8 +6,8 @@ extends RefCounted
 ## beats silent) until tools/voice.sh records it again.
 ##
 ## Ids: "radio:<radio.json id>" (cutscene cues too), "teach:<beat id>",
-## "card:<card id>:spoken" or "card:<card id>:<line index>", "title:tagline",
-## "title:intro", "solkin:<level name>:<metres>".
+## "card:<card id>:spoken" or "card:<card id>:<line index>", "title:intro",
+## "solkin:<level name>:<metres>".
 
 const DIR := "res://audio/voice/"
 const MANIFEST := DIR + "manifest.json"

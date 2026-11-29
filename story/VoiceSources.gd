@@ -9,7 +9,7 @@ extends RefCounted
 
 const VOICE := preload("res://story/VoiceLines.gd")
 ## The ids of story/titles.json that are played; the rest is on screen only.
-const SPOKEN_TITLES := ["tagline", "intro"]
+const SPOKEN_TITLES := ["intro"]
 
 ## [{id, role, text, speak, shown?}], in the order they are listed. "speak" is
 ## the written "speak" beside a line, else its text.
