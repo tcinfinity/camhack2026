@@ -1,6 +1,8 @@
 extends "res://tests/TestCase.gd"
 ## DigDryRun (what Simulate and the preview path know) and DigPilot (the scripted
 ## player of --autoplay), CB-005.
+## Named to run after the dig mission tests: naming Interpreter before Dig.tscn has
+## loaded once leaks at exit (Godot 4.7), which fails tools/check.sh.
 
 const DigPilot := preload("res://missions/dig/DigPilot.gd")
 const DigSite := preload("res://missions/dig/DigSite.gd")
