@@ -13,7 +13,8 @@ extends RefCounted
 ##                                 "move_to_safe_tile"; one tile / one turn / one step.
 ##                                 false means it crashed. Digs add "turn_up" |
 ##                                 "turn_down" | "extract" | "brace" | "return_to_shaft"
-##   battery() -> float            the program stops when this is <= 0
+##   battery() -> float            the program stops when this is <= 0 (or a
+##                                 `battery` property, as DigState has)
 ## The world drains its own battery inside act().
 ##
 ## Dig conditions and ops (CONTRACTS §13) use more of the world:
@@ -89,7 +90,7 @@ func stop() -> void:
 func step() -> String:
 	if state != "running":
 		return ""
-	if _world.battery() <= 0.0:
+	if _battery() <= 0.0:
 		_finish("done", "battery")
 		return ""
 	var ops := 0
@@ -133,6 +134,10 @@ func _act() -> String:
 	elif op == "return_to_shaft" and (_world.at_shaft() or _world.get("last_blocked") == true):
 		_pending = {}
 	return op
+
+
+func _battery() -> float:
+	return _world.battery() if _world.has_method("battery") else _world.battery
 
 
 ## Takes one control-flow step in the innermost list: starts the next block, or closes
@@ -215,7 +220,7 @@ func _eval(cond: Variant) -> bool:
 			"depth_gt":
 				value = _world.has_method("depth_m") and _world.depth_m() > n
 			"battery_lt":
-				value = _world.battery() * 100.0 < n
+				value = _battery() * 100.0 < n
 			var name:
 				value = _world.check(name)
 	return value != bool(cond.get("not", false))
