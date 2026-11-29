@@ -577,8 +577,9 @@ const SILENCE_TRUST_NEEDED := 2        # readiness
 # --demo's cut of the fight (SilenceDemoCut), the end of the tour.
 const SILENCE_DEMO_NODES := 4          # missiles to land before IN SYNC ...
 const SILENCE_DEMO_SYNC_AT_S := 30.0   # ... which comes by now in any case
-const SILENCE_DEMO_SYNC_S := 15.0       # IN SYNC until the cut
+const SILENCE_DEMO_SYNC_S := 11.0       # IN SYNC until the cut
 const SILENCE_DEMO_CORE_HITS := 9       # more than can be landed by then: it stays mid-fight
+const SILENCE_DEMO_TITLE_S := 3.5      # "IN SYNC" in large words
 const SILENCE_DEMO_CARD_S := 3.5       # "To be continued"
 const SILENCE_DEMO_SEED := 7           # --demo always gets the same volleys
 

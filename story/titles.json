@@ -13,5 +13,7 @@
 	"delete_ask": {"text": "Delete the game in slot %d? This cannot be undone."},
 	"delete_keep": {"text": "Keep it"},
 	"delete_yes": {"text": "Delete"},
-	"to_be_continued": {"text": "TO BE CONTINUED"}
+	"to_be_continued": {"text": "TO BE CONTINUED"},
+	"in_sync": {"text": "IN SYNC"},
+	"in_sync_line": {"text": "No delay. What you see is happening now."}
 }

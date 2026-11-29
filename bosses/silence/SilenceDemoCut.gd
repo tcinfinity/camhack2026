@@ -1,7 +1,7 @@
 extends Node
 ## --demo's cut of The Silence, the end of the tour: the kit is granted, a
 ## shockwave opens, Earth's missiles take the nodes, the link snaps to IN SYNC
-## and the picture cuts mid-fight to "To be continued". It cannot be lost, and a
+## (said in large words, the fight running on) and the picture cuts mid-fight to "To be continued". It cannot be lost, and a
 ## player who misses still reaches the ending. The arena adds one when it has
 ## the "demo_cut" meta. Owner: final boss.
 
@@ -12,6 +12,8 @@ var _arena: Mission
 var _fight: Fight
 var _from := 0.0
 var _card_for := -1.0
+var _title: Control             # "IN SYNC", while it is up
+var _title_for := -1.0          # seconds it has been up; < 0 before
 
 
 func _init(arena: Mission) -> void:
@@ -48,11 +50,18 @@ func _physics_process(_delta: float) -> void:
 	if _fight.phase == Fight.BOMBARDMENT \
 			and Link.now - _from >= Tuning.SILENCE_DEMO_SYNC_AT_S:
 		_fight.skip_to(Fight.SYNC)
+	if _fight.phase == Fight.SYNC and _title_for < 0.0:
+		_announce_sync()
 
 
 func _process(delta: float) -> void:
 	if _fight == null:
 		return
+	if _title != null:
+		_title_for += delta
+		if _title_for >= Tuning.SILENCE_DEMO_TITLE_S:
+			_title.get_parent().queue_free()
+			_title = null
 	if is_done():
 		_card_for += delta
 		if _card_for >= Tuning.SILENCE_DEMO_CARD_S:
@@ -65,6 +74,28 @@ func _process(delta: float) -> void:
 		_cut_to_card()
 
 
+## The theme's turn, in words a judge reads across a room.
+func _announce_sync() -> void:
+	_title_for = 0.0
+	var column := VBoxContainer.new()
+	column.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	column.offset_top = 150.0
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title = column
+	_layer().add_child(column)
+	for line: Array in [["in_sync", 110, HudStyle.CYAN], ["in_sync_line", 34, HudStyle.TEXT]]:
+		var label := HudStyle.text(StoryText.text("titles", line[0]), line[1], line[2], "title")
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(label)
+
+
+func _layer() -> CanvasLayer:
+	var layer := CanvasLayer.new()
+	layer.layer = 15   # over the HUD, under Main's wipe
+	add_child(layer)
+	return layer
+
+
 ## Freezes the fight under black: nothing more is said, heard or driven.
 func _cut_to_card() -> void:
 	_card_for = 0.0
@@ -75,9 +106,10 @@ func _cut_to_card() -> void:
 	HUD.set_mode("")
 	Audio.stop_voice()
 	Audio.sfx("powerup")
-	var layer := CanvasLayer.new()
-	layer.layer = 15   # over the HUD, under Main's wipe
-	add_child(layer)
+	if _title != null:
+		_title.get_parent().queue_free()
+		_title = null
+	var layer := _layer()
 	var black := ColorRect.new()
 	black.color = Color.BLACK
 	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
