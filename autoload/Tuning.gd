@@ -640,6 +640,13 @@ const DIG_BATTERY_UNITS := 60.0    # Loadout battery that is one DigWorld charge
 const DIG_RESULT_HOLD_S := 2.0     # Earth sees the end this long before the results
 const DIG_STRANDED_S := 6.0        # below the shadow with no program for this long: lost
 const DIG_AUTOPLAY_AFTER_S := 3.0  # --autoplay uploads the level's program then
+## CB-005: layered, top-down digs (docs/CONTRACTS.md §15). RADIO_SHADOW_M above is
+## the side-on dig's and goes when the layered dig replaces it.
+const RADIO_SHADOW_DEPTH := 60.0   # m: the L3/L4 boundary; no command arrives below it
+const DIG_LAYER_SIZE := Vector2i(20, 14)  # tiles in one layer
+const SONAR_PING_INTERVAL := 4.0   # s between automatic sonar pings on a dig
+const AUTODIG_YIELD_MULT := 0.5    # background auto-dig pays this much (not scheduled)
+const DIG_TUTORIAL_DELAY := 0.8    # s: the L1 cave tutorial, relayed through the orbiter
 
 # --- Sieving (C) ------------------------------------------------------------
 const REFINERY_MULT: Array[float] = [1.0, 1.25, 1.5, 1.8]  # yield multiplier by refinery tier 0..3
