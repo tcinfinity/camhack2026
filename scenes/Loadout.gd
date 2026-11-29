@@ -8,7 +8,8 @@ extends Control
 ## requirement. Surface runs also offer the armoury's weapons (modules marked
 ## "weapon"), locked until their buildings stand. Not in --demo.
 ##
-## Beside the lists a RoverPreview turns, wearing the picks.
+## The Mars scene with the turning rover (RoverPreview) is the whole background;
+## the picks are translucent LoadoutCards over it, as words float on Results.
 ##
 ## Set `site_id` and `kind` before adding it to the tree.
 ## Run alone: tools/godot.sh --path . res://scenes/Loadout.tscn [-- --loadout-kind=dig]
@@ -20,7 +21,9 @@ signal back
 
 const BG_TOP := Color("0a0f1a")
 const BG_BOTTOM := Color("03050a")
-const COLUMN_W := 310.0
+const COLUMN_W := 320.0
+## Where the rover sits: centred in what the two columns leave, above the summary.
+const ROVER_AT := Vector2(0.715, 0.47)
 const UNBANKED_WARNING := "Unbanked cargo is lost if the rover is destroyed"
 ## stat key -> how a module's bonus reads
 const BONUS_TEXT := {"shield": "absorbs an impact", "cargo": "cargo +%d", "battery": "battery +%d",
@@ -31,10 +34,11 @@ var kind := "run"  ## "run" (surface run) | "dig" (deep dig)
 
 var _buttons := {}  # id -> Button
 var _counts := {}   # consumable id -> Label
+var _rows := {}     # consumable id -> LoadoutCard
 var _store: ResourceStrip
 var _stats: Label
 var _estimate: Label
-var _cost: Label
+var _cost: CostRow
 var _shortfall: Label
 var _preview: RoverPreview
 var _done := false
@@ -46,7 +50,10 @@ func _ready() -> void:
 	if get_tree().current_scene == self:
 		_standalone_args()
 	_drop_what_cannot_be_taken()
-	add_child(backdrop())
+	_preview = RoverPreview.new()
+	_preview.subject_at = ROVER_AT
+	_preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_preview)
 	_build()
 	Loadout.changed.connect(_refresh)
 	Economy.changed.connect(_refresh)
@@ -73,6 +80,11 @@ func button(id: String) -> Button:
 ## The turning 3D rover.
 func preview() -> RoverPreview:
 	return _preview
+
+
+## The row of a consumable (its icon, price and state). Null if not on screen.
+func consumable_card(id: String) -> LoadoutCard:
+	return _rows.get(id)
 
 
 ## Pays for the loadout and emits `launch`. False if it cannot be afforded, or
@@ -112,12 +124,7 @@ static func price(cost: Dictionary) -> String:
 	return "Free" if parts.is_empty() else " · ".join(parts)
 
 
-## A card's price, or "Owned" once paid for (it is not charged again).
-static func _tag(id: String, cost: Dictionary) -> String:
-	return "Owned" if Loadout.owns(id) and not cost.is_empty() else price(cost)
-
-
-## The dark mission-control backdrop, as behind the hub. Results uses it too.
+## The dark mission-control backdrop, behind the hub and the lost-rover results.
 static func backdrop() -> Control:
 	var grad := Gradient.new()
 	grad.set_color(0, BG_TOP)
@@ -157,21 +164,22 @@ func _build() -> void:
 	margin.add_child(page)
 
 	var head := _vbox(2)
-	head.add_child(HudStyle.label("Mars · Base", 13, HudStyle.AMBER, "caps"))
+	head.add_child(HudStyle.text("Mars · Base", 13, HudStyle.AMBER, "caps"))
 	var mission := "Deep dig" if kind == "dig" else "Surface run"
 	var site_name: String = SiteCatalog.site(site_id).get("name", site_id.capitalize())
-	head.add_child(HudStyle.label("%s · %s" % [mission, site_name], 32, HudStyle.TEXT, "bold"))
+	head.add_child(HudStyle.text("%s · %s" % [mission, site_name], 32, HudStyle.TEXT, "bold"))
 	var store := HBoxContainer.new()
 	store.add_theme_constant_override("separation", 16)
-	store.add_child(HudStyle.label("In store", 17, HudStyle.TEXT_DIM))
-	_store = ResourceStrip.new(HudStyle.TEXT_DIM)
+	store.add_child(HudStyle.text("In store", 17, HudStyle.TEXT))
+	_store = ResourceStrip.new(HudStyle.TEXT)
 	store.add_child(_store)
 	head.add_child(store)
 	page.add_child(head)
 
-	# two list columns, then the rover with what the craft comes to under it
+	# two list columns; the rover shows to their right, the summary under it
 	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 20)
+	columns.add_theme_constant_override("separation", 12)
+	columns.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(columns)
 	var first := _vbox(16)
@@ -187,42 +195,31 @@ func _build() -> void:
 		first.add_child(_consumable_column())
 	elif not Loadout.consumables.is_empty():
 		second.add_child(_consumable_column())
-	var right := _vbox(14)
+	var right := _vbox(0)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_child(_preview_frame())
+	right.alignment = BoxContainer.ALIGNMENT_END
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_child(_summary())
 	columns.add_child(right)
 
 	var foot := HBoxContainer.new()
-	foot.add_child(_text_button("back", "Back · esc", HudStyle.TEXT_DIM, back.emit))
+	foot.add_child(_glass(_text_button("back", "Back · esc", HudStyle.TEXT, back.emit), LoadoutCard.EDGE))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(gap)
-	foot.add_child(_text_button("launch", "Launch · space", HudStyle.CYAN, confirm))
+	foot.add_child(_glass(_text_button("launch", "Launch · space", HudStyle.CYAN, confirm), HudStyle.CYAN))
 	page.add_child(foot)
-
-
-func _preview_frame() -> Control:
-	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", HudStyle.panel(HudStyle.BORDER, HudStyle.PANEL_BG, 2.0))
-	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_preview = RoverPreview.new()
-	frame.add_child(_preview)
-	return frame
 
 
 func _chassis_column() -> Control:
 	var col := _column("Chassis")
 	var table := Loadout.table("chassis")
 	for id: String in table:
-		var s: Dictionary = table[id]["stats"]
-		var locked := lock_reason("chassis", id)
-		col.add_child(_lockable(_card("chassis/" + id, table[id]["name"], [
-			"hull %d · cargo %d · battery %d · camera Mk %s"
-					% [s["hull"], s["cargo"], s["battery"], _mk(s["camera_tier"])],
-			_tag(id, table[id]["cost"]) if locked == "" else locked,
-		], Loadout.set_chassis.bind(id)), locked))
+		var stats: Dictionary = table[id]["stats"]
+		var line := "hull %d · cargo %d · battery %d · camera Mk %s" % [stats["hull"], stats["cargo"],
+				stats["battery"], _mk(stats["camera_tier"])]
+		col.add_child(_card("chassis/" + id, "chassis", table[id]["name"], line,
+				Loadout.set_chassis.bind(id), false))
 	return col
 
 
@@ -237,10 +234,8 @@ func _module_column() -> Control:
 		for key: String in add:
 			var line: String = BONUS_TEXT.get(key, key)
 			bonus.append(line % int(add[key]) if "%d" in line else line)
-		var locked := lock_reason("modules", id)
-		col.add_child(_lockable(_card("module/" + id, table[id]["name"],
-				["%s  —  %s" % [", ".join(bonus), _tag(id, table[id]["cost"])] if locked == "" else locked],
-				Loadout.toggle_module.bind(id)), locked))
+		col.add_child(_card("module/" + id, "modules", table[id]["name"], ", ".join(bonus),
+				Loadout.toggle_module.bind(id)))
 	return col
 
 
@@ -248,11 +243,9 @@ func _weapon_column() -> Control:
 	var col := _column("Weapons")
 	var table := Loadout.table("modules")
 	for id: String in table:
-		if not table[id].get("weapon", false):
-			continue
-		var locked := lock_reason("modules", id)
-		col.add_child(_lockable(_card("module/" + id, table[id]["name"],
-				[_tag(id, table[id]["cost"]) if locked == "" else locked], Loadout.toggle_module.bind(id)), locked))
+		if table[id].get("weapon", false):
+			col.add_child(_card("module/" + id, "modules", table[id]["name"], "",
+					Loadout.toggle_module.bind(id)))
 	return col
 
 
@@ -263,33 +256,41 @@ func _consumable_column() -> Control:
 		if kind != "dig" and not Loadout.consumables.has(id):
 			continue
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		var about := _vbox(0)
+		row.add_theme_constant_override("separation", 4)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# pressing the card adds one on a dig; elsewhere it can only come off
+		var about := LoadoutCard.new(id, table[id]["name"], "", COLUMN_W - 104.0, false)
 		about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		about.add_child(HudStyle.label(table[id]["name"], 17, HudStyle.TEXT, "medium"))
-		about.add_child(HudStyle.label(price(table[id]["cost"]), HudStyle.SMALL, HudStyle.TEXT_DIM))
 		about.tooltip_text = table[id]["text"]
-		about.mouse_filter = Control.MOUSE_FILTER_PASS
+		about.pressed.connect(_carry.bind(id, 1 if kind == "dig" else -1))
+		_rows[id] = about
 		row.add_child(about)
-		var less := _text_button("consumable/%s/remove" % id, "−", HudStyle.TEXT, _carry.bind(id, -1))
-		less.custom_minimum_size = Vector2(36.0, 36.0)
-		row.add_child(less)
-		var count := HudStyle.label("0", 20, HudStyle.TEXT, "mono")
-		count.custom_minimum_size.x = 24.0
+		row.add_child(_step("consumable/%s/remove" % id, "−", HudStyle.TEXT, _carry.bind(id, -1)))
+		var count := HudStyle.text("0", 20, HudStyle.TEXT, "mono")
+		count.custom_minimum_size.x = 18.0
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_counts[id] = count
 		row.add_child(count)
 		if kind == "dig":
-			var more := _text_button("consumable/%s/add" % id, "+", HudStyle.CYAN, _carry.bind(id, 1))
-			more.custom_minimum_size = Vector2(36.0, 36.0)
-			row.add_child(more)
+			row.add_child(_step("consumable/%s/add" % id, "+", HudStyle.CYAN, _carry.bind(id, 1)))
 		col.add_child(row)
 	return col
 
 
-## Under the preview: the craft, its price, and the risk.
+func _step(id: String, sign_text: String, color: Color, action: Callable) -> Button:
+	var b := _glass(_text_button(id, sign_text, color, action), LoadoutCard.EDGE, 4.0)
+	b.custom_minimum_size = Vector2(32.0, 0.0)
+	return b
+
+
+## Under the rover: the craft, its price, and the risk.
 func _summary() -> Control:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", LoadoutCard.style())
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var row := HBoxContainer.new()
+	panel.add_child(row)
 	row.add_theme_constant_override("separation", 24)
 	var craft := _summary_part(row, "This craft", 1.2)
 	_stats = _wrapped("", 17, HudStyle.TEXT)
@@ -298,7 +299,7 @@ func _summary() -> Control:
 	_estimate.visible = kind == "run"
 	craft.add_child(_estimate)
 	var total := _summary_part(row, "Total cost", 1.0)
-	_cost = _wrapped("", 20, HudStyle.TEXT)
+	_cost = CostRow.new(20)
 	total.add_child(_cost)
 	_shortfall = _wrapped("", HudStyle.SMALL, HudStyle.RED)
 	total.add_child(_shortfall)
@@ -306,7 +307,7 @@ func _summary() -> Control:
 	risk.add_child(_wrapped(UNBANKED_WARNING, 19, HudStyle.AMBER))
 	risk.add_child(_wrapped("A lost rover takes its paid modules and chassis with it. "
 			+ "The Scrap Bot is always free.", HudStyle.SMALL, HudStyle.TEXT_DIM))
-	return row
+	return panel
 
 
 func _summary_part(row: HBoxContainer, title: String, share: float) -> VBoxContainer:
@@ -323,10 +324,8 @@ func _refresh() -> void:
 	_preview.show_loadout(Loadout.chassis, Loadout.modules, Loadout.consumables)
 
 	for id: String in _buttons:
-		if id.begins_with("chassis/"):
-			_mark(_buttons[id], id.get_slice("/", 1) == Loadout.chassis)
-		elif id.begins_with("module/"):
-			_mark(_buttons[id], id.get_slice("/", 1) in Loadout.modules)
+		if id.begins_with("chassis/") or id.begins_with("module/"):
+			_refresh_card(id)
 	var carried := 0
 	for id: String in Loadout.consumables:
 		carried += int(Loadout.consumables[id])
@@ -336,6 +335,7 @@ func _refresh() -> void:
 		_buttons["consumable/%s/remove" % id].disabled = n == 0
 		if kind == "dig":
 			_buttons["consumable/%s/add" % id].disabled = carried >= Tuning.LOADOUT_CONSUMABLE_SLOTS
+		_refresh_consumable(id, n)
 
 	var s := Loadout.stats()
 	_stats.text = "%s\nhull %d · cargo %d · battery %d\ncamera Mk %s%s" % [
@@ -347,14 +347,61 @@ func _refresh() -> void:
 	_estimate.text = "Expected run: about %d s, %.1f km at cruise" % [seconds, seconds * cruise / 1000.0]
 
 	var cost := Loadout.cost()
-	_cost.text = price(cost)
 	var missing := {}
 	for r: String in cost:
 		if int(cost[r]) > Economy.amount(r):
 			missing[r] = int(cost[r]) - Economy.amount(r)
+	var red: Array[String] = []
+	red.assign(missing.keys())
+	_cost.show_cost(cost, red)
 	_shortfall.visible = not missing.is_empty()
 	_shortfall.text = "Need %s more" % price(missing).replace(" · ", ", ")
 	_buttons["launch"].disabled = not missing.is_empty()
+
+
+## A chassis or module card's price and state against the store.
+func _refresh_card(button_id: String) -> void:
+	var card: LoadoutCard = _buttons[button_id]
+	if card.state == "locked":
+		return
+	var id := button_id.get_slice("/", 1)
+	var is_chassis := button_id.begins_with("chassis/")
+	var table := Loadout.table("chassis" if is_chassis else "modules")
+	var own_cost: Dictionary = {} if Loadout.owns(id) else table[id]["cost"]
+	var selected := id == Loadout.chassis if is_chassis else id in Loadout.modules
+	# what the rest of the loadout already asks of the store
+	var rest := Loadout.cost()
+	var replaced := Loadout.chassis if is_chassis else (id if selected else "")
+	if replaced != "" and not Loadout.owns(replaced):
+		_take(rest, table[replaced]["cost"])
+	var lacking := _lacking(own_cost, rest)
+	var owned: bool = Loadout.owns(id) and not (table[id]["cost"] as Dictionary).is_empty()
+	card.cost_row.show_cost(own_cost, lacking, "Owned" if owned else "Free")
+	card.set_state("selected" if selected else ("open" if lacking.is_empty() else "unaffordable"))
+
+
+## A consumable's price per piece, and whether one more could be paid for.
+func _refresh_consumable(id: String, carried: int) -> void:
+	var card: LoadoutCard = _rows[id]
+	var unit: Dictionary = Loadout.table("consumables")[id]["cost"]
+	var spare: bool = carried < int(Loadout.garage_dict()["consumables"].get(id, 0))
+	var lacking := _lacking({} if spare else unit, Loadout.cost())
+	card.cost_row.show_cost(unit, lacking)
+	card.set_state("selected" if carried > 0 else ("open" if lacking.is_empty() else "unaffordable"))
+
+
+## Resources of `cost` the store cannot cover on top of `already`.
+static func _lacking(cost: Dictionary, already: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for r: String in Economy.RESOURCES:
+		if int(cost.get(r, 0)) > 0 and int(already.get(r, 0)) + int(cost[r]) > Economy.amount(r):
+			out.append(r)
+	return out
+
+
+static func _take(total: Dictionary, cost: Dictionary) -> void:
+	for r: String in cost:
+		total[r] = int(total.get(r, 0)) - int(cost[r])
 
 
 func _carry(id: String, change: int) -> void:
@@ -372,9 +419,9 @@ static func _vbox(separation: int) -> VBoxContainer:
 
 
 func _column(title: String) -> VBoxContainer:
-	var col := _vbox(8)
+	var col := _vbox(6)
 	col.custom_minimum_size.x = COLUMN_W
-	col.add_child(HudStyle.label(title, 13, HudStyle.CYAN, "caps_bold"))
+	col.add_child(HudStyle.text(title, 13, HudStyle.CYAN, "caps_bold"))
 	return col
 
 
@@ -385,41 +432,29 @@ func _wrapped(content: String, size: int, color: Color) -> Label:
 	return l
 
 
-## A selectable card: a name over its detail lines.
-func _card(id: String, title: String, lines: Array, action: Callable) -> Button:
-	var b := Button.new()
-	b.focus_mode = Control.FOCUS_NONE  # Space is Launch, never "press this card"
-	b.custom_minimum_size = Vector2(COLUMN_W, 34.0 + 20.0 * lines.size())
-	var text := _vbox(0)
-	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	text.offset_left = 14.0
-	text.offset_top = 5.0
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	text.add_child(HudStyle.label(title, 19, HudStyle.TEXT, "bold"))
-	for line: String in lines:
-		text.add_child(HudStyle.label(line, HudStyle.SMALL, HudStyle.TEXT_DIM))
-	b.add_child(text)
-	b.pressed.connect(action)
-	_buttons[id] = b
-	return b
-
-
-func _lockable(card: Button, locked: String) -> Button:
-	card.disabled = locked != ""
-	if card.disabled:
-		card.modulate.a = 0.55
+## A chassis or module card, locked if its building is missing.
+func _card(id: String, table: String, title: String, detail: String, action: Callable,
+		inline := true) -> LoadoutCard:
+	var item := id.get_slice("/", 1)
+	var card := LoadoutCard.new(item, title, detail, COLUMN_W, inline)
+	card.pressed.connect(action)
+	var locked := lock_reason(table, item)
+	if locked != "":
+		card.lock(locked)
+	_buttons[id] = card
 	return card
 
 
-func _mark(card: Button, selected: bool) -> void:
-	var sb := HudStyle.panel(HudStyle.CYAN if selected else HudStyle.BORDER,
-			Color(HudStyle.CYAN, 0.12) if selected else HudStyle.PANEL_BG)
-	sb.set_border_width_all(2 if selected else 1)
-	var hover: StyleBoxFlat = sb.duplicate()
-	hover.border_color = HudStyle.CYAN
-	for state: String in ["normal", "pressed", "disabled"]:
-		card.add_theme_stylebox_override(state, sb)
-	card.add_theme_stylebox_override("hover", hover)
+## Gives a text button the screen's see-through panel.
+func _glass(b: Button, edge: Color, margin := 12.0) -> Button:
+	b.flat = false
+	var box := LoadoutCard.style(LoadoutCard.GLASS, Color(edge, minf(edge.a, 0.7)))
+	box.set_content_margin_all(margin)
+	box.content_margin_left = margin * 1.6
+	box.content_margin_right = margin * 1.6
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(state, box)
+	return b
 
 
 ## A boxless text button in spaced caps, as on the hub.
@@ -458,7 +493,10 @@ func _standalone_args() -> void:
 ## --loadout-fit: everything built and paid for, then the named chassis, modules
 ## and consumables picked.
 func _wear_for_capture(ids: PackedStringArray) -> void:
-	Economy.earn({"iron": 400, "ice": 200, "lumenite": 60, "rare": 5})
+	var lots := {}
+	for r: String in Economy.RESOURCES:  # whatever the ores are called
+		lots[r] = 400
+	Economy.earn(lots)
 	GameState.buildings = {"armoury": 3, "workshop": 3, "sensor_mast": 3, "optics_lab": 3,
 			"water_plant": 3, "comms_array": 3}
 	Loadout.from_dict({})

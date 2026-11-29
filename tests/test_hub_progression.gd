@@ -132,10 +132,8 @@ func test_the_loadout_says_owned_instead_of_a_price() -> void:
 	Loadout.buy()
 	var screen: LoadoutScreen = load("res://scenes/Loadout.tscn").instantiate()
 	tree.root.add_child(screen)
-	var text := func(id: String) -> String:
-		return " ".join(screen.button(id).find_children("*", "Label", true, false).map(
-				func(l: Label) -> String: return l.text))
-	check("Owned" in text.call("chassis/prospector"), "owned chassis")
-	check("Owned" not in text.call("chassis/hauler"), "not bought")
-	check("Iron 10" in text.call("module/shield"), "unbought module keeps its price")
+	check_eq((screen.button("chassis/prospector") as LoadoutCard).cost_row.text, "Owned", "owned chassis")
+	check("Owned" != (screen.button("chassis/hauler") as LoadoutCard).cost_row.text, "not bought")
+	check_eq((screen.button("module/shield") as LoadoutCard).cost_row.text, "Iron 10",
+			"unbought module keeps its price")
 	screen.free()
