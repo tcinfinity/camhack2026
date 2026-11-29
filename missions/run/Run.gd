@@ -43,6 +43,9 @@ var _sky: RunSky
 var _solkin: RunSolkin        # null unless GameState.flag("solkin_encounter")
 var _volcano: Node3D
 var _env: MarsEnvironment
+var _atmosphere: RunAtmosphere   # fog curve, grade and motes on top of _env
+var _horizon: RunHorizon         # distant ranges, centred on the camera
+var _dust: RunDust               # wheel dust behind the displayed rover
 var _plume_until := -1.0      # Link.now when the volcano stops erupting
 ## Dust storms from the level: {at, length}.
 var _storms: Array[Dictionary] = []
@@ -160,6 +163,13 @@ func _build_world() -> void:
 	_ghost = _make_ghost()
 	world.add_child(_ghost)
 	_env = world.get_node("MarsEnvironment")
+	_atmosphere = RunAtmosphere.new()
+	world.add_child(_atmosphere)
+	_atmosphere.setup(_env, _camera)
+	_horizon = RunHorizon.new()
+	world.add_child(_horizon)
+	_dust = RunDust.new()
+	world.add_child(_dust)
 	for e: Dictionary in _level.events:
 		if e.get("type") == "dust_storm" and GameState.flag("dust_storm"):
 			_storms.append({"at": float(e.get("at", 0.0)), "length": float(e.get("length", 0.0))})
@@ -271,6 +281,7 @@ func _update_storm(shown_d: float, delta: float) -> void:
 	var step := Tuning.RUN_STORM_FADE_MPS * delta
 	_env.set_visibility(move_toward(_env.fog_begin, target.x, step),
 		move_toward(_env.fog_end, target.y, step))
+	_atmosphere.storm = inverse_lerp(Tuning.MARS_FOG_END, Tuning.RUN_STORM_FOG.y, _env.fog_end)
 
 
 ## [0, 1] -> "LANES 1–2", [2] -> "LANE 3".
@@ -447,6 +458,10 @@ func _draw_displayed(delta: float) -> void:
 		_shake = maxf(_shake - delta, 0.0)
 		var k := _shake / Tuning.RUN_SHAKE_S * Tuning.RUN_SHAKE_M
 		_camera.position += Vector3(randf_range(-k, k), randf_range(-k, k), 0.0)
+	_horizon.follow(_camera.position, _level.height_at(d))
+	var road := _level.height_at(d) + bump
+	var speed := float(Link.displayed_state().get("speed", _start_state.get("speed", 0.0)))
+	_dust.follow(Vector3(pos.x, road, pos.z), speed, pos.y > _level.height_at(d) + 0.15)
 
 
 ## Top-right objective (HUD.set_objective): progress along the course as Earth
