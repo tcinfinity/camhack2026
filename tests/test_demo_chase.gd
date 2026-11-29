@@ -25,11 +25,8 @@ func before() -> void:
 
 ## No await here: the runner does not wait for after().
 func after() -> void:
-	var player := tree.root.get_node_or_null("Cutscene_cliffhanger")
-	if player != null:
-		player.free()
+	_main.free()  # skips any cutscene it started
 	tree.paused = false
-	_main.free()
 	GameState.demo_mode = _demo
 	GameState.results = {}
 	SaveGame.restore(_saved)
@@ -47,6 +44,14 @@ func _go(step: String) -> void:
 	await _frames(3)
 	_main._go(step)
 	await _frames(3)
+
+
+## The hub plays the chapter cutscenes over itself (#188): see them off, as a
+## player must before reaching the hub's buttons.
+func _dismiss_cutscenes() -> void:
+	for i in 4:
+		Cutscene.skip_all()
+		await _frames(4)
 
 
 func _skip() -> void:
@@ -91,6 +96,7 @@ func test_the_hub_offers_the_chase_from_the_first_echo_chapter() -> void:
 	check(_chase_button() == null, "chapter 1")
 	GameState.chapter = 3
 	await _go("globe")
+	await _dismiss_cutscenes()
 	_chase_button().pressed.emit()
 	await _frames(3)
 	check_eq(_main.step, "chase")
