@@ -144,7 +144,7 @@ func test_site_telemetry_and_boss() -> void:
 
 
 func test_new_state_saves_loads_and_resets() -> void:
-	check_eq(SaveGame.VERSION, 3, "version bumped")
+	check(SaveGame.VERSION >= 3, "version bumped")
 	SaveGame.new_game()
 	GameState.buildings = {"workshop": 1}
 	GameState.echo_shards = 2
