@@ -16,7 +16,8 @@ extends Mission
 ## --run-start=<metres> starts further along the road, --run-send=jump,lane_left
 ## sends those commands one every Tuning.RUN_CAPTURE_SEND_S, --run-powerup=<kind> starts
 ## with that power-up in the slot, --run-solkin turns the Solkin encounter on for
-## this run (it is off by default) (all for captures).
+## this run (it is off by default), --run-difficulty=<n> sets a prospecting
+## run's CB-005 level (all for captures).
 
 const WORLD := preload("res://missions/run/RunWorld.tscn")
 const LEVEL_PATH := "res://levels/run_%s.json"
@@ -112,10 +113,13 @@ func _ready() -> void:
 			% roundi(Tuning.RUN_RETURN_SALVAGE_SHARE * 100.0)))
 	HUD.set_telemetry_anchor(_rover_view)
 	var start := clampf(float(GameState.arg_value("--run-start", "0")), 0.0, _end)
-	_start_at(start, Tuning.RUN_DELAY_START if _endless == null else RunGenerator.delay_at(start))
+	_start_at(start, Tuning.RUN_DELAY_START if _endless == null
+		else RunDifficulty.delay_at(start, _level.difficulty))
 	_update_objective(float(_start_state["distance"]), _start_state)
 	_rover.pick_powerup(GameState.arg_value("--run-powerup"))
 	Link.radio("run_start" if _endless == null else "run_prospect")
+	if _level.difficulty > 0:
+		_announce_difficulty()
 	Audio.music("run")
 	_send_scripted(GameState.arg_value("--run-send"))
 
@@ -131,7 +135,8 @@ func _setup_prospect() -> void:
 		Tuning.pick(randi() % 100000, Tuning.RUN_DEMO_SEED))))
 	_endless = RunEndless.new()
 	add_child(_endless)
-	_level = _endless.setup(site, int(seed_text), float(GameState.arg_value("--run-start", "0")))
+	var hard := int(GameState.arg_value("--run-difficulty", str(RunDifficulty.level(site))))
+	_level = _endless.setup(site, int(seed_text), float(GameState.arg_value("--run-start", "0")), hard)
 	_level.top_step = clampi(int(_stats.get("speed_max", 3)), 1, Tuning.RUN_SPEEDS.size()) - 1
 	_endless.chunk_added.connect(_on_chunk_added)
 	if site == "polar_rim":
@@ -139,6 +144,14 @@ func _setup_prospect() -> void:
 	_end = INF
 	GameState.camera_tier = int(_stats.get("camera_tier", 1))   # the loadout's camera
 	_camera_upgraded = true
+
+
+## CB-005: say how rough this run is; Houston remarks on it the first time.
+func _announce_difficulty() -> void:
+	HUD.notify("HAZARD LEVEL %d" % _level.difficulty, "hazard", 4.0, "rougher ground than last time")
+	if not GameState.story.get("heard_run_harder", false):
+		GameState.story["heard_run_harder"] = true
+		Link.radio("run_harder")
 
 
 ## The Echo Hurler on prospecting runs (enemies/), behind a flag that is off:
@@ -184,6 +197,7 @@ func _end_prospect(reason: String) -> void:
 	if _finished:
 		return
 	var result := RunState.finish(reason, Tuning.RUN_RETURN_SALVAGE_SHARE)
+	RunDifficulty.record(reason)
 	var craft_lost := reason == "destroyed"
 	if craft_lost:
 		Loadout.on_craft_lost()
@@ -430,6 +444,10 @@ func _process(delta: float) -> void:
 	_update_powerups(shown, delta)
 	if _solkin != null:
 		_solkin.update(shown_d, delta)
+	if _endless != null:
+		var fastest: float = Tuning.RUN_SPEEDS[_level.top_step] * Tuning.RUN_SLOPE_DOWN_MULT
+		_course.track_range = RunDifficulty.warn_range(
+			fastest * RunDifficulty.speed_mult(shown_d, _level.difficulty), Link.delay)
 	var ore := _course.update_view(shown_d)
 	if ore > 0:
 		GameState.ore += ore

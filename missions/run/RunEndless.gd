@@ -24,11 +24,12 @@ var _pads: Array[float] = []
 
 
 ## Generates the road far enough ahead of `start` to build the world.
-func setup(site: String, run_seed: int, start: float) -> RunLevel:
-	gen = RunGenerator.new(site, run_seed)
-	_scout = RunGenerator.new(site, run_seed)
+func setup(site: String, run_seed: int, start: float, difficulty := 0) -> RunLevel:
+	gen = RunGenerator.new(site, run_seed, difficulty)
+	_scout = RunGenerator.new(site, run_seed, difficulty)
 	_pads.clear()
 	level = RunLevel.endless(gen.site_id)
+	level.difficulty = difficulty
 	_generate_to(start + Tuning.RUN_AHEAD_M)
 	return level
 
@@ -70,7 +71,8 @@ func update(delta: float, true_distance: float, shown: float) -> void:
 	_delay_in -= delta
 	if _delay_in <= 0.0:
 		_delay_in = Tuning.RUN_DELAY_UPDATE_S
-		Link.ramp_delay(RunGenerator.delay_at(true_distance, relay_factor), Tuning.RUN_DELAY_UPDATE_S)
+		Link.ramp_delay(RunDifficulty.delay_at(true_distance, gen.difficulty, relay_factor),
+			Tuning.RUN_DELAY_UPDATE_S)
 
 
 ## Distance along the road of the first uplink pad at or past `d`, however far

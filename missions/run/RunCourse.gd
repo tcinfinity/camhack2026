@@ -37,6 +37,8 @@ const POWERUP_NAMES := {
 
 var items: Array[Dictionary] = []
 var _level: RunLevel
+## Hazards get their HUD brackets this close to the displayed rover.
+var track_range := Tuning.RUN_TRACK_RANGE_M
 
 
 func build(level: RunLevel, end: float) -> void:
@@ -139,7 +141,7 @@ func update_view(shown: float) -> int:
 				if item["type"] == "ore":
 					item["credited"] = true
 					ore += 1
-		elif ahead <= Tuning.RUN_TRACK_RANGE_M and item["tracks"].is_empty():
+		elif ahead <= track_range and item["tracks"].is_empty():
 			for box in boxes(item):
 				item["tracks"].append(HUD.track(box["node"], item["kind"], box["label"],
 					{"size": box["size"], "edge_arrow": false}))
