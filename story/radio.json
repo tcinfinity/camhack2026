@@ -56,5 +56,22 @@
 	"cs_echo_name": {"text": "We keep hearing it back on the link. Call it an Echo. Expect more, and keep moving.", "audio": ""},
 	"boss_dead_zone": {"text": "Our telemetry in this area seems to be down. Send a rover to investigate, carefully.", "audio": ""},
 	"boss_dead_zone_first": {"text": "I'd strongly recommend upgrading the rover first. At the very least get the Armoury running.", "audio": ""},
-	"boss_mirror_down": {"text": "Telemetry's back. Whatever that was, it has gone dark.", "audio": ""}
+	"boss_mirror_down": {"text": "Telemetry's back. Whatever that was, it has gone dark.", "audio": ""},
+	"chase_start": {"text": "Something's following you. It isn't one of ours.", "audio": ""},
+	"chase_unarmed": {"text": "You're carrying no weapons. Nobody expected this. Keep driving.", "audio": ""},
+	"chase_interceptor_ready": {"text": "We're readying a fast interceptor. Mark the lane it will be in, then get clear.", "audio": ""},
+	"chase_missile_away": {"text": "Missile away from Earth. Six seconds to impact.", "audio": ""},
+	"chase_clear_lane": {"text": "Get out of that lane before it lands.", "audio": ""},
+	"chase_miss": {"text": "Miss. It's closing on you.", "audio": ""},
+	"chase_hit": {"text": "Hit. It's hurt, but it's still coming.", "audio": ""},
+	"chase_copies": {"text": "We're seeing more than one of it. The telemetry's being faked. Only one is real.", "audio": ""},
+	"chase_fake_hit": {"text": "That one was a ghost. The real one is still there.", "audio": ""},
+	"chase_last_missile": {"text": "That's our last missile. Make it count.", "audio": ""},
+	"chase_close": {"text": "It's right behind you.", "audio": ""},
+	"chase_destroyed": {"text": "Direct hit. It's down.", "audio": ""},
+	"chase_escaped": {"text": "You've pulled clear of it. Don't stop now.", "audio": ""},
+	"chase_caught": {"text": "It's got hold of you. Hang on.", "audio": ""},
+	"cs_cliff_wreck": {"text": "It's not moving. Whatever it was, that's the end of it.", "audio": ""},
+	"cs_cliff_ridge": {"text": "Look up on the ridge. There are more of them, and they've got Solkin.", "audio": ""},
+	"cs_cliff_rescue": {"text": "We need to get them out.", "audio": ""}
 }

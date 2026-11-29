@@ -12,6 +12,7 @@ signal finished(id: String)
 
 const BARS := 74.0            # letterbox bar height, HUD space
 const ANSWER_LETTER_S := 0.18
+const CARD_FADE_S := 0.6
 const RadioSubtitleScript := preload("res://hud/RadioSubtitle.gd")
 
 var id := ""
@@ -30,6 +31,7 @@ var _decode_tag: Label
 var _decoded: Label
 var _replies: VBoxContainer
 var _skip_hint: Label
+var _card: Control            # the closing title card, if the script has one
 var _radio: Control
 var _cued := -1.0
 var _glitch := {}             # the scripted glitch now on the feed
@@ -100,7 +102,8 @@ func advance(dt: float) -> void:
 	for cue in script_.cues_between(_cued, t):
 		if cue.has("line"):
 			_radio.show_line(RadioLines.text(cue["line"]), float(cue.get("late", Tuning.FEED_DELAY)))
-			Audio.sfx("packet")
+			if Audio.voice(RadioLines.text(cue["line"]), "control") <= 0.0:
+				Audio.sfx("packet")  # not recorded yet
 		else:
 			Audio.sfx(cue["sfx"])
 	_cued = t
@@ -127,16 +130,22 @@ func choose(index: int) -> bool:
 	return true
 
 
-## The player's skip: refused on the first viewing.
+## The player's skip: refused on the first viewing unless the script says
+## "skippable".
 func request_skip() -> bool:
-	if not (_seen or GameState.demo_mode) or _over or _menu_open():
+	if not _may_skip() or _over or _menu_open():
 		return false
 	skip()
 	return true
 
 
+func _may_skip() -> bool:
+	return _seen or GameState.demo_mode or bool(script_.data.get("skippable", false))
+
+
 func skip() -> void:
 	if not _over:
+		Audio.stop_voice()
 		_finish()
 
 
@@ -232,7 +241,12 @@ func _apply() -> void:
 	if line != null:
 		_decode_tag.text = "%s · LIGHT DECODED %.1fs LATE" % [Strings.FRIENDLY_MARTIANS.to_upper(), line.lag]
 	_replies.visible = _waiting()
-	_skip_hint.visible = _seen or GameState.demo_mode
+	_skip_hint.visible = _may_skip()
+	var card: Dictionary = script_.data.get("card", {})
+	if _card != null:
+		var since := t - float(card.get("t", 0.0))
+		_card.visible = since >= 0.0
+		_card.modulate.a = clampf(since / CARD_FADE_S, 0.05, 1.0)
 
 
 ## Link is paused, so the feed's own glitch timer never runs out: start and end
@@ -267,6 +281,10 @@ func _build_world() -> void:
 				node = SolkinActor.new()
 			"echo":
 				node = EchoActor.new()
+			"martian":
+				node = MartianModel.make(str(a.get("model", "")))
+			"wreck":
+				node = WreckActor.new(str(a.get("model", "")))
 			"rock":
 				node = (load("res://art/rock.tscn") as PackedScene).instantiate()
 			"rover":
@@ -323,6 +341,15 @@ func _build_overlay() -> void:
 	_skip_hint.offset_top = 26.0
 	_skip_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ui.add_child(_skip_hint)
+	var card: Dictionary = script_.data.get("card", {})
+	if not card.is_empty():
+		_card = ColorRect.new()
+		(_card as ColorRect).color = Color.BLACK
+		_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_card.visible = false
+		ui.add_child(_card)
+		var title := _line(_card, HudStyle.text(str(card.get("title", "")), 54, HudStyle.TEXT, "title"), 0.5, -40.0)
+		title.offset_bottom = 40.0
 	HudStyle.ignore_mouse(ui)
 
 

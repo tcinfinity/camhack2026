@@ -225,6 +225,53 @@ func test_the_settings_menu_holds_the_cutscene() -> void:
 	check_near(p.t, 1.0, 0.001, "then carries on")
 
 
+# --- CB-004: the chase and its cliffhanger -----------------------------------
+
+func test_the_chase_lines_worker_e_triggers_exist() -> void:
+	for id: String in ["start", "unarmed", "interceptor_ready", "missile_away", "clear_lane", "miss", "hit",
+			"copies", "fake_hit", "last_missile", "close", "destroyed", "escaped", "caught"]:
+		check(RadioLines.text("chase_" + id) != "chase_" + id, "chase_" + id)
+
+
+func test_a_skippable_cutscene_skips_on_the_first_view_and_ends_on_its_card() -> void:
+	var p := _open({"duration": 6.0, "skippable": true, "card": {"t": 4.0, "title": "TO BE CONTINUED"}})
+	var titles := func() -> Array:
+		return p.find_children("*", "Label", true, false).filter(
+				func(l: Label) -> bool: return l.text == "TO BE CONTINUED" and l.is_visible_in_tree())
+	p.advance(3.0)
+	check(titles.call().is_empty(), "not yet")
+	p.advance(1.5)
+	check_eq(titles.call().size(), 1, "the card")
+	check(p.request_skip(), "first view, but skippable")
+	check_eq(_done, ["t"] as Array[String])
+
+
+func test_the_cliffhanger_is_complete() -> void:
+	var s := Script_.load_id("cliffhanger")
+	check(s != null, "story/cutscenes/cliffhanger.json")
+	if s == null:
+		return
+	check(s.duration >= 10.0 and s.duration <= 15.0, "10-15 s (%.1f)" % s.duration)
+	check(s.data.get("skippable", false), "skippable")
+	check_eq(s.data.get("card", {}).get("title"), "TO BE CONTINUED")
+	var kinds := {}
+	for a: Dictionary in s.data["actors"]:
+		kinds[a["kind"]] = int(kinds.get(a["kind"], 0)) + 1
+	check_eq(kinds.get("wreck"), 1, "the pursuer's wreck")
+	check(int(kinds.get("martian", 0)) >= 3, "more of them")
+	check_eq(kinds.get("solkin"), 1, "and the Solkin they hold")
+	check("cs_cliff_rescue" in s.data["radio"].map(func(c: Dictionary) -> String: return c["line"]))
+
+
+func test_martians_are_placeholders_until_their_models_land() -> void:
+	var missing := MartianModel.make("res://art/enemies/no_such_model.glb")
+	check(missing is EchoActor, "placeholder")
+	missing.free()
+	var wreck := WreckActor.new("res://art/enemies/no_such_model.glb")
+	check(not wreck.find_children("*", "MeshInstance3D", true, false).is_empty(), "a wreck of something")
+	wreck.free()
+
+
 # --- the first Echo ---------------------------------------------------------
 
 const Echo := preload("res://cutscenes/actors/EchoActor.gd")
