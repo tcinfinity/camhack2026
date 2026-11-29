@@ -31,7 +31,7 @@ func test_demo_flow_plays_itself_within_the_slot() -> void:
 	# Main/Audio log every voice line, and any that was cut or dropped.
 	for line in log_text.split("\n"):
 		check(not line.begins_with("VOICE CUT "), line)
-	for id: String in ["launch_e_pad", "landing_storm", "landing_relay", "landing_cutoff"]:
+	for id: String in ["launch_field", "landing_storm", "landing_relay", "landing_cutoff"]:
 		check(log_text.contains("VOICE radio:%s\n" % id), id + " is spoken")
 	check(total >= FLOOR_S, "the run reached the end card: %.1f s" % total)
 	check(total <= BUDGET_S, "demo game time %.1f s <= %.0f s" % [total, BUDGET_S])
