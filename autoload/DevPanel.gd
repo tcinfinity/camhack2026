@@ -5,18 +5,29 @@ extends CanvasLayer
 ##
 ## Crisp overlay above everything (layer 100): delay slider (Link.dev_scale),
 ## feed delay (Tuning.FEED_DELAY), camera Mk I-IV, SKIP MISSION, TRIGGER
-## BLACKOUT, REFILL HULL, FORCE GLITCH, and a status line. Mouse only: nothing
-## takes keyboard focus, so WASD / Space / Enter always reach the game.
+## BLACKOUT, REFILL HULL, FORCE GLITCH, add resources, and a status line. Nothing
+## takes keyboard focus by itself, so WASD / Space / Enter always reach the game;
+## only the amount field does, on Tab or a click, until it is used or left.
 
 const WIDTH := 330.0
 const DEV_MIN := 0.0
 const DEV_MAX := 1.5
+## What the player owns that Economy does not hold: GameState fields.
+const STATE_STORES: Array[String] = ["echo_shards", "water", "propellant"]
+const QUICK_AMOUNTS: Array[int] = [10, 50, 100, 500]
 
 var _status: Label
 var _delay_value: Label
 var _slider: HSlider
 var _down_buttons := {}   # scale -> Button
 var _tier_buttons: Array[Button] = []
+# The "Add resources" row; all null / empty in a soak.
+var _res_picker: OptionButton
+var _res_amount: LineEdit
+var _res_quick: Array[Button] = []
+var _res_add: Button
+var _res_add_all: Button
+var _res_note: Label
 
 
 func _init() -> void:
@@ -88,6 +99,8 @@ func _ready() -> void:
 	a2.add_child(_button("Force glitch", func() -> void: get_tree().call_group("feed_view", "force_glitch")))
 	box.add_child(a2)
 	box.add_child(_button("Final boss (dev kit)", func() -> void: Bosses.dev_final_boss()))
+	if resources_allowed(OS.get_cmdline_user_args()):
+		_build_resources(box)
 
 	_status = HudStyle.label("", 12, HudStyle.TEXT, "mono")
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -98,6 +111,102 @@ func _ready() -> void:
 
 func toggle() -> void:
 	visible = not visible
+
+
+## Unattended soaks (--autoplay) get no way to change what is owned.
+static func resources_allowed(args: PackedStringArray) -> bool:
+	return not args.has("--autoplay")
+
+
+func _build_resources(box: VBoxContainer) -> void:
+	box.add_child(_section("Add resources (Tab · ↑↓ · Enter · Ctrl+Enter: all)"))
+	var row := HBoxContainer.new()
+	_res_picker = OptionButton.new()
+	_res_picker.focus_mode = Control.FOCUS_NONE
+	_res_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_res_picker.add_theme_font_size_override("font_size", 12)
+	for id: String in Economy.RESOURCES + STATE_STORES:
+		_res_picker.add_item(str(Economy.NAMES.get(id, id.capitalize())))
+		_res_picker.set_item_metadata(_res_picker.item_count - 1, id)
+	row.add_child(_res_picker)
+	_res_amount = LineEdit.new()
+	_res_amount.text = str(QUICK_AMOUNTS[2])
+	_res_amount.max_length = 6
+	_res_amount.select_all_on_focus = true
+	_res_amount.custom_minimum_size.x = 90.0
+	_res_amount.add_theme_font_size_override("font_size", 12)
+	row.add_child(_res_amount)
+	box.add_child(row)
+	var quick := HBoxContainer.new()
+	for n in QUICK_AMOUNTS:
+		var b := _button(str(n), func() -> void:
+			_res_amount.text = str(n)
+			_res_amount.release_focus())
+		_res_quick.append(b)
+		quick.add_child(b)
+	box.add_child(quick)
+	var add := HBoxContainer.new()
+	_res_add = _button("Add", func() -> void: _add_resources(false))
+	_res_add_all = _button("Add to all", func() -> void: _add_resources(true))
+	add.add_child(_res_add)
+	add.add_child(_res_add_all)
+	box.add_child(add)
+	_res_note = HudStyle.label("", 12, HudStyle.AMBER, "mono_bold")
+	box.add_child(_res_note)
+
+
+## Pays the typed amount of the picked resource, or of every one. Economy.earn
+## takes its own and announces the change, so the hub, stores and save follow.
+func _add_resources(all: bool) -> void:
+	_res_amount.release_focus()
+	var typed := _res_amount.text.strip_edges()
+	var n := typed.to_int() if typed.is_valid_int() else 0
+	if n <= 0:
+		_res_note.text = "Type a whole number above 0"
+		return
+	var picked: String = _res_picker.get_item_metadata(_res_picker.selected)
+	var amounts := {}
+	for id: String in (Economy.RESOURCES + STATE_STORES if all else [picked]):
+		amounts[id] = n
+		if id in STATE_STORES:
+			GameState.set(id, int(GameState.get(id)) + n)
+	Economy.earn(amounts)  # skips the GameState ids; emits `changed` either way
+	_res_note.text = "+%d %s" % [n, "of everything" if all else _res_picker.get_item_text(_res_picker.selected).to_lower()]
+
+
+## The amount field's keys, taken before the game's own _input handlers (digits
+## strike lanes and answer choices in some missions).
+func _input(event: InputEvent) -> void:
+	if _res_amount == null or not visible:
+		return
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and not _res_amount.get_global_rect().has_point(click.position):
+		_res_amount.release_focus()
+	var key := event as InputEventKey
+	if key == null or not key.pressed:
+		return
+	if not _res_amount.has_focus():
+		if key.keycode != KEY_TAB:
+			return
+		_res_amount.grab_focus()
+		_res_amount.edit()
+		_res_amount.select_all()
+	elif key.keycode == KEY_TAB or key.keycode == KEY_ESCAPE:
+		_res_amount.release_focus()
+	elif key.keycode == KEY_UP or key.keycode == KEY_DOWN:
+		var by := -1 if key.keycode == KEY_UP else 1
+		_res_picker.select(posmod(_res_picker.selected + by, _res_picker.item_count))
+	elif (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER) and not key.shift_pressed:
+		_add_resources(key.ctrl_pressed or key.meta_pressed)
+	elif (key.keycode >= KEY_0 and key.keycode <= KEY_9) or (key.keycode >= KEY_KP_0 and key.keycode <= KEY_KP_9):
+		var zero := KEY_0 if key.keycode <= KEY_9 else KEY_KP_0
+		if _res_amount.has_selection():
+			_res_amount.delete_text(_res_amount.get_selection_from_column(), _res_amount.get_selection_to_column())
+			_res_amount.deselect()
+		_res_amount.insert_text_at_caret(str(key.keycode - zero))
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 
 func _process(_delta: float) -> void:
