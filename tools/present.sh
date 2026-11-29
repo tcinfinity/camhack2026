@@ -1,3 +1,4 @@
 #!/bin/sh
-# The live pitch, full screen: TAB skips, Shift+TAB goes back. See scenes/PresentMode.gd.
+# The live pitch, full screen: New Game, then the launch.
+# ENTER skips the ascent, TAB skips a section, Shift+TAB goes back. See scenes/PresentMode.gd.
 cd "$(dirname "$0")/.." && exec tools/godot.sh --path . --fullscreen -- --present "$@"
