@@ -1,0 +1,11 @@
+{
+	"_comment": "CB-005 section 2: the layers of a deep dig, top (L1) to bottom. depth_m is [top, bottom] in metres below the rig. needs is a Buildings unlock id ('' = always open); needs_text is what a locked layer shows. ore is what a generated layer may hold; a site only gets the ores its data/yields.json dig entry lists. programs_only layers are below the radio shadow. A site may override entries under sites.<site_id>.<layer id>. Owner: lead (contract); values: the dig owner.",
+	"layers": [
+		{"id": 1, "name": "Regolith", "rock": "regolith", "depth_m": [0, 18], "needs": "", "needs_text": "", "ore": ["iron", "ice", "lumenite"], "caves": true, "programs_only": false},
+		{"id": 2, "name": "Sandstone", "rock": "sandstone", "depth_m": [18, 40], "needs": "", "needs_text": "", "ore": ["lumenite", "iron", "ice"], "caves": true, "programs_only": false},
+		{"id": 3, "name": "Basalt", "rock": "basalt", "depth_m": [40, 60], "needs": "drill_mk2", "needs_text": "Needs Drill Mk II", "ore": ["vantrium", "lumenite"], "caves": false, "programs_only": false},
+		{"id": 4, "name": "Deep crust", "rock": "crust", "depth_m": [60, 85], "needs": "cable_relay", "needs_text": "Programs only · Cable relay", "ore": ["areite", "echo_shards"], "caves": false, "programs_only": true},
+		{"id": 5, "name": "Magma margin", "rock": "magma_margin", "depth_m": [85, 110], "needs": "coolant", "needs_text": "Needs Active cooling", "ore": ["solite", "areite"], "caves": false, "programs_only": true}
+	],
+	"sites": {}
+}

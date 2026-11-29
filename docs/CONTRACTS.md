@@ -508,3 +508,88 @@ func set_telemetry_lost(site_id: String, lost: bool, boss := "") -> void
 - `GameState`: `buildings` (id → tier), `echo_shards`, `water`, `propellant`, `chapter` (1), `reset_base()`. Story flags stay in `GameState.story`.
 - `SaveGame.VERSION` is 3. Version 2 saves load; the new fields take their new-game values.
 - `data/buildings.json`, `weapons.json`, `earth_recipes.json` are empty objects for now. CB-003's "`upgrades.json` gains `requires`" is on the real upgrade tables: every entry of `data/chassis.json` and `data/modules.json` has `"requires": {building_id: tier}` (empty = no requirement; not enforced yet).
+
+## 15. Layered deep digs (CB-005)
+
+Source of truth: `docs/change-briefs/CB-005.md`, `docs/design/12-deep-dig-tutorial.png` and `13-deep-dig-layer.png`. This section **replaces** §13's "Deep dig rules" and its `turn_up` / `turn_down` ops once the layered dig merges; until then the side-on dig keeps working. The mission id stays `dig` and the scene stays `res://missions/dig/Dig.tscn`. Nothing here is on the `--demo` path. `tests/test_cb005_contracts.gd` pins the constants and the layer table.
+
+**Model.** A dig is a stack of layers under one rig; each layer is a top-down grid of `Tuning.DIG_LAYER_SIZE` tiles (`Tuning.DIG_TILE_M` each). A cell is `Vector2i(x, y)`, y growing down the screen (south). Headings: `0` north, `1` east, `2` south, `3` west. The shaft is at the same cell on every layer and is the only way between layers. Layer ids are 1-based (`L1` is the top); layer 0 is the surface.
+
+**Layer table:** `data/dig_layers.json` → `{layers: [{id, name, rock, depth_m: [top, bottom], needs, needs_text, ore, caves, programs_only}], sites: {<site_id>: {<layer id>: overrides}}}`. A layer's depth for every rule is `depth_m[0]`; it is below the radio shadow when `depth_m[0] >= Tuning.RADIO_SHADOW_DEPTH` (plus any relay or buoy bonus).
+
+**`DigSite`** (data): `res://levels/digs/<site_id>.json` if authored, else generated from a seed of the site id (the same every visit):
+
+```
+{"id", "title", "shaft": [x, y],
+ "layers": [{"id": 1, "size": [w, h], "rows": ["....", …],            # one char per tile, see Tile kinds
+             "ore": [{"at": [x, y], "res": "lumenite", "units": 3}],
+             "caves": [{"name": "…", "cells": [[x, y], …]}]}],
+ "program": [...]}                                                     # optional: what --autoplay uploads
+```
+
+**Tile kinds** (`kind` strings; the char is for authored `rows`): `open` `.` (cave or tunnel; `dug: true` marks a tunnel), `regolith` `r`, `sandstone` `s`, `basalt` `B` (hard: needs drill tier ≥ 2), `crust` `c`, `magma_margin` `m`, `bedrock` `#` (never drillable; optional), `gas` `G` (explodes if drilled), `unstable` `U` (may cave in unless braced), `shaft` `O`. Ore is an overlay on a tile (`ore: {res, units}`), not a kind.
+
+**`DigState`** (`class_name DigState`, `RefCounted`, in `missions/dig/`; the simulation, no scene or autoload dependencies beyond `Tuning`):
+
+```gdscript
+var layer: int                 # 0 = at the surface
+var rover_cell: Vector2i
+var heading: int
+var cargo: Dictionary          # res -> units on board (unbanked; lost with the rover, §11)
+var battery: float             # 0..1
+var drill_wear: float          # 0..1
+func mapped(layer_id: int) -> BitMap
+func tile(layer_id: int, cell: Vector2i) -> Dictionary     # {} if not mapped ("never reveal unmapped tiles")
+func check(cond) -> bool       # Interpreter world, §5
+func act(op) -> bool           # Interpreter world, §5
+func advance(dt: float) -> Array[Dictionary]               # events, as DigWorld.advance today
+func to_save() -> Dictionary
+func from_save(d: Dictionary) -> void
+```
+
+Saved per site in `GameState.sites[site_id]["dig"]` (mapped tiles, dug tunnels and taken ore persist between visits; rover, cargo and battery do not). This needs no `SaveGame.VERSION` bump: a save without the key starts a fresh dig.
+
+**`Sonar`** (`class_name Sonar`, `RefCounted`, owned by a `DigState`):
+
+```gdscript
+signal cells_mapped(layer: int, cells: Array[Vector2i])
+func ping(origin: Vector2i, radius: int) -> Array[Vector2i]    # the newly mapped cells on the current layer
+func distance_to_unmapped(layer: int) -> Image                 # FORMAT_R8, one pixel per tile: steps to the nearest unmapped tile (0 = unmapped, capped at 3)
+```
+
+Automatic pings every `Tuning.SONAR_PING_INTERVAL`. The fog shader draws mapped tiles at 0.55 / 0.8 / 1.0 for distance 1 / 2 / 3+, and haze on unmapped tiles one or two steps from mapped ground (CB-005 §7).
+
+**`LayerGate`** (`class_name LayerGate`, static):
+
+```gdscript
+static func can_enter(layer: int, site_id := "") -> Dictionary    # {ok: bool, reason: String}; reason is the layer's needs_text
+static func manual_allowed(layer: int) -> bool                     # false below the radio shadow
+```
+
+It reads `Buildings.unlocked(id)` with the layer's `needs`. Unlock ids: `drill_mk2` (Drill Mk II), `cable_relay` (Cable relay), `coolant` (Active cooling; exists, Water Plant tier 3), `autonomy` (the Program tab). **The first three new ids do not exist yet**; lead defaults for `data/buildings.json`, to be added by the dig owner in their PR: `drill_mk2` on Workshop tier 2, `cable_relay` on Comms Array tier 2, `autonomy` on Sensor Mast tier 1. Until the player has `autonomy` the Program tab shows as locked.
+
+**Control.** Manual keys send the same ops through `Link.send` with the normal delay and status lights (§12): `{"type": "dig", "op": "<op>"}` with ops `north`, `east`, `south`, `west` (move one tile, drilling if the tile is rock the drill can cut), `drill`, `extract`, `lift` with `to: <layer>`, plus `abort` and `retreat`. Below the shadow nothing sent arrives; only the uploaded program runs. Delay: `Tuning.DIG_TUTORIAL_DELAY` in the L1 cave tutorial, `Tuning.DIG_DELAY` otherwise.
+
+**Program JSON for layered digs** (§5 and §13's dig additions still apply, with these changes):
+
+| op | keys |
+|---|---|
+| `go_to_shaft` | (replaces `return_to_shaft`, which stays accepted as an alias) |
+| `lift_to` | `n` (layer; 0 = surface). Only acts at the shaft; fails (blocked) if `LayerGate` refuses |
+| ~~`turn_up`, `turn_down`~~ | removed; a program containing them is rejected by the editor and treated as blocked by the interpreter |
+
+New conditions: `wall_unmapped_ahead`, and `{"cond": "on_layer", "n": 2}`. `hard_rock_ahead` and `gas_ahead` are unchanged; `depth_gt` now compares the layer's `depth_m[0]`. Keep `Interpreter` and the block editor free of dig-specific assumptions (CB-004 §6 reuses them for fighting robots): new ops and conds reach the world only through `act` / `check`.
+
+**Map age [CONFIRM].** The sonar map is downlink telemetry and follows `Tuning.FEED_DELAY` (§14.1). At the default 0 there is no ghost box or `T−x.x s` tag, and tutorial beat 2 reads "your commands arrive late".
+
+**HUD (D).** The dig HUD is laid out as CB-005 §7 over the map: link block top-left, layer stack with lock states and the radio-shadow line on the left, site and layer title top-centre, objective top-right, Manual / Program panel on the right, tile key at the bottom. The dig scene gives the HUD plain data, no node references:
+
+```gdscript
+# emitted by the Dig mission
+signal dig_hud_changed(state: Dictionary)
+# {site_title, layer, layers: [{id, name, depth_m, explored: 0..1, locked: bool, reason}], shadow_m,
+#  mode: "manual"|"program", program_locked: bool, battery, cargo, cargo_max, drill_tier, counts: {res: n}}
+```
+
+**Not scheduled** (cut first): `AutoDig` (`Tuning.AUTODIG_YIELD_MULT`), the dig showcase, L5 content, bedrock, live hazards on digs.
+
