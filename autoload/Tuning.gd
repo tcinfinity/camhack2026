@@ -176,6 +176,7 @@ const LAUNCH_RETICLE_RADIUS := 0.75      # targeting crosshair, metres
 const LAUNCH_RETICLE_INSIDE_M := 0.5     # the ship counts as inside it this close
 const LAUNCH_RETICLE_GREEN_S := 1.0      # ... and it stays green this long once at rest
 const LAUNCH_RETICLE_LOOK_S := 4.0       # red for rocks arriving within this
+const LAUNCH_MOVE_NOW_MARGIN_S := 0.3     # "move now" pauses this long before the last moment to steer
 const LAUNCH_EASY_ROCK_M := 75.0       # the tutorial's easy asteroid starts this far out (5.8 s)
 const LAUNCH_EASY_ROCK_SIZE := 1.4
 const LAUNCH_EASY_ROCK_CALM_S := 6.0   # random asteroids start this long after it appears

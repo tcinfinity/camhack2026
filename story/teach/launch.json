@@ -1,3 +1,4 @@
 {
-	"periapsis": {"text": "We're too high to be caught. Hold S to burn and LOWER our orbit into the green band. Let go early."}
+	"periapsis": {"text": "We're too high to be caught. Hold S to burn and LOWER our orbit into the green band. Let go early."},
+	"move_now": {"text": "That rock's going to hit us. Move now, and hold a direction with W A S D.", "speak": "That rock's going to hit us. Move now, and hold a direction with W, A, S, or D."}
 }
