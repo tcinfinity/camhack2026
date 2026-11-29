@@ -11,7 +11,8 @@ extends Node3D
 ## Supply crates sit beside the road ("side": "left"|"right"); passing close in
 ## the outer lane on that side opens one for Tuning.RUN_CRATE_ORE ore.
 ##
-## Item: {type, kind, lanes: Array[int], at, side, view, track, hit, seen, credited}.
+## Item: {type, kind, lanes: Array[int], at, side, view, tracks, hit, seen, credited}.
+## HUD boxes go round the objects themselves (boxes()), not the item's centre.
 
 ## Earth has just seen a supply crate opened.
 signal crate_opened(ore: int)
@@ -26,7 +27,7 @@ const SCENES := {
 const KINDS := {"rock": "hazard", "lava": "hazard", "ore": "pickup", "crate": "pickup",
 	"powerup": "powerup"}
 const TRACK_SIZES := {
-	"rock": Vector3(2.2, 1.6, 2.2), "lava": Vector3(2.8, 0.4, 1.0), "ore": Vector3(1.0, 1.4, 1.0),
+	"rock": Vector3(2.4, 2.0, 2.2), "lava": Vector3(2.8, 0.4, 1.0), "ore": Vector3(1.0, 1.4, 1.0),
 	"crate": Vector3(2.4, 1.2, 1.6), "powerup": Vector3(1.2, 2.2, 1.2),
 }
 const POWERUP_NAMES := {
@@ -83,7 +84,7 @@ static func expand(entry: Dictionary) -> Array[Dictionary]:
 			"type": type, "kind": KINDS.get(type, "hazard"), "lanes": lanes,
 			"at": float(entry.get("at", 0.0)) + i * float(entry.get("spacing", 0.0)), "side": side,
 			"power": str(entry.get("power", "")),
-			"view": null, "track": -1, "hit": false, "seen": false, "credited": false,
+			"view": null, "tracks": [], "hit": false, "seen": false, "credited": false,
 		})
 	return out
 
@@ -138,10 +139,28 @@ func update_view(shown: float) -> int:
 				if item["type"] == "ore":
 					item["credited"] = true
 					ore += 1
-		elif ahead <= Tuning.RUN_TRACK_RANGE_M and item["track"] < 0:
-			item["track"] = HUD.track(item["view"], item["kind"], label(item),
-				{"size": TRACK_SIZES[item["type"]], "edge_arrow": false})
+		elif ahead <= Tuning.RUN_TRACK_RANGE_M and item["tracks"].is_empty():
+			for box in boxes(item):
+				item["tracks"].append(HUD.track(box["node"], item["kind"], box["label"],
+					{"size": box["size"], "edge_arrow": false}))
 	return ore
+
+
+## The HUD boxes of an item: [{node, size, label}], one round each object, so
+## none sits over an empty lane. A crack across the whole road reads as one.
+func boxes(item: Dictionary) -> Array[Dictionary]:
+	var view: Node3D = item["view"]
+	var size: Vector3 = TRACK_SIZES[item["type"]]
+	var lanes: Array[int] = item["lanes"]
+	if item["type"] == "lava" and lanes.size() >= Tuning.RUN_LANES:
+		size.x += (lanes.size() - 1) * Tuning.RUN_LANE_WIDTH
+		return [{"node": view, "size": size, "label": label(item)}]
+	var out: Array[Dictionary] = []
+	for i in lanes.size():
+		var one := item.duplicate()
+		one["lanes"] = [lanes[i]] as Array[int]
+		out.append({"node": view.get_child(i).get_node("Middle"), "size": size, "label": label(one)})
+	return out
 
 
 ## Seconds until the displayed rover reaches the next hazard it has not passed.
@@ -195,11 +214,15 @@ func _make_view(item: Dictionary) -> Node3D:
 		if item["side"] != 0:
 			piece.position.x = item["side"] * Tuning.RUN_CRATE_X
 		root.add_child(piece)
+		var middle := Node3D.new()   # what the HUD box goes round
+		middle.name = "Middle"
+		middle.position.y = TRACK_SIZES[item["type"]].y * 0.5
+		piece.add_child(middle)
 	add_child(root)
 	return root
 
 
 func _untrack(item: Dictionary) -> void:
-	if item["track"] >= 0:
-		HUD.untrack(item["track"])
-		item["track"] = -1
+	for handle: int in item["tracks"]:
+		HUD.untrack(handle)
+	item["tracks"].clear()

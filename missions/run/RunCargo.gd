@@ -15,6 +15,8 @@ extends Node3D
 ## Canisters launched from pads (banking on return is not counted).
 var pad_banks := 0
 
+const BANKED_SFX := "uplink"   # success, unlike the upload buzz it used to share
+
 var _level: RunLevel
 var _patches: Array[Dictionary] = []   # {lane, at, length, view, glints}
 ## {at, view, track, banked (amount sent from Mars, -1 until passed), seen}
@@ -124,7 +126,7 @@ func _report_pad(pad: Dictionary, shown: Dictionary) -> void:
 	if pad["banked"] > 0:
 		_launch_canister(pad["at"])
 		HUD.notify("CANISTER LAUNCHED", "pickup", 3.0, "%d regolith safe in orbit" % pad["banked"])
-		Audio.sfx("upload")
+		Audio.sfx(BANKED_SFX)
 	elif int(shown.get("unbanked", 0)) > 0:
 		HUD.notify("UPLINK PAD MISSED", "hazard", 3.0, "cargo still on board")
 
