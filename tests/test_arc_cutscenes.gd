@@ -92,3 +92,54 @@ func test_the_plea_says_the_echoes_hold_their_people_and_takes_a_reply() -> void
 	check_eq(replies.size(), 2, "the player answers")
 	var kinds: Array = s.data.get("actors", []).map(func(a: Dictionary) -> String: return a["kind"])
 	check("solkin" in kinds and "wreck" in kinds, "a Solkin, by the cliffhanger's wreck")
+
+
+func _at_the_silence() -> void:
+	GameState.chapter = 7
+	for id: String in ["first_solkin", "first_echo"]:
+		_see(id)
+
+
+func test_chapter_7_opens_on_the_silence_at_its_hell_site() -> void:
+	_at_the_silence()
+	check_eq(_unseen(), ["the_silence"] as Array[String])
+	var s := _check_script("the_silence", ["silence", "solkin", "bring them home"])
+	check_eq(s.data.get("set"), "hell")
+	check_eq(s.data.get("card", {}).get("title"), "THE SILENCE")
+	var hell: Node3D = preload("res://cutscenes/sets/HellSet.gd").build()
+	check(hell.get_node_or_null("Mountain") != null, "the volcano over it")
+	hell.free()
+
+
+func test_beating_it_leaves_only_the_epilogue() -> void:
+	_at_the_silence()
+	StoryDirector.on_event("landed")
+	StoryDirector.set_flag("silence_defeated")
+	check_eq(_unseen(), ["epilogue"] as Array[String], "no intro to a fight already won")
+	_see("epilogue")
+	check_eq(_unseen(), [] as Array[String], "once")
+
+
+func test_the_epilogue_thanks_arrive_after_the_solkin_have_gone() -> void:
+	var s := _check_script("epilogue", ["free", "link", "thank you"])
+	var p: Dictionary = s.data["pulses"][0]
+	var thanks := PulseLine.new(p["text"], float(p["t"]), float(p["letter_s"]), float(p["decode_lag"]))
+	var gone := float(s.data["actors"].filter(
+			func(a: Dictionary) -> bool: return a["id"] == p["actor"])[0]["leave"])
+	check(thanks.decoded(gone) == "", "nothing read yet when they leave")
+	var credits := " ".join(PackedStringArray(s.data.get("card", {}).get("lines", [])))
+	check("CamHack 2026" in credits and "Out of Sync" in credits, "the credits")
+
+
+func test_a_card_shows_its_lines_under_the_title() -> void:
+	var player := CutscenePlayer.new()
+	player.setup("t", CutsceneScript.new({"duration": 4.0,
+			"card": {"t": 1.0, "title": "END", "lines": ["one", "two"]}}))
+	player.auto_step = false
+	tree.root.add_child(player)
+	player.advance(2.0)
+	var shown := player.find_children("*", "Label", true, false).filter(
+			func(l: Label) -> bool: return l.text in ["END", "one", "two"] and l.is_visible_in_tree())
+	check_eq(shown.size(), 3)
+	player.skip()
+	GameState.story.erase("seen_cutscene_t")

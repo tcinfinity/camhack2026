@@ -29,7 +29,8 @@
 			"unlocks": ["comms_t3", "earth_missiles", "tachyon_lance"]},
 		{"n": 7, "title": "The Silence", "goal": "NEXT: raise the Command Hab to tier 3 and finish the readiness list",
 			"beat": "The last signal.",
-			"needs": {"building": "command_hab", "tier": 3, "readiness": "silence"}, "cutscene": "the_silence",
+			"needs": {"building": "command_hab", "tier": 3, "readiness": "silence"}, "cutscene": "the_silence", "unless": "silence_defeated",
+			"beats": [{"cutscene": "epilogue", "needs": {"flag": "silence_defeated"}}],
 			"unlocks": [],
 			"on": {"boss_defeated": "silence_defeated"}}
 	],

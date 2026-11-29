@@ -16,6 +16,7 @@ const CARD_FADE_S := 0.6
 const RadioSubtitleScript := preload("res://hud/RadioSubtitle.gd")
 const BaseSet := preload("res://cutscenes/sets/BaseSet.gd")
 const CaveSet := preload("res://cutscenes/sets/CaveSet.gd")
+const HellSet := preload("res://cutscenes/sets/HellSet.gd")
 
 var id := ""
 var script_: CutsceneScript
@@ -276,6 +277,8 @@ func _build_world() -> void:
 			_feed.world.add_child(BaseSet.build())
 		"cave":
 			_feed.world.add_child(CaveSet.build())
+		"hell":
+			_feed.world.add_child(HellSet.build())
 	_camera = Camera3D.new()
 	_camera.current = true
 	_camera.far = 600.0
@@ -351,14 +354,29 @@ func _build_overlay() -> void:
 	ui.add_child(_skip_hint)
 	var card: Dictionary = script_.data.get("card", {})
 	if not card.is_empty():
-		_card = ColorRect.new()
-		(_card as ColorRect).color = Color.BLACK
-		_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		_card.visible = false
-		ui.add_child(_card)
-		var title := _line(_card, HudStyle.text(str(card.get("title", "")), 54, HudStyle.TEXT, "title"), 0.5, -40.0)
-		title.offset_bottom = 40.0
+		_build_card(ui, card)
 	HudStyle.ignore_mouse(ui)
+
+
+## Black (or, with "dim" below 1, see-through) with the title in the middle and
+## any "lines" under it.
+func _build_card(ui: Control, card: Dictionary) -> void:
+	_card = ColorRect.new()
+	(_card as ColorRect).color = Color(0.0, 0.0, 0.0, float(card.get("dim", 1.0)))
+	_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_card.visible = false
+	ui.add_child(_card)
+	var column := VBoxContainer.new()
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 14)
+	_card.add_child(column)
+	var texts: Array = [str(card.get("title", ""))] + card.get("lines", [])
+	for i in texts.size():
+		var label := HudStyle.text(str(texts[i]), 54, HudStyle.TEXT, "title") if i == 0 \
+				else HudStyle.text(str(texts[i]), 22, HudStyle.TEXT_DIM, "medium")
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(label)
 
 
 ## A centred full-width label `offset` px from the top (edge 0) or bottom (1).
