@@ -32,6 +32,8 @@ const SHOPPING: Array[Array] = [
 ]
 const BASIC_RESOURCES: Array[String] = ["iron", "ice", "lumenite", "rare"]
 const WEAPON := "rover_cannon"
+const ARMOUR := "shield"
+const DODGE_LEAD_S := 1.2  # a lane change lands this long before the boulder does
 const RUN_S := 90.0       # game seconds before the scripted player calls RETURN
 const HUB_S := 1.0        # on the globe before acting
 const STALL_S := 900.0    # one screen this long is a dead end
@@ -56,6 +58,7 @@ var _step := ""
 var _step_t := 0.0
 var _run_t := 0.0
 var _return_sent := false
+var _dodged := {}          # ids of the miniboss's throws already answered
 var _hub_done := false
 var _t := 0.0
 
@@ -101,6 +104,7 @@ func on_step(from: String, to: String) -> void:
 	_step_t = 0.0
 	_run_t = 0.0
 	_return_sent = false
+	_dodged = {}
 	_hub_done = false
 	if from in ["run", "dig", "chase"]:
 		_runs += 1
@@ -204,16 +208,18 @@ func _why(id: String) -> String:
 			parts.append("the hub's chase opens at chapter 3; chapter %d, %.0f m driven"
 					% [GameState.chapter, float(GameState.story.get("distance_m", 0.0))])
 		"miniboss":
-			parts.append("no boss appeared in any armed run (none is wired into missions/run)")
+			parts.append("no miniboss was driven off (it waits on runs once the chase is over)")
 		"earth_shipment":
 			for recipe: String in Shipments.data()["recipes"]:
 				parts.append("%s: %s" % [recipe, Shipments.can_send(Shipments.payload_for(recipe))["reason"]])
 		"earth_arsenal":
 			parts.append("earth_missiles: %s" % Shipments.can_send(Shipments.payload_for("earth_missiles"))["reason"])
 		"final_boss":
-			parts.append("the hub offers no final fight; chapter %d" % GameState.chapter)
+			parts.append("the hub offers no way into the final fight; chapter %d; unmet: %s" % [GameState.chapter,
+					", ".join(Bosses.readiness(Bosses.FINAL).filter(func(i: Dictionary) -> bool:
+						return not i["done"]).map(func(i: Dictionary) -> String: return i["item"]))])
 		"epilogue":
-			parts.append("no epilogue plays after the final boss")
+			parts.append("the epilogue only follows the final fight")
 	parts.append("stores %s, propellant %d" % [Economy.inventory(), GameState.propellant])
 	return "; ".join(parts)
 
@@ -344,9 +350,40 @@ func _process(delta: float) -> void:
 			if get_tree().paused:
 				return
 			_run_t += delta
+			_fight_in_run()
 			if _run_t >= RUN_S and not _return_sent and may_call_return(main.mission()):
 				_return_sent = true
 				Link.send({"type": "return", "label": "Return"})
+
+
+func _fight_in_run() -> void:
+	var run: Mission = main.mission()
+	if run == null:
+		return
+	var echo: Variant = run.get("_echo")
+	var pilot := run.get_node_or_null("DemoPilot") as DemoPilot
+	if echo != null and pilot != null and echo.hurler.active:
+		fight(run, pilot, echo)
+
+
+## The miniboss, as a player takes it on: fire the fitted weapon when the screen
+## says FIRE NOW, and change lane for each boulder or rock aimed at this one.
+func fight(run: Node, pilot: DemoPilot, echo: Variant) -> void:
+	var weapon: String = echo.trigger()
+	if weapon != "" and echo.fire_in(weapon) == 0.0:
+		echo.press_fire()
+	for h: Dictionary in echo.hurler.director.pending():
+		var left: float = float(h["strike_at"]) - Link.now
+		if _dodged.has(h["id"]) or left > Link.delay + DODGE_LEAD_S or int(h["lane"]) != pilot._lane:
+			continue
+		_dodged[h["id"]] = true
+		var rover: RunRover = run.true_rover()
+		var item := {"at": rover.distance + rover.speed * left, "lanes": [int(h["lane"])]}
+		var to: int = pilot._free_lane(item, run.hazards() + [item])  # it counts itself as blocked
+		while pilot._lane != to:
+			var left_of := to < pilot._lane
+			Link.send({"type": "lane_left" if left_of else "lane_right"})
+			pilot._lane += -1 if left_of else 1
 
 
 ## The tutorial run ends itself, at the cave.
@@ -410,15 +447,20 @@ func build_at_base(base: Control, id: String) -> bool:
 	return not Buildings.can_build(id)["ok"]
 
 
-## Once the Armoury stands, the scripted player takes the cannon on its runs.
+## The scripted player takes the cannon (once the Armoury stands) and the shield
+## on its runs; a lost rover takes its modules with it, so this is every time.
 func _fit_weapon() -> void:
 	var screen := main.screen() as LoadoutScreen
-	if screen == null or screen.kind != "run" or WEAPON in Loadout.modules \
-			or LoadoutScreen.lock_reason("modules", WEAPON) != "":
+	if screen == null or screen.kind != "run":
 		return
-	var button := screen.button("module/" + WEAPON)
-	if button != null:
-		button.pressed.emit()
+	for id: String in [WEAPON, ARMOUR]:
+		if id in Loadout.modules or LoadoutScreen.lock_reason("modules", id) != "":
+			continue
+		var button := screen.button("module/" + id)
+		if button != null:
+			button.pressed.emit()
+			if not Economy.can_afford(Loadout.cost()):
+				screen.button("module/" + id).pressed.emit()  # or LAUNCH drops the whole fit
 
 
 func _game_t() -> float:
