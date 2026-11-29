@@ -329,6 +329,88 @@ func test_the_player_drives_long_to_find_ash_ridge_then_goes_there() -> void:
 	d.free()
 
 
+## The pilot's way to the ore, written as blocks: left in the background, it
+## brings the same ore home and AutoDig pays for it (#308).
+func test_the_players_program_pays_when_left_in_the_background() -> void:
+	var dig: RefCounted = load("res://missions/dig/DigState.gd").new(
+			load("res://missions/dig/DigSite.gd").level("deep_canyon"), {})
+	var ops: Array = load("res://missions/dig/DigPilot.gd").plan(dig)
+	var program: Array = Driver.program_for(ops, dig.heading)
+	check(program.any(func(b: Dictionary) -> bool: return b["op"] == "extract"), "it takes ore")
+	AutoDig.start(program, "deep_canyon")
+	var report: Dictionary = AutoDig.resolve_after_run()[0]
+	check(not report["lost"], "the rover is not lost: %s" % report["reason"])
+	check(not report["res"].is_empty(), "and is paid")
+
+
+## One background dig once programs are unlocked, then a repeating one once the
+## Workshop allows it, which the player only builds after the first has paid.
+func test_the_player_owes_one_background_dig_then_a_repeating_one() -> void:
+	var d := _driver()
+	d.skip_to("final_boss")
+	GameState.story["deposits"] = ["deep_canyon"]
+	check_eq(d.auto_due(), "", "no Autonomy yet")
+	GameState.buildings = {"sensor_mast": 1, "workshop": 1}
+	check_eq(d.auto_due(), "autodig_single")
+	check(not d._shopping().has(["workshop", 3]), "a Workshop 3 now would make the first one repeat")
+	for item: Array in Driver.SHOPPING:
+		if item[0] != "workshop":
+			GameState.buildings[item[0]] = maxi(int(item[1]), int(GameState.buildings.get(item[0], 0)))
+	check_eq(d.plan_hub(), {"do": "launch", "site": "deep_canyon", "kind": "dig"}, "a dig, to leave it there")
+	d.autodig_started("deep_canyon")
+	check_eq(d.auto_due(), "", "waiting for its report")
+	_report(d, "deep_canyon", {"iron": 3}, {"iron": 3}, false)
+	d.autodig_hub_shows(true)
+	check(d._shopping().has(["workshop", 3]), "now the Workshop")
+	GameState.buildings["workshop"] = 3
+	check_eq(d.auto_due(), "autodig_repeat")
+	d.autodig_started("deep_canyon")
+	_report(d, "deep_canyon", {"iron": 2}, {"iron": 2}, true)
+	d.autodig_hub_shows(true)
+	check_eq(d.autodig_outstanding(), [] as Array[String])
+	check_eq(d.missing, {})
+	check(d.lines.any(func(l: String) -> bool: return l.begins_with("FULL autodig_repeat ok ")), "reported")
+	d.free()
+
+
+func test_a_background_dig_that_does_not_pay_or_show_is_missing() -> void:
+	for case: Array in [
+		[{"iron": 3}, {}, false, true],        # nothing reached the stores
+		[{}, {}, false, true],                 # nothing brought home
+		[{"iron": 3}, {"iron": 3}, true, true],  # a single dig that says it carries on
+		[{"iron": 3}, {"iron": 3}, false, false],  # the hub never showed it
+	]:
+		var d := _driver(true)
+		Economy.from_dict({})
+		GameState.buildings = {"sensor_mast": 1}
+		d.autodig_started("deep_canyon")
+		_report(d, "deep_canyon", case[0], case[1], case[2])
+		d.autodig_hub_shows(case[3])
+		check_eq(d.missing.keys(), ["autodig_single"], str(case))
+		d.free()
+
+
+## The report as the game leaves it after a mission, with what that put in the stores.
+func _report(d: Node, site: String, res: Dictionary, earned: Dictionary, running: bool) -> void:
+	var before := Economy.inventory()
+	Economy.earn(earned)
+	d.autodig_report([{"site_id": site, "res": res, "lost": false, "reason": "", "running": running, "trips": 1}],
+			before)
+
+
+## A dig left running brings nothing back on the day: the shaft is not worked out.
+func test_a_dig_left_running_is_not_a_dry_one() -> void:
+	var d := _driver()
+	d.skip_to("first_upgrade")
+	GameState.story["deposits"] = ["deep_canyon"]
+	StoryDirector.set_flag("lumenite_found")
+	Economy.from_dict({"iron": 100, "lumenite": 2})
+	GameState.results["dig"] = {"reason": "returned", "site_id": "deep_canyon", "ore": 0, "background": true}
+	d.on_step("dig", "results:dig")
+	check_eq(d.plan_hub()["kind"], "dig")
+	d.free()
+
+
 ## The child stops at its first missing step (exit 2) or, once the arc is whole,
 ## finishes it (exit 0). Either way the opening plays and nothing errors.
 func test_full_soak_plays_the_real_flow_and_names_where_it_stops() -> void:

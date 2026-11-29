@@ -11,6 +11,9 @@ extends Node
 ## and `FULL MISSING <id>: <why>` for one that does not exist or cannot be
 ## reached. Exit code 0: the whole arc played; 2: something is missing.
 ## Nothing is ever granted: a step counts only when the game itself did it.
+## Besides the arc it leaves one dig running in the background and later one
+## repeating (#308): each report must pay into the stores and show on the hub.
+## Prints `FULL autodig_single ok …` and `FULL autodig_repeat ok …`.
 
 const Sieve := preload("res://data/Sieve.gd")
 
@@ -34,6 +37,8 @@ const SHOPPING: Array[Array] = [
 	["workshop", 1], ["command_hab", 2], ["refinery", 1], ["sensor_mast", 1], ["sensor_mast", 2],
 	["armoury", 2], ["water_plant", 3], ["armoury", 3], ["comms_array", 2], ["comms_array", 3],
 	["command_hab", 3],
+	# Workshop 3 makes a background dig repeat, so it waits for the single one.
+	["workshop", 2], ["workshop", 3],
 ]
 ## Rarest first: the player goes where the rarest thing it lacks is richest.
 const RARITY: Array[String] = ["solite", "areite", "vantrium", "lumenite", "ice", "iron"]
@@ -48,6 +53,12 @@ const RUN_S := 90.0       # game seconds before the scripted player calls RETURN
 const TRACE := 0.25       # a yield per 10 units below this mostly sieves to nothing
 const ICE_IN_STORE := 20    # enough to fill the tanks
 const HUB_S := 1.0        # on the globe before acting
+const LEAVE_S := 0.5       # on a dig before leaving it running (the pilot waits longer)
+const AUTODIGS: Array[String] = ["autodig_single", "autodig_repeat"]
+## DigState.MOVES, not named here: naming the dig model leaks it at exit (AutoDig).
+const MOVES: Array[String] = ["north", "east", "south", "west"]
+const DIG_PILOT := "res://missions/dig/DigPilot.gd"
+const DIG_REPORT := "res://scenes/DigReport.gd"
 const STALL_S := 900.0    # one screen this long is a dead end
 
 var keep_going := false
@@ -73,6 +84,9 @@ var _return_sent := false
 var _dodged := {}          # ids of the miniboss's throws already answered
 var _hub_done := false
 var _t := 0.0
+var _autodig := {}      # autodig id -> {site, state: "started" | "paid" | "ok" | "missing", report}
+var _stores := {}       # Economy as the mission under way began
+var _leave_tried := false
 
 
 func _ready() -> void:
@@ -118,12 +132,19 @@ func on_step(from: String, to: String) -> void:
 	_return_sent = false
 	_dodged = {}
 	_hub_done = false
+	_leave_tried = false
+	if from in ["run", "dig"]:
+		autodig_report(GameState.story.get(AutoDig.REPORTS, []), _stores)
+	if to in ["run", "dig"]:
+		_stores = Economy.inventory()
+	if exit_code >= 0:
+		return
 	if from in ["run", "dig", "chase", "silence"]:
 		_runs += 1
 		_total_runs += 1
 		_say_run(from)
 	var dug: Dictionary = GameState.results.get("dig", {})
-	if from == "dig" and dug.get("ore", 1) == 0:
+	if from == "dig" and dug.get("ore", 1) == 0 and not dug.get("background", false):
 		_dry[str(dug.get("site_id", ""))] = true
 	if from == "run" and _first_site == "":
 		_first_site = str(GameState.results.get("run", {}).get("site_id", ""))
@@ -227,6 +248,7 @@ func _why(id: String) -> String:
 		"earth_arsenal":
 			parts.append("earth_missiles: %s" % Shipments.can_send(Shipments.payload_for("earth_missiles"))["reason"])
 		"final_boss":
+			parts.append("background digs not yet seen to pay: %s" % ", ".join(autodig_outstanding()))
 			parts.append("final fight not won; chapter %d, Command Hab %d, Ash Ridge %s; unmet: %s" % [GameState.chapter,
 					Buildings.tier("command_hab"), GameState.site_state(FIND_BY_DRIVING),
 					", ".join(Bosses.readiness(Bosses.FINAL).filter(func(i: Dictionary) -> bool:
@@ -248,10 +270,141 @@ func plan_hub() -> Dictionary:
 	for recipe in wanted_shipments():
 		if Shipments.can_send(Shipments.payload_for(recipe))["ok"]:
 			return {"do": "ship", "id": recipe}
-	if Globe.silence_on_globe() and Bosses.can_fit_out(Bosses.FINAL) and _can_arm_for_the_end():
+	if autodig_outstanding().is_empty() and Globe.silence_on_globe() \
+			and Bosses.can_fit_out(Bosses.FINAL) and _can_arm_for_the_end():
 		return {"do": "silence"}
 	var trip := _pick_trip()
 	return {"do": "launch", "site": trip[0], "kind": trip[1]}
+
+
+## The background dig to start at the next dig, or "": a single one once
+## programs are unlocked, then a repeating one once the base allows that.
+func auto_due() -> String:
+	if not _autodig.has(AUTODIGS[0]):
+		return AUTODIGS[0] if Buildings.unlocked("autonomy") else ""
+	if _autodig[AUTODIGS[0]]["state"] == "ok" and not _autodig.has(AUTODIGS[1]) and Buildings.unlocked("auto_dig"):
+		return AUTODIGS[1]
+	return ""
+
+
+## Those not yet seen to pay and show.
+func autodig_outstanding() -> Array[String]:
+	return AUTODIGS.filter(func(id: String) -> bool: return _autodig.get(id, {}).get("state", "") != "ok")
+
+
+## The dig due has been left running at `site`.
+func autodig_started(site: String) -> void:
+	_autodig[auto_due()] = {"site": site, "state": "started"}
+
+
+## A mission has ended: a dig left running must have reported, and what it says
+## it paid must be in the stores (`before` is the stores as the mission began).
+## Ice is not compared: the Water Plant takes some after every mission.
+func autodig_report(reports: Array, before: Dictionary) -> void:
+	for id: String in _autodig:
+		var dig: Dictionary = _autodig[id]
+		for report: Dictionary in reports:
+			if dig["state"] != "started" or report["site_id"] != dig["site"]:
+				continue
+			var paid: Dictionary = report["res"]
+			var short := paid.keys().filter(func(r: String) -> bool:
+				return r != "ice" and Economy.amount(r) - int(before.get(r, 0)) < int(paid[r]))
+			if report["lost"]:
+				_autodig_failed(id, "the rover was lost: %s" % report["reason"])
+			elif paid.is_empty():
+				_autodig_failed(id, "the first trip brought nothing home")
+			elif not short.is_empty():
+				_autodig_failed(id, "the report says %s but the stores did not get the %s" % [paid, ", ".join(short)])
+			elif report["running"] != (id == AUTODIGS[1]):
+				_autodig_failed(id, "still running: %s" % report["running"])
+			else:
+				dig["state"] = "paid"
+				dig["report"] = report.duplicate(true)
+
+
+## The hub has been looked at: did it show the report of each dig that paid?
+func autodig_hub_shows(shown: bool) -> void:
+	for id: String in _autodig:
+		var dig: Dictionary = _autodig[id]
+		if dig["state"] != "paid":
+			continue
+		if shown:
+			dig["state"] = "ok"
+			_say("FULL %s ok at %s, paid %s, game %.1f s runs %d"
+					% [id, dig["site"], dig["report"]["res"], _game_t(), _total_runs])
+		else:
+			_autodig_failed(id, "the hub does not show its report")
+
+
+func _autodig_failed(id: String, why: String) -> void:
+	_autodig[id]["state"] = "missing"
+	missing[id] = why
+	_say("FULL MISSING %s: %s" % [id, why])
+	if not keep_going:
+		_finish()
+
+
+## The pilot's commands as blocks that do the same from the shaft. The final
+## lift to the surface is left out: a rover left at the shaft is home.
+static func program_for(ops: Array, heading: int) -> Array:
+	var out: Array = []
+	for op: Variant in ops:
+		if op is Dictionary:
+			if int(op["to"]) > 0:
+				out.append({"op": "lift_to", "n": int(op["to"])})
+		elif op in MOVES:
+			var turn := posmod(MOVES.find(op) - heading, 4)
+			heading = MOVES.find(op)
+			for i in (2 if turn == 2 else mini(turn, 1)):
+				out.append({"op": "turn_left" if turn == 3 else "turn_right"})
+			if turn == 0 and not out.is_empty() and out[-1]["op"] == "forward":
+				out[-1]["n"] += 1
+			else:
+				out.append({"op": "forward", "n": 1})
+		else:
+			out.append({"op": op})
+	return out
+
+
+## On the dig screen, as a player does it: write the way to the ore as a
+## program, upload it and press RUN IN BACKGROUND.
+func _leave_running() -> void:
+	var dig: Mission = main.mission()
+	if dig == null or not dig.has_method("leave_running"):
+		return
+	_leave_tried = true
+	var world: RefCounted = dig.world()
+	var program := program_for(load(DIG_PILOT).plan(world), world.heading)
+	if not program.any(func(b: Dictionary) -> bool: return b["op"] == "extract"):
+		return  # nothing in reach here: the pilot digs, and the shaft counts as dry
+	var controls: Control = dig.controls()
+	controls.set_mode("program")
+	dig.editor().set_program(program)
+	dig.editor().upload()
+	for button: Button in controls.find_children("*", "Button", true, false):
+		if button.text == "RUN IN BACKGROUND" and button.is_visible_in_tree() and not button.disabled:
+			var site := RunState.site_id
+			var id := auto_due()
+			autodig_started(site)
+			_say("FULL %s left at %s, %d blocks" % [id, site, program.size()])
+			button.pressed.emit()
+			if not AutoDig.status(site)["running"]:
+				_autodig_failed(id, "RUN IN BACKGROUND left nothing running at %s" % site)
+			return
+	_autodig_failed(auto_due(), "the dig screen offers no RUN IN BACKGROUND")
+
+
+## Looks for each paid dig's line in the hub's dig report.
+func _read_dig_report() -> void:
+	var globe := main.screen() as Globe
+	if globe == null:
+		return
+	var report := globe.find_child("DigReport", true, false)
+	var said: Array = [] if report == null else report.find_children("*", "Label", true, false) \
+			.map(func(l: Label) -> String: return l.text)
+	var unshown := _autodig.values().filter(func(d: Dictionary) -> bool:
+		return d["state"] == "paid" and load(DIG_REPORT).line(d["report"]) not in said)
+	autodig_hub_shows(unshown.is_empty())
 
 
 func _say_run(kind: String) -> void:
@@ -318,6 +471,8 @@ func wanted_shipments() -> Array[String]:
 func _shopping() -> Array:
 	var core := SHOPPING.find(["return_launcher", 1]) + 1
 	var list := SHOPPING if Buildings.tier("return_launcher") >= 1 else SHOPPING.slice(0, core)
+	if _autodig.get(AUTODIGS[0], {}).get("state", "") != "ok":
+		list = list.filter(func(item: Array) -> bool: return item[0] != "workshop" or int(item[1]) == 1)
 	return list.filter(func(item: Array) -> bool:
 		return Buildings.tier(item[0]) < int(item[1]))
 
@@ -390,6 +545,10 @@ func _pick_trip() -> Array:
 		for id: String in open:
 			if id != _first_site:
 				return [id, "run"]
+	if auto_due() != "":
+		for id: String in open:
+			if Globe.has_deposit(id) and not _dry.has(id):
+				return [id, "dig"]
 	var lacking := _lacking()
 	for resource in RARITY:
 		if not lacking.has(resource):
@@ -433,7 +592,12 @@ func _process(delta: float) -> void:
 	match _step:
 		"globe":
 			if _step_t >= HUB_S and not _hub_done and not Cutscene.is_playing():
-				_act_hub()
+				_read_dig_report()
+				if exit_code < 0:
+					_act_hub()
+		"dig":
+			if not _leave_tried and _step_t >= LEAVE_S and not get_tree().paused and auto_due() != "":
+				_leave_running()
 		"loadout":
 			_fit_weapon()
 		"run":
@@ -598,6 +762,12 @@ func _say(line: String) -> void:
 
 
 func _finish() -> void:
+	if current() == "":  # the arc is whole: the background digs must be too
+		for id in autodig_outstanding():
+			if not missing.has(id):
+				missing[id] = "the epilogue came before it %s" % (
+						"was started" if not _autodig.has(id) else "paid and showed")
+				_say("FULL MISSING %s: %s" % [id, missing[id]])
 	exit_code = 0 if missing.is_empty() else 2
 	_say("FULL total game %.1f s, %d runs, %d steps reached, %d missing"
 			% [_game_t(), _total_runs, reached.size(), missing.size()])
