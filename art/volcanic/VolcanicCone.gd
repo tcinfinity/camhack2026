@@ -5,7 +5,7 @@ extends Node3D
 ## is the middle of its base. The rim glows with the crater's heat, a halo hangs
 ## over the crater, and from High up (LavaFX) the crater lights the flank.
 
-const ROCK := Color("140d0d")
+const ROCK := Color("2b201e")
 const SIDES := 56
 const RINGS := 18
 ## Smooth bumps on the jagged outline, then gullies down it (fractions of the radius).

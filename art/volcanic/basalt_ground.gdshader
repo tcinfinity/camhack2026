@@ -104,10 +104,11 @@ void fragment() {
 	if (natural) {
 		// off the track: broad patches of ash and darker flows, and a bumpy
 		// surface, so the big slopes beside the road never read as flat facets
-		float wild = 1.0 - on_road;
+		// fades out with distance, before its detail is finer than a pixel
+		float wild = (1.0 - on_road) * (1.0 - smoothstep(45.0, 110.0, length(VERTEX)));
 		vec2 w = world.xz;
 		float m = vnoise(w * 0.05) * 0.55 + vnoise(w * 0.19) * 0.3 + vnoise(w * 0.8) * 0.15;
-		ALBEDO = mix(ALBEDO, mix(ground_dark * 0.7, vec3(0.14, 0.105, 0.1), smoothstep(0.3, 0.75, m)), wild * 0.75);
+		ALBEDO = mix(ALBEDO, mix(ground_dark * 0.7, vec3(0.14, 0.105, 0.1), smoothstep(0.3, 0.75, m)), (1.0 - on_road) * 0.75);
 		vec2 b = w * 0.3;
 		float nx = vnoise(b + vec2(0.4, 0.0)) - vnoise(b - vec2(0.4, 0.0));
 		float nz = vnoise(b + vec2(0.0, 0.4)) - vnoise(b - vec2(0.0, 0.4));
