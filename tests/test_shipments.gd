@@ -6,7 +6,6 @@ const FUNDING := {"lumenite": 6}
 
 var _saved := {}
 var _arrived: Array[Dictionary] = []
-var _on_arrived := func(items: Dictionary) -> void: _arrived.append(items)
 
 
 func before() -> void:
@@ -28,6 +27,11 @@ func after() -> void:
 func _runs(n: int) -> void:
 	for i in n:
 		Shipments.advance()
+
+
+## A method, not a stored lambda: that would keep this script alive at exit.
+func _on_arrived(items: Dictionary) -> void:
+	_arrived.append(items)
 
 
 ## [leg, runs left in it] of every shipment.
