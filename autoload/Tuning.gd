@@ -115,8 +115,9 @@ const RADIO_STRENGTH := {"menu": 0.2, "launch": 0.2, "landing": 0.75, "run": 0.8
 const VOICE_COUNT_LINES: Array[String] = ["radio:launch_e_t5", "radio:launch_e_t4"]
 const VOICE_COUNT_WORD_S := 0.9
 ## The mix: voices are lifted (limited) and the music drops while one speaks.
-const NARRATOR_GAIN_DB := 4.0
-const HOUSTON_GAIN_DB := 4.0
+const NARRATOR_GAIN_DB := 10.0  # Timothy, at the pitch: the narrator was too soft to hear
+const HOUSTON_GAIN_DB := 7.0
+const SFX_DB := -9.0  # one-shot beeps (alarm, packet, chime...): they were too loud
 const MUSIC_DUCK_DB := 10.0
 const MUSIC_DUCK_IN_S := 0.25
 const MUSIC_DUCK_OUT_S := 0.9
