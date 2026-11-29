@@ -11,6 +11,7 @@ extends Mission
 const MirrorFight := preload("res://bosses/MirrorFight.gd")
 const MirrorFigure := preload("res://bosses/MirrorFigure.gd")
 const MirrorView := preload("res://bosses/MirrorView.gd")
+const Ghost := preload("res://bosses/Ghost.gd")
 const ROVER := preload("res://art/rover.tscn")
 const BOSS := "mirror"
 const ROAD_AHEAD_M := 240.0
@@ -200,7 +201,6 @@ func _draw_figures(seen_at: float, d: float) -> void:
 	var n: int = fight.cycle_at(seen_at)
 	var form: Dictionary = fight.formation(n)
 	var before: Dictionary = fight.formation(maxi(n - 1, 0))
-	var strength := ghost_strength(GameState.camera_tier)
 	var alive := _shown_hp > 0.0
 	for i in _figures.size():
 		var figure: Node3D = _figures[i]
@@ -212,8 +212,10 @@ func _draw_figures(seen_at: float, d: float) -> void:
 		var from: int = before["real"] if i == 0 else \
 				(before["fakes"][copy] if copy < before["fakes"].size() else before["real"])
 		figure.position = fight.slide(seen_at, lane, from) + Vector3(0.0, 0.0, -d)
-		figure.set_ghost(0.0 if i == 0 else strength)
+		if i > 0:
+			Ghost.apply(figure, GameState.camera_tier)
 		figure.show_at(fight.body, seen_at)
+	Ghost.apply(_ghost_rover, GameState.camera_tier)
 	_ghost_rover.visible = alive and form["rover_ghost"] >= 0
 	if _ghost_rover.visible:
 		_ghost_rover.position = Vector3(RunRover.lane_x(form["rover_ghost"]), 0.0, -d - 2.0)
@@ -227,12 +229,6 @@ func _draw_figures(seen_at: float, d: float) -> void:
 	elif not _mark.visible and _mark_track >= 0:
 		HUD.untrack(_mark_track)
 		_mark_track = -1
-
-
-## How strongly the copies show their Mk I artefacts on this camera: on Mk I
-## everything looks like that, so they cannot be told apart.
-static func ghost_strength(tier: int) -> float:
-	return [0.0, 0.6, 1.0, 1.0][clampi(tier, 1, 4) - 1]
 
 
 func _on_impact(shot: Dictionary, hits: Array) -> void:
@@ -314,7 +310,6 @@ func _build_world() -> void:
 	world.add_child(_rover_view)
 	_ghost_rover = ROVER.instantiate()
 	world.add_child(_ghost_rover)
-	_ghost_meshes(_ghost_rover)
 	var light := ArtKit.material(Color("66e0eb"), 0.3, 0.0, 3.0)
 	for flip: float in [0.0, PI]:
 		var half := PrismMesh.new()
@@ -332,16 +327,3 @@ func _build_world() -> void:
 	world.add_child(_camera)
 	_camera.look_at_from_position(Vector3(0.0, 6.2, 9.5), Vector3(0.0, 1.6, -14.0))
 	_camera.current = true
-
-
-func _ghost_meshes(node: Node3D) -> void:
-	for child in node.get_children():
-		var mi := child as MeshInstance3D
-		if mi == null:
-			continue
-		var mat := ShaderMaterial.new()
-		mat.shader = MirrorFigure.GHOST
-		var original := mi.material_override as StandardMaterial3D
-		mat.set_shader_parameter("albedo", Color.WHITE if original == null else original.albedo_color)
-		mi.material_override = mat
-		_ghost_meshes(mi)

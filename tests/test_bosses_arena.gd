@@ -4,6 +4,7 @@ extends "res://tests/TestCase.gd"
 ## delayed feed.
 
 const SCENE := preload("res://bosses/MirrorArena.tscn")
+const Ghost := preload("res://bosses/Ghost.gd")
 const DT := 1.0 / 60.0
 const LIMIT_S := 180.0
 
@@ -71,9 +72,10 @@ func test_a_wrecked_rover_loses_the_fight() -> void:
 
 func test_copies_carry_mk1_artefacts_unless_the_camera_is_mk1() -> void:
 	_open()
-	check_eq(arena.ghost_strength(1), 0.0, "Mk I cannot tell them apart")
-	check(arena.ghost_strength(2) > 0.0 and arena.ghost_strength(4) >= arena.ghost_strength(2))
 	GameState.camera_tier = 4
 	arena._process(DT)
-	check(not arena._figures[0].is_ghost(), "the real one is clean")
-	check(arena._figures[1].is_ghost(), "the copy is not")
+	check(not Ghost.is_applied(arena._figures[0]), "the real one is clean")
+	check(Ghost.is_applied(arena._figures[1]), "the copy is not")
+	GameState.camera_tier = 1
+	arena._process(DT)
+	check(not Ghost.is_applied(arena._figures[1]), "Mk I cannot tell them apart")
