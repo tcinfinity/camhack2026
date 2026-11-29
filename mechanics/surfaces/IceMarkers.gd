@@ -36,6 +36,10 @@ func predict(displayed: Dictionary, seen_at: float) -> Dictionary:
 	return out
 
 
+func _copy_of(displayed: Dictionary) -> RunRover:
+	return IceRover.predictor(displayed, level, end_distance, ice)
+
+
 ## Labels the command before its chip is made.
 func _on_command_sent(entry: Dictionary) -> void:
 	super._on_command_sent(entry)

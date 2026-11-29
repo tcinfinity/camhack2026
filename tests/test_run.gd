@@ -727,15 +727,35 @@ func test_signal_boost_halves_the_delay_for_5_s() -> void:
 	check_near(Link.delay_scale, 1.0, 0.001, "scale restored")
 
 
-func test_predictor_shows_the_true_rover_for_5_s() -> void:
+func test_predictor_shows_where_a_command_sent_now_lands_for_5_s() -> void:
+	for f: float in [0.0, 1.0]:
+		Tuning.FEED_DELAY = f
+		_start()
+		_tick(4.0)   # at a steady speed
+		run._rover.pick_powerup("predictor")
+		_send_and_arrive({"type": "use_powerup", "kind": "predictor"})
+		_tick(f + 0.3)
+		check(run._ghost.visible, "ghost shown")
+		var ghost_at: float = -run._ghost.position.z
+		check(ghost_at - run._rover.distance > 5.0, "ahead of the rover, not on it")
+		_tick(Link.delay)
+		check_near(run._rover.distance, ghost_at, 1.0,
+			"f=%.0f: a command sent then lands where the ghost stood" % f)
+		_tick(Tuning.RUN_PREDICTOR_S)
+		check(not run._ghost.visible, "ghost hidden again")
+		run.free()
+		run = null
+
+
+func test_predictor_ghost_follows_commands_already_in_flight() -> void:
 	_start()
+	_tick(4.0)
 	run._rover.pick_powerup("predictor")
 	_send_and_arrive({"type": "use_powerup", "kind": "predictor"})
-	check(run._ghost.visible, "ghost shown")
-	check_near(run._ghost.position.z, run._rover.get_true_state()["position"].z, 0.5,
-		"ghost at the TRUE position")
-	_tick(Tuning.RUN_PREDICTOR_S + 0.2)
-	check(not run._ghost.visible, "ghost hidden again")
+	_tick(0.3)
+	Link.send({"type": "lane_left"})
+	_tick(Link.delay - 0.1)
+	check_near(run._ghost.position.x, RunRover.lane_x(0), 0.05, "ghost already in the new lane")
 
 
 ## Time the signal-boost ramp takes at `delay` (plus a little).
