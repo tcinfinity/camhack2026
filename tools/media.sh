@@ -53,8 +53,8 @@ if [ "$1" != "--sites" ]; then
 	clip chase chase 28 9
 	clip final-boss silence 52 9
 fi
-clip site-plains-of-dust plains 12 6
-clip site-polar-rim polar 12 6
-clip site-ash-ridge ash 12 6
+clip site-plains-of-dust plains 23 6
+clip site-polar-rim polar 37 6
+clip site-ash-ridge ash 32 6
 
 ls -lh "$out"

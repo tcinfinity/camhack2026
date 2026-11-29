@@ -23,7 +23,7 @@ Each site has its own ground, hazards and ores. The surface run above is on Deep
 | Plains of Dust | Polar Rim | Ash Ridge |
 |---|---|---|
 | ![Surface run on the Plains of Dust](docs/media/site-plains-of-dust.webp) | ![Surface run on the Polar Rim](docs/media/site-polar-rim.webp) | ![Surface run on Ash Ridge](docs/media/site-ash-ridge.webp) |
-| Open dunes and dust devils. First vantrium | Ice underfoot, blizzards and cold. Mostly water ice, with areite | Volcanic ground, eruptions and lava flows. The only surface solite |
+| Open rippled dunes. Iron and water ice, with the first lumenite and vantrium | Snow, and ice patches that make the rover slide. Mostly water ice, with areite | Lava rivers and erupting volcanoes. The only surface solite |
 
 ## Building from source
 
