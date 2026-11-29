@@ -77,6 +77,17 @@ func update() -> void:
 	_inset.update()
 
 
+## A strike's mark, rods or beam and scorch, for a warm-up draw.
+func samples() -> Array[Node3D]:
+	var node := Node3D.new()
+	node.add_child(_build_mark({"lane": 0, "at": 0.0, "half_m": 2.0}, COLORS[INTERCEPTOR]))
+	for weapon: String in [INTERCEPTOR, LASER]:
+		_beam(node, 1.0, COLORS[weapon])
+	_beam(node, 0.35, Color.WHITE)
+	node.add_child(_glow(TargetMarkers.box(Vector3(1.0, 0.05, 1.0)), Color("ffb06a")))
+	return [node]
+
+
 ## Strikes still on screen, including the afterglow.
 func strikes_drawn() -> int:
 	return _drawn.size()

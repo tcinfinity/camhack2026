@@ -167,6 +167,30 @@ func _exit_tree() -> void:
 	HUD.untrack(_node_track)
 
 
+# --- Warm-up (SilenceWarm) ---------------------------------------------------
+
+## One of each thing thrown or left behind, side by side round the origin.
+func samples() -> Array[Node3D]:
+	var splash := LavaSpray.splash(1.0)
+	splash.emitting = true
+	var puddle := LavaSheet.puddle(null, 0.0, 0.0, LANE_W * 0.5 - 0.4, 1.4, "hell")
+	puddle.run(Link.now, Link.now, Link.now + 60.0)
+	var flood := LavaSheet.channel(LANE_W * 0.5 - LavaSheet.MARGIN_M, 8.0, 8.0, "hell")
+	flood.name = "Flood"   # posed once it is in the tree (SilenceWarm)
+	var out: Array[Node3D] = [_lava_rock(0.95, 9), LavaSpray.smoke(1.3), splash, puddle, flood,
+		_ring(WARN), _stripe(LAVA, 6.0, 0.3), _curtain()]
+	for i in out.size():
+		out[i].position = Vector3((i % 3 - 1) * LANE_W, 0.3, -2.0 * (i / 3))
+	return out
+
+
+## The view's own parts that only a later phase shows.
+func hidden_parts() -> Array[Node3D]:
+	var all: Array[Node3D] = [_ghost_rover, _mark, _core]
+	all.append_array(_copies)
+	return all.filter(func(n: Node3D) -> bool: return not n.visible)
+
+
 # --- The jammer --------------------------------------------------------------
 
 ## A cluster of black Lumenite shards with violet fire in the seams.
