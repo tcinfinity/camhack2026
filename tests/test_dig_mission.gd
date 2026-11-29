@@ -12,6 +12,7 @@ var results: Array = []
 func before() -> void:
 	Link.auto_step = false
 	GameState.reset()
+	GameState.story.erase("digs")
 	Loadout.from_dict({})
 	results = []
 	_open()
@@ -26,6 +27,7 @@ func after() -> void:
 	Link.reset(0.0)
 	Link.auto_step = true
 	Loadout.from_dict({})
+	GameState.story.erase("digs")
 	GameState.reset()
 	GameState.demo_mode = false
 

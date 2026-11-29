@@ -345,6 +345,39 @@ func dig_open(p: Vector2i) -> void:
 		_map(p + d)
 
 
+## What digging has changed here, in JSON-safe form for the save: tile indices dug,
+## mapped and probed, and the units left in each deposit.
+func memory() -> Dictionary:
+	var m := {"dug": [], "mapped": [], "probed": [], "ore": {}}
+	for i in _tiles.size():
+		var t := _tiles[i]
+		if t["dug"]:
+			m["dug"].append(i)
+		if t["mapped"]:
+			m["mapped"].append(i)
+		if t["echo"] != "" and t["echo"] != "unknown":
+			m["probed"].append(i)
+		if t["res"] != "":
+			m["ore"][str(i)] = t["n"]
+	return m
+
+
+## Applies memory() from an earlier dig of the same map.
+func recall(m: Dictionary) -> void:
+	for key: String in ["dug", "mapped", "probed"]:
+		for v: Variant in m.get(key, []):
+			var t := _tiles[int(v)]
+			if key != "probed":
+				t[key] = true
+			if key != "mapped" and t["echo"] != "":
+				t["echo"] = t["contents"]
+				if key == "dug" and t["contents"] == "rare":
+					t["res"] = "rare"
+	var ore: Dictionary = m.get("ore", {})
+	for i: String in ore:
+		_tiles[int(i)]["n"] = int(ore[i])
+
+
 ## Echo probe: reveals the nearest dense echo within the probe's reach (the tile ahead
 ## first). Returns its contents, or "" if there is none.
 func probe_echo() -> String:
