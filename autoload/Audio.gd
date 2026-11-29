@@ -7,15 +7,31 @@ extends Node
 ##   Music - a delay whose time and feedback grow with Link.delay, so the music
 ##           drifts out of sync as the delay grows
 ##   SFX
+##   Comms - Houston's voice-over: a gentle radio band (180 Hz - 6 kHz), compressed
+##   Voice - the narrator, dry with a touch of room
+##   Solkin - the Martians: pitched down, with a long, wide echo
 ## Swap points for recorded audio: put a file path in SFX_FILES / MUSIC_FILES
 ## (or "audio" in story/radio.json) and it is used instead of the tone.
+## Voice-over clips are found by their text (VoiceLines); see voice().
 
 const MIX_RATE := 22050
 const SFX_FILES := {}    # id -> "res://audio/....ogg"
-const MUSIC_FILES := {}  # track -> "res://audio/....ogg"
+## track -> file. The tutorial (the launch) has its own theme; everything else
+## shares the soundtrack, which carries on between scenes without restarting.
+const TUTORIAL_THEME := "res://audio/music/dunes_of_tharsis.mp3"
+const SOUNDTRACK := "res://audio/music/beyond_the_red.mp3"
+const MUSIC_FILES := {
+	"launch": TUTORIAL_THEME,
+	"menu": SOUNDTRACK,
+	"run": SOUNDTRACK,
+	"mining": SOUNDTRACK,
+	"landing": SOUNDTRACK,
+	"dig": SOUNDTRACK,
+}
 const MUSIC_ROOTS := {"launch": 220.0, "run": 196.0, "mining": 174.6}
 const SFX_VOICES := 8
-const MUSIC_DB := -14.0
+const MUSIC_DB := -14.0        # the generated tones
+const MUSIC_FILE_DB := -11.0   # recorded tracks, under the voice-over
 
 var _sfx: Dictionary = {}   # id -> AudioStream
 var _players: Array[AudioStreamPlayer] = []
@@ -24,6 +40,9 @@ var _music: AudioStreamPlayer
 var _radio: AudioStreamPlayer
 var _music_track := ""
 var _music_delay: AudioEffectDelay
+var _voice: AudioStreamPlayer
+var _voice_queue: Array[String] = []
+var _voice_role := ""
 
 
 func _ready() -> void:
@@ -41,6 +60,9 @@ func _ready() -> void:
 	_radio = AudioStreamPlayer.new()
 	_radio.bus = "Radio"
 	add_child(_radio)
+	_voice = AudioStreamPlayer.new()
+	_voice.finished.connect(_next_voice)
+	add_child(_voice)
 	Link.delay_changed.connect(_on_delay_changed)
 	Link.radio_arrived.connect(_on_radio_arrived)
 	_on_delay_changed(Link.delay)
@@ -61,19 +83,35 @@ func sfx(id: String) -> void:
 	p.play()
 
 
-## Starts looping music for a mission ("launch", "run", "mining", "" to stop).
+## Starts looping music: a mission ("launch", "run", "mining", ...), "menu"
+## (splash, hub, cards) or "" to stop. A track that uses the file already
+## playing keeps playing from where it is.
 func music(track: String) -> void:
 	if track == _music_track:
 		return
+	var file: String = MUSIC_FILES.get(track, "")
+	var playing_file: String = MUSIC_FILES.get(_music_track, "")
 	_music_track = track
+	if file != "" and file == playing_file and _music.playing:
+		return
 	_music.stop()
 	if track == "" or _silent():
 		return
-	if MUSIC_FILES.has(track):
-		_music.stream = load(MUSIC_FILES[track])
+	if file != "":
+		var stream: AudioStream = load(file)
+		if stream is AudioStreamMP3:
+			(stream as AudioStreamMP3).loop = true
+		_music.stream = stream
+		_music.volume_db = MUSIC_FILE_DB
 	else:
 		_music.stream = _music_loop(MUSIC_ROOTS.get(track, 196.0))
+		_music.volume_db = MUSIC_DB
 	_music.play()
+
+
+## The track id music() was last given ("" = silence).
+func music_track() -> String:
+	return _music_track
 
 
 func _on_radio_arrived(line_id: String, _lateness: float) -> void:
@@ -83,8 +121,54 @@ func _on_radio_arrived(line_id: String, _lateness: float) -> void:
 	if path != "" and ResourceLoader.exists(path):
 		_radio.stream = load(path)
 	else:
-		_radio.stream = _sfx_stream("radio")
+		_radio.stream = _sfx_stream("radio")  # the squelch, then Houston speaks
+		voice(RadioLines.text(line_id), "control")
 	_radio.play()
+
+
+## Speaks a line of dialogue with its recorded voice-over, cutting off whatever
+## was being said. role: "control" (Houston, over the radio), "narrator" or
+## "solkin". Returns the clip's length in seconds (0 when there is no clip), also
+## in headless runs, where nothing is played.
+func voice(text: String, role := "control") -> float:
+	return voice_lines([text], role)
+
+
+## Speaks several lines one after the other (a story card). Returns the total length.
+func voice_lines(texts: Array[String], role := "narrator") -> float:
+	stop_voice()
+	var total := 0.0
+	for t in texts:
+		var stream := _voice_stream(t)
+		if stream != null:
+			_voice_queue.append(t)
+			total += stream.get_length()
+	_voice_role = role
+	_next_voice()
+	return total
+
+
+func stop_voice() -> void:
+	_voice_queue.clear()
+	if _voice != null:
+		_voice.stop()
+
+
+func is_speaking() -> bool:
+	return _voice != null and _voice.playing
+
+
+func _next_voice() -> void:
+	if _voice_queue.is_empty() or _silent():
+		_voice_queue.clear()
+		return
+	_voice.stream = _voice_stream(_voice_queue.pop_front())
+	_voice.bus = {"control": "Comms", "narrator": "Voice", "solkin": "Solkin"}.get(_voice_role, "Voice")
+	_voice.play()
+
+
+func _voice_stream(text: String) -> AudioStream:
+	return load(VoiceLines.path(text)) if VoiceLines.has(text) else null
 
 
 ## Headless runs (tests, CI) have no listener, and a stream still playing at
@@ -105,7 +189,7 @@ func _on_delay_changed(d: float) -> void:
 
 
 func _make_buses() -> void:
-	for bus_name: String in ["Radio", "Music", "SFX"]:
+	for bus_name: String in ["Radio", "Music", "SFX", "Comms", "Voice", "Solkin"]:
 		if AudioServer.get_bus_index(bus_name) != -1:
 			continue
 		var idx := AudioServer.bus_count
@@ -122,6 +206,37 @@ func _make_buses() -> void:
 				dist.mode = AudioEffectDistortion.MODE_LOFI
 				dist.drive = 0.25
 				AudioServer.add_bus_effect(idx, dist)
+			"Comms":
+				# a headset over a long link, but light enough to keep the voice human
+				var high := AudioEffectHighPassFilter.new()
+				high.cutoff_hz = 180.0
+				AudioServer.add_bus_effect(idx, high)
+				var low := AudioEffectLowPassFilter.new()
+				low.cutoff_hz = 6000.0
+				AudioServer.add_bus_effect(idx, low)
+				var comp := AudioEffectCompressor.new()
+				comp.threshold = -16.0
+				comp.ratio = 4.0
+				AudioServer.add_bus_effect(idx, comp)
+			"Voice":
+				var room := AudioEffectReverb.new()
+				room.room_size = 0.25
+				room.wet = 0.08
+				room.dry = 1.0
+				AudioServer.add_bus_effect(idx, room)
+			"Solkin":
+				var shift := AudioEffectPitchShift.new()
+				shift.pitch_scale = 0.82
+				AudioServer.add_bus_effect(idx, shift)
+				var chorus := AudioEffectChorus.new()
+				chorus.wet = 0.35
+				AudioServer.add_bus_effect(idx, chorus)
+				var echo := AudioEffectReverb.new()
+				echo.room_size = 0.85
+				echo.spread = 1.0
+				echo.wet = 0.3
+				echo.dry = 0.9
+				AudioServer.add_bus_effect(idx, echo)
 			"Music":
 				_music_delay = AudioEffectDelay.new()
 				_music_delay.dry = 1.0
@@ -216,5 +331,6 @@ func _notification(what: int) -> void:
 ## Stops music, radio and every sound effect.
 func _stop_all() -> void:
 	_music_track = ""
-	for p: AudioStreamPlayer in _players + [_music, _radio]:
+	_voice_queue.clear()
+	for p: AudioStreamPlayer in _players + [_music, _radio, _voice]:
 		p.stop()

@@ -68,7 +68,7 @@ func _init() -> void:
 	delay.add_theme_constant_override("separation", 12)
 	_delta = HudStyle.floating(HudStyle.label("0.0s", 46, HudStyle.AMBER, "mono"), HudStyle.CAPS_SHADOW)
 	delay.add_child(_delta)
-	_delta_caption = HudStyle.text("ONE-WAY SIGNAL DELAY", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
+	_delta_caption = HudStyle.text("SIGNAL DELAY", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
 	HudStyle.share_baseline(_delta_caption, _delta)
 	delay.add_child(_delta_caption)
 	add_child(delay)
@@ -115,7 +115,7 @@ func _process(_dt: float) -> void:
 	var text := "%.1fs" % Link.delay
 	if text != _shown_delay:
 		HudStyle.recolor(_delta, HudStyle.AMBER)
-		_delta_caption.text = "ONE-WAY SIGNAL DELAY"
+		_delta_caption.text = "SIGNAL DELAY"
 		if _shown_delay != "":
 			_do_pulse()
 		_shown_delay = text

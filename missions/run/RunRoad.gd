@@ -3,7 +3,8 @@ extends RefCounted
 ## Builds the road and the ground beside it as one smooth-shaded, vertex-coloured
 ## grid mesh. The road runs along -Z; heights and colours come from RunTerrain
 ## (packed-dirt track with bumps, ruts, dust drifts and a soft edge, CB-001 §3).
-## No painted lines: lanes read from RunLaneGuides.
+## No painted lines: lanes read from RunLaneGuides. The material
+## (run_ground.gdshader) adds per-pixel detail: pebbles, grain, tread, ripples.
 ##
 ## Meshes are cached per level and range, so restarts and later runs reuse them.
 ## Run streams the road in chunks (RunRoadStream): arrays() is pure and
@@ -12,14 +13,17 @@ extends RefCounted
 const SLICE_M := 1.0          # grid spacing along the road
 const FINE_M := 0.3           # grid spacing across the track and its edge
 const FINE_REACH_M := 7.2     # fine columns out to this |x|
-## Coarser ground columns beyond, as |x| in metres.
-## Denser between 40 and 110 m, where the terraced canyon walls rise.
-const GROUND_XS: Array[float] = [8.5, 10.5, 13.0, 17.0, 22.0, 28.0, 34.0, 40.0, 44.0, 48.0,
-	52.0, 55.0, 58.0, 61.0, 64.0, 67.0, 70.0, 73.0, 76.0, 79.0, 82.0, 86.0, 90.0, 95.0, 100.0,
-	110.0, 140.0, 200.0, 400.0]
+## Coarser ground columns beyond, as |x| in metres. About 1.5 m apart out to
+## 44 m so the craters there keep their rims, denser again between 44 and 110 m
+## where the terraced canyon walls rise.
+const GROUND_XS: Array[float] = [8.5, 9.75, 11.0, 12.25, 13.5, 14.75, 16.0, 17.5, 19.0, 20.5,
+	22.0, 23.5, 25.0, 26.5, 28.0, 29.5, 31.0, 32.5, 34.0, 35.5, 37.0, 38.5, 40.0, 42.0, 44.0,
+	48.0, 52.0, 55.0, 58.0, 61.0, 64.0, 67.0, 70.0, 73.0, 76.0, 79.0, 82.0, 86.0, 90.0, 95.0,
+	100.0, 110.0, 140.0, 200.0, 400.0]
+const SHADER := preload("res://missions/run/run_ground.gdshader")
 
 static var _cache := {}
-static var _material: StandardMaterial3D
+static var _material: ShaderMaterial
 
 
 ## Drops every cached mesh (tests and probes measure the cold path with it).
@@ -56,15 +60,42 @@ static func commit(k: String, mesh_arrays: Array) -> ArrayMesh:
 
 static func instance(mesh: Mesh) -> MeshInstance3D:
 	if _material == null:
-		_material = StandardMaterial3D.new()
-		_material.vertex_color_use_as_albedo = true
-		_material.vertex_color_is_srgb = true
-		_material.roughness = 1.0
+		_material = material()
 	var road := MeshInstance3D.new()
 	road.name = "Road"
 	road.mesh = mesh
 	road.material_override = _material
 	return road
+
+
+## The ground material: run_ground.gdshader with two tiling noise textures
+## (grey value and a normal map of the same noise) built in code.
+static func material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = SHADER
+	mat.set_shader_parameter("noise_tex", _noise_texture(false))
+	mat.set_shader_parameter("normal_tex", _noise_texture(true))
+	return mat
+
+
+static func _noise_texture(as_normal: bool) -> NoiseTexture2D:
+	var noise := FastNoiseLite.new()
+	noise.seed = 97
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.02
+	noise.fractal_octaves = 4
+	var tex := NoiseTexture2D.new()
+	tex.width = 256
+	tex.height = 256
+	tex.seamless = true
+	tex.generate_mipmaps = true
+	tex.noise = noise
+	if as_normal:
+		tex.as_normal_map = true
+		tex.bump_strength = 6.0
+	else:
+		tex.normalize = true
+	return tex
 
 
 ## x of every grid column, left to right.
@@ -97,14 +128,19 @@ static func arrays(from: float, to: float, level: RunLevel) -> Array:
 	heights.resize(all_rows * cols)
 	var all_colours := PackedColorArray()
 	all_colours.resize(all_rows * cols)
+	var all_shares := PackedFloat32Array()
+	all_shares.resize(all_rows * cols)
 	for r in all_rows:
-		RunTerrain.fill_row(level, (first + r - 1) * SLICE_M, xs, ruts, heights, all_colours, r * cols)
+		RunTerrain.fill_row(level, (first + r - 1) * SLICE_M, xs, ruts, heights, all_colours,
+			r * cols, all_shares)
 	var verts := PackedVector3Array()
 	verts.resize(rows * cols)
 	var normals := PackedVector3Array()
 	normals.resize(rows * cols)
 	var colours := PackedColorArray()
 	colours.resize(rows * cols)
+	var uvs := PackedVector2Array()   # (rut on the track, track share) for the shader
+	uvs.resize(rows * cols)
 	for r in rows:
 		var d := (first + r) * SLICE_M
 		var hr := (r + 1) * cols   # this row in the padded height grid
@@ -118,6 +154,8 @@ static func arrays(from: float, to: float, level: RunLevel) -> Array:
 			verts[i] = Vector3(xs[c], heights[hr + c], -d)
 			normals[i] = Vector3(-dhdx, 1.0, dhdd).normalized()
 			colours[i] = all_colours[hr + c]
+			var share := all_shares[hr + c]
+			uvs[i] = Vector2(ruts[c] * share, share)
 	var indices := PackedInt32Array()
 	indices.resize((rows - 1) * (cols - 1) * 6)
 	var k := 0
@@ -139,5 +177,6 @@ static func arrays(from: float, to: float, level: RunLevel) -> Array:
 	out[Mesh.ARRAY_VERTEX] = verts
 	out[Mesh.ARRAY_NORMAL] = normals
 	out[Mesh.ARRAY_COLOR] = colours
+	out[Mesh.ARRAY_TEX_UV] = uvs
 	out[Mesh.ARRAY_INDEX] = indices
 	return out

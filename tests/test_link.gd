@@ -21,6 +21,7 @@ var blackout_events: Array = []
 
 func before() -> void:
 	Link.auto_step = false
+	Link.downlink_scale = 1.0  # missions set 0 (live video); these tests cover the full model
 	Link.reset(2.0)
 	arrived = []
 	radio_lines = []

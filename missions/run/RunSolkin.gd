@@ -49,6 +49,7 @@ func update(shown: float, delta: float) -> void:
 				if shown >= e["at"] - Tuning.RUN_SOLKIN_START_M:
 					e["state"] = TYPING
 					panel.open(e["replies"], Link.delay)
+					Audio.voice(e["message"], "solkin")
 					e["track"] = HUD.track(e["node"], "info", Strings.FRIENDLY_MARTIANS.to_upper(),
 						{"size": Vector3(1.6, 2.8, 1.0)})
 			TYPING:

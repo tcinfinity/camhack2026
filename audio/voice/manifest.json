@@ -1,0 +1,398 @@
+[
+	{
+		"file": "3f11ba95a803.mp3",
+		"role": "control",
+		"speak": "Hold to throttle up. Let go in the green.",
+		"text": "Hold to throttle up. Let go in the green."
+	},
+	{
+		"file": "263e37165324.mp3",
+		"role": "control",
+		"speak": "Signal delay now 0.2 seconds… you'll feel it.",
+		"text": "Signal delay now 0.2 seconds… you'll feel it."
+	},
+	{
+		"file": "57120a803cc4.mp3",
+		"role": "control",
+		"speak": "Asteroid field ahead. Denser than predicted.",
+		"text": "Asteroid field ahead. Denser than predicted."
+	},
+	{
+		"file": "68b5b0f9815d.mp3",
+		"role": "control",
+		"speak": "Mars ahead. You're seeing it before we are.",
+		"text": "Mars ahead. You're seeing it before we are."
+	},
+	{
+		"file": "47ec0c31ff11.mp3",
+		"role": "control",
+		"speak": "Telemetry predictor offline. You're on your own.",
+		"text": "Telemetry predictor offline. You're on your own."
+	},
+	{
+		"file": "fba4ee8448b3.mp3",
+		"role": "control",
+		"speak": "Delay is one second and climbing. Steer early, not when you see it.",
+		"text": "Delay is one second and climbing. Steer early, not when you see it."
+	},
+	{
+		"file": "ee954e77b387.mp3",
+		"role": "control",
+		"speak": "Rockfall on your right… and that crest will slow you. Speed up now, not when you see it.",
+		"text": "Rockfall on your right… and that crest will slow you. Speed up now, not when you see it."
+	},
+	{
+		"file": "809195dca98b.mp3",
+		"role": "control",
+		"speak": "Those tracks beside the road. They aren't ours.",
+		"text": "Those tracks beside the road. They aren't ours."
+	},
+	{
+		"file": "20e3f95d8af0.mp3",
+		"role": "control",
+		"speak": "Five seconds each way. Don't drive it. Program it.",
+		"text": "Five seconds each way. Don't drive it. Program it."
+	},
+	{
+		"file": "a12d1dd7cfba.mp3",
+		"role": "control",
+		"speak": "Sun's coming between us. Whatever it's running when we lose you, it keeps running.",
+		"text": "Sun's coming between us. Whatever it's running when we lose you, it keeps running."
+	},
+	{
+		"file": "8dd2f7d10edc.mp3",
+		"role": "control",
+		"speak": "We have you again. That rockfall… the pattern's too clean. It was placed, not fallen.",
+		"text": "We have you again. That rockfall… the pattern's too clean. It was placed, not fallen."
+	},
+	{
+		"file": "b17b50e59130.mp3",
+		"role": "control",
+		"speak": "Anything you haven't banked at an uplink pad is lost if we lose the rover.",
+		"text": "Anything you haven't banked at an uplink pad is lost if we lose the rover."
+	},
+	{
+		"file": "98a004864c67.mp3",
+		"role": "control",
+		"speak": "Camera firmware patch is up. Mark Two. Enjoy the view.",
+		"text": "Camera firmware patch is up. Mark Two. Enjoy the view."
+	},
+	{
+		"file": "e1a00f523b4d.mp3",
+		"role": "control",
+		"speak": "Last Signal, Houston. Vehicle is fuelled and the count is running.",
+		"text": "Last Signal, Houston. Vehicle is fuelled and the count is running."
+	},
+	{
+		"file": "c467ea03d6f0.mp3",
+		"role": "control",
+		"speak": "T minus ten. Hold Space through ignition when you're ready.",
+		"text": "T minus ten. Hold Space through ignition when you're ready."
+	},
+	{
+		"file": "cf57dc51c3b0.mp3",
+		"role": "control",
+		"speak": "Five… four…",
+		"text": "Five… four…"
+	},
+	{
+		"file": "fc4f49b33661.mp3",
+		"role": "control",
+		"speak": "Ignition sequence start.",
+		"text": "Ignition sequence start."
+	},
+	{
+		"file": "999007c405af.mp3",
+		"role": "control",
+		"speak": "Liftoff. We have liftoff.",
+		"text": "Liftoff. We have liftoff."
+	},
+	{
+		"file": "5480295bc6b4.mp3",
+		"role": "control",
+		"speak": "Tower clear.",
+		"text": "Tower clear."
+	},
+	{
+		"file": "27ba976db18e.mp3",
+		"role": "control",
+		"speak": "Holding at T minus three. We need your go: hold Space.",
+		"text": "Holding at T minus three. We need your go: hold Space."
+	},
+	{
+		"file": "67167721477e.mp3",
+		"role": "control",
+		"speak": "Engine shutdown. Recycling the count.",
+		"text": "Engine shutdown. Recycling the count."
+	},
+	{
+		"file": "f3becc6ab447.mp3",
+		"role": "control",
+		"speak": "Below eighty metres we lose you. Whatever you upload is all it'll know down there.",
+		"text": "Below eighty metres we lose you. Whatever you upload is all it'll know down there."
+	},
+	{
+		"file": "475c2833742b.mp3",
+		"role": "control",
+		"speak": "Probe's back. That echo isn't rock. That's the good stuff.",
+		"text": "Probe's back. That echo isn't rock. That's the good stuff."
+	},
+	{
+		"file": "af43c19d6779.mp3",
+		"role": "control",
+		"speak": "Bot's at the shaft. Hauling it up now.",
+		"text": "Bot's at the shaft. Hauling it up now."
+	},
+	{
+		"file": "ed6da0e07dd4.mp3",
+		"role": "control",
+		"speak": "We've lost the bot. Whatever it was carrying stays down there.",
+		"text": "We've lost the bot. Whatever it was carrying stays down there."
+	},
+	{
+		"file": "260b6091336e.mp3",
+		"role": "control",
+		"speak": "Copy, bringing you home. Extraction is ahead: keep it in one piece until you get there.",
+		"text": "Copy, bringing you home. Extraction is ahead: keep it in one piece until you get there."
+	},
+	{
+		"file": "02b79854b08e.mp3",
+		"role": "control",
+		"speak": "Roll programme. Turning onto your heading.",
+		"text": "Roll programme. Turning onto your heading."
+	},
+	{
+		"file": "de0ae6f24410.mp3",
+		"role": "control",
+		"speak": "Max Q. Hardest part of the air, holding fine.",
+		"text": "Max Q. Hardest part of the air, holding fine."
+	},
+	{
+		"file": "2044dce7d9de.mp3",
+		"role": "control",
+		"speak": "Main engine cutoff. Stand by for staging.",
+		"text": "Main engine cutoff. Stand by for staging."
+	},
+	{
+		"file": "dcd93267b8a0.mp3",
+		"role": "control",
+		"speak": "Second stage is lit. Looking good.",
+		"text": "Second stage is lit. Looking good."
+	},
+	{
+		"file": "fdea00439fa3.mp3",
+		"role": "control",
+		"speak": "Engine cutoff. You're in orbit.",
+		"text": "Engine cutoff. You're in orbit."
+	},
+	{
+		"file": "59c936110b11.mp3",
+		"role": "control",
+		"speak": "Take a look. It's the last you'll see of home for a while.",
+		"text": "Take a look. It's the last you'll see of home for a while."
+	},
+	{
+		"file": "9975e169ac62.mp3",
+		"role": "control",
+		"speak": "Go for trans-Mars injection when you're ready.",
+		"text": "Go for trans-Mars injection when you're ready."
+	},
+	{
+		"file": "027cd9ad8e30.mp3",
+		"role": "control",
+		"speak": "That's short. We need more speed: hold Space again.",
+		"text": "That's short. We need more speed: hold Space again."
+	},
+	{
+		"file": "541a21052af7.mp3",
+		"role": "control",
+		"speak": "Good burn. You're on your way to Mars.",
+		"text": "Good burn. You're on your way to Mars."
+	},
+	{
+		"file": "b06c415da820.mp3",
+		"role": "control",
+		"speak": "A touch long. We'll trim it on the way. You're Mars bound.",
+		"text": "A touch long. We'll trim it on the way. You're Mars bound."
+	},
+	{
+		"file": "f81c75066562.mp3",
+		"role": "control",
+		"speak": "Trim your periapsis into the corridor. Push early, let go early: it lags.",
+		"text": "Trim your periapsis into the corridor. Push early, let go early: it lags."
+	},
+	{
+		"file": "ed89eb7b6e26.mp3",
+		"role": "control",
+		"speak": "In the corridor. Turning for the insertion burn.",
+		"text": "In the corridor. Turning for the insertion burn."
+	},
+	{
+		"file": "98e69fb99eaa.mp3",
+		"role": "control",
+		"speak": "Outside the corridor. The computer is taking up the rest.",
+		"text": "Outside the corridor. The computer is taking up the rest."
+	},
+	{
+		"file": "083279fcf560.mp3",
+		"role": "control",
+		"speak": "Captured. You're in orbit around Mars.",
+		"text": "Captured. You're in orbit around Mars."
+	},
+	{
+		"file": "6f68d4ac713f.mp3",
+		"role": "control",
+		"speak": "Entry interface. Ride it down; there's nothing to do but watch.",
+		"text": "Entry interface. Ride it down; there's nothing to do but watch."
+	},
+	{
+		"file": "0771777811cf.mp3",
+		"role": "control",
+		"speak": "Oh no, sudden dust storm! The autopilot's lost radar lock. You're landing this by hand.",
+		"text": "Oh no, sudden dust storm! The autopilot's lost radar lock. You're landing this by hand."
+	},
+	{
+		"file": "2b2a9311cf38.mp3",
+		"role": "control",
+		"speak": "We're patching you through the orbiter. There's still lag.",
+		"text": "We're patching you through the orbiter. There's still lag."
+	},
+	{
+		"file": "dd7fd7301b2b.mp3",
+		"role": "control",
+		"speak": "Cut the engines just above the ground. Remember your cutoff takes a moment to get there.",
+		"text": "Cut the engines just above the ground. Remember your cutoff takes a moment to get there."
+	},
+	{
+		"file": "136dbe7aba4c.mp3",
+		"role": "control",
+		"speak": "Engines off.",
+		"text": "Engines off."
+	},
+	{
+		"file": "5f20979424fb.mp3",
+		"role": "control",
+		"speak": "Touchdown. Soft as you like. Welcome to Mars.",
+		"text": "Touchdown. Soft as you like. Welcome to Mars."
+	},
+	{
+		"file": "f3ef03b538e0.mp3",
+		"role": "control",
+		"speak": "You're down, but that was hard. We'll have repairs to pay for.",
+		"text": "You're down, but that was hard. We'll have repairs to pay for."
+	},
+	{
+		"file": "240c37833837.mp3",
+		"role": "control",
+		"speak": "We've lost her. Resetting to the start of the descent.",
+		"text": "We've lost her. Resetting to the start of the descent."
+	},
+	{
+		"file": "d5c176f7b009.mp3",
+		"role": "control",
+		"speak": "That number is how long our signals take to reach you. It grows the further you go.",
+		"text": "That number is how long our signals take to reach you. It grows the further you go."
+	},
+	{
+		"file": "cf3a1ca63b83.mp3",
+		"role": "control",
+		"speak": "This is the link. Your commands go out to the ship, its telemetry comes back.",
+		"text": "This is the link. Your commands go out to the ship, its telemetry comes back."
+	},
+	{
+		"file": "5f1d372bd8c0.mp3",
+		"role": "control",
+		"speak": "Every command shows here. Red: on its way. Yellow: the ship has it. Green: you can see it happen.",
+		"text": "Every command shows here. Red: on its way. Yellow: the ship has it. Green: you can see it happen."
+	},
+	{
+		"file": "a966368a1234.mp3",
+		"role": "control",
+		"speak": "The ship on your screen is where it was. The dashed outline is where it is now.",
+		"text": "The ship on your screen is where it was. The dashed outline is where it is now."
+	},
+	{
+		"file": "e04ed9a7e786.mp3",
+		"role": "control",
+		"speak": "Rock ahead. Steer early with W, A, S, D: your command takes a moment to arrive.",
+		"text": "Rock ahead. Steer early with W A S D: your command takes a moment to arrive."
+	},
+	{
+		"file": "817bb052cf29.mp3",
+		"role": "control",
+		"speak": "The ship you see is where it was. The dashed outline is where it is now. Steer early.",
+		"text": "The ship you see is where it was. The dashed outline is where it is now. Steer early."
+	},
+	{
+		"file": "63fd07b8515c.mp3",
+		"role": "narrator",
+		"speak": "You see the past. You control the future.",
+		"text": "You see the past. You control the future."
+	},
+	{
+		"file": "fa903b22bdba.mp3",
+		"role": "narrator",
+		"speak": "Earth sends. Mars answers. Late.",
+		"text": "Earth sends. Mars answers. Late."
+	},
+	{
+		"file": "0e823fcc5492.mp3",
+		"role": "narrator",
+		"speak": "That asteroid field is denser than predicted…",
+		"text": "That asteroid field is denser than predicted…"
+	},
+	{
+		"file": "3d85fc5b85b4.mp3",
+		"role": "narrator",
+		"speak": "On approach: a freak dust storm, right over the landing site.",
+		"text": "On approach: a freak dust storm, right over the landing site."
+	},
+	{
+		"file": "f6d5ad42133a.mp3",
+		"role": "narrator",
+		"speak": "Next stop: Mars. Delay: 2 seconds.",
+		"text": "Next stop: Mars. Delay: 2 seconds."
+	},
+	{
+		"file": "ffd9f752608b.mp3",
+		"role": "narrator",
+		"speak": "Strange tracks run beside the road. Not ours.",
+		"text": "Strange tracks run beside the road. Not ours."
+	},
+	{
+		"file": "10fe6c7f1f02.mp3",
+		"role": "narrator",
+		"speak": "On the ridge, for a few frames of old telemetry, something stood and watched.",
+		"text": "On the ridge, for a few frames of old telemetry, something stood and watched."
+	},
+	{
+		"file": "c96824984b70.mp3",
+		"role": "narrator",
+		"speak": "The Lumenite crystals trap light and release it later.",
+		"text": "The Lumenite crystals trap light and release it later."
+	},
+	{
+		"file": "bdcc563687de.mp3",
+		"role": "narrator",
+		"speak": "The rockfall during the blackout was placed, not fallen.",
+		"text": "The rockfall during the blackout was placed, not fallen."
+	},
+	{
+		"file": "e75366b51a88.mp3",
+		"role": "narrator",
+		"speak": "Every picture you saw was already old.",
+		"text": "Every picture you saw was already old."
+	},
+	{
+		"file": "98bcc04be4b7.mp3",
+		"role": "narrator",
+		"speak": "Somewhere out there, something has been watching the same delay.",
+		"text": "Somewhere out there, something has been watching the same delay."
+	},
+	{
+		"file": "c3cc3b6f9e81.mp3",
+		"role": "solkin",
+		"speak": "You carry a light that is not yours. Will you share the path, or take it?",
+		"text": "You carry a light that is not yours. Will you share the path, or take it?"
+	}
+]

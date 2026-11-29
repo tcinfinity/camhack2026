@@ -50,6 +50,7 @@ func update(field_t: float, field: LaunchField, rocket: LaunchRocket) -> void:
 		# on screen while the game is frozen, dead ahead of where the ship is now
 		field.spawn_at(rocket.pos, Tuning.LAUNCH_EASY_ROCK_M, Tuning.LAUNCH_EASY_ROCK_SIZE)
 	shown.append(str(beat["element"]))
+	Audio.voice(str(beat["text"]), "control")   # Houston reads the beat out
 	HUD.teach(str(beat["element"]), str(beat["text"]))
 
 

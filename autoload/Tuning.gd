@@ -17,7 +17,7 @@ const BUILD_COMPLETES_AFTER_RUNS := 1  # CB-003 §1.2: 0 = instant
 const GRAPHICS_QUALITY := "low"        # CB-003 §8: "low" | "high" | "ultra"
 ## Link.downlink_scale per mission (set by Mission on entering the tree).
 ## 1.0 = telemetry as late as commands; 0.0 = live video, only commands late.
-const DOWNLINK_SCALE := {"launch": 1.0, "run": 1.0, "mining": 1.0}
+const DOWNLINK_SCALE := {"launch": 0.0, "landing": 0.0, "run": 0.0, "mining": 0.0, "dig": 0.0}
 
 # --- Camera tiers (CB-001 §1; owner A) ----------------------------------------
 ## Index = tier - 1. size (0,0) means the window size. Worker A owns the numbers.

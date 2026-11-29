@@ -28,7 +28,8 @@ func _ready() -> void:
 	_build_menu()
 	resized.connect(_fit)
 	_fit()
-	Audio.music("")
+	Audio.music("menu")
+	Audio.voice(Strings.TAGLINE, "narrator")
 	# A returning player lands on Load; a presenter (--demo) always on New Game,
 	# so one SPACE starts the demo even after a rehearsal left a save.
 	var focus := "load" if SaveGame.has_slot(SaveGame.AUTO_SLOT) and not GameState.demo_mode else "new"
@@ -200,6 +201,7 @@ func _build_menu() -> void:
 	volume.custom_minimum_size.x = 320.0
 	volume.value_changed.connect(func(v: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.0001))))
 	_settings.add_child(volume)
+	_settings.add_child(_make_button("Graphics & FPS", func() -> void: Controls.settings_menu.open()))
 	_settings.add_child(HudStyle.text("Dev panel: the key left of 1 · delay: - and =", 14, HudStyle.TEXT_DIM, "label"))
 	var back := _make_button("Back", func() -> void: show_settings(false))
 	back.name = "Back"

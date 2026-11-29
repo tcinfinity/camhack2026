@@ -13,6 +13,7 @@ var _craft: Craft
 
 func before() -> void:
 	Link.auto_step = false
+	Link.downlink_scale = 1.0  # a mission test before may have left 0 (live video)
 	Link.reset(1.0)
 	_craft = Craft.new()
 	Link.set_craft(_craft)
