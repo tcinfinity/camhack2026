@@ -437,3 +437,9 @@ const REFINERY_MULT: Array[float] = [1.0, 1.25, 1.5, 1.8]  # yield multiplier by
 ## Picks the demo value when the game runs with --demo.
 func pick(normal: Variant, demo: Variant) -> Variant:
 	return demo if GameState.demo_mode else normal
+
+# --- Ice and Polar Rim (CB-003 §2; WS-4) ------------------------------------
+# Keep WS-4 values in this block at the end of the file (fewer merge conflicts).
+const ICE_NOTICE_S := 2.0              # ICE · LOW GRIP about this long ahead ...
+const ICE_NOTICE_MARGIN_S := 0.5       # ... and always this much more than d + FEED_DELAY
+const POLAR_BATTERY_DRAIN_MULT := 1.5  # cold drains the battery faster
