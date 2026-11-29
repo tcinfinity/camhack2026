@@ -4,5 +4,8 @@
 	"battery": {"name": "Battery pack", "cost": {"ice": 10}, "stats": {"battery": 40}, "requires": {}},
 	"sensors": {"name": "Sensors", "cost": {"lumenite": 4}, "stats": {"sensors": 1}, "requires": {"sensor_mast": 1}},
 	"camera_mk2": {"name": "Camera Mk II", "cost": {"lumenite": 6}, "stats": {"camera_tier": 2}, "requires": {"optics_lab": 1}},
-	"recall_booster": {"name": "Recall booster", "cost": {"ice": 8}, "stats": {"recall": 1}, "requires": {"workshop": 1}}
+	"recall_booster": {"name": "Recall booster", "cost": {"ice": 8}, "stats": {"recall": 1}, "requires": {"workshop": 1}},
+	"rover_cannon": {"name": "Rover cannon", "weapon": true, "cost": {"iron": 20}, "stats": {}, "requires": {"armoury": 1}},
+	"auto_turret": {"name": "Auto-turret", "weapon": true, "cost": {"iron": 25, "lumenite": 4}, "stats": {}, "requires": {"armoury": 2, "sensor_mast": 2}},
+	"tachyon_lance": {"name": "Tachyon lance", "weapon": true, "cost": {"lumenite": 12, "rare": 1}, "stats": {}, "requires": {"armoury": 3, "water_plant": 3}}
 }

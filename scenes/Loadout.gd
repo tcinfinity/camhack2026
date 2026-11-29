@@ -4,6 +4,8 @@ extends Control
 ## and (digs) consumables from Loadout.table, the total against what is in store,
 ## the expected run length and the unbanked-cargo warning. LAUNCH pays with
 ## Loadout.buy() and emits `launch`; BACK emits `back`. Owner: D.
+## CB-003: surface runs also offer the armoury's weapons (modules marked
+## "weapon"), locked until their buildings stand. Not in --demo.
 ##
 ## Set `site_id` and `kind` before adding it to the tree.
 ## Run alone: tools/godot.sh --path . res://scenes/Loadout.tscn [-- --loadout-kind=dig]
@@ -38,6 +40,11 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if get_tree().current_scene == self:
 		_standalone_args()
+	# Only a run offers weapons, so elsewhere an unpaid one could not be taken off.
+	if kind != "run":
+		for id: String in Loadout.modules.duplicate():
+			if Loadout.table("modules")[id].get("weapon", false) and not Loadout.owns(id):
+				Loadout.toggle_module(id)
 	add_child(backdrop())
 	_build()
 	Loadout.changed.connect(_refresh)
@@ -146,6 +153,8 @@ func _build() -> void:
 	page.add_child(columns)
 	columns.add_child(_chassis_column())
 	columns.add_child(_module_column())
+	if kind == "run" and not GameState.demo_mode:
+		columns.add_child(_weapon_column())
 	# Consumables are for digs, but anything still carried is in the price.
 	if kind == "dig" or not Loadout.consumables.is_empty():
 		columns.add_child(_consumable_column())
@@ -177,6 +186,8 @@ func _module_column() -> Control:
 	var col := _column("Modules")
 	var table := Loadout.table("modules")
 	for id: String in table:
+		if table[id].get("weapon", false):
+			continue
 		var bonus := PackedStringArray()
 		var add: Dictionary = table[id]["stats"]
 		for key: String in add:
@@ -185,6 +196,22 @@ func _module_column() -> Control:
 		col.add_child(_card("module/" + id, table[id]["name"],
 				["%s  —  %s" % [", ".join(bonus), _tag(id, table[id]["cost"])]],
 				Loadout.toggle_module.bind(id)))
+	return col
+
+
+func _weapon_column() -> Control:
+	var col := _column("Weapons")
+	var table := Loadout.table("modules")
+	for id: String in table:
+		if not table[id].get("weapon", false):
+			continue
+		var locked := Buildings.requirement(table[id]["requires"])
+		var card := _card("module/" + id, table[id]["name"],
+				[_tag(id, table[id]["cost"]) if locked == "" else locked], Loadout.toggle_module.bind(id))
+		card.disabled = locked != ""
+		if card.disabled:
+			card.modulate.a = 0.55
+		col.add_child(card)
 	return col
 
 
@@ -359,3 +386,5 @@ func _standalone_args() -> void:
 		Economy.earn({"iron": 42, "ice": 17, "lumenite": 6, "rare": 1})
 		Loadout.set_chassis("prospector")
 		Loadout.toggle_module("cargo_bay")
+		GameState.buildings = {"armoury": 1}  # one weapon open, two locked
+		Loadout.toggle_module("rover_cannon")
