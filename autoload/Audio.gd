@@ -100,6 +100,7 @@ func _ready() -> void:
 	for i in SFX_VOICES:
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"
+		p.volume_db = Tuning.SFX_DB
 		add_child(p)
 		_players.append(p)
 	for deck: Deck in [_music, _music_out]:
