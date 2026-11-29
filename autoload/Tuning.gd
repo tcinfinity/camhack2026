@@ -121,6 +121,7 @@ const HOUSTON_GAIN_DB := 4.0
 const MUSIC_DUCK_DB := 10.0
 const MUSIC_DUCK_IN_S := 0.25
 const MUSIC_DUCK_OUT_S := 0.9
+const MUSIC_FADE_S := 1.5            # one track out as the next comes in
 
 # --- HUD --------------------------------------------------------------------
 const NOTIFY_SLIDE_S := 0.2

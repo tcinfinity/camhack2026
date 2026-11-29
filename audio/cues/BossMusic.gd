@@ -1,7 +1,7 @@
 class_name BossMusic
 extends RefCounted
-## The tense loops of the boss fights (CB-005), synthesised:
-##   Audio.music("miniboss") / Audio.music("final_boss")
+## The synthesised boss loops (CB-005). The fights now play the recorded battle
+## track (Audio.MUSIC_FILES); these are left for the cue demo's waveforms.
 ## Notes are mixed round the end of the buffer into its start, so the loop is
 ## seamless.
 

@@ -142,7 +142,7 @@ func _capture_series(path: String, times_csv: String) -> void:
 		RenderingServer.force_draw(false)
 		RenderingServer.force_draw(false)
 		ok = get_viewport().get_texture().get_image().save_png("%s-%05.1f.png" % [stem, t]) == OK and ok
-	Audio.music("")
+	Audio.music("", 0.0)
 	await get_tree().create_timer(0.1).timeout
 	get_tree().quit(0 if ok else 1)
 
@@ -158,7 +158,7 @@ func _capture_later(path: String, after: float) -> void:
 	var err := img.save_png(path)
 	# A stream still playing at quit leaks; give the audio thread a few mixes
 	# to drop it (one frame is not always enough).
-	Audio.music("")
+	Audio.music("", 0.0)
 	await get_tree().create_timer(0.1).timeout
 	get_tree().quit(0 if err == OK else 1)
 

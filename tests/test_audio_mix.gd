@@ -23,7 +23,7 @@ func after() -> void:
 
 
 func test_music_ducks_while_a_voice_speaks_and_comes_back() -> void:
-	Audio.music("launch")
+	Audio.music("launch", 0.0)
 	var full := Audio.music_db()
 	Audio.duck(1.0, true)
 	check_near(Audio.music_db(), full - Tuning.MUSIC_DUCK_DB, 0.01, "ducked")
@@ -31,7 +31,7 @@ func test_music_ducks_while_a_voice_speaks_and_comes_back() -> void:
 	check(Audio.music_db() < full - 1.0, "no jump back between two lines")
 	Audio.duck(10.0, false)
 	check_near(Audio.music_db(), full, 0.01, "restored")
-	Audio.music("")
+	Audio.music("", 0.0)
 
 
 func test_the_voices_are_lifted_and_limited() -> void:

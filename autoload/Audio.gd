@@ -19,8 +19,11 @@ const MIX_RATE := 22050
 const SFX_FILES := {}    # id -> "res://audio/....ogg"
 ## track -> file. The tutorial (the launch) has its own theme; everything else
 ## shares the soundtrack, which carries on between scenes without restarting.
+## Both boss fights have the battle track. Track changes cross-fade.
 const TUTORIAL_THEME := "res://audio/music/dunes_of_tharsis.mp3"
 const SOUNDTRACK := "res://audio/music/beyond_the_red.mp3"
+const BOSS_THEME := "res://audio/music/boss_battle.mp3"
+const BOSS_TRACKS: Array[String] = ["miniboss", "final_boss"]
 const MUSIC_FILES := {
 	"launch": TUTORIAL_THEME,
 	"menu": SOUNDTRACK,
@@ -28,6 +31,8 @@ const MUSIC_FILES := {
 	"mining": SOUNDTRACK,
 	"landing": SOUNDTRACK,
 	"dig": SOUNDTRACK,
+	"miniboss": BOSS_THEME,
+	"final_boss": BOSS_THEME,
 }
 const MUSIC_ROOTS := {"launch": 220.0, "run": 196.0, "mining": 174.6}
 const SFX_VOICES := 8
@@ -49,7 +54,10 @@ var cues: Cues
 var _sfx: Dictionary = {}   # id -> AudioStream
 var _players: Array[AudioStreamPlayer] = []
 var _next_player := 0
-var _music: AudioStreamPlayer
+var _music := Deck.new()       # the track music() was last given
+var _music_out := Deck.new()   # the one before it, fading out
+var _fade_s := 0.0             # how long the change under way takes
+var _resume_at := {}           # file -> seconds, for what a boss fight interrupted
 var _radio: AudioStreamPlayer
 var _music_track := ""
 var _music_delay: AudioEffectDelay
@@ -61,9 +69,29 @@ var _voice_role := ""
 var _static: AudioStreamPlayer
 var _radio_location := "menu"
 var _dropout_left := 0.0
-var _music_base_db := MUSIC_DB  # before ducking
 var _duck := 0.0                # dB taken off the music right now
 var _preview: AudioStreamPlayer
+
+
+## One of the two music players; a cross-fade has both sounding.
+class Deck:
+	var player: AudioStreamPlayer
+	var key := ""        # the file, or the id of a generated track; "" = empty
+	var base_db := 0.0   # before ducking and fading
+	var level := 0.0     # 0 silent .. 1 faded in
+
+	## Equal power, so two half-faded tracks are as loud as one.
+	func db(duck_db: float) -> float:
+		return base_db - duck_db + linear_to_db(maxf(sin(level * PI * 0.5), 0.0001))
+
+	func apply(duck_db: float) -> void:
+		player.volume_db = db(duck_db)
+
+	func clear() -> void:
+		player.stop()
+		player.stream = null
+		key = ""
+		level = 0.0
 
 
 func _ready() -> void:
@@ -74,10 +102,10 @@ func _ready() -> void:
 		p.bus = "SFX"
 		add_child(p)
 		_players.append(p)
-	_music = AudioStreamPlayer.new()
-	_music.bus = "Music"
-	_music.volume_db = MUSIC_DB
-	add_child(_music)
+	for deck: Deck in [_music, _music_out]:
+		deck.player = AudioStreamPlayer.new()
+		deck.player.bus = "Music"
+		add_child(deck.player)
 	_radio = AudioStreamPlayer.new()
 	_radio.bus = "Radio"
 	add_child(_radio)
@@ -120,30 +148,68 @@ func sfx(id: String, pitch := 1.0) -> void:
 
 
 ## Starts looping music: a mission ("launch", "run", "mining", ...), "menu"
-## (splash, hub, cards) or "" to stop. A track that uses the file already
-## playing keeps playing from where it is.
-func music(track: String) -> void:
-	if track == _music_track:
+## (splash, hub, cards), a boss ("miniboss", "final_boss") or "" to stop. The
+## old track fades out as the new one fades in over fade_s (0 = cut). A track
+## that uses the file already playing keeps playing from where it is, and what a
+## boss fight interrupted carries on from where it was.
+func music(track: String, fade_s := Tuning.MUSIC_FADE_S) -> void:
+	if track == _music_track and fade_s > 0.0:
+		return
+	var was_boss := _music_track in BOSS_TRACKS
+	_music_track = track
+	_fade_s = fade_s
+	var key: String = MUSIC_FILES.get(track, track)
+	if key != _music.key:
+		if track in BOSS_TRACKS and not was_boss and _music.player.playing:
+			_resume_at[_music.key] = _music.player.get_playback_position()
+		_change_deck(track, key)
+	fade_music(0.0 if fade_s > 0.0 else INF)
+
+
+## Moves a track change on by dt seconds.
+func fade_music(dt: float) -> void:
+	var step := dt / _fade_s if _fade_s > 0.0 else INF
+	if _music.key != "":
+		_music.level = move_toward(_music.level, 1.0, step)
+		_music.apply(_duck)
+	if _music_out.key != "":
+		_music_out.level = move_toward(_music_out.level, 0.0, step)
+		_music_out.apply(_duck)
+		if _music_out.level <= 0.0:
+			_music_out.clear()
+
+
+## The current deck becomes the outgoing one and `key` comes in on the other. If
+## that one is still fading out with it, it comes back from where it is; with a
+## third track, the quieter of the two is cut.
+func _change_deck(track: String, key: String) -> void:
+	var back := key != "" and key == _music_out.key
+	if back or _music.level >= _music_out.level:
+		var old := _music
+		_music = _music_out
+		_music_out = old
+	if back:
+		_resume_at.erase(key)   # never stopped, so there is nothing to resume
+		return
+	_music.clear()
+	if track == "":
 		return
 	var file: String = MUSIC_FILES.get(track, "")
-	var playing_file: String = MUSIC_FILES.get(_music_track, "")
-	_music_track = track
-	if file != "" and file == playing_file and _music.playing:
-		return
-	_music.stop()
-	if track == "" or _silent():
-		return
 	if file != "":
 		var stream: AudioStream = load(file)
 		if stream is AudioStreamMP3:
 			(stream as AudioStreamMP3).loop = true
-		_music.stream = stream
-		_music_base_db = MUSIC_FILE_DB
+		_music.player.stream = stream
+		_music.base_db = MUSIC_FILE_DB
 	else:
-		_music.stream = generated_track(track)
-		_music_base_db = MUSIC_DB
-	_music.volume_db = _music_base_db - _duck
-	_music.play()
+		_music.player.stream = generated_track(track)
+		_music.base_db = MUSIC_DB
+	_music.key = key
+	_music.apply(_duck)
+	var from: float = _resume_at.get(key, 0.0)
+	_resume_at.erase(key)
+	if not _silent():
+		_music.player.play(from)
 
 
 ## The synthesised loop of a track with no file: a boss loop, else an arpeggio.
@@ -152,9 +218,22 @@ func generated_track(track: String) -> AudioStream:
 	return boss if boss != null else _music_loop(MUSIC_ROOTS.get(track, 196.0))
 
 
-## The music's level now, ducking included.
+## The music's level now, ducking and fading included.
 func music_db() -> float:
-	return _music.volume_db
+	return _music.player.volume_db
+
+
+func music_stream() -> AudioStream:
+	return _music.player.stream
+
+
+## The track still fading out (null = no change under way) and its level.
+func fading_stream() -> AudioStream:
+	return _music_out.player.stream
+
+
+func fading_db() -> float:
+	return _music_out.player.volume_db
 
 
 ## Moves the music towards ducked (someone is speaking) or full by dt seconds:
@@ -163,7 +242,8 @@ func duck(dt: float, speaking: bool) -> void:
 	var target: float = Tuning.MUSIC_DUCK_DB if speaking else 0.0
 	var rate := Tuning.MUSIC_DUCK_DB / (Tuning.MUSIC_DUCK_IN_S if speaking else Tuning.MUSIC_DUCK_OUT_S)
 	_duck = move_toward(_duck, target, rate * dt)
-	_music.volume_db = _music_base_db - _duck
+	_music.apply(_duck)
+	_music_out.apply(_duck)
 
 
 ## Plays a short sample at a slider's level. Returns the bus used.
@@ -355,8 +435,11 @@ func _squelch() -> void:
 	_radio.play()
 
 
-## Ducks the music under any voice; slight radio dropouts while Houston talks.
+## Fades between tracks, ducks the music under any voice; slight radio dropouts
+## while Houston talks.
 func _process(delta: float) -> void:
+	# Capped: a scene load must not swallow the fade it starts.
+	fade_music(minf(delta, 0.1))
 	advance_voice(delta)
 	duck(delta, _voice.playing)
 	if not _voice.playing or _voice_role != "control":
@@ -563,5 +646,7 @@ func _stop_all() -> void:
 	_music_track = ""
 	_voice_queue.clear()
 	_line = {}
-	for p: AudioStreamPlayer in _players + [_music, _radio, _voice, _static, _preview]:
+	_music.clear()
+	_music_out.clear()
+	for p: AudioStreamPlayer in _players + [_radio, _voice, _static, _preview]:
 		p.stop()
