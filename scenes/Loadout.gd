@@ -4,7 +4,8 @@ extends Control
 ## and (digs) consumables from Loadout.table, the total against what is in store,
 ## the expected run length and the unbanked-cargo warning. LAUNCH pays with
 ## Loadout.buy() and emits `launch`; BACK emits `back`. Owner: D.
-## CB-003: surface runs also offer the armoury's weapons (modules marked
+## CB-003 §1.2: anything not owned whose building is missing is locked with the
+## requirement. Surface runs also offer the armoury's weapons (modules marked
 ## "weapon"), locked until their buildings stand. Not in --demo.
 ##
 ## Set `site_id` and `kind` before adding it to the tree.
@@ -40,11 +41,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if get_tree().current_scene == self:
 		_standalone_args()
-	# Only a run offers weapons, so elsewhere an unpaid one could not be taken off.
-	if kind != "run":
-		for id: String in Loadout.modules.duplicate():
-			if Loadout.table("modules")[id].get("weapon", false) and not Loadout.owns(id):
-				Loadout.toggle_module(id)
+	_drop_what_cannot_be_taken()
 	add_child(backdrop())
 	_build()
 	Loadout.changed.connect(_refresh)
@@ -56,6 +53,11 @@ func _process(delta: float) -> void:
 	_t += delta
 	if GameState.has_arg("--autoplay") and _t >= Tuning.LOADOUT_AUTO_S:
 		proceed()
+
+
+## Why `id` cannot be picked: the buildings it needs, or "". Owned things stay.
+static func lock_reason(table: String, id: String) -> String:
+	return "" if Loadout.owns(id) else Buildings.requirement(Loadout.table(table)[id].get("requires", {}))
 
 
 ## A button by id: "launch", "back", "chassis/<id>", "module/<id>",
@@ -125,6 +127,17 @@ static func backdrop() -> Control:
 
 # --- building -------------------------------------------------------------------
 
+## Takes off picks that are locked, and (only a run offers weapons, so elsewhere
+## it could not be taken off) an unpaid weapon on a dig.
+func _drop_what_cannot_be_taken() -> void:
+	if lock_reason("chassis", Loadout.chassis) != "":
+		Loadout.set_chassis(Loadout.FREE_CHASSIS)
+	for id: String in Loadout.modules.duplicate():
+		var stray: bool = kind != "run" and Loadout.table("modules")[id].get("weapon", false) \
+				and not Loadout.owns(id)
+		if stray or lock_reason("modules", id) != "":
+			Loadout.toggle_module(id)
+
 func _build() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -174,11 +187,12 @@ func _chassis_column() -> Control:
 	var table := Loadout.table("chassis")
 	for id: String in table:
 		var s: Dictionary = table[id]["stats"]
-		col.add_child(_card("chassis/" + id, table[id]["name"], [
+		var locked := lock_reason("chassis", id)
+		col.add_child(_lockable(_card("chassis/" + id, table[id]["name"], [
 			"hull %d · cargo %d · battery %d · camera Mk %s"
 					% [s["hull"], s["cargo"], s["battery"], _mk(s["camera_tier"])],
-			_tag(id, table[id]["cost"]),
-		], Loadout.set_chassis.bind(id)))
+			_tag(id, table[id]["cost"]) if locked == "" else locked,
+		], Loadout.set_chassis.bind(id)), locked))
 	return col
 
 
@@ -193,9 +207,10 @@ func _module_column() -> Control:
 		for key: String in add:
 			var line: String = BONUS_TEXT.get(key, key)
 			bonus.append(line % int(add[key]) if "%d" in line else line)
-		col.add_child(_card("module/" + id, table[id]["name"],
-				["%s  —  %s" % [", ".join(bonus), _tag(id, table[id]["cost"])]],
-				Loadout.toggle_module.bind(id)))
+		var locked := lock_reason("modules", id)
+		col.add_child(_lockable(_card("module/" + id, table[id]["name"],
+				["%s  —  %s" % [", ".join(bonus), _tag(id, table[id]["cost"])] if locked == "" else locked],
+				Loadout.toggle_module.bind(id)), locked))
 	return col
 
 
@@ -205,13 +220,9 @@ func _weapon_column() -> Control:
 	for id: String in table:
 		if not table[id].get("weapon", false):
 			continue
-		var locked := Buildings.requirement(table[id]["requires"])
-		var card := _card("module/" + id, table[id]["name"],
-				[_tag(id, table[id]["cost"]) if locked == "" else locked], Loadout.toggle_module.bind(id))
-		card.disabled = locked != ""
-		if card.disabled:
-			card.modulate.a = 0.55
-		col.add_child(card)
+		var locked := lock_reason("modules", id)
+		col.add_child(_lockable(_card("module/" + id, table[id]["name"],
+				[_tag(id, table[id]["cost"]) if locked == "" else locked], Loadout.toggle_module.bind(id)), locked))
 	return col
 
 
@@ -349,6 +360,13 @@ func _card(id: String, title: String, lines: Array, action: Callable) -> Button:
 	return b
 
 
+func _lockable(card: Button, locked: String) -> Button:
+	card.disabled = locked != ""
+	if card.disabled:
+		card.modulate.a = 0.55
+	return card
+
+
 func _mark(card: Button, selected: bool) -> void:
 	var sb := HudStyle.panel(HudStyle.CYAN if selected else HudStyle.BORDER,
 			Color(HudStyle.CYAN, 0.12) if selected else HudStyle.PANEL_BG)
@@ -386,5 +404,5 @@ func _standalone_args() -> void:
 		Economy.earn({"iron": 42, "ice": 17, "lumenite": 6, "rare": 1})
 		Loadout.set_chassis("prospector")
 		Loadout.toggle_module("cargo_bay")
-		GameState.buildings = {"armoury": 1}  # one weapon open, two locked
+		GameState.buildings = {"armoury": 1, "workshop": 1}  # some open, the rest locked
 		Loadout.toggle_module("rover_cannon")

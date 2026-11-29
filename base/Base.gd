@@ -86,6 +86,8 @@ func pick(at: Vector2) -> String:
 
 ## Clicks on the feed: the root control takes them, so not _unhandled_input.
 func _gui_input(event: InputEvent) -> void:
+	if ui.tab != "base":
+		return  # a selection would switch view under the UPGRADES tab
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var id := pick(event.position)
 		if id != "":
@@ -93,6 +95,8 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if ui.tab != "base":
+		return
 	var step := int(event.is_action_pressed("move_right")) - int(event.is_action_pressed("move_left"))
 	if step != 0:
 		var all := Buildings.ids()
