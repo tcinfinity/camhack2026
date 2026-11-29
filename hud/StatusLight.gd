@@ -5,6 +5,8 @@ extends Control
 ## received (executing, confirmation not back), green confirmed (what is on
 ## screen now includes it). A command keeps its light after its row has left the
 ## list, until shortly after it is confirmed. Colours: HudStyle.LIGHT_*.
+## Each colour stays at least Tuning.COMMAND_STEP_MIN_S (on a live feed yellow
+## would last one snapshot), so a light may lag Link but never runs ahead of it.
 ## Teach element id: "status_light". Owner: D.
 
 const SUMMARY := 16.0      # summary square side
@@ -17,6 +19,11 @@ const HEIGHT := 20.0
 
 const WORDS := {"idle": "IDLE", "sent": "SENT", "received": "RECEIVED", "confirmed": "CONFIRMED"}
 
+const STEPS: Array[String] = ["sent", "received", "confirmed"]
+
+## id -> {truth, shown: index into STEPS, since}: Link's state and what is drawn
+var _commands := {}
+var _seen_now := 0.0
 var _summary := "idle"
 var _lights: Array[String] = []
 var _hidden := 0           # older commands without a light of their own
@@ -33,17 +40,48 @@ func _process(_delta: float) -> void:
 
 ## Reads Link. Separate from _process so tests can call it.
 func refresh() -> void:
-	var summary := Link.command_status()
+	_follow_link()
+	var hidden := maxi(_commands.size() - MAX_LIGHTS, 0)
 	var lights: Array[String] = []
-	var states := Link.command_states()
-	var hidden := maxi(states.size() - MAX_LIGHTS, 0)
-	for i in range(hidden, states.size()):
-		lights.append(states[i]["state"])
+	var least := STEPS.size()
+	var ids := _commands.keys()
+	for i in ids.size():
+		var step: int = _commands[ids[i]]["shown"]
+		least = mini(least, step)
+		if i >= hidden:
+			lights.append(STEPS[step])
+	var summary := "idle" if ids.is_empty() else STEPS[least]
 	if summary != _summary or lights != _lights or hidden != _hidden:
 		_summary = summary
 		_lights = lights
 		_hidden = hidden
 		queue_redraw()
+
+
+## Moves each command's light one step towards Link's state, once the step it
+## shows has had its minimum time. Every command starts red: it was sent.
+func _follow_link() -> void:
+	var now := Link.now
+	if now < _seen_now:
+		_commands.clear()  # Link.reset
+	_seen_now = now
+	var live := {}
+	for c in Link.command_states():  # oldest first, so new ids append in order
+		live[c["id"]] = true
+		if not _commands.has(c["id"]):
+			_commands[c["id"]] = {"truth": 0, "shown": 0, "since": now}
+		_commands[c["id"]]["truth"] = STEPS.find(c["state"])
+	for id: int in _commands.keys():
+		var c: Dictionary = _commands[id]
+		var held: bool = now - float(c["since"]) < Tuning.COMMAND_STEP_MIN_S
+		if not live.has(id):
+			# Link forgets a command after its green hold, or when it is cleared.
+			if c["truth"] < STEPS.size() - 1 or (c["shown"] == c["truth"] and not held):
+				_commands.erase(id)
+				continue
+		if c["shown"] < c["truth"] and not held:
+			c["shown"] += 1
+			c["since"] = now
 
 
 ## The drawn part (the control is wider, to have room for every light), in

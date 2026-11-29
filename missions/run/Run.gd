@@ -29,7 +29,7 @@ const ROVER_ART := preload("res://art/rover.tscn")
 const POWERUP_TEXT := {
 	"shield": ["SHIELD READY", "absorbs one impact"],
 	"booster": ["BOOSTER READY", "short burst of speed"],
-	"predictor": ["PREDICTOR READY", "true position for 5 s"],
+	"predictor": ["PREDICTOR READY", "landing ghost for 5 s"],
 	"signal_boost": ["SIGNAL BOOST READY", "delay halved for 5 s"],
 }
 const ROAD_BEHIND_M := 45.0
@@ -57,7 +57,8 @@ var _plume_until := -1.0      # Link.now when the volcano stops erupting
 ## Dust storms from the level: {at, length}.
 var _storms: Array[Dictionary] = []
 var _in_storm := false
-var _ghost: Node3D            # the TRUE rover: predictor power-up, tutorial, F5 only
+var _ghost: Node3D            # predictor power-up (predicted), F5 (TRUE rover)
+var _ghost_label := ""
 var _ghost_track := -1
 var _predictor_left := 0.0
 var _signal_boost_left := 0.0
@@ -589,7 +590,7 @@ func _on_command_arrived(cmd: Dictionary) -> void:
 				"+%d%% speed for %.0f s" % [roundi((Tuning.RUN_BOOST_MULT - 1.0) * 100.0), Tuning.RUN_BOOST_S])
 		"predictor":
 			_predictor_left = Tuning.RUN_PREDICTOR_S
-			HUD.notify("PREDICTOR ONLINE", "powerup", 3.0, "est. true position shown")
+			HUD.notify("PREDICTOR ONLINE", "powerup", 3.0, "ghost: where a command sent now lands")
 		"signal_boost":
 			_signal_boost_left = Tuning.RUN_SIGNAL_BOOST_S   # _update_powerups ramps the scale
 			HUD.notify("SIGNAL BOOST", "powerup", 3.0, "delay halved for 5 s")
@@ -613,16 +614,32 @@ func _update_powerups(shown: Dictionary, delta: float) -> void:
 	_signal_boost_left = maxf(_signal_boost_left - delta, 0.0)
 	_ramp_delay_scale(delta)
 	_predictor_left = maxf(_predictor_left - delta, 0.0)
-	var show_ghost := _predictor_left > 0.0 or Debug.show_ghost
-	_ghost.visible = show_ghost
-	if show_ghost:
+	_update_ghost(shown)
+
+
+## F5 shows the TRUE rover. The predictor shows where the rover will be when a
+## command sent now arrives, worked out from what Earth sees and has sent.
+func _update_ghost(shown: Dictionary) -> void:
+	var label := ""
+	if Debug.show_ghost:
+		label = "est. true position"
 		_ghost.position = Link.true_state().get("position", _ghost.position)
-		if _ghost_track < 0:
-			_ghost_track = HUD.track(_ghost, "info", "est. true position",
-				{"size": Vector3(2.0, 2.2, 2.4)})
-	elif _ghost_track >= 0:
+	elif _predictor_left > 0.0:
+		label = "send now, lands here"
+		# The drawn state is interpolated: its own "t" is how old it really is.
+		var age: float = Link.now - float(shown["t"]) if shown.has("t") else Link.displayed_age()
+		var there := _markers.craft_at(shown, Link.link_time - age,
+			Link.link_time + Link.delay)
+		_ghost.position = Vector3(there.x, there.road_height() + there.jump_height, -there.distance)
+	_ghost.visible = label != ""
+	if label == _ghost_label:
+		return
+	_ghost_label = label
+	if _ghost_track >= 0:
 		HUD.untrack(_ghost_track)
 		_ghost_track = -1
+	if label != "":
+		_ghost_track = HUD.track(_ghost, "info", label, {"size": Vector3(2.0, 2.2, 2.4)})
 
 
 ## Signal boost eases delay_scale in and out. A sudden step bunches the

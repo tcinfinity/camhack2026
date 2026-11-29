@@ -81,6 +81,33 @@ func predict(displayed: Dictionary, seen_at: float) -> Dictionary:
 	return out
 
 
+## Where the craft will be at link time `until`, given what Earth sees and every
+## command already sent: where a command arriving then takes effect.
+func craft_at(displayed: Dictionary, seen_at: float, until: float) -> RunRover:
+	var ghost := _copy_of(displayed)
+	var t := seen_at
+	for e in _sent:
+		var arrive: float = e["arrive_at"]
+		if arrive > until:
+			break
+		_step_for(ghost, arrive - t)
+		t = maxf(t, arrive)
+		ghost.apply(e["cmd"])
+	_step_for(ghost, until - t)
+	return ghost
+
+
+func _copy_of(displayed: Dictionary) -> RunRover:
+	return RunRover.from_state(displayed, level, end_distance)
+
+
+func _step_for(ghost: RunRover, seconds: float) -> void:
+	while seconds > 0.0:
+		var dt := minf(Tuning.RUN_MARKER_STEP_S, seconds)
+		ghost.step(dt)
+		seconds -= dt
+
+
 func _on_command_sent(entry: Dictionary) -> void:
 	if entry["cmd"].get("type") in ["bank", "return"]:
 		return   # nothing happens at a spot on the road: no marker
