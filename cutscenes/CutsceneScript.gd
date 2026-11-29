@@ -5,9 +5,9 @@ extends RefCounted
 ##
 ## {
 ##   "duration": 30.0,
-##   "set": "roadside" | "ridge" | "base" | "cave",  // built by cutscenes/sets/
+##   "set": "roadside" | "ridge" | "base" | "cave" | "hell",  // cutscenes/sets/
 ##   "skippable": true,                     // also on the first viewing
-##   "card": {"t", "title"},                // fades to a title card at t
+##   "card": {"t", "title", "lines", "dim"}, // fades to a title card at t
 ##   "camera":    [{"t", "pos", "look", "fov"}],        // smooth between keys
 ##   "actors":    [{"id", "kind": "solkin"|"echo"|"martian"|"wreck"|"rover"|"rock", "spawn": t,
 ##                  "model": glb or scene for martian / wreck (placeholder until it exists),
