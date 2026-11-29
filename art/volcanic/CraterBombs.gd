@@ -18,7 +18,7 @@ func _init(from: Vector3, targets: Array[Vector3], preset := "cinder", seed_valu
 	_from = from
 	var look := VolcanicLook.preset(preset)
 	for i in targets.size():
-		var rock := LavaRock.new(0.75, seed_value + i)
+		var rock := LavaRock.new(0.75, seed_value + i, GraphicsSettings.ULTRA)
 		var trail := LavaSpray.smoke(1.5)
 		rock.add_child(trail)
 		add_child(rock)
@@ -33,8 +33,8 @@ func _init(from: Vector3, targets: Array[Vector3], preset := "cinder", seed_valu
 		for key: String in ["hot", "warm", "crust"]:
 			mat.set_shader_parameter(key, VolcanicLook.colour(look["lava"][key]))
 		var puddle := MeshInstance3D.new()
-		puddle.mesh = _disc(2.8)
-		puddle.material_override = mat
+		puddle.mesh = LavaFX.disc(2.8)
+		puddle.material_override = LavaFX.track(mat)
 		puddle.position = targets[i] + Vector3(0.0, 0.25, 0.0)
 		puddle.visible = false
 		add_child(puddle)
@@ -76,18 +76,3 @@ func advance(delta: float) -> void:
 			var mat: ShaderMaterial = s["mat"]
 			mat.set_shader_parameter("front_m", lerpf(0.4, 1.0, minf(landed * 3.0, 1.0)))
 			mat.set_shader_parameter("heat", 1.0 - smoothstep(0.3, COOL_S, landed))
-
-
-## A flat grid with UVs in metres from its middle, for the puddle shader.
-func _disc(half: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cells := 14
-	for r in cells:
-		for c in cells:
-			for v: Vector2i in [Vector2i(c, r), Vector2i(c + 1, r), Vector2i(c + 1, r + 1),
-					Vector2i(c, r), Vector2i(c + 1, r + 1), Vector2i(c, r + 1)]:
-				var uv := Vector2(v) / cells * half * 2.0 - Vector2(half, half)
-				st.set_uv(uv)
-				st.add_vertex(Vector3(uv.x, 0.0, uv.y))
-	return st.commit()

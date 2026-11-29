@@ -8,17 +8,31 @@ extends Node3D
 ## The ground itself is the caller's mesh with VolcanicLook.ground_material();
 ## the sky and light are VolcanicLook.dress(env). `height` is the ground,
 ## func(x, distance) -> float.
+##
+## Graphics quality (LavaFX): embers on every level (GraphicsQuality scales
+## their count); heat shimmer from High up; lights by the rivers near the camera
+## from Medium up (more on High and Ultra); Ultra adds big sparks rising off the
+## rivers and grey ash drifting down. Far beyond the road, VolcanicHorizon's
+## ranges and erupting volcanoes close the view.
 
 ## Nothing here comes closer than this to the road centre line.
 const ROAD_CLEAR_M := 7.5
 const RIVER_ROW_M := 1.5
 const RIVER_LIFT := 0.2
+## River lights per side, per quality, every RIVER_LIGHT_M along the rivers
+## from just behind the camera.
+const RIVER_LIGHTS: Array[int] = [0, 2, 3, 5]
+const RIVER_LIGHT_M := 16.0
 
 var preset_name: String
 var _preset: Dictionary
 var _height: Callable
 var _embers: CPUParticles3D
 var _haze: MeshInstance3D
+var _sparks: CPUParticles3D   # Ultra
+var _ash: CPUParticles3D      # Ultra
+var _lights: Node3D           # LavaLights by the rivers, placed by update()
+var _far: VolcanicHorizon
 var _cones: Array = []   # {d, node}
 
 
@@ -31,11 +45,55 @@ func _init(name_: String = "cinder", height: Callable = func(_x: float, _d: floa
 	add_child(_embers)
 	_haze = _make_haze()
 	add_child(_haze)
+	_sparks = _make_sparks()
+	add_child(_sparks)
+	_ash = _make_ash()
+	add_child(_ash)
+	_lights = Node3D.new()
+	_lights.name = "RiverLights"
+	add_child(_lights)
+	_far = VolcanicHorizon.new(name_)
+	add_child(_far)
+	apply_quality()
 
 
-## Children that are not road stretches (embers and haze).
+func _enter_tree() -> void:
+	if not GameState.camera_tier_changed.is_connected(_on_look):
+		GameState.camera_tier_changed.connect(_on_look)
+	apply_quality()
+
+
+func _exit_tree() -> void:
+	if GameState.camera_tier_changed.is_connected(_on_look):
+		GameState.camera_tier_changed.disconnect(_on_look)
+
+
+## Children that are not road stretches (embers, haze, sparks, ash, the river
+## lights and the far horizon).
 func fixed_children() -> int:
-	return 2
+	return 6
+
+
+## Shows what the graphics quality draws (see the class notes); safe to repeat.
+func apply_quality() -> void:
+	var ultra := LavaFX.at_least(GraphicsSettings.ULTRA)
+	_haze.visible = LavaFX.at_least(GraphicsSettings.HIGH)
+	_sparks.visible = ultra
+	_ash.visible = ultra
+	if is_inside_tree():   # world-space particles need a place to start from
+		_sparks.emitting = ultra
+		_ash.emitting = ultra
+	var want := RIVER_LIGHTS[LavaFX.quality()] * 2
+	while _lights.get_child_count() < want:
+		_lights.add_child(LavaLight.new(LavaFX.LIGHT, 4.5, 13.0, GraphicsSettings.MEDIUM))
+	while _lights.get_child_count() > want:
+		var last := _lights.get_child(_lights.get_child_count() - 1)
+		_lights.remove_child(last)
+		last.free()
+
+
+func _on_look(_tier: int) -> void:
+	apply_quality()
 
 
 ## Signed x of the river on `side` (-1 left, 1 right) at `d` metres.
@@ -124,13 +182,25 @@ func crater_ahead(distance: float, at_least := 25.0) -> Vector3:
 	return cone.position + cone.crater()
 
 
-## Embers and haze travel with the camera.
+## Embers, haze, sparks, ash and the horizon travel with the camera; the river
+## lights keep to fixed spots along the rivers near it.
 func update(camera: Camera3D) -> void:
 	var forward := -camera.global_transform.basis.z
 	forward = Vector3(forward.x, 0.0, forward.z).normalized()
-	_embers.position = camera.global_position + forward * 22.0 + Vector3(0.0, 4.0, 0.0)
-	_haze.position = camera.global_position + forward * 55.0 + Vector3(0.0, -2.5, 0.0)
+	var at := camera.global_position
+	_embers.position = at + forward * 22.0 + Vector3(0.0, 4.0, 0.0)
+	_haze.position = at + forward * 55.0 + Vector3(0.0, -2.5, 0.0)
 	_haze.rotation.y = atan2(-forward.x, -forward.z)
+	_sparks.position = at + forward * 26.0 + Vector3(0.0, -3.0, 0.0)
+	_ash.position = at + forward * 18.0 + Vector3(0.0, 6.0, 0.0)
+	var d := -at.z
+	_far.follow(at, _height.call(0.0, d))
+	var first := floorf(d / RIVER_LIGHT_M) - 1.0
+	for i in _lights.get_child_count():
+		var side := -1 if i % 2 == 0 else 1
+		var ld := (first + float(i >> 1)) * RIVER_LIGHT_M + (RIVER_LIGHT_M * 0.5 if side > 0 else 0.0)
+		var x := river_x(preset_name, side, ld)
+		(_lights.get_child(i) as Node3D).position = Vector3(x, _height.call(x, ld) + 1.6, -ld)
 
 
 func _river(side: int, from: float, to: float, width: float) -> ArrayMesh:
@@ -169,10 +239,83 @@ func _make_embers() -> CPUParticles3D:
 	embers.scale_amount_max = 1.3
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.075, 0.075)
-	quad.material = VolcanicCone.glow_material(
-		VolcanicLook.colour(_preset["lava"]["warm"]), 2.6)
+	quad.material = VolcanicCone.glow_material(Color.WHITE, 1.1)
 	embers.mesh = quad
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
+	ramp.colors = PackedColorArray([Color("ffd27a"), VolcanicLook.colour(_preset["lava"]["warm"]),
+		Color(0.7, 0.12, 0.04, 0.0)])
+	embers.color_ramp = ramp
+	(quad.material as StandardMaterial3D).vertex_color_use_as_albedo = true
 	return embers
+
+
+## Ultra: big bright sparks rising off the lava and drifting on the wind.
+func _make_sparks() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "BigSparks"
+	p.amount = 70
+	p.lifetime = 3.5
+	p.preprocess = 3.5
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(30.0, 0.5, 30.0)
+	p.direction = Vector3(0.3, 1.0, 0.0)
+	p.spread = 25.0
+	p.gravity = Vector3(0.6, 0.4, 0.0)
+	p.initial_velocity_min = 1.5
+	p.initial_velocity_max = 4.0
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.6
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.15, 0.6, 1.0])
+	ramp.colors = PackedColorArray([Color(1.0, 0.7, 0.3, 0.0), Color("ffc060"), Color("ff5a12"),
+		Color(0.6, 0.1, 0.03, 0.0)])
+	p.color_ramp = ramp
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.11, 0.11)
+	var mat := VolcanicCone.glow_material(Color.WHITE, 0.55)
+	mat.vertex_color_use_as_albedo = true
+	quad.material = mat
+	p.mesh = quad
+	return p
+
+
+## Ultra: grey ash flakes drifting down through the air.
+func _make_ash() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "AshFall"
+	p.amount = 160
+	p.lifetime = 7.0
+	p.preprocess = 7.0
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(24.0, 4.0, 22.0)
+	p.direction = Vector3(0.6, -1.0, 0.2)
+	p.spread = 30.0
+	p.gravity = Vector3(0.0, -0.25, 0.0)
+	p.initial_velocity_min = 0.6
+	p.initial_velocity_max = 1.4
+	p.angle_min = -180.0
+	p.angle_max = 180.0
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.2
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.15, 0.85, 1.0])
+	ramp.colors = PackedColorArray([Color(0.5, 0.42, 0.4, 0.0), Color(0.5, 0.42, 0.4, 0.55),
+		Color(0.4, 0.33, 0.32, 0.55), Color(0.4, 0.33, 0.32, 0.0)])
+	p.color_ramp = ramp
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.09, 0.07)
+	var mat := StandardMaterial3D.new()
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = LavaFX.soft_texture()
+	mat.render_priority = VolcanicCone.UNDER_VEIL
+	quad.material = mat
+	p.mesh = quad
+	return p
 
 
 func _make_haze() -> MeshInstance3D:

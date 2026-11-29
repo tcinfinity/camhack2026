@@ -13,6 +13,7 @@ const FADE_S := 0.4
 var centre := -1.0
 ## Narrower column when the space left of the editor is tight (dig).
 var width := WIDTH: set = _set_width
+var bottom := BOTTOM  # parent bottom to the line's
 var _tag: Label
 var _line: Label
 var _ttl := 0.0
@@ -73,4 +74,4 @@ func place() -> void:
 		return
 	size = get_combined_minimum_size()
 	var cx := centre if centre >= 0.0 else parent.size.x * 0.5
-	position = Vector2(cx - size.x * 0.5, parent.size.y - BOTTOM - size.y)
+	position = Vector2(cx - size.x * 0.5, parent.size.y - bottom - size.y)

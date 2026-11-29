@@ -82,7 +82,7 @@ func test_a_version_3_save_loads() -> void:
 	check(_load(V3), "loads")
 	check_eq([GameState.water, GameState.propellant, GameState.echo_shards, GameState.chapter], [3, 4, 1, 3], "base")
 	check_eq(Buildings.tier("refinery"), 1, "built")
-	check_eq(Buildings.pending(), [{"id": "workshop", "tier": 1, "runs_left": 1}] as Array[Dictionary], "pending")
+	check_eq([Buildings.tier("workshop"), Buildings.pending()], [1, []], "the build under way is built")
 	var ship: Array[Dictionary] = Shipments.in_transit()
 	check_eq(ship.size(), 1, "in transit")
 	check_eq([typeof(ship[0]["id"]), ship[0]["leg"], ship[0]["runs_left"]], [TYPE_INT, "processing", 1], "where it was")

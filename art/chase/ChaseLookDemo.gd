@@ -26,7 +26,7 @@ func _ready() -> void:
 	add_child(feed)
 	_camera = Camera3D.new()
 	_camera.fov = Tuning.RUN_CAM_FOV
-	_camera.far = 600.0
+	_camera.far = 1500.0
 	feed.world.add_child(_camera)
 	_camera.current = true
 	_scenery = ChaseScenery.new()

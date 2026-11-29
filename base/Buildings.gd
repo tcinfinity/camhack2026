@@ -76,13 +76,14 @@ func on_plot(plot: String) -> String:
 	return ""
 
 
-## What can be put on a free `plot`, its own building first.
+## What can be put on a free `plot`, its own building first. One the story has
+## not opened yet is not offered.
 func options(plot: String) -> Array[String]:
 	var out: Array[String] = []
 	if on_plot(plot) != "":
 		return out
 	for id: String in _district(plot):
-		if data.has(id) and not _placed(id):
+		if data.has(id) and not _placed(id) and not _story_locked(id):
 			out.insert(0 if id == plot else out.size(), id)
 	return out
 
@@ -139,6 +140,12 @@ func pending() -> Array[Dictionary]:
 	return out
 
 
+## Finishes everything at once: a save from before builds were instant.
+func finish_pending() -> void:
+	while not pending().is_empty():
+		complete_pending()
+
+
 ## Call after each run or dig.
 func complete_pending() -> void:
 	var queue: Dictionary = GameState.story.get(PENDING, {})
@@ -193,6 +200,12 @@ func _finish(id: String, built: int) -> void:
 	GameState.story[FINISHED] = done
 	building_changed.emit(id, built)
 	StoryDirector.on_event("building_built")
+
+
+## Its first tier waits for a story flag.
+func _story_locked(id: String) -> bool:
+	var first: Dictionary = data[id]["tiers"][0]
+	return first.has("flag") and not StoryDirector.flag(first["flag"])
 
 
 ## Built or under construction.

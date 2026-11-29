@@ -35,9 +35,6 @@ func test_next_points_at_the_armoury_then_the_cannon_after_the_first_echo() -> v
 	var before_chase: String = StoryDirector.next_goal()
 	StoryDirector.on_event("chase_finished")
 	check_eq(StoryDirector.next_goal(), "NEXT: build the Armoury")
-	GameState.story[Buildings.PENDING] = {"armoury": {"tier": 1, "runs_left": 1}}
-	check_eq(StoryDirector.next_goal(), "NEXT: drive a run while the Armoury is built")
-	GameState.story.erase(Buildings.PENDING)
 	GameState.buildings["armoury"] = 1
 	check_eq(StoryDirector.next_goal(), "NEXT: fit the Rover cannon before your next run")
 	Loadout.toggle_module("rover_cannon")

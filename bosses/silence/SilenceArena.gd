@@ -10,6 +10,13 @@ extends Mission
 ##          --camera-tier=N, --silence-seed=N
 ##
 ## finished: {kind: "silence", won, reason, hits (rover), time}
+##
+## Graphics quality (BossLook "hell", after VolcanicLook): the air is clear and
+## the road and scenery stream far ahead. Low is crisp and cheap; Medium adds
+## bloom and the jammer's violet light on the ground; High lets the shards
+## mirror the sky and lights the front node; Ultra adds light shafts, a light
+## red haze far off, brighter seams and the jammer's light casting shadows.
+## (VolcanicScenery brings the embers, ash and heat haze.)
 
 const Fight := preload("res://bosses/silence/SilenceFight.gd")
 const Autoplay := preload("res://bosses/silence/SilenceAutoplay.gd")
@@ -20,6 +27,7 @@ const BOSS := "silence"
 const ATTEMPTS := "silence_attempts"   # GameState.story: defeats so far
 const ROAD_AHEAD_M := 260.0
 const ROAD_BEHIND_M := 40.0
+const VIEW_AHEAD_M := 560.0    # road and scenery are drawn this far ahead
 const SCENERY_M := 120.0
 const CAM_HEIGHT := 6.4
 const CAM_BACK := 10.0
@@ -315,11 +323,11 @@ func _update_hud() -> void:
 
 
 func _stream(d: float) -> void:
-	while _road_to < d + ROAD_AHEAD_M:
+	while _road_to < d + VIEW_AHEAD_M:
 		_road.add_range(_level.road_snapshot(), _road_to, _road_to + Tuning.RUN_ROAD_CHUNK_M, false)
 		_road_to += Tuning.RUN_ROAD_CHUNK_M
 	_road.prune(d - ROAD_BEHIND_M)
-	while _scenery_to < d + ROAD_AHEAD_M:
+	while _scenery_to < d + VIEW_AHEAD_M:
 		_scenery.add_range(_scenery_to, _scenery_to + SCENERY_M)
 		_scenery_to += SCENERY_M
 	_scenery.prune(d - ROAD_BEHIND_M)
@@ -336,8 +344,8 @@ func _build_world() -> void:
 	_road.child_entered_tree.connect(func(piece: Node) -> void:
 		(piece as MeshInstance3D).material_override = ground)
 	world.add_child(_road)
-	_road.start(_level, -ROAD_BEHIND_M, ROAD_AHEAD_M, -ROAD_BEHIND_M, ROAD_AHEAD_M, false)
-	_road_to = ROAD_AHEAD_M
+	_road.start(_level, -ROAD_BEHIND_M, VIEW_AHEAD_M, -ROAD_BEHIND_M, ROAD_AHEAD_M, false)
+	_road_to = VIEW_AHEAD_M
 	_scenery = VolcanicScenery.new("hell",
 			func(x: float, at: float) -> float: return RunTerrain.height(_level, x, at))
 	world.add_child(_scenery)
@@ -350,9 +358,13 @@ func _build_world() -> void:
 	_rover_view.add_child(dressing)
 	dressing.dress(Loadout.chassis, Loadout.modules, Loadout.consumables, false)
 	_camera.fov = Tuning.RUN_CAM_FOV
-	_camera.far = 600.0
+	_camera.far = 1500.0
 	world.add_child(_camera)
 	_camera.current = true
+	var look := BossLook.new()
+	world.add_child(look)
+	look.applied.connect(_view.set_quality)
+	look.setup(env, _camera, "hell")
 	var orbit := ArsenalView.new(fight.arsenal, func(lane: int, at: float) -> Vector3:
 		return Vector3(RunRover.lane_x(lane), 0.2, -at))
 	orbit.glitch = _feed.glitch

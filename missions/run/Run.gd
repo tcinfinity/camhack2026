@@ -83,6 +83,7 @@ var _endless: RunEndless      # null on the authored story run and the tutorial
 var _tutorial: RunTutorial    # null except on the first surface run
 var _end_held := 0.0          # tutorial: seconds stood at the end
 var _echo: EchoEncounter      # the miniboss; null on runs without one
+var _cannon: RunCannon        # F
 var _stats := {}              # Loadout.stats() on prospecting runs
 var _cargo: RunCargo          # null on the authored story run only
 var _ice: IceTrack            # null off icy sites
@@ -124,7 +125,7 @@ func _ready() -> void:
 	var cargo_keys := "" if _cargo == null else " · B bank"
 	if _endless != null:
 		cargo_keys += " · R return (saves %d%%)" % roundi(Tuning.RUN_RETURN_SALVAGE_SHARE * 100.0)
-	HUD.set_hints("W/S speed · A/D lane · SPACE jump\nE use power-up" + cargo_keys)
+	HUD.set_hints("W/S speed · A/D lane · SPACE jump\nE use power-up · F fire" + cargo_keys)
 	HUD.set_telemetry_anchor(_rover_view)
 	var start := clampf(float(GameState.arg_value("--run-start", "0")), 0.0, _end)
 	if _tutorial != null:
@@ -357,6 +358,9 @@ func _build_world() -> void:
 		_cargo.build(_level)
 	if _endless != null:
 		_add_echo(world)
+	_cannon = RunCannon.new()
+	add_child(_cannon)
+	_cannon.setup(_level, _course, _echo, world)
 	_sky.eruption_started.connect(_on_eruption_started)
 	_sky.impacted.connect(func(at: Vector3) -> void: _shock.hit(_camera.position.distance_to(at)))
 	if _endless != null:
@@ -413,6 +417,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _finished or _level == null or _restart_in >= 0.0:
 		return
 	var key := event as InputEventKey
+	# F and C are read here: the Echo sits inside the feed's SubViewport, which
+	# gets no input.
+	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_F:
+		var shown := Link.displayed_state()
+		_cannon.press(_start_state if shown.is_empty() else shown)
+		return
+	if _echo != null and key != null and key.pressed and not key.echo \
+			and key.physical_keycode == KEY_C:
+		_echo.press_dig()
+		return
 	if _cargo != null and key != null and key.pressed and not key.echo \
 			and (key.physical_keycode == KEY_B
 				or key.physical_keycode == KEY_R and _endless != null):
@@ -506,6 +520,7 @@ func _process(delta: float) -> void:
 	_shock.step(delta, _camera, _shock_is_fair(shown))
 	if _echo != null:
 		_echo.update_view(shown)
+	_cannon.update(delta)
 	_guides.update(float(shown["distance"]))
 	_markers.update(shown)
 	_update_status(shown)
@@ -689,6 +704,14 @@ func _watch_hull(hull: int) -> void:
 ## so call this each frame instead of keeping it.
 func true_rover() -> RunRover:
 	return _rover
+
+
+func course() -> RunCourse:
+	return _course
+
+
+func cannon() -> RunCannon:
+	return _cannon
 
 
 ## Every hazard item on the road and in the sky (live dictionaries: read only).

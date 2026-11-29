@@ -12,6 +12,12 @@ extends Node3D
 ## The tier is applied on creation and on GameState.camera_tier_changed, so a
 ## mission may tweak `sun` / `environment` after new() and before F8.
 ##
+## Graphics quality (GraphicsSettings, lit tiers only): Low drops ambient
+## occlusion and volumetric fog and shortens the shadows; Medium keeps them;
+## High is the tuned look; Ultra adds bounce light (SSIL), a wide soft bloom
+## round the sun, aerial haze that takes the sky's colour, stronger light shafts
+## and a far depth-of-field blur, as in docs/captures/feat-fx-graphics-quality-levels/.
+##
 ## Dust storm: tween `fog_begin` / `fog_end` down (or call set_visibility).
 ##
 ## Framing: `preset = "top_down"` for a high map camera (Mining): a higher,
@@ -41,6 +47,35 @@ const TOP_DOWN_SUN_ROTATION := Vector3(-58.0, -30.0, 0.0)
 const TOP_DOWN_SUN_ENERGY := 1.3
 const TOP_DOWN_AMBIENT_ENERGY := 1.15
 const TOP_DOWN_SHADOW_DISTANCE := 60.0
+## Low quality: shadows end this much sooner (and use 2 cascades).
+const LOW_SHADOW_SCALE := 0.6
+## Ultra: far blur starts here (m) and is full this much further on.
+const ULTRA_DOF_FAR := 110.0
+const ULTRA_DOF_TRANSITION := 160.0
+const ULTRA_DOF_AMOUNT := 0.04
+const ULTRA_AERIAL := 0.2          # share of the sky's colour in the far haze
+const ULTRA_SCATTER := 1.7         # sun scatter and shafts, times High's
+const ULTRA_BLOOM := 0.07
+const ULTRA_GLOW_THRESHOLD := 0.85   # lower: the bright sky round the sun blooms too
+const ULTRA_GLOW_BOOST := 1.2
+const ULTRA_WIDE_GLOW := 0.7       # glow level 7 (index 6): the broad halo round the sun
+## Ultra sky (the reference: docs/captures/feat-fx-graphics-quality-levels/0-reference.png):
+## the low sun burns through warm dust as a big cream glow, not a blue halo,
+## and the horizon and haze are paler and creamier. Used on High and Ultra;
+## Low and Medium keep the shader's own blue-halo sunset.
+## sky param -> [shader default, warm value]
+const WARM_SKY := {
+	"halo_color": [Color(0.451, 0.651, 1.0), Color("ffe0bc")],
+	"halo_strength": [1.4, 0.75],
+	"halo_size": [0.13, 0.2],
+	"glare_size": [0.45, 0.9],
+	"glare_strength": [0.18, 0.62],
+	"sun_energy": [3.5, 7.0],
+	"sun_size": [0.012, 0.016],
+}
+const WARM_HORIZON := Color("efc39c")
+const WARM_FOG := Color("e6b693")
+const SKY_HORIZON_DEFAULT := Color(0.878, 0.549, 0.380)   # mars_sky.gdshader's own
 
 ## Lighting framing on the lit tiers: "chase" (default) or "top_down".
 @export var preset := "chase": set = _set_preset
@@ -54,6 +89,8 @@ var sun: DirectionalLight3D
 var _procedural_sky: Sky   # Mk I
 var _shader_sky: Sky       # Mk II-IV: fx/mars_sky.gdshader
 var _sky_mat: ShaderMaterial
+var _world_env: WorldEnvironment
+var _dof: CameraAttributesPractical  # Ultra's far blur
 ## The camera tier currently applied (1-4).
 var tier := 0
 
@@ -97,16 +134,26 @@ func _init() -> void:
 	environment.volumetric_fog_albedo = RIG_VOLUMETRIC_ALBEDO
 	environment.volumetric_fog_emission = Color.BLACK
 	environment.volumetric_fog_anisotropy = 0.6  # forward scattering: shafts towards the sun
-	environment.volumetric_fog_length = 120.0
+	environment.volumetric_fog_length = 200.0
 	environment.volumetric_fog_detail_spread = 2.0
 	environment.volumetric_fog_sky_affect = 0.0
 	environment.ssao_radius = 1.6
 	environment.ssao_intensity = 1.6
+	environment.ssil_radius = 6.0
+	environment.ssil_intensity = 0.9
+	environment.ssil_normal_rejection = 1.0
 
-	var world_env := WorldEnvironment.new()
-	world_env.name = "WorldEnvironment"
-	world_env.environment = environment
-	add_child(world_env)
+	_dof = CameraAttributesPractical.new()
+	_dof.dof_blur_far_enabled = true
+	_dof.dof_blur_far_distance = ULTRA_DOF_FAR
+	_dof.dof_blur_far_transition = ULTRA_DOF_TRANSITION
+	_dof.dof_blur_amount = ULTRA_DOF_AMOUNT
+
+	_world_env = WorldEnvironment.new()
+	_world_env.name = "WorldEnvironment"
+	_world_env.set_meta(GraphicsQuality.MANAGED, true)   # _apply_quality does it here
+	_world_env.environment = environment
+	add_child(_world_env)
 
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
@@ -123,7 +170,8 @@ func _init() -> void:
 ## Switches the rig to Tuning.CAMERA_TIERS[new_tier - 1]; works at runtime.
 ## Fog distances (set_visibility, the dust storm) are kept.
 func apply_tier(new_tier: int) -> void:
-	tier = clampi(new_tier, 1, Tuning.CAMERA_TIERS.size())
+	# The look drawn: at least the graphics quality's floor (GraphicsSettings.look_tier).
+	tier = GraphicsSettings.look_tier(clampi(new_tier, 1, Tuning.CAMERA_TIERS.size()))
 	var t: Dictionary = Tuning.CAMERA_TIERS[tier - 1]
 	var lit: bool = t.get("lighting", "flat") == "sun"
 	if lit:
@@ -166,6 +214,61 @@ func apply_tier(new_tier: int) -> void:
 	environment.volumetric_fog_enabled = bool(t.get("volumetric", false)) and not top
 	environment.volumetric_fog_density = RIG_VOLUMETRIC_DENSITY * (0.6 + 0.4 * scatter)
 	sun.light_volumetric_fog_energy = 0.6 + 0.8 * scatter
+	_apply_quality(lit, top, scatter)
+
+
+## The graphics quality on top of the tier (GraphicsSettings). Mk I is left alone.
+func _apply_quality(lit: bool, top: bool, scatter: float) -> void:
+	var q := GraphicsSettings.level() if lit else GraphicsSettings.HIGH
+	var ultra := q == GraphicsSettings.ULTRA
+	if q == GraphicsSettings.LOW:
+		environment.ssao_enabled = false
+		environment.volumetric_fog_enabled = false
+		sun.directional_shadow_max_distance *= LOW_SHADOW_SCALE
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS \
+		if q == GraphicsSettings.LOW else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	environment.ssil_enabled = ultra
+	environment.fog_aerial_perspective = ULTRA_AERIAL if ultra and not top else 0.0
+	environment.set_glow_level(5, 0.6 if ultra else 0.0)   # level 6; off by default
+	environment.set_glow_level(6, ULTRA_WIDE_GLOW if ultra and not top else 0.0)
+	if ultra:
+		environment.glow_bloom = ULTRA_BLOOM
+		environment.glow_hdr_threshold = ULTRA_GLOW_THRESHOLD
+		environment.glow_intensity *= ULTRA_GLOW_BOOST
+		if not top:
+			environment.fog_sun_scatter = 0.08 * scatter * ULTRA_SCATTER
+			environment.volumetric_fog_density *= 1.3
+			sun.light_volumetric_fog_energy *= 1.3
+	_world_env.camera_attributes = _dof if ultra and not top else null
+	_apply_warm_sky(q >= GraphicsSettings.HIGH and lit and not top)
+
+
+## The reference's warm sun glow on High and Ultra (cheap: sky shader values);
+## the shader's own blue-halo sunset on Low, Medium and Mk I.
+## Colours a scene recoloured itself (PolarLook, VolcanicLook) are left alone:
+## only values still at the other level's setting are swapped.
+func _apply_warm_sky(on: bool) -> void:
+	var to := 1 if on else 0
+	var from := 1 - to
+	for param: String in WARM_SKY:
+		var now: Variant = _sky_mat.get_shader_parameter(param)
+		if now == null or _same(now, WARM_SKY[param][from]):
+			_sky_mat.set_shader_parameter(param, WARM_SKY[param][to])
+	var horizon: Variant = _sky_mat.get_shader_parameter("horizon")
+	var horizons := [SKY_HORIZON_DEFAULT, WARM_HORIZON]
+	if horizon == null or _same(horizon, horizons[from]):
+		_sky_mat.set_shader_parameter("horizon", horizons[to])
+	var fogs := [FOG, WARM_FOG]
+	if _same(environment.fog_light_color, fogs[from]):
+		environment.fog_light_color = fogs[to]
+
+
+static func _same(a: Variant, b: Variant) -> bool:
+	if a is Color and b is Color:
+		return (a as Color).is_equal_approx(b)
+	if (a is float or a is int) and (b is float or b is int):
+		return is_equal_approx(float(a), float(b))
+	return a == b
 
 
 ## Sets both depth-fog distances at once (dust storm: e.g. 4 and 30).

@@ -5,6 +5,10 @@ extends Node
 ## beat over the nose camera before the controls go live. Emits prepare when
 ## the nose camera should show underneath, and done when the player has
 ## control. ENTER skips the cutscene. Owner: E.
+##
+## Graphics quality: the picture is drawn at least at the quality's camera floor
+## (SceneLook.feed_quality); the glow follows SceneLook.space_glow, and on
+## Ultra the plasma's light casts the capsule's shadow.
 
 signal prepare
 signal done
@@ -24,6 +28,7 @@ var _capsule := Node3D.new()
 var _mars := MarsPlanet.new()
 var _plasma := EntryPlasma.new()
 var _noise := FastNoiseLite.new()
+var _env := Environment.new()
 
 
 func _init() -> void:
@@ -35,13 +40,20 @@ func _init() -> void:
 func _ready() -> void:
 	_feed = FeedView.new()
 	add_child(_feed)
-	_feed.set_quality(Tuning.MARS_QUALITY)
+	_feed.set_quality(SceneLook.feed_quality(Tuning.MARS_QUALITY))
+	GameState.camera_tier_changed.connect(_on_look_changed)
 	_build_world()
 	var layer := CanvasLayer.new()
 	layer.layer = 6   # over the landing gauges
 	add_child(layer)
 	layer.add_child(_overlay)
 	render()
+
+
+func _on_look_changed(_tier: int) -> void:
+	_feed.set_quality(SceneLook.feed_quality(Tuning.MARS_QUALITY))
+	SceneLook.space_glow(_env)
+	_plasma.set_quality(GraphicsSettings.level())
 
 
 func step(dt: float) -> void:
@@ -117,12 +129,14 @@ func time_left() -> float:
 func _build_world() -> void:
 	var world := Node3D.new()
 	_feed.world.add_child(world)
-	var env := Environment.new()
+	var env := _env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("05060d")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("e0a080")
 	env.ambient_light_energy = 0.4
+	SceneLook.space_glow(env)
+	_plasma.set_quality(GraphicsSettings.level())
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)

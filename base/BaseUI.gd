@@ -118,7 +118,7 @@ func step(by: int) -> void:
 	choose(posmod(focus + by, maxi(choices.size(), 1)))
 
 
-## Starts building the previewed choice on the selected plot.
+## Builds the previewed choice on the selected plot.
 func confirm() -> void:
 	if not menu_open or not Buildings.can_build(choices[focus])["ok"]:
 		return
@@ -158,7 +158,7 @@ func refresh() -> void:
 	var line := " ".join(_said)
 	if line == "":
 		var goal := "" if GameState.demo_mode else StoryDirector.next_goal()  # --demo never moves it
-		line = goal if goal != "" else "Point at a plot to build. Work finishes after your next run."
+		line = goal if goal != "" else "Point at a plot to build."
 	if not open:
 		line = StoryText.text("radio", "base_locked")
 	_houston.text = "%s  ·  %s" % [Strings.MISSION_CONTROL, line]
@@ -254,7 +254,6 @@ func _fill_tag() -> void:
 	var spec := Buildings.info(id)
 	var tiers: Array = spec["tiers"]
 	var built := Buildings.tier(id)
-	var building := Buildings.pending().any(func(p: Dictionary) -> bool: return p["id"] == id)
 	_add(_tag_lines, "Tier %d of %d" % [built, tiers.size()] if built > 0 else "Not built", 13, HudStyle.AMBER, "caps")
 	_add(_tag_lines, spec["name"], 24, HudStyle.TEXT, "bold")
 	if built > 0:
@@ -264,13 +263,11 @@ func _fill_tag() -> void:
 	for upgrade in Buildings.upgrades(id):
 		_add(_tag_lines, "%s · %s" % [upgrade["name"], "Open" if upgrade["locked"] == "" else upgrade["locked"]],
 				HudStyle.SMALL, HudStyle.GREEN if upgrade["locked"] == "" else HudStyle.TEXT_DIM)
-	if building:
-		_add(_tag_lines, "Under construction · ready after your next run", 17, HudStyle.AMBER)
-	elif built >= tiers.size():
+	if built >= tiers.size():
 		_add(_tag_lines, "Fully built", 17, HudStyle.GREEN)
 	build_button.text = "UPGRADE"
 	build_button.visible = built < tiers.size()
-	build_button.disabled = building
+	build_button.disabled = false
 
 
 func _fill_menu() -> void:

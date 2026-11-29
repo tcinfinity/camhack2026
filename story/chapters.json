@@ -37,7 +37,6 @@
 			"on": {"boss_defeated": "silence_defeated"}}
 	],
 	"after_chase": {"build": "NEXT: build the Armoury",
-		"building": "NEXT: drive a run while the Armoury is built",
 		"fit": "NEXT: fit the Rover cannon before your next run"},
 	"finale": {"goal": "NEXT: face The Silence", "done_flag": "silence_defeated"}
 }

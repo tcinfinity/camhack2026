@@ -4,6 +4,8 @@ extends MeshInstance3D
 ## at the source while warned, its front has covered the footprint by strike_at,
 ## it stays molten until end_at and then cools to black where it lies. A puddle
 ## (radial) spreads from a bomb's impact. Driven by Link.now, or show_at().
+## While molten, embers lift off it, the air shimmers over it (High up) and it
+## lights the road and the rover round it (Medium up, LavaFX).
 
 const CELL_M := 0.22
 ## Ragged margin of mesh beyond the footprint, across the flow.
@@ -23,6 +25,7 @@ var length := 1.0                  # flows: source to the far edge of the footpr
 var _mat: ShaderMaterial
 var _embers: CPUParticles3D
 var _shimmer: MeshInstance3D
+var _light: LavaLight
 
 
 ## 0..1 of the flow's length reached by `now`: 1 from strike_at on, for good.
@@ -88,6 +91,7 @@ func pose(front_m: float, heat_now: float) -> void:
 	_mat.set_shader_parameter("heat", heat_now)
 	_embers.emitting = heat_now > 0.6 and front_m > 1.0
 	_shimmer.visible = false
+	_light.heat = heat_now * clampf(front_m / maxf(length, 0.01), 0.0, 1.0)
 
 
 ## Sets the times; until then the sheet sits fully spread and molten.
@@ -107,7 +111,8 @@ func show_at(now: float) -> void:
 	_mat.set_shader_parameter("heat", heat)
 	var molten := heat > 0.6 and now >= strike_at
 	_embers.emitting = molten
-	_shimmer.visible = molten
+	_shimmer.visible = molten and LavaFX.at_least(GraphicsSettings.HIGH)
+	_light.heat = heat * (front if radial else clampf(front, 0.0, 1.0))
 
 
 func heat() -> float:
@@ -142,7 +147,7 @@ func _build(level: RunLevel, preset: String, along: Vector2, half: float,
 	_mat.shader = preload("res://art/volcanic/lava_sheet.gdshader")
 	for key: String in ["hot", "warm", "crust"]:
 		_mat.set_shader_parameter(key, VolcanicLook.colour(p["lava"][key]))
-	material_override = _mat
+	material_override = LavaFX.track(_mat)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -169,7 +174,7 @@ func _dress(centre: Vector2, half: Vector2, level: RunLevel) -> void:
 	_embers.scale_amount_max = 1.3
 	var spark := QuadMesh.new()
 	spark.size = Vector2(0.07, 0.07)
-	spark.material = VolcanicCone.glow_material(Color("ffa63d"), 3.0)
+	spark.material = VolcanicCone.glow_material(Color("ffb347"), 1.25)
 	_embers.mesh = spark
 	add_child(_embers)
 	var quad := QuadMesh.new()
@@ -184,3 +189,7 @@ func _dress(centre: Vector2, half: Vector2, level: RunLevel) -> void:
 	_shimmer.position = Vector3(centre.x, ground + 0.85, -centre.y - half.y)
 	_shimmer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_shimmer)
+	var reach := maxf(half.x, half.y) * 1.6 + 4.0
+	_light = LavaLight.new(LavaFX.LIGHT, 2.6, reach, GraphicsSettings.MEDIUM)
+	_light.position = Vector3(centre.x, ground + 1.4, -centre.y)
+	add_child(_light)

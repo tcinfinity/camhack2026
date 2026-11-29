@@ -53,7 +53,7 @@ func test_tuning_values() -> void:
 	check_near(Tuning.EARTH_MISSILE_DELAY, 3.0, 0.0001, "times Link.delay")
 	check_near(Tuning.ICE_PATCH_MAX_SECONDS, 2.0, 0.0001, "ice patch")
 	check_near(Tuning.ICE_EXIT_CLEAR_SECONDS, 1.0, 0.0001, "ice exit")
-	check_eq(Tuning.BUILD_COMPLETES_AFTER_RUNS, 1, "build time")
+	check_eq(Tuning.BUILD_COMPLETES_AFTER_RUNS, 0, "instant")
 	check_eq(Tuning.GRAPHICS_QUALITY, "low", "graphics")
 
 
