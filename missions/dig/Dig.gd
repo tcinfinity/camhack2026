@@ -76,7 +76,8 @@ func _ready() -> void:
 	_site = site if GameState.sites.has(site) else DEFAULT_SITE
 	_level = DigSite.level(DEFAULT_SITE if GameState.demo_mode else _site)
 	var from_loadout := RunState.active and RunState.kind == "dig"
-	var taught := DigTeach.wanted(GameState.story, GameState.demo_mode) or GameState.has_arg("--dig-teach")
+	var taught := DigTeach.wanted(GameState.story, GameState.demo_mode) or GameState.has_arg("--dig-teach") \
+			or has_meta("teach")   # --present teaches its demo dig
 	_world = DigState.new(_level, _options(from_loadout))
 	if not from_loadout:
 		RunState.begin("dig", _site, _world.cargo_max)

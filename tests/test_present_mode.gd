@@ -84,7 +84,7 @@ func test_every_section_is_reached_and_tab_skips_mid_mission() -> void:
 	await _tab()
 	check_eq(_mode.section(), "launch", "Tab skips the splash too")
 	await _tab()   # the pad -> the asteroid field
-	for id: String in ["run", "chase", "home", "hub", "silence", "tbc", "end"]:
+	for id: String in ["run", "dig", "chase", "home", "hub", "silence", "tbc", "end"]:
 		await _into()
 		await _frames(20)  # mid-mission
 		var mission: Mission = _mode.mission()
@@ -96,7 +96,7 @@ func test_every_section_is_reached_and_tab_skips_mid_mission() -> void:
 		if mission != null:
 			check_eq(results, [{"skipped": true}] as Array[Dictionary], "ended cleanly before " + id)
 		check(not tree.paused, "not left paused at " + id)
-	check_eq(_seen, ["splash", "launch", "run", "chase", "home", "hub", "silence", "tbc", "end"] as Array[String])
+	check_eq(_seen, ["splash", "launch", "run", "dig", "chase", "home", "hub", "silence", "tbc", "end"] as Array[String])
 	await _tab()
 	check_eq(_mode.section(), "end", "the end card stays")
 
@@ -116,7 +116,7 @@ func test_shift_tab_goes_back_one_section() -> void:
 	await _tab()
 	await _into()
 	await _tab()
-	check_eq(_mode.section(), "chase")
+	check_eq(_mode.section(), "dig")
 	await _tab(true)
 	check_eq(_mode.section(), "run")
 	await _tab(true)
@@ -148,7 +148,11 @@ func test_a_lost_mission_moves_on_and_the_haul_is_still_sieved() -> void:
 	await _into()
 	_mode.mission().finish({"kind": "prospect", "reason": "destroyed", "banked": 0, "site_id": "deep_canyon"})
 	await _frames()
-	check_eq(_mode.section(), "chase", "no retry screen, no dead end")
+	check_eq(_mode.section(), "dig", "no retry screen, no dead end")
+	await _into()
+	_mode.mission().finish({"kind": "dig", "reason": "destroyed", "ore": 0})
+	await _frames()
+	check_eq(_mode.section(), "chase", "a lost rover moves on too")
 	await _into()
 	_mode.mission().finish({"kind": "chase", "reason": "caught"})
 	await _frames()
@@ -348,3 +352,27 @@ func test_the_base_card_upgrades_the_optics_lab_too() -> void:
 	base.ui.confirm()
 	await _frames()
 	check_eq([Buildings.tier("optics_lab"), GameState.camera_tier], [2, 3])
+
+
+func test_the_dig_is_driven_by_hand_and_taught_on_the_l1_cave() -> void:
+	await _to("dig")
+	var dig: Mission = _mode.mission()
+	check_eq(dig.scene_file_path, "res://missions/dig/Dig.tscn")
+	check_eq(dig.level()["id"], "deep_canyon")
+	check_eq(dig.world().layer, 1, "the L1 cave")
+	check(dig.teach() != null, "the five beats")
+	check_near(Link.delay, Tuning.DIG_TUTORIAL_DELAY, 0.01, "under the delay")
+
+
+func test_back_at_the_shaft_with_ore_the_rover_is_lifted_home() -> void:
+	await _to("dig")
+	var dig: Mission = _mode.mission()
+	_mode._process(0.1)
+	check_eq(Link.in_flight_commands().size(), 0, "empty at the shaft: carry on")
+	dig.world().cargo = {"lumenite": 4}
+	_mode._process(0.1)
+	_mode._process(0.1)
+	var sent := Link.in_flight_commands()
+	check_eq(sent.size(), 1, "one lift, once")
+	check_eq(sent[0]["cmd"].get("op"), "lift")
+	check_eq(sent[0]["cmd"].get("to"), 0)

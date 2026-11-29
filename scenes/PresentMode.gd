@@ -1,7 +1,8 @@
 extends Node
 ## --present: the live 3 minute pitch, played by a person. From the title screen:
 ## New Game -> the whole launch from the pad (ENTER skips the ascent) -> a taught prospecting
-## run -> the Echo chase -> the rover's haul -> the base hub, to click around ->
+## run -> a taught deep dig, driven by hand ->
+## the Echo chase -> the rover's haul -> the base hub, to click around ->
 ## The Silence, the whole fight, which plays itself -> "To be continued" -> the
 ## end card. The demo variant of each but the last (--present implies
 ## demo_mode), a one-line title card where a jump needs one, and nothing else
@@ -19,15 +20,17 @@ extends Node
 
 signal section_changed(id: String)
 
-const PRESENT_STEPS: Array[String] = ["splash", "launch", "run", "chase", "home", "hub",
+const PRESENT_STEPS: Array[String] = ["splash", "launch", "run", "dig", "chase", "home", "hub",
 		"silence", 		"tbc", "end"]
 ## The title card that opens a section; the others start at once.
-const TITLES := {"run": "MARS · SURFACE RUN", "chase": "SOMETHING IS FOLLOWING",
+const TITLES := {"run": "MARS · SURFACE RUN", "dig": "DEEP DIG · DEEP CANYON",
+	"chase": "SOMETHING IS FOLLOWING",
 	"home": "BACK AT BASE", "hub": "THE BASE",
 	"silence": "THE SILENCE"}
 const SCENES := {
 	"launch": "res://missions/launch/Launch.tscn",
 	"run": "res://missions/run/Run.tscn",
+	"dig": "res://missions/dig/Dig.tscn",
 	"chase": "res://missions/chase/Chase.tscn",
 	"silence": "res://bosses/silence/SilenceArena.tscn",
 }
@@ -78,6 +81,7 @@ var _losses := 0
 var _autoplay := false
 var _hub_s := 0.0
 var _hub_quality := -1   # the presenter's own, while the hub holds it down
+var _lifted := false   # the dig's rover has been sent home
 var _demo := true   # demo_mode, off only while the hub is up
 
 
@@ -264,6 +268,9 @@ func _start_mission(id: String) -> void:
 		RunState.begin("prospect", SITE, int(Loadout.stats().get("cargo", 8)))
 	_mission = (load(SCENES[id]) as PackedScene).instantiate()
 	_mission.process_mode = Node.PROCESS_MODE_PAUSABLE
+	_lifted = false
+	if id == "dig":
+		_mission.set_meta("teach", true)
 	if id == "silence":
 		SilenceKit.grant()   # before the arena reads the loadout and the missiles
 		_mission.set_meta("silence_seed", SILENCE_SEEDS[_losses % SILENCE_SEEDS.size()])
@@ -371,6 +378,9 @@ func _on_finished(result: Dictionary, id: String, generation: int) -> void:
 		if not result.get("won", false):
 			_restart_fight()
 			return
+	if id == "dig" and _autoplay and not result.get("skipped", false):
+		print("PRESENT dig %s, ore %d %s" % [result.get("reason", ""), result.get("ore", 0),
+				result.get("resources", {})])
 	if id == "run":
 		if _autoplay and not result.get("skipped", false):
 			print("PRESENT run %s, %.0f m, banked %d, pads %d" % [result.get("reason", ""),
@@ -434,12 +444,23 @@ func _process(delta: float) -> void:
 		_title_left -= delta
 		if _title_left <= 0.0:
 			_open()
+	elif section() == "dig" and _mission != null and not _autoplay and not get_tree().paused:
+		_watch_dig()
 	elif section() == "hub" and _autoplay and _screen is Globe:
 		_turn_hub(delta)
 	elif section() == "tbc" and _screen != null and not get_tree().paused:
 		_tbc_left -= delta
 		if _tbc_left <= 0.0:
 			_go(_at + 1)
+
+
+## Back at the shaft with ore is the end of the dig: the rover is lifted home,
+## whether or not the presenter presses R. (The autoplay pilot lifts itself.)
+func _watch_dig() -> void:
+	var dig: DigState = _mission.world()
+	if not _lifted and dig.cargo_total() > 0 and dig.at_shaft() and not dig.busy():
+		_lifted = true
+		_mission.send("lift", 0)
 
 
 ## --autoplay: the hub shows itself, page by page.
