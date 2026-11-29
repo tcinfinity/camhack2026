@@ -13,10 +13,12 @@ var result := {}
 var done := false
 var beats: Array[String] = []
 var _demo := false
+var _story := {}
 
 
 func before() -> void:
 	_demo = GameState.demo_mode
+	_story = GameState.story.duplicate(true)
 	Link.auto_step = false
 	GameState.demo_mode = false
 	beats = []
@@ -28,6 +30,7 @@ func after() -> void:
 	HUD.set_mode("")
 	tree.paused = false
 	RunState.active = false
+	GameState.story = _story
 	GameState.demo_mode = _demo
 	GameState.camera_tier = 1
 	Link.reset(0.0)
@@ -135,6 +138,7 @@ func test_a_good_driver_gets_to_the_end_with_iron_aboard_and_every_lesson() -> v
 	check_eq(result.get("kind"), "prospect", "sieved like any surface run")
 	check(result.get("tutorial", false), "marked")
 	check(int(result.get("banked", 0)) > 0 and int(result.get("lost", 0)) == 0, "all iron kept: %s" % result)
+	check(GameState.story.get("teach_first_dig", false), "the dig it leads to will be taught")
 
 
 func test_a_wreck_restarts_at_a_checkpoint() -> void:

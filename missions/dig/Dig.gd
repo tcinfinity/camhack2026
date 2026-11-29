@@ -24,6 +24,7 @@ extends Mission
 
 const DigMapView := preload("res://missions/dig/DigMapView.gd")
 const DigSites := preload("res://missions/dig/DigSites.gd")
+const DigTeach := preload("res://missions/dig/DigTeach.gd")
 const DEFAULT_SITE := "ash_ridge"
 const EDITOR_MARGIN := 32.0
 
@@ -33,6 +34,7 @@ var _world: DigWorld
 var _interp := Interpreter.new()
 var _editor: BlockEditor
 var _view: DigMapView
+var _teach: DigTeach  # null except on the first dig (CB-005)
 
 # Mars side
 var _map := {}  # the latest sonar picture; never changed once made
@@ -91,6 +93,8 @@ func _ready() -> void:
 	_editor.set_program(_level.get("program", []))
 	_autoplay_timer = Tuning.DIG_AUTOPLAY_AFTER_S if GameState.has_arg("--autoplay") else -1.0
 	Link.radio("dig_start")
+	if DigTeach.wanted(GameState.story, GameState.demo_mode) or GameState.has_arg("--dig-teach"):
+		_teach = DigTeach.new(_view, _editor)
 	_warp(float(GameState.arg_value("--warp", "0")))
 
 
@@ -124,6 +128,10 @@ func editor() -> BlockEditor:
 
 func view() -> DigMapView:
 	return _view
+
+
+func teach() -> DigTeach:
+	return _teach
 
 
 ## The level's world with the loadout's craft. Consumables are the loadout's; a dig
@@ -380,6 +388,8 @@ func _process(_delta: float) -> void:
 		"banked": seen.get("banked", 0), "cargo_max": _world.cargo_max,
 		"depth": seen.get("depth", _view.survey["pos"].y * Tuning.DIG_TILE_M),
 	})
+	if _teach != null and not _finished:
+		_teach.update(_delta, str(seen.get("program_state", "idle")) == "running")
 
 
 ## Messages for what the telemetry has just brought.
