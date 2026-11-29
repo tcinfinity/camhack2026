@@ -2,7 +2,10 @@ extends Node
 ## Mission flow (CB-002 §13): splash -> launch -> card -> dust-storm landing ->
 ## hub (globe) -> loadout -> surface run or deep dig -> results (sieving) -> hub, and round again. New Game goes
 ## straight to the launch pad; Load goes to the hub. In --demo and --autoplay the
-## dig's results lead to the end card instead, then the splash. A surface run is an
+## dig's results lead to the end card instead, then the splash. CB-004: --demo
+## goes from the run's results to the chase, the cliffhanger cutscene and the end
+## card, with no dig; in normal play the hub offers the chase from chapter 3 (the
+## first Echo) until it is won. A surface run is an
 ## endless prospecting run. Finishing a dig marks its site explored. Owner: A.
 ## A hard landing costs hull in Landing itself; a crash retries there. The
 ## authored story run (--mission=run) keeps its card.
@@ -27,9 +30,13 @@ signal step_changed(step: String)
 ## the run and dig parts repeat in any order.
 const STEPS: Array[String] = [
 	"splash", "launch", "card:after_launch", "landing", "globe", "loadout", "run", "results:run",
-	"globe", "loadout", "dig", "results:dig", "end",
+	"chase", "cliffhanger", "end",
 ]
+## Off the demo tour since CB-004, but still valid for --step.
+const DIG_STEPS: Array[String] = ["dig", "results:dig"]
+const CLIFFHANGER := "cliffhanger"  # story/cutscenes/cliffhanger.json
 const SCENES := {
+	"chase": "res://missions/chase/Chase.tscn",
 	"launch": "res://missions/launch/Launch.tscn",
 	"landing": "res://missions/landing/Landing.tscn",
 	"run": "res://missions/run/Run.tscn",
@@ -38,7 +45,7 @@ const SCENES := {
 }
 const LOADOUT := "res://scenes/Loadout.tscn"
 const RESULTS := "res://scenes/Results.tscn"
-const MISSIONS: Array[String] = ["launch", "landing", "run", "dig"]
+const MISSIONS: Array[String] = ["launch", "landing", "run", "chase"]  # the demo's
 const AUTOSAVE_AFTER: Array[String] = ["run", "mining", "dig"]
 const SOAK_LIMIT_S := 420.0  # safety cap so a stuck soak run cannot hang CI
 
@@ -77,10 +84,11 @@ func _ready() -> void:
 	var start := GameState.arg_value("--mission")
 	if start not in SCENES:
 		start = GameState.arg_value("--step")
-		if start not in STEPS:
+		if start not in STEPS and start not in DIG_STEPS:
 			start = "splash"
 	if start == "dig" or start == "results:dig":
 		_kind = "dig"
+	get_tree().process_frame.connect(_count_cutscene_time)
 	_go(start)
 
 
@@ -144,6 +152,8 @@ func _go(to: String) -> void:
 			_show_globe()
 		"loadout":
 			_show_loadout()
+		"cliffhanger":
+			_play_cliffhanger()
 		"results:run", "results:dig":
 			_show_results(step.trim_prefix("results:"))
 		"end":
@@ -175,8 +185,15 @@ func _after(from: String) -> String:
 			return "loadout"
 		"loadout":
 			return _kind
-		"card:after_run", "card:after_mining", "results:run":
+		"results:run":
+			return "chase" if GameState.demo_mode else "globe"
+		"card:after_run", "card:after_mining":
 			return "globe"
+		"chase":  # the demo always goes on; otherwise only a wreck has a cliffhanger
+			var won: bool = GameState.results.get("chase", {}).get("reason", "") == "destroyed"
+			return "cliffhanger" if won or GameState.demo_mode else "globe"
+		"cliffhanger":
+			return "end" if GameState.demo_mode or _autoplay else "globe"
 		"results:dig":
 			return "end" if GameState.demo_mode or _autoplay else "globe"
 		"end":
@@ -201,6 +218,17 @@ func _clear_screen() -> void:
 	if _screen != null:
 		_screen.queue_free()
 		_screen = null
+
+
+## The cutscene draws over everything and pauses the tree until it ends.
+func _play_cliffhanger() -> void:
+	Cutscene.play(CLIFFHANGER)  # _on_cutscene_finished moves on
+
+
+## The paused tree stops _process, so the cliffhanger's time is added here.
+func _count_cutscene_time() -> void:
+	if step == "cliffhanger" and get_tree().paused:
+		_game_t += get_process_delta_time()
 
 
 func _start_mission(id: String) -> void:
@@ -237,6 +265,9 @@ func _on_finished(result: Dictionary, id: String) -> void:
 	# A skipped mission (F1) or the story run leaves its run open.
 	if RunState.active:
 		RunState.finish("returned")
+	if id == "chase" and result.get("reason", "") == "destroyed" and not GameState.demo_mode:
+		GameState.story["chase_won"] = true
+		SaveGame.autosave.call_deferred()
 	if id in ["run", "dig"] and not result.get("skipped", false):
 		_advance_one_run()
 	_mission.queue_free()
@@ -307,9 +338,9 @@ func _reset_between_missions() -> void:
 func _end_card() -> StoryCard:
 	var rows := []
 	var total_time := 0.0
-	for id in MISSIONS:
+	for id in _tour_missions():
 		var r: Dictionary = GameState.results.get(id, {})
-		rows.append([Strings.MISSION_NAMES[id].to_upper(), StoryCard.stats_text(r) if not r.is_empty() else "—"])
+		rows.append([str(Strings.MISSION_NAMES.get(id, id.capitalize())).to_upper(), StoryCard.stats_text(r) if not r.is_empty() else "—"])
 		total_time += float(r.get("time", 0.0))
 	rows.append(["ORE CARRIED", "%d" % GameState.ore])
 	if _started_at > 0.0:
@@ -318,6 +349,14 @@ func _end_card() -> StoryCard:
 	var card := StoryCard.new()
 	card.setup("END OF TRANSMISSION", "MISSION TIME " + StoryCard.time_text(total_time), "end", rows)
 	return card
+
+
+## What the end card lists: --autoplay outside --demo still tours the dig.
+func _tour_missions() -> Array[String]:
+	var out := MISSIONS.duplicate()
+	if not GameState.demo_mode:
+		out[out.find("chase")] = "dig"
+	return out
 
 
 ## Closes the timing of the step that just ended.
@@ -344,7 +383,7 @@ func _report() -> void:
 		wall_total += t[2]
 		print("DEMO step %-18s game %6.1f s  wall %6.1f s  hitches %d  worst %.0f ms at +%.1f s  slow: %s"
 				% [t[0], t[1], t[2], t[3], t[4], t[5], t[6]])
-	for id in MISSIONS:
+	for id in _tour_missions():
 		var r: Dictionary = GameState.results.get(id, {})
 		print("DEMO result %-7s %s" % [id, JSON.stringify(r)])
 	print("DEMO site %s %s %.2f" % [_site, GameState.site_state(_site), GameState.site_explored(_site)])
@@ -375,6 +414,7 @@ func _show_globe() -> void:
 	var globe: Globe = load("res://scenes/Globe.tscn").instantiate()
 	_screen = globe
 	_screens.add_child(globe)
+	globe.chase.connect(func() -> void: _go("chase"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	globe.launch.connect(func(site_id: String, kind: String) -> void:
 		_site = site_id
 		_kind = kind
@@ -399,9 +439,12 @@ func _play_chapter_cutscenes() -> void:
 		Cutscene.play(id)
 
 
-## Keep "seen" (and a reply given in it) across a quit at the hub.
-func _on_cutscene_finished(_id: String) -> void:
-	if step == "globe":
+## The cliffhanger moves the flow on; at the hub, keep "seen" (and a reply given
+## in a cutscene) across a quit.
+func _on_cutscene_finished(id: String) -> void:
+	if id == CLIFFHANGER and step == "cliffhanger":
+		_next.call_deferred()
+	elif step == "globe":
 		SaveGame.autosave()
 
 

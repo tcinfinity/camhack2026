@@ -46,7 +46,7 @@ func _skip(count: int) -> void:
 
 func _skip_to(step: String) -> void:
 	await _frames(3)
-	for i in MainScript.STEPS.size():
+	for i in MainScript.STEPS.size() * 2:  # normal play loops back through the hub
 		if _main.step == step:
 			return
 		await _skip(1)
@@ -56,7 +56,7 @@ func _skip_to(step: String) -> void:
 func test_demo_flow_in_order_and_back_to_the_splash() -> void:
 	GameState.demo_mode = true
 	await _skip_to("end")
-	for id in MainScript.MISSIONS:
+	for id: String in MainScript.MISSIONS:
 		check_eq(GameState.results.get(id, {}).get("skipped", false), true, "%s result" % id)
 	await _skip(1)
 	var want: Array[String] = MainScript.STEPS.duplicate()

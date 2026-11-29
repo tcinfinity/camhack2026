@@ -8,6 +8,7 @@ extends Control
 ## to zoom a little. Text uses the HUD style (read only). Owner: A.
 ## CB-003: the tab row opens BASE, UPGRADES and LOGISTICS over the globe;
 ## LOADOUT launches the open (or first open) site's surface run.
+## CB-004: from chapter 3 (the first Echo) the globe page offers the chase.
 ##
 ## Run alone: tools/godot.sh --path . res://scenes/Globe.tscn
 ## Capture:   ... -- --capture=out/globe.png --capture-after=2 [--globe-select=deep_canyon]
@@ -16,6 +17,8 @@ extends Control
 
 ## kind: "run" (surface run) or "dig" (deep dig).
 signal launch(site_id: String, kind: String)
+## CB-004: the player goes after the Echo.
+signal chase
 
 const SHADER := preload("res://fx/hologram_globe.gdshader")
 const BASE := "res://base/Base.tscn"
@@ -58,6 +61,8 @@ var _t := 0.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sites = SiteCatalog.all()
+	if GameState.has_arg("--globe-chapter"):  # captures: the chase on offer
+		GameState.chapter = int(GameState.arg_value("--globe-chapter"))
 	_build_backdrop()
 	_build_world()
 	_build_overlay()
@@ -437,6 +442,11 @@ func _build_overlay() -> void:
 	title.add_child(HudStyle.text("Mars · Base", 13, HudStyle.AMBER, "caps"))
 	title.add_child(HudStyle.text("Choose a site", 30, HudStyle.TEXT, "bold"))
 	title.add_child(preload("res://story/NextGoal.tscn").instantiate())  # CB-003 §7.2
+	if _chase_open():
+		var hunt := _text_button("The Echo is out there · go after it", HudStyle.RED, chase.emit)
+		hunt.name = "Chase"
+		hunt.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		title.add_child(hunt)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 14.0
 	title.add_child(gap)
@@ -450,6 +460,11 @@ func _build_overlay() -> void:
 	hint.position = Vector2(HudStyle.INSET, -HudStyle.INSET)
 	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_overlay.add_child(hint)
+
+
+## Chapter 3 has started and the Echo is still at large. Not in --demo.
+static func _chase_open() -> bool:
+	return not GameState.demo_mode and GameState.chapter >= 3 and not StoryDirector.flag("chase_won")
 
 
 func _build_briefing() -> void:

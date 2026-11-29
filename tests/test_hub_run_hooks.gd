@@ -16,9 +16,9 @@ func before() -> void:
 	tree.root.add_child(_main)
 
 
+## No await here: the runner does not wait for after().
 func after() -> void:
-	_main.queue_free()
-	await tree.process_frame
+	_main.free()
 	GameState.demo_mode = _demo
 	SaveGame.restore(_saved)
 	Link.reset(0.0)
