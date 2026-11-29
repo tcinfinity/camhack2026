@@ -44,7 +44,7 @@ const HINTS: Array[String] = [
 ]
 const BANNERS: Array = [
 	["THE SILENCE", "danger"], ["THE FEED IS LYING", "danger"],
-	["THE DELAY IS CLIMBING", "critical"], ["0.0 s · IN SYNC", "warning"],
+	["THE JAMMER IS SURGING", "critical"], ["0.0 s · IN SYNC", "warning"],
 ]
 const RADIO: Array[String] = ["silence_start", "silence_static", "silence_surge", "silence_sync"]
 const ENDINGS := {
