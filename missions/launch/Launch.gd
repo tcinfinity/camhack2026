@@ -19,7 +19,10 @@ extends Mission
 ## from a clean state; it ends the mission itself. Anything that runs before it
 ## (Earth cutscene, orbit, TMI burn) calls start_tutorial() when done.
 ##
-## Flags (after `--`): --launch-phase=climb|field skips the Earth part (captures).
+## After the field, a launch that began on the pad goes on to MarsArrival
+## (approach, trim, orbit insertion) and finishes in orbit.
+##
+## Flags (after `--`): --launch-phase=climb|field|arrival skips ahead (captures).
 
 const ROCKET_ART := preload("res://art/rocket.tscn")
 const PAD_ART := preload("res://art/launch_pad.tscn")
@@ -34,13 +37,15 @@ const HELPER_SIZE := Vector2(2.6, 2.6)
 const GAUGE_OFFSET := Vector2(200.0, -190.0)   # from the screen centre (1600x900 reference)
 const HELPER_LABEL := "est. true position (tutorial only)"
 const NEXT_LINE := "Next stop: Mars. Delay: 2 seconds."
+const ORBIT_LINE := "In Mars orbit. Next: entry and landing."
 
 ## false = start at the old throttle liftoff, without the Earth part (tests).
 var earth := true
 
 var _rocket := LaunchRocket.new()
 var _earth: EarthLaunch
-var _phase := "liftoff"       # earth | liftoff | climb | field | done
+var _arrival: MarsArrival
+var _phase := "liftoff"       # earth | liftoff | climb | field | arrival | done
 var _phase_t := 0.0           # seconds in the current phase (Earth time)
 var _launch_t := -1.0         # seconds since Earth saw liftoff; < 0 before
 var _elapsed := 0.0
@@ -96,6 +101,9 @@ func _ready() -> void:
 		_start_earth()
 	elif skip == "field":
 		start_tutorial()
+	elif skip == "arrival":
+		start_tutorial.call_deferred()
+		_start_arrival.call_deferred()
 	elif skip == "climb":
 		_rocket.launched = true
 		_launch_t = Tuning.LAUNCH_PITCH_S
@@ -134,6 +142,22 @@ func _end_earth() -> void:
 	var tween := black.create_tween()
 	tween.tween_property(black, "color:a", 0.0, Tuning.EARTH_FADE_IN_S)
 	tween.tween_callback(black.queue_free)
+
+
+## Mars ahead: the field's last picture dissolves into the arrival.
+func _start_arrival() -> void:
+	_phase = "arrival"
+	_helper_on = false
+	_update_helper()
+	_field.mode = ""
+	_gauge.hide()
+	HUD.clear()
+	_arrival = MarsArrival.new()
+	add_child(_arrival)
+	_arrival.done.connect(_enter.bind("done"))
+	_arrival.begin(_feed)
+	_feed.hide()
+	_feed.world.disable_3d = true
 
 
 ## ENTRY POINT for whatever runs before the tutorial: starts the asteroid field
@@ -230,7 +254,7 @@ func _environment() -> WorldEnvironment:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _finished:
+	if _finished or _arrival != null:
 		return
 	if _phase == "liftoff":
 		if event.is_action_pressed("primary"):
@@ -257,7 +281,7 @@ func throttle() -> float:
 
 ## True once Earth has seen the liftoff (steering is open from then on).
 func is_flying() -> bool:
-	return _launch_t >= 0.0
+	return _launch_t >= 0.0 and _arrival == null
 
 
 ## Rocks still in play, as copies: {pos: Vector3, radius: float, crossed: bool}.
@@ -276,14 +300,14 @@ func true_rocket_pos() -> Vector2:
 
 ## Sends the held direction when it changes (contract: axis, -1..1).
 func send_axis(axis: Vector2) -> void:
-	if axis == _last_axis:
+	if axis == _last_axis or _arrival != null:
 		return
 	_last_axis = axis
 	Link.send({"type": "axis", "x": axis.x, "y": axis.y})
 
 
 func _physics_process(delta: float) -> void:
-	if _earth != null:
+	if _earth != null or _arrival != null:
 		return
 	_rocket.step(delta)
 	_field.step(delta, _rocket)
@@ -292,6 +316,9 @@ func _physics_process(delta: float) -> void:
 func _on_command_arrived(cmd: Dictionary) -> void:
 	if _earth != null:
 		_earth.apply(cmd)
+		return
+	if _arrival != null:
+		_arrival.apply(cmd)
 		return
 	_rocket.apply(cmd)
 
@@ -306,6 +333,9 @@ func _process(delta: float) -> void:
 	if _earth != null:
 		# The HUD's camera tag reads this feed (hidden): keep it with the one on screen.
 		_feed.set_quality(_earth._feed.quality)
+		return
+	if _arrival != null:
+		_feed.set_quality(_arrival._feed.quality)
 		return
 	_phase_t += delta
 	var shown := Link.displayed_state()
@@ -328,6 +358,9 @@ func _process(delta: float) -> void:
 				_predictor_line_sent = true
 				Link.radio("launch_predictor_off")   # the helper goes when it arrives
 			if _phase_t >= _field_s:
+				if earth:
+					_start_arrival()
+					return
 				_enter("done")
 	var hull := int(shown.get("hull", Tuning.HULL_MAX))
 	_watch_hull(hull)
@@ -446,7 +479,7 @@ func _enter(phase: String) -> void:
 			_field.mode = ""
 			_helper_on = false
 			finish({"title": "LAUNCH COMPLETE", "hits": _hits, "time": _elapsed,
-				"next": NEXT_LINE})
+				"next": NEXT_LINE if _arrival == null else ORBIT_LINE})
 
 
 func _watch_misses(misses: int) -> void:

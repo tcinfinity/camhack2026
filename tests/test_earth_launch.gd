@@ -209,6 +209,51 @@ func test_autopilot_flies_the_demo_cut_by_itself() -> void:
 		"autopilot burned cleanly")
 
 
+func test_the_field_leads_to_mars_and_the_launch_ends_in_orbit() -> void:
+	var results := []
+	_arrive(results)
+	check_eq(launch._phase, "arrival", "approaching Mars")
+	check(not launch.is_flying() and not launch._feed.visible, "the field is over")
+	check_near(Link.delay, Tuning.ARRIVAL_DELAY, 0.001, "arrival delay")
+	_arrival_tick(Tuning.ARRIVAL_TRIM_S + Tuning.ARRIVAL_BURN_S + Tuning.ARRIVAL_ORBIT_S + 0.5)
+	check_eq(results.size(), 1, "finished once, in orbit")
+	check(not launch._arrival.on_target, "nobody trimmed: the computer did")
+	check_near(launch._arrival.periapsis, Tuning.ARRIVAL_TARGET_KM, 1.0, "captured anyway")
+
+
+func test_trimming_arrives_after_the_delay() -> void:
+	_arrive([])
+	var arrival: MarsArrival = launch._arrival
+	Link.send({"type": "axis", "x": 0.0, "y": -1.0})
+	_arrival_tick(Tuning.ARRIVAL_DELAY * 0.8)
+	check_eq(arrival.periapsis, Tuning.ARRIVAL_PERIAPSIS_KM, "not there yet")
+	_arrival_tick(Tuning.ARRIVAL_DELAY)
+	check(arrival.periapsis < Tuning.ARRIVAL_PERIAPSIS_KM - 50.0, "lowering (%.0f)" % arrival.periapsis)
+
+
+func test_autopilot_trims_into_the_corridor_in_demo() -> void:
+	GameState.demo_mode = true
+	_arrive([])
+	launch._arrival.autopilot = true
+	_arrival_tick(Tuning.ARRIVAL_TRIM_DEMO_S + 0.2)
+	check(launch._arrival.on_target, "in the corridor (%.0f km)" % launch._arrival.periapsis)
+
+
+func _arrive(results: Array) -> void:
+	_start()
+	launch.finished.connect(func(r: Dictionary) -> void: results.append(r))
+	launch.start_tutorial()
+	launch._start_arrival()
+	launch._arrival.autopilot = false
+
+
+func _arrival_tick(seconds: float) -> void:
+	for i in roundi(seconds / DT):
+		Link.advance(DT)
+		launch._arrival.step(DT)
+		launch._arrival.render()
+
+
 func _to_orbit() -> void:
 	_start()
 	_space(true)
