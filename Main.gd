@@ -393,6 +393,7 @@ func _show_loadout() -> void:
 func _show_results(kind: String) -> void:
 	var screen: ResultsScreen = load(RESULTS).instantiate()
 	screen.result = GameState.results.get(kind, {})
+	screen.refinery_tier = Buildings.tier("refinery")
 	_show(screen, "done")
 	SaveGame.autosave()
 

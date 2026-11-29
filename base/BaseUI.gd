@@ -78,7 +78,7 @@ func refresh() -> void:
 		_said.append("The %s is built." % Buildings.info(id).get("name", id))
 	var line := " ".join(_said)
 	if line == "":
-		var goal := StoryDirector.next_goal()
+		var goal := "" if GameState.demo_mode else StoryDirector.next_goal()  # --demo never moves it
 		line = goal if goal != "" else "Pick a building. Work finishes after your next run."
 	_houston.text = "%s  ·  %s" % [Strings.MISSION_CONTROL, line]
 

@@ -111,6 +111,7 @@ func test_every_site_states_a_rule_the_game_checks_and_can_be_launched() -> void
 
 func test_a_surviving_craft_stays_fitted_and_paid_through_the_flow_and_a_save() -> void:
 	await _start_main()
+	GameState.buildings = {"workshop": 1}  # CB-003: the Prospector needs it
 	Loadout.set_chassis("prospector")
 	Loadout.toggle_module("shield")
 	await _launch("deep_canyon", "run")
