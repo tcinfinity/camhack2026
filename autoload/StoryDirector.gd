@@ -10,7 +10,11 @@ extends Node
 ##
 ## Events: "landed", "run_finished" (once per run or dig), "building_built",
 ## "shipment_sent", "shipment_arrived", "boss_defeated". Each also sets the flag
-## of the same name.
+## of the same name, and a finished dig sets "dig_done".
+##
+## A chapter's "cutscene" plays once at the hub, unless its "unless" flag is set
+## by then. Its "beats" ([{"cutscene", "needs"}]) are more of them, each once the
+## chapter has started and its own "needs" hold.
 
 signal chapter_started(n: int)
 
@@ -46,8 +50,8 @@ func on_event(event_name: String) -> void:
 	if event_name == "run_finished":
 		var run: Dictionary = last_run.call()
 		GameState.story["distance_m"] = float(GameState.story.get("distance_m", 0.0)) + float(run["distance"])
-		if run["kind"] != "dig":  # the hub flow drives "prospect"; "story" counts too
-			set_flag("surface_run_done")
+		# the hub flow drives "prospect"; "story" counts as a surface run too
+		set_flag("dig_done" if run["kind"] == "dig" else "surface_run_done")
 	var current := _entry(GameState.chapter)
 	if current.get("on", {}).has(event_name):
 		set_flag(current["on"][event_name])
@@ -61,10 +65,16 @@ func on_event(event_name: String) -> void:
 func unseen_cutscenes() -> Array[String]:
 	var out: Array[String] = []
 	for c: Dictionary in chapters():
-		var id := str(c.get("cutscene", ""))
-		if int(c["n"]) <= GameState.chapter and id != "" and not flag("seen_cutscene_" + id) \
-				and FileAccess.file_exists(CutsceneScript.DIR + id + ".json"):
-			out.append(id)
+		if int(c["n"]) > GameState.chapter:
+			continue
+		var ids: Array = [] if flag(c.get("unless", "")) else [c.get("cutscene", "")]
+		for beat: Dictionary in c.get("beats", []):
+			if _holds(beat.get("needs", {})):
+				ids.append(beat["cutscene"])
+		for id: String in ids:
+			if id != "" and not flag("seen_cutscene_" + id) \
+					and FileAccess.file_exists(CutsceneScript.DIR + id + ".json"):
+				out.append(id)
 	return out
 
 

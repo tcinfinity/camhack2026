@@ -15,6 +15,7 @@ const ANSWER_LETTER_S := 0.18
 const CARD_FADE_S := 0.6
 const RadioSubtitleScript := preload("res://hud/RadioSubtitle.gd")
 const BaseSet := preload("res://cutscenes/sets/BaseSet.gd")
+const CaveSet := preload("res://cutscenes/sets/CaveSet.gd")
 
 var id := ""
 var script_: CutsceneScript
@@ -273,6 +274,8 @@ func _build_world() -> void:
 			_feed.world.add_child(RoadsideSet.ridge())
 		"base":
 			_feed.world.add_child(BaseSet.build())
+		"cave":
+			_feed.world.add_child(CaveSet.build())
 	_camera = Camera3D.new()
 	_camera.current = true
 	_camera.far = 600.0

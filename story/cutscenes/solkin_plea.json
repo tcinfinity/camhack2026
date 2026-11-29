@@ -1,0 +1,55 @@
+{
+	"duration": 38.0,
+	"set": "roadside",
+	"skippable": true,
+	"camera": [
+		{"t": 0.0, "pos": [-2.4, 3.4, 9.0], "look": [0.0, 1.2, -10.0], "fov": 62},
+		{"t": 6.0, "pos": [0.4, 2.4, 0.4], "look": [3.6, 2.0, -9.0], "fov": 50},
+		{"t": 13.0, "pos": [2.2, 2.2, -2.6], "look": [5.0, 2.3, -9.0], "fov": 44},
+		{"t": 24.0, "pos": [3.0, 2.4, -3.2], "look": [5.0, 2.4, -9.0], "fov": 40},
+		{"t": 38.0, "pos": [-1.0, 3.8, 5.0], "look": [2.0, 1.8, -10.0], "fov": 58}
+	],
+	"actors": [
+		{"id": "rover", "kind": "rover", "keys": [
+			{"t": 0.0, "pos": [0.0, 0.0, 4.0], "yaw": 0},
+			{"t": 6.0, "pos": [0.6, 0.0, -0.4], "yaw": -12}
+		]},
+		{"id": "wreck", "kind": "wreck", "model": "res://art/enemies/martian_boss_game.glb", "model_height": 3.1, "keys": [
+			{"t": 0.0, "pos": [-3.4, 0.0, -15.0], "yaw": 35}
+		]},
+		{"id": "solkin", "kind": "solkin", "keys": [
+			{"t": 0.0, "pos": [5.0, 0.0, -9.0], "yaw": -40, "gesture": 0.0},
+			{"t": 6.0, "pos": [5.0, 0.0, -9.0], "yaw": -40, "gesture": 0.0},
+			{"t": 9.0, "pos": [5.0, 0.0, -9.0], "yaw": -40, "gesture": 1.0},
+			{"t": 32.0, "pos": [5.0, 0.0, -9.0], "yaw": -40, "gesture": 1.0},
+			{"t": 36.0, "pos": [5.0, 0.0, -9.0], "yaw": -40, "gesture": 0.3}
+		]}
+	],
+	"subtitles": [
+		{"t": 0.5, "dur": 3.0, "text": "Smoke still lies across the road."},
+		{"t": 4.0, "dur": 3.2, "text": "One tall figure has not run from it."},
+		{"t": 34.0, "dur": 3.8, "text": "Then it looks north, and does not look away."}
+	],
+	"pulses": [
+		{"t": 7.5, "actor": "solkin", "text": "THEY HOLD OUR PEOPLE", "letter_s": 0.18, "decode_lag": 1.0},
+		{"t": 14.0, "actor": "solkin", "text": "WE CANNOT FIGHT", "letter_s": 0.18, "decode_lag": 1.0},
+		{"t": 19.0, "actor": "solkin", "text": "HELP US", "letter_s": 0.25, "decode_lag": 1.2}
+	],
+	"choice": {
+		"t": 23.0, "flag": "solkin_plea_replied", "actor": "solkin", "reply_delay": 1.5, "auto_after": 3.0,
+		"replies": [
+			{"text": "We'll help you bring them home.", "trust": 1, "answer": "WE WILL SHOW YOU"},
+			{"text": "Tell us what we're up against.", "trust": 0, "answer": "IT WAITS IN FIRE"}
+		]
+	},
+	"radio": [
+		{"t": 2.0, "line": "cs_plea_here"},
+		{"t": 11.0, "line": "cs_plea_kin"},
+		{"t": 31.0, "line": "cs_plea_go"}
+	],
+	"audio": [
+		{"t": 7.5, "sfx": "pickup"},
+		{"t": 14.0, "sfx": "pickup"},
+		{"t": 19.0, "sfx": "pickup"}
+	]
+}
