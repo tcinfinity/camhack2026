@@ -18,9 +18,11 @@ const DRIFT_PX := 46.0       # reticle: pixels per m/s of drift
 const TILT_PX := 330.0       # reticle: pixels per radian of tilt
 const STREAKS := 140
 
+var flight: Dictionary = Tuning.LANDING_FLIGHT
 var verdict := ""
 var verdict_detail := ""
 var verdict_color := HudStyle.TEXT
+var verdict_choice := ""     # the keys on offer under the verdict
 
 var _state := {}
 var _time := 0.0
@@ -100,7 +102,7 @@ func _draw_tape(descent: float, alt: float) -> void:
 	_label(caps, Vector2(bar.position.x, bar.position.y - 16.0), "DESCENT m/s", HudStyle.TEXT_DIM)
 	_label(HudStyle.font("mono", 30), Vector2(bar.end.x + 24.0, y + 11.0), "%.1f" % descent, colour, 30)
 	_label(caps, Vector2(bar.end.x + 24.0, at.call(soft * 0.5) + 6.0), "SAFE TO TOUCH DOWN", HudStyle.GREEN)
-	if verdict == "" and _state["engines"] and LandingSim.brake_now(alt, descent, Link.delay):
+	if verdict == "" and _state["engines"] and LandingSim.brake_now(alt, descent, Link.delay, flight):
 		# In the middle, under the reticle, where the eyes are.
 		var middle := Vector2(size.x * 0.5 - 220.0, size.y * 0.66)
 		if fmod(_time, 0.5) < 0.35:
@@ -118,7 +120,7 @@ func _draw_engine() -> void:
 	var top := size.y - THROTTLE_SIZE.y - 140.0   # above the hull bar
 	var bar := Rect2(Vector2(size.x - RIGHT - THROTTLE_SIZE.x - 16.0, top), THROTTLE_SIZE)
 	SolidBar.draw(self, bar, level if engines else 0.0, HudStyle.AMBER)
-	var hover := bar.end.y - bar.size.y * Tuning.LANDING_GRAVITY / Tuning.LANDING_THRUST
+	var hover := bar.end.y - bar.size.y * float(flight["gravity"]) / float(flight["thrust"])
 	draw_line(Vector2(bar.position.x - 10.0, hover), Vector2(bar.end.x + 10.0, hover), HudStyle.CYAN, 2.0)
 	var caps := HudStyle.font("caps_bold", HudStyle.LABEL)
 	var mono := HudStyle.font("mono", HudStyle.LABEL)
@@ -245,3 +247,7 @@ func _draw_verdict() -> void:
 		HORIZONTAL_ALIGNMENT_CENTER, w)
 	HudStyle.draw_text(self, HudStyle.font("mono", HudStyle.LABEL), at + Vector2(0.0, 34.0), verdict_detail,
 		HudStyle.LABEL, HudStyle.TEXT, HORIZONTAL_ALIGNMENT_CENTER, w)
+	if verdict_choice != "":
+		draw_rect(Rect2(at + Vector2(0.0, 64.0), Vector2(w, 60.0)), HudStyle.PANEL_BG)
+		HudStyle.draw_text(self, HudStyle.font("title", 28), at + Vector2(0.0, 104.0), verdict_choice,
+			28, HudStyle.CYAN, HORIZONTAL_ALIGNMENT_CENTER, w)

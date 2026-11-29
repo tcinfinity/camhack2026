@@ -175,6 +175,8 @@ func _build_rocks() -> void:
 		for i in mm.instance_count:
 			var at := Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * float(spec[1])
 			var s := rng.randf_range(spec[2], spec[3])
+			if at.length() < Tuning.LANDING_PAD_M + 1.0:
+				at = (at if at != Vector2.ZERO else Vector2.RIGHT).normalized() * (Tuning.LANDING_PAD_M + 1.0 + at.length())
 			var turn := Basis(Vector3.UP, rng.randf() * TAU).scaled(
 				Vector3(s, s * rng.randf_range(0.35, 0.65), s * rng.randf_range(0.6, 1.0)))
 			mm.set_instance_transform(i, Transform3D(turn, Vector3(at.x, s * 0.08, at.y)))
@@ -185,13 +187,22 @@ func _build_rocks() -> void:
 		_pebbles = mi   # the second (small) set
 
 
-## The landing pad at the centre: a bright ring, a cross and four beacons.
+## The landing pad at the centre: a graded deck as wide as a soft touchdown
+## reaches, a bright rim and inner ring, a cross and beacons. Unfogged, so it
+## reads through the storm.
 func _build_pad() -> void:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.albedo_color = Color(0.45, 0.92, 1.0)
+	paint.disable_fog = true
 	var radius := Tuning.LANDING_PAD_M
-	for spec: Array in [[radius, 0.45], [radius * 0.4, 0.25]]:
+	var deck := StandardMaterial3D.new()
+	deck.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	deck.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	deck.albedo_color = Color(0.16, 0.34, 0.4, 0.6)
+	deck.disable_fog = true
+	add_child(ArtKit.part(ArtKit.cylinder(radius, 0.02, 64), deck, Vector3(0.0, 0.02, 0.0)))
+	for spec: Array in [[radius, 0.8], [radius * 0.4, 0.35]]:
 		var ring := TorusMesh.new()
 		ring.outer_radius = spec[0]
 		ring.inner_radius = float(spec[0]) - float(spec[1])
@@ -201,9 +212,9 @@ func _build_pad() -> void:
 		add_child(mi)
 	for arm: Vector3 in [Vector3(radius * 0.6, 0.05, 0.25), Vector3(0.25, 0.05, radius * 0.6)]:
 		add_child(ArtKit.part(ArtKit.rounded_box(arm, 0.02), paint, Vector3(0.0, 0.4, 0.0)))
-	for i in 4:
-		var a := TAU * i / 4.0 + PI * 0.25
-		add_child(ArtKit.part(ArtKit.sphere(0.35, 0.7, 10), paint,
+	for i in 8:
+		var a := TAU * i / 8.0 + PI * 0.125
+		add_child(ArtKit.part(ArtKit.sphere(0.5, 1.0, 10), paint,
 			Vector3(cos(a), 0.0, sin(a)) * radius + Vector3(0.0, 0.6, 0.0)))
 
 

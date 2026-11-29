@@ -14,12 +14,17 @@ extends Mission
 ## --landing-phase=fly goes straight to the controls. A crash retry skips it.
 ##
 ## result.outcome: "soft" | "hard" (costs LANDING_HARD_DAMAGE hull). A "crash"
-## retries from the descent start and is never a result.
+## retries from the descent start and is never a result. From the game's
+## LANDING_SKIP_AFTER-th failure (GameState.story "landing_fails", gone once she
+## is down) the crash screen waits instead: Enter skips (the result is "hard"
+## with "assisted"), Space tries again.
 ##
 ## Under --autoplay it flies itself (autopilot): it steps a copy of the true
 ## lander ahead by the commands in flight and steers from there.
 
 const HINTS := "WASD lean · SPACE / SHIFT thrust · E cut"
+const CHOICE_HINTS := "ENTER skip the landing · SPACE try again"
+const FAILS := "landing_fails"
 const CUT_HINT_ALT_M := 18.0   # Houston's cutoff reminder
 const AUTOPILOT_CUT_ALT_M := 0.6
 const LESSON_MIN_ALT_M := 20.0
@@ -37,14 +42,14 @@ var _taught: Array[String] = []
 
 var _sim: LandingSim
 var _start_state := {}      # shown until the first telemetry arrives
-var _start_alt: float = Tuning.pick(Tuning.LANDING_START_ALT_M, Tuning.LANDING_START_ALT_DEMO_M)
-var _fuel_s: float = Tuning.pick(Tuning.LANDING_FUEL_S, Tuning.LANDING_FUEL_DEMO_S)
-var _gust_period: float = Tuning.pick(Tuning.LANDING_GUST_PERIOD_S, Tuning.LANDING_GUST_PERIOD_DEMO_S)
+var _flight: Dictionary = Tuning.pick(Tuning.LANDING_FLIGHT, Tuning.LANDING_FLIGHT_DEMO)
 var _elapsed := 0.0
 var _seen := ""             # outcome Earth has seen
 var _after := -1.0          # seconds left before finishing / retrying
 var _cut_hinted := false
 var _cut_said := false
+var _choosing := -1.0       # >= 0: the crash screen has waited this long for a key
+var _assisted := false
 var _axis := Vector2.ZERO
 var _throttle := 0
 var _pilot_wait := 0.0
@@ -121,11 +126,15 @@ func _storm() -> void:
 
 ## From the descent start, with a clean link (also after a crash).
 func _begin() -> void:
-	_sim = LandingSim.new(_start_alt, _fuel_s, _gust_period)
+	_sim = LandingSim.new(_flight)
+	_gauges.flight = _flight
 	_seen = ""
 	_after = -1.0
 	_cut_hinted = false
 	_cut_said = false
+	_choosing = -1.0
+	_gauges.verdict = ""
+	_gauges.verdict_choice = ""
 	_axis = Vector2.ZERO
 	_throttle = 0
 	_pilot_sent = {"tilt": Vector2.ZERO, "throttle": 0, "cut": false}
@@ -146,7 +155,7 @@ func get_true_state() -> Dictionary:
 		"velocity": Vector3(_sim.vel.x, _sim.vy, _sim.vel.y),
 		"tilt": _sim.tilt, "level": _sim.level, "engines": _sim.engines,
 		"outcome": _sim.outcome, "flameout": _sim.flameout,
-		"fuel": _sim.fuel / _fuel_s,
+		"fuel": _sim.fuel / float(_flight["fuel_s"]),
 		# [push x, push y, seconds] of the announced gust, or [].
 		"gust": [] if gust.is_empty() else [gust["push"].x, gust["push"].y, gust["in"]],
 		# An Array, so Link takes the newest value instead of blending from zero.
@@ -162,6 +171,12 @@ func _on_command_arrived(cmd: Dictionary) -> void:
 # --- Input -------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _choosing >= Tuning.LANDING_SKIP_GUARD_S:
+		if SkipHint.pressed(event):
+			_skip_landing()
+		elif event.is_action_pressed("primary"):   # a fresh press, not a held key
+			_begin()
+		return
 	if _finished or _seen != "" or _intro != null:
 		return
 	if event.is_action_pressed("use_powerup"):
@@ -202,6 +217,8 @@ func _physics_process(delta: float) -> void:
 	if _finished or _intro != null:
 		return
 	_elapsed += delta
+	if _choosing >= 0.0:
+		_choosing += delta
 	if _seen == "":
 		if autopilot:
 			_fly(delta)
@@ -279,22 +296,54 @@ func _saw(outcome: String, at: Array) -> void:
 	Audio.sfx("powerup" if outcome == "soft" else "impact")
 	if outcome == "crash":
 		crashes += 1
-		_after = Tuning.LANDING_RETRY_S
+		var fails := int(GameState.story.get(FAILS, 0)) + 1
+		GameState.story[FAILS] = fails
+		if fails >= Tuning.LANDING_SKIP_AFTER and not autopilot:
+			_offer_skip()
+		else:
+			_after = Tuning.LANDING_RETRY_S
 		return
+	_come_down(outcome)
+
+
+## Down for good, softly or hard: the count starts again and the mission ends.
+func _come_down(outcome: String) -> void:
+	GameState.story.erase(FAILS)
 	if outcome == "hard":
 		GameState.hull = maxi(GameState.hull - Tuning.LANDING_HARD_DAMAGE, 1)
 		HUD.set_status({"hull": GameState.hull})
 	_after = Tuning.pick(Tuning.LANDING_OUTCOME_S, Tuning.LANDING_OUTCOME_DEMO_S)
 
 
+## The crash screen stays up until the player says which way to go on.
+func _offer_skip() -> void:
+	_choosing = 0.0
+	_gauges.verdict_choice = "ENTER · SKIP LANDING      SPACE · TRY AGAIN"
+	HUD.set_hints(CHOICE_HINTS)
+
+
+## The orbiter flies the last of it down: a hard landing, so the story goes on.
+func _skip_landing() -> void:
+	_choosing = -1.0
+	_assisted = true
+	_seen = "hard"
+	_gauges.verdict = "ASSISTED LANDING"
+	_gauges.verdict_detail = "flown down from orbit · hull damaged"
+	_gauges.verdict_color = HudStyle.AMBER
+	_gauges.verdict_choice = ""
+	HUD.set_hints("")
+	Link.radio("landing_assist")
+	Audio.sfx("impact")
+	_come_down("hard")
+
+
 func _conclude() -> void:
 	_after = -1.0
 	if _seen == "crash":
-		_gauges.verdict = ""
 		_begin()
 		return
 	_rumble.set_level(0.0)
-	finish({"outcome": _seen, "hits": crashes, "time": _elapsed, "ore": 0})
+	finish({"outcome": _seen, "assisted": _assisted, "hits": crashes, "time": _elapsed, "ore": 0})
 
 
 # --- Autopilot (--autoplay) ---------------------------------------------------
@@ -339,7 +388,7 @@ func _fly(dt: float) -> void:
 func _fly_sideways(ahead: LandingSim) -> void:
 	var want := (-ahead.pos * 0.3).limit_length(2.0)
 	var push := (want - ahead.vel) * 1.0 - ahead.wind(ahead.time + 0.3)
-	var lean := (push / Tuning.LANDING_TILT_ACCEL).limit_length(0.26 if ahead.alt > 7.0 else 0.1)
+	var lean := (push / float(_flight["tilt_accel"])).limit_length(0.26 if ahead.alt > 7.0 else 0.1)
 	var error := lean - ahead.tilt
 	var axis := Vector2(_bang(error.x, 0.035), _bang(error.y, 0.035))
 	if axis != _pilot_sent["tilt"]:
@@ -352,8 +401,8 @@ func _fly_down(ahead: LandingSim) -> void:
 	var curve := sqrt(1.6 * 1.6 + 2.0 * AUTOPILOT_DECEL * maxf(ahead.alt - 2.0, 0.0))
 	var target := minf(curve, AUTOPILOT_FALL)
 	var feed := AUTOPILOT_DECEL if curve < AUTOPILOT_FALL and ahead.alt > 2.0 else 0.0
-	var accel := Tuning.LANDING_GRAVITY + feed + 1.5 * (-target - ahead.vy)
-	var level := clampf(accel / Tuning.LANDING_THRUST, 0.0, 1.0)
+	var accel := float(_flight["gravity"]) + feed + 1.5 * (-target - ahead.vy)
+	var level := clampf(accel / float(_flight["thrust"]), 0.0, 1.0)
 	var dir := int(_bang(level - ahead.level, 0.07))
 	if dir != _pilot_sent["throttle"]:
 		_pilot_sent["throttle"] = dir
