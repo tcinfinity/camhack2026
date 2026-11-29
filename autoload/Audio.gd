@@ -43,6 +43,9 @@ const PREVIEW_LINES := {
 	"solkin": "solkin:run_to_the_mine:150",
 }
 
+## Scene cues (CB-005): Audio.cues.play / loop / stop. See audio/cues/Cues.gd.
+var cues: Cues
+
 var _sfx: Dictionary = {}   # id -> AudioStream
 var _players: Array[AudioStreamPlayer] = []
 var _next_player := 0
@@ -87,6 +90,8 @@ func _ready() -> void:
 	add_child(_static)
 	set_radio_location(_radio_location)
 	get_tree().node_added.connect(_on_node_added)
+	cues = Cues.new()
+	add_child(cues)   # after the buses: its players are on "SFX"
 	_preview = AudioStreamPlayer.new()
 	add_child(_preview)
 	var unattended := GameState.demo_mode or GameState.has_arg("--demo") or GameState.has_arg("--autoplay") \
