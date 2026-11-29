@@ -240,6 +240,25 @@ const LANDING_RETRY_S := 3.0          # banner after a crash, then from the desc
 # --- Combat (WS-2) ----------------------------------------------------------
 const RELAY_DELAY_MULT := 0.6    # CB-003 §4.2: orbital laser, times Link.delay
 
+# --- Echo minibosses (WS-5) -------------------------------------------------
+const ECHO_FROM_CHAPTER := 3
+const ECHO_MIN_M := 300.0              # no encounter before this far into a surface run
+const ECHO_ROLL_EVERY_M := 100.0
+const ECHO_CHANCE_PER_KM := 0.1        # chance per roll grows by this per km past ECHO_MIN_M ...
+const ECHO_CHANCE_MAX := 0.5           # ... up to this
+const ECHO_CANYON_SURE_M := 800.0      # Deep Canyon has had one by here
+const ECHO_STAYS_S := Vector2(30.0, 45.0)
+const ECHO_HURLER_HP := 100.0          # five rover-cannon hits
+const ECHO_BONUS_ORE := 10             # with the Echo shard, for driving it off
+const ECHO_FIRST_ATTACK_S := 2.0
+const ECHO_ATTACK_GAP_S := 2.5         # one attack at a time, this long after the last landed
+const ECHO_BOULDER_LEAD_S := 4.0       # wanted warnings; raised to d + FEED_DELAY + margin
+const ECHO_ROCK_LEAD_S := 3.5
+const ECHO_BOULDER_ROLL_MPS := 10.0    # how fast it is drawn rolling towards the rover
+const ECHO_DIG_DEPLOY_S := 0.8
+const ECHO_DIG_LASTS_S := 3.0
+const ECHO_DIG_RELOAD_S := 8.0
+
 # --- Run (B) ----------------------------------------------------------------
 const RUN_DELAY_START := 1.0          # playtest (Timothy): 1.5 -> 2.5 s was too hard
 const RUN_DELAY_END := 1.6
