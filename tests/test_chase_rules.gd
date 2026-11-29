@@ -3,7 +3,7 @@ extends "res://tests/TestCase.gd"
 
 const DT := 1.0 / 60.0
 const Rules := preload("res://missions/chase/ChaseRules.gd")
-const Interceptor := preload("res://missions/chase/InterceptorStub.gd")
+const Interceptor := preload("res://combat/Interceptor.gd")
 const LEAD := Tuning.CHASE_MISSILE_LEAD
 
 var rules: Rules
@@ -30,6 +30,9 @@ func _start(hazards: Array[Dictionary]) -> void:
 	rules = Rules.new(hazards)
 	it = Interceptor.new()
 	it.auto_step = false
+	it.missiles = Tuning.CHASE_MISSILES
+	it.half_m = Tuning.CHASE_BLAST_HALF_M
+	it.lead_s = LEAD
 	it.targets = rules.targets
 	it.aim = func(_lane: int) -> float: return Rules.aim(rules.state(), LEAD)
 	it.fired.connect(func(_s: Dictionary) -> void: rules.missile_fired())
