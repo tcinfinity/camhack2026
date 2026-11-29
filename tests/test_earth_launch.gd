@@ -57,6 +57,19 @@ func test_count_holds_at_ignition_until_space_is_held() -> void:
 	check_eq(launch._rocket.throttle, 0.0, "the tutorial rocket is untouched")
 
 
+func test_each_countdown_number_is_called_on_its_own_second() -> void:
+	_start()
+	var at := {}
+	var seen := func(id: String, _late: float) -> void: at[id] = earth.count
+	Link.radio_arrived.connect(seen)
+	_tick(Tuning.EARTH_COUNT_S - 3.5)
+	Link.radio_arrived.disconnect(seen)
+	check(at.has("launch_e_t5") and at.has("launch_e_t4"), "five and four")
+	if at.has("launch_e_t5") and at.has("launch_e_t4"):
+		check_near(at["launch_e_t5"], -5.0, 2.0 * DT, "five at T-5")
+		check_near(at["launch_e_t4"] - at["launch_e_t5"], 1.0, DT * 0.5, "exactly a second apart")
+
+
 func test_letting_go_during_ignition_recycles_the_count() -> void:
 	_start()
 	_space(true)

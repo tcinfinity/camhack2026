@@ -26,7 +26,8 @@ signal done
 
 ## Radio callouts on the pad, by countdown time (negative = T-minus).
 const CALLS: Array[Array] = [
-	[-10.0, "launch_e_t10"], [-5.0, "launch_e_t5"], [-2.9, "launch_e_ignition"],
+	[-10.0, "launch_e_t10"], [-5.0, "launch_e_t5"], [-4.0, "launch_e_t4"],
+	[-2.9, "launch_e_ignition"],
 	[0.0, "launch_e_liftoff"],
 ]
 ## Callouts after liftoff: [beat, line, also in the short demo cut].

@@ -106,6 +106,10 @@ const GLOBE_AUTO_SELECT_S := 2.0      # --autoplay: the globe opens Deep Canyon'
 const GLOBE_AUTO_LAUNCH_S := 1.8      # ...and launches it this much later
 const GLOBE_DEMO_SITE := "deep_canyon"  # the playable site (CB-001 §5.2 demo scope)
 const PROSPECT_DEMO_END_S := 45.0     # --autoplay: a prospect run still going then returns
+## Houston's radio filter (RadioFilter), 0..1 by mission id; "menu" = hub and
+## cards. Above 0.5 the link also drops out now and then.
+const RADIO_STRENGTH := {"menu": 0.2, "launch": 0.2, "landing": 0.75, "run": 0.8,
+		"mining": 0.85, "dig": 1.0}
 
 # --- HUD --------------------------------------------------------------------
 const NOTIFY_SLIDE_S := 0.2
