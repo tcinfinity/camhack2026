@@ -78,6 +78,7 @@ var _met_since := 0.0     # seconds since that jump
 var _met_at := 0.0        # count (or phase time) at the jump
 var _met := 0.0           # mission seconds on screen
 var _dissolve: ShotDissolve
+var _heard := Vector3i.ZERO   # staging cutoffs, separations and pulses sounded
 var _burn_t := -1.0       # seconds since the first press of the burn; < 0 before
 var _feed: FeedView
 var _world: EarthPadWorld     # freed at the cut off the pad
@@ -340,18 +341,35 @@ func render(dt: float) -> void:
 	else:
 		var shot := _shot()
 		if shot != _shown_shot:
-			_dissolve.grab(_feed, _dissolve_s)   # still the old shot's last frame
+			# A hard cut at main engine cutoff: a dissolve would hide it.
+			if shot != "staging":
+				_dissolve.grab(_feed, _dissolve_s)   # still the old shot's last frame
 			_shown_shot = shot
 		_leave_pad()
 		_feed.set_quality(QUALITY[shot])
 		_orbit.update(shot, _shot_time(), _look(), dt)
-		_rumble.set_level(engine, 0.3)
+		_rumble.set_level(maxf(engine, maxf(_orbit.staging.first, _orbit.staging.upper)), 0.3)
+		_sound_staging()
 	# Earth footage: no stream glitches (CB-002: the camera is full quality here).
 	_feed.suppress_glitch(1.0)
 	_draw_overlay()
 	_update_objective()
 	if phase == "ascent" and not on_pad():
 		HUD.set_hints("")
+
+
+## A thud at each cutoff, a clunk as the stages part, a hiss per cold-gas pulse
+## (Audio's one-shots, pitched).
+func _sound_staging() -> void:
+	var fx := _orbit.staging
+	var now := Vector3i(fx.cutoffs, fx.separations, fx.bursts)
+	if now.x > _heard.x:
+		Audio.sfx("impact", 0.45)
+	if now.y > _heard.y:
+		Audio.sfx("impact", 0.7)
+	if now.z > _heard.z:
+		Audio.sfx("impact", 3.5)
+	_heard = now
 
 
 func _leave_pad() -> void:
@@ -373,7 +391,8 @@ func _shot() -> String:
 		return "climb"
 	if count < beats["upper"]:
 		return "staging"
-	return "upper" if count < beats["seco"] else "orbit"
+	# The second-stage camera stays to watch its engine cut off.
+	return "upper" if count < beats["orbit"] else "orbit"
 
 
 func _shot_time() -> float:

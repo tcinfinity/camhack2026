@@ -19,6 +19,7 @@ const PIVOT_Y := 29.0            # height on the rocket that stays at the origin
 const UPPER_NOZZLE_Y := EarthRocket.UPPER_NOZZLE_Y
 
 var rocket := EarthRocket.new()
+var staging: EarthStaging
 var camera := Camera3D.new()
 var environment := Environment.new()
 
@@ -30,11 +31,9 @@ var _star_mat := StandardMaterial3D.new()
 var _plume_first: Array[MeshInstance3D] = []
 var _plume_upper: Array[MeshInstance3D] = []
 var _sparks: GPUParticles3D
-var _puff: GPUParticles3D
 var _engine_light := OmniLight3D.new()
 var _noise := FastNoiseLite.new()
 var _time := 0.0
-var _separated := false
 
 
 func _init() -> void:
@@ -69,11 +68,14 @@ func update(shot: String, t: float, look: Dictionary, dt: float) -> void:
 	_star_mat.albedo_color = Color(1, 1, 1, smoothstep(0.35, 1.0, dark))
 
 	_separate(sep)
+	staging.update(first, upper, sep, dt)
 	# The spent stage is long gone by the orbit shots.
 	rocket.first_stage.visible = shot in ["climb", "staging"]
 	var flicker := 1.0 + 0.15 * _noise.get_noise_1d(_time * 21.0)
-	_set_plumes(_plume_first, first, flicker)
-	_set_plumes(_plume_upper, upper, flicker)
+	# A cut engine sputters out; the jets of gas are EarthStaging's.
+	var sputter := 1.0 + 0.3 * _noise.get_noise_1d(_time * 60.0)
+	_set_plumes(_plume_first, staging.first, flicker if first > 0.02 else sputter)
+	_set_plumes(_plume_upper, staging.upper, flicker if upper > 0.02 else sputter)
 	_sparks.emitting = first > 0.05
 	_engine_light.light_energy = maxf(first * 5.0, upper * 2.5) * flicker
 	_engine_light.position.y = (UPPER_NOZZLE_Y if upper > first else -2.0) - PIVOT_Y - 2.0
@@ -83,26 +85,27 @@ func update(shot: String, t: float, look: Dictionary, dt: float) -> void:
 	_frame(shot, t, pitch, shake)
 
 
-## Called once when the rocket comes apart (and to put it back if skipped past).
+## The spent stage drifting back from the second, and slowly tumbling about its
+## middle (sep < 0 puts it back, if skipped past).
 func _separate(sep: float) -> void:
 	var stage := rocket.first_stage
 	if sep < 0.0:
 		stage.position = Vector3.ZERO
 		stage.rotation = Vector3.ZERO
 		return
-	# Falls back along the axis, drifting and slowly tumbling.
-	stage.position = Vector3(0.25 * sep * sep, -(1.6 * sep + 0.7 * sep * sep), 0.0)
-	stage.rotation.z = minf(sep * 0.05, 0.6)
-	if not _separated:
-		_separated = true
-		_puff.restart()
-		_puff.emitting = true
+	# Kicked back along the axis, drifting off to one side.
+	var drift := Vector3(0.25 * sep * sep, -(1.6 * sep + 0.7 * sep * sep), 0.0)
+	var tumble := Basis(Vector3.BACK, minf(sep * 0.09, 0.9)) * Basis(Vector3.RIGHT, minf(sep * 0.03, 0.3))
+	var middle := Vector3(0.0, EarthRocket.STAGE_AT * 0.5, 0.0)
+	stage.basis = tumble
+	stage.position = middle - tumble * middle + drift
 
 
 func _set_plumes(plumes: Array[MeshInstance3D], power: float, flicker: float) -> void:
 	for p in plumes:
 		p.visible = power > 0.02
-		p.scale = Vector3(1.0, (0.5 + 0.5 * power) * flicker, 1.0)
+		var width := 0.4 + 0.6 * minf(power * 1.6, 1.0)   # pinches in as it dies
+		p.scale = Vector3(width, (0.5 + 0.5 * power) * flicker, width)
 		(p.material_override as ShaderMaterial).set_shader_parameter("power", clampf(power * 1.4, 0.0, 1.0))
 
 
@@ -253,14 +256,7 @@ func _build_rocket() -> void:
 		"offsets": [0.0, 0.35, 1.0]})
 	rocket.first_stage.add_child(_sparks)
 
-	_puff = EarthFx.particles({"amount": 50, "life": 1.4, "direction": Vector3(1, 0, 0), "spread": 180.0,
-		"flatness": 0.85, "speed": Vector2(5.0, 11.0), "damping": Vector2(1.0, 2.5), "size": 1.0,
-		"grow": Vector2(0.6, 2.6), "local": true,
-		"colors": [Color(0.9, 0.93, 1.0, 0.35), Color(0.85, 0.9, 1.0, 0.0)]})
-	_puff.one_shot = true
-	_puff.explosiveness = 0.9
-	_puff.position.y = EarthRocket.STAGE_AT - 0.5
-	rocket.upper.add_child(_puff)
+	staging = EarthStaging.new(rocket)
 
 	_engine_light.light_color = Color("ffb066")
 	_engine_light.omni_range = 34.0
