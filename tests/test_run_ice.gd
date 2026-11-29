@@ -59,7 +59,7 @@ func test_a_command_landing_on_ice_is_marked_at_the_exit_and_waits_until_then() 
 
 func test_the_next_pad_and_the_reach_follow_the_polar_road_and_its_cold() -> void:
 	_start("polar_rim")
-	var gen := RunGenerator.new("polar_rim", 11)
+	var gen := RunGenerator.new("polar_rim", 11, run._level.difficulty)
 	var first := -1.0
 	while first < 0.0:
 		var pads: Array = gen.next_chunk()["pads"]

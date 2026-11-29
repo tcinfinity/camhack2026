@@ -35,6 +35,8 @@ var name := ""
 var top_step := Tuning.RUN_SPEEDS.size() - 1
 ## True for a generated road: it also gets faster with distance.
 var is_endless := false
+## CB-005 difficulty level (RunDifficulty): a little faster.
+var difficulty := 0
 ## Endless runs: rich soil {lane, at, length} and uplink pad distances.
 var patches: Array = []
 var pads: Array[float] = []
@@ -94,7 +96,7 @@ func slope_at(distance: float) -> float:
 func speed_mult_at(distance: float) -> float:
 	var mult := speed_mult(slope_at(distance))
 	if is_endless:
-		mult *= RunGenerator.speed_mult(distance)
+		mult *= RunDifficulty.speed_mult(distance, difficulty)
 	return mult
 
 
