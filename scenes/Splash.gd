@@ -3,7 +3,8 @@ extends Control
 ## The first screen (CB-002 §1.1): a slow pan over Earth at night behind the
 ## title, with New Game, Load, Settings and Quit. Emits new_game / continue_game
 ## after preparing SaveGame state; Main decides where to go. Under --autoplay it
-## presses New Game by itself. Owner: A.
+## presses New Game by itself. Over a saved game New Game asks first (not in
+## --demo), and the note under Load says if the save is damaged. Owner: A.
 ##
 ## Run alone: tools/godot.sh --path . res://scenes/Splash.tscn
 
@@ -17,6 +18,8 @@ var _cam: Camera3D
 var _earth: MeshInstance3D
 var _menu: VBoxContainer
 var _settings: VBoxContainer
+var _confirm: VBoxContainer
+var _note: Label
 var _buttons := {}  # id -> Button
 var _t := 0.0
 var _chosen := false
@@ -33,7 +36,7 @@ func _ready() -> void:
 	Audio.voice(StoryText.text("titles", "tagline"), "narrator", "title:tagline")
 	# A returning player lands on Load; a presenter (--demo) always on New Game,
 	# so one SPACE starts the demo even after a rehearsal left a save.
-	var focus := "load" if SaveGame.has_slot(SaveGame.AUTO_SLOT) and not GameState.demo_mode else "new"
+	var focus := "load" if not _buttons["load"].disabled and not GameState.demo_mode else "new"
 	_buttons[focus].grab_focus.call_deferred()
 
 
@@ -56,6 +59,30 @@ func start_new_game() -> void:
 	new_game.emit()
 	if get_tree().current_scene == self:
 		get_tree().change_scene_to_file("res://missions/launch/Launch.tscn")
+
+
+## The menu's New Game: a saved game is only replaced if the player says so.
+func ask_new_game() -> void:
+	if GameState.demo_mode or not SaveGame.has_slot(SaveGame.AUTO_SLOT):
+		start_new_game()
+	else:
+		_show_confirm(true)
+
+
+func asking() -> bool:
+	return _confirm.visible
+
+
+## The line under Load.
+func note() -> String:
+	return _note.text
+
+
+func _show_confirm(on: bool) -> void:
+	_confirm.visible = on
+	_menu.visible = not on
+	if is_inside_tree():
+		(_buttons["keep" if on else "new"] as Button).grab_focus.call_deferred()
 
 
 ## Load: restore the autosave slot, then on to the hub.
@@ -169,24 +196,39 @@ func _build_menu() -> void:
 	_menu = VBoxContainer.new()
 	_menu.add_theme_constant_override("separation", 4)
 	column.add_child(_menu)
-	_add_item("new", "New game", start_new_game)
+	_add_item("new", "New game", ask_new_game)
 	_add_item("load", "Load game", func() -> void: start_load())
 	_add_item("settings", "Settings", func() -> void: show_settings(true))
 	_add_item("quit", "Quit", func() -> void: get_tree().quit())
 	var info := SaveGame.slot_info(SaveGame.AUTO_SLOT)
 	var load_button: Button = _buttons["load"]
 	load_button.disabled = info.is_empty()
-	var note := "no saved game yet"
-	if not info.is_empty():
+	var note_text := "no saved game yet"
+	var status := SaveGame.status(SaveGame.AUTO_SLOT)
+	if status in ["backup", "damaged", "newer"]:
+		note_text = StoryText.text("titles", "save_" + status)
+	elif not info.is_empty():
 		var when := Time.get_datetime_dict_from_unix_time(int(info["saved_at"]) + _utc_offset_s())
 		var stock: Dictionary = info["economy"]
-		note = "autosave %02d:%02d · iron %d · ice %d · lumenite %d" % [when["hour"], when["minute"],
+		note_text = "autosave %02d:%02d · iron %d · ice %d · lumenite %d" % [when["hour"], when["minute"],
 				int(stock.get("iron", 0)), int(stock.get("ice", 0)), int(stock.get("lumenite", 0))]
 	var slot := MarginContainer.new()  # indented to the menu items' text
 	slot.add_theme_constant_override("margin_left", 16)
-	slot.add_child(HudStyle.text(note, 12, HudStyle.TEXT_DIM, "caps"))
+	_note = HudStyle.text(note_text, 12, HudStyle.AMBER if status in ["backup", "damaged", "newer"]
+			else HudStyle.TEXT_DIM, "caps")
+	slot.add_child(_note)
 	_menu.add_child(slot)
 	_menu.move_child(slot, load_button.get_index() + 1)
+
+	_confirm = VBoxContainer.new()
+	_confirm.visible = false
+	_confirm.add_theme_constant_override("separation", 4)
+	column.add_child(_confirm)
+	_confirm.add_child(HudStyle.text(StoryText.text("titles", "new_game_ask"), 18, HudStyle.AMBER, "label"))
+	for item: Array in [["keep", "new_game_keep", _show_confirm.bind(false)],
+			["replace", "new_game_replace", start_new_game]]:
+		_buttons[item[0]] = _make_button(StoryText.text("titles", item[1]), item[2])
+		_confirm.add_child(_buttons[item[0]])
 
 	_settings = VBoxContainer.new()
 	_settings.visible = false
