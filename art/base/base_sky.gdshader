@@ -1,10 +1,10 @@
 shader_type sky;
 // Sunset behind the base: low sun with a blue halo (CB-003 §1.1, image 11).
 
-uniform vec3 horizon : source_color = vec3(0.86, 0.6, 0.51);
-uniform vec3 middle : source_color = vec3(0.69, 0.52, 0.55);
-uniform vec3 top : source_color = vec3(0.46, 0.31, 0.37);
-uniform vec3 halo : source_color = vec3(0.68, 0.74, 0.98);
+uniform vec3 horizon : source_color = vec3(0.75, 0.48, 0.4);
+uniform vec3 middle : source_color = vec3(0.6, 0.43, 0.47);
+uniform vec3 top : source_color = vec3(0.37, 0.25, 0.31);
+uniform vec3 halo : source_color = vec3(0.68, 0.7, 0.95);
 uniform vec3 sun_dir = vec3(0.32, 0.12, -0.94);
 uniform float brightness = 1.0;
 

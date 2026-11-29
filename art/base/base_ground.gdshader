@@ -2,12 +2,12 @@ shader_type spatial;
 // Layered dirt, drifts, gravel and terraced mesa strata. The vertex colour
 // marks packed-dirt paths (r) and pads (g).
 
-uniform vec3 dirt_dark : source_color = vec3(0.4, 0.19, 0.11);
-uniform vec3 dirt : source_color = vec3(0.62, 0.33, 0.2);
-uniform vec3 drift : source_color = vec3(0.76, 0.5, 0.33);
-uniform vec3 packed : source_color = vec3(0.42, 0.24, 0.17);
-uniform vec3 strata_dark : source_color = vec3(0.4, 0.2, 0.13);
-uniform vec3 strata_light : source_color = vec3(0.72, 0.46, 0.31);
+uniform vec3 dirt_dark : source_color = vec3(0.3, 0.16, 0.12);
+uniform vec3 dirt : source_color = vec3(0.45, 0.26, 0.19);
+uniform vec3 drift : source_color = vec3(0.58, 0.39, 0.29);
+uniform vec3 packed : source_color = vec3(0.36, 0.22, 0.17);
+uniform vec3 strata_dark : source_color = vec3(0.26, 0.14, 0.11);
+uniform vec3 strata_light : source_color = vec3(0.5, 0.31, 0.23);
 
 varying vec3 p;
 varying vec3 n;
@@ -45,7 +45,8 @@ void fragment() {
 	float steep = max(smoothstep(2.5, 7.0, p.y), smoothstep(0.8, 0.55, n.y) * step(1.0, p.y));
 	c = mix(c, mix(strata_dark, strata_light, smoothstep(0.3, 0.7, band)), steep);
 	ALBEDO = c;
-	ROUGHNESS = 0.93;
+	ROUGHNESS = 0.97;
+	SPECULAR = 0.15;
 	NORMAL_MAP = vec3(noise(p.xz * 1.7), noise(p.zx * 1.7 + 31.0), 1.0);
-	NORMAL_MAP_DEPTH = 0.45;
+	NORMAL_MAP_DEPTH = 0.1;
 }

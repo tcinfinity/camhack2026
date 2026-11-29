@@ -13,9 +13,9 @@ const CAMERA_TARGET := Vector3(2, 2.5, -30)
 const ORBIT_DEG := 6.0      # sway either side of the reference view
 const ORBIT_PERIOD_S := 70.0
 const DAY_PERIOD_S := 360.0 # sunset -> night -> sunset; 0 = the reference sunset
-const DEVIL_AT := Vector3(-62, 0, -150)   # the dust devil on the horizon
-const SUN_DIR := Vector3(0.325, 0.11, -0.94)    # where the sky draws the sun
-const LIGHT_DIR := Vector3(0.325, 0.17, -0.94)  # a little higher, so the ground is lit
+const DEVIL_AT := Vector3(-48, 0, -135)   # the dust devil on the horizon
+const SUN_DIR := Vector3(0.292, 0.03, -0.956)    # where the sky draws the sun
+const LIGHT_DIR := Vector3(0.292, 0.2, -0.956)  # a little higher, so the ground is lit
 
 var camera: Camera3D
 var environment: Environment
@@ -94,11 +94,11 @@ func plot(id: String) -> Node3D:
 ## Day/night tint: 0 = the sunset of the reference, 1 = deepest night.
 func set_night(night: float) -> void:
 	_sky.set_shader_parameter("brightness", lerpf(1.0, 0.22, night))
-	_sun.light_energy = lerpf(2.4, 0.5, night)
+	_sun.light_energy = lerpf(1.15, 0.3, night)
 	_sun.light_color = Color("ffd3ae").lerp(Color("9fb0ff"), night)
-	environment.ambient_light_energy = lerpf(0.75, 0.45, night)
-	environment.ambient_light_color = Color("c99a8c").lerp(Color("6a6c9c"), night)
-	environment.fog_light_color = Color("c98d76").lerp(Color("2a2438"), night)
+	environment.ambient_light_energy = lerpf(0.82, 0.48, night)
+	environment.ambient_light_color = Color("b08a92").lerp(Color("6a6c9c"), night)
+	environment.fog_light_color = Color("a87064").lerp(Color("2a2438"), night)
 
 
 ## The camera tier switches the costly features, as MarsEnvironment does.
@@ -129,19 +129,19 @@ func _build_rig() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
-	environment.tonemap_exposure = 0.95
+	environment.tonemap_exposure = 0.9
 	environment.tonemap_white = 6.0
 	environment.glow_enabled = true
 	environment.glow_hdr_threshold = 1.1
-	environment.glow_bloom = 0.03
+	environment.glow_bloom = 0.01
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
-	environment.fog_depth_begin = 50.0
+	environment.fog_depth_begin = 60.0
 	environment.fog_depth_end = 520.0
-	environment.fog_density = 0.72
+	environment.fog_density = 0.55
 	environment.fog_sky_affect = 0.0
-	environment.fog_sun_scatter = 0.15
-	environment.volumetric_fog_density = 0.0035
+	environment.fog_sun_scatter = 0.04
+	environment.volumetric_fog_density = 0.0018
 	environment.volumetric_fog_albedo = Color("e8b89a")
 	environment.volumetric_fog_anisotropy = 0.6
 	environment.volumetric_fog_length = 140.0
@@ -160,7 +160,7 @@ func _build_rig() -> void:
 	var fill := DirectionalLight3D.new()  # cool light from the sky behind the camera
 	fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	fill.light_color = Color("b9a6c8")
-	fill.light_energy = 0.45
+	fill.light_energy = 0.32
 	fill.rotation_degrees = Vector3(-35, -25, 0)
 	add_child(fill)
 	set_night(0.0)
@@ -206,12 +206,12 @@ func _build_dust() -> void:
 	motes.spread = 15.0
 	motes.initial_velocity_min = 0.4
 	motes.initial_velocity_max = 1.6
-	var devil := _particles(260, 9.0, Color(0.82, 0.56, 0.43, 0.16))
+	var devil := _particles(160, 7.0, Color(0.82, 0.56, 0.43, 0.07))
 	devil.position = DEVIL_AT
 	devil.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	devil.emission_sphere_radius = 2.5
 	devil.direction = Vector3.UP
-	devil.spread = 7.0
+	devil.spread = 12.0
 	devil.initial_velocity_min = 1.5
 	devil.initial_velocity_max = 3.5
 	devil.lifetime = 9.0
