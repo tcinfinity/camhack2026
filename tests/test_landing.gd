@@ -187,6 +187,29 @@ func test_entry_then_prepare_come_before_the_controls() -> void:
 	check(landing._sim.alt < alt, "descending")
 
 
+func test_entry_heating_wraps_the_capsule_and_rises_and_falls() -> void:
+	check_near(EntryPlasma.profile(0.0), 0.0, 0.001, "cold at the start")
+	check_near(EntryPlasma.profile(0.5), 1.0, 0.001, "peak in the middle")
+	check_near(EntryPlasma.profile(1.0), 0.0, 0.001, "cold again in the dust")
+	var plasma := EntryPlasma.new()
+	var widest := 0.0
+	var furthest := 0.0
+	for child in plasma.get_children():
+		if child is MeshInstance3D:
+			var box: AABB = (child as MeshInstance3D).mesh.get_aabb()
+			widest = maxf(widest, box.end.x)
+			furthest = maxf(furthest, box.end.y)
+	check(widest > EntryPlasma.SHIELD_R * 1.3, "the sheath reaches past the shield's edge (%.1f)" % widest)
+	check(furthest > 5.0, "and streams back behind the capsule (%.1f)" % furthest)
+	plasma.free()
+	landing = load(SCENE).instantiate()
+	tree.root.add_child(landing)
+	var entry: MarsEntry = landing._intro
+	_entry_tick(Tuning.ENTRY_S * 0.5)
+	entry.render()
+	check(entry._plasma.heat > 0.9, "hot half way down")
+
+
 func _entry_tick(seconds: float) -> void:
 	for i in roundi(seconds / DT):
 		if landing._intro != null:
