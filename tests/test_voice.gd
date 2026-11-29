@@ -55,13 +55,15 @@ func test_list_missing_and_stale_lines() -> void:
 
 func test_a_line_is_found_by_its_id_even_after_its_text_changes() -> void:
 	var line: Dictionary = _manifest().filter(func(l: Dictionary) -> bool: return l["id"] == "radio:launch_e_tower")[0]
-	var path := VoiceLines.clip("Tower clear.", "radio:launch_e_tower")
+	var written := str(line["text"])
+	var path := VoiceLines.clip(written, "radio:launch_e_tower")
 	check_eq(path.get_file(), str(line["file"]), "by id")
 	check_eq(VoiceLines.clip("The tower is behind you.", "radio:launch_e_tower"), path, "stale beats silent")
-	check_eq(VoiceLines.status(line, "Tower clear."), "ok")
-	check_eq(VoiceLines.status(line, "The tower is behind you."), "stale", "and it is marked")
-	check_eq(VoiceLines.status({}, "Tower clear."), "missing")
-	check_eq(VoiceLines.clip("Tower clear."), path, "a caller without an id: by text")
+	var recorded := {"file": line["file"], "hash": VoiceLines.text_hash(written)}
+	check_eq(VoiceLines.status(recorded, written), "ok")
+	check_eq(VoiceLines.status(recorded, "The tower is behind you."), "stale", "and it is marked")
+	check_eq(VoiceLines.status({}, written), "missing")
+	check_eq(VoiceLines.clip(written), path, "a caller without an id: by text")
 	check_eq(VoiceLines.clip("never written", "radio:no_such"), "", "unknown")
 
 
@@ -88,7 +90,7 @@ func test_regenerating_the_manifest_keeps_recordings() -> void:
 
 
 func test_voice_reports_clip_length_and_skips_unknown_lines() -> void:
-	var len := Audio.voice("Hold to throttle up. Let go in the green.")
+	var len := Audio.voice(RadioLines.text("launch_hold"))
 	check(len > 1.0 and len < 6.0, "a real clip has a length (%.2f s)" % len)
 	check_eq(Audio.voice("no such line"), 0.0, "an unrecorded line is silent")
 	var both := Audio.voice_lines([StoryText.text("teach", "delay"), StoryText.text("teach", "packet_line")] as Array[String])

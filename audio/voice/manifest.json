@@ -4,8 +4,8 @@
 		"hash": "3f11ba95a803",
 		"id": "radio:launch_hold",
 		"role": "control",
-		"speak": "Hold to throttle up. Let go in the green.",
-		"text": "Hold to throttle up. Let go in the green.",
+		"speak": "Hold to throttle up, and let go when you're in the green.",
+		"text": "Hold to throttle up, and let go when you're in the green.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -13,8 +13,8 @@
 		"hash": "263e37165324",
 		"id": "radio:launch_delay_03",
 		"role": "control",
-		"speak": "Signal delay now 0.2 seconds… you'll feel it.",
-		"text": "Signal delay now 0.2 seconds… you'll feel it.",
+		"speak": "Your signal delay's up to 0.2 seconds now. You'll start to feel it.",
+		"text": "Your signal delay's up to 0.2 seconds now. You'll start to feel it.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -22,8 +22,8 @@
 		"hash": "57120a803cc4",
 		"id": "radio:launch_field",
 		"role": "control",
-		"speak": "Asteroid field ahead. Denser than predicted.",
-		"text": "Asteroid field ahead. Denser than predicted.",
+		"speak": "Asteroid field ahead, and it's thicker than we thought.",
+		"text": "Asteroid field ahead, and it's thicker than we thought.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -31,8 +31,8 @@
 		"hash": "b993f832c711",
 		"id": "radio:launch_mars_ahead",
 		"role": "control",
-		"speak": "Mars ahead. Remember, your commands arrive late.",
-		"text": "Mars ahead. Remember, your commands arrive late.",
+		"speak": "That's Mars ahead. Remember, your commands get there late.",
+		"text": "That's Mars ahead. Remember, your commands get there late.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -40,8 +40,8 @@
 		"hash": "47ec0c31ff11",
 		"id": "radio:launch_predictor_off",
 		"role": "control",
-		"speak": "Telemetry predictor offline. You're on your own.",
-		"text": "Telemetry predictor offline. You're on your own.",
+		"speak": "We've lost the telemetry predictor, so you're on your own now.",
+		"text": "We've lost the telemetry predictor, so you're on your own now.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -49,8 +49,8 @@
 		"hash": "fba4ee8448b3",
 		"id": "radio:run_start",
 		"role": "control",
-		"speak": "Delay is one second and climbing. Steer early, not when you see it.",
-		"text": "Delay is one second and climbing. Steer early, not when you see it.",
+		"speak": "Your delay's one second and climbing. So steer early, before you see you need to.",
+		"text": "Your delay's one second and climbing. So steer early, before you see you need to.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -58,8 +58,8 @@
 		"hash": "ee954e77b387",
 		"id": "radio:run_crest",
 		"role": "control",
-		"speak": "Rockfall on your right… and that crest will slow you. Speed up now, not when you see it.",
-		"text": "Rockfall on your right… and that crest will slow you. Speed up now, not when you see it.",
+		"speak": "Rockfall on your right. That crest's going to slow you, so speed up now, before you see it.",
+		"text": "Rockfall on your right. That crest's going to slow you, so speed up now, before you see it.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -67,8 +67,8 @@
 		"hash": "809195dca98b",
 		"id": "radio:run_tracks",
 		"role": "control",
-		"speak": "Those tracks beside the road. They aren't ours.",
-		"text": "Those tracks beside the road. They aren't ours.",
+		"speak": "See those tracks beside the road? They aren't ours.",
+		"text": "See those tracks beside the road? They aren't ours.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -76,8 +76,8 @@
 		"hash": "20e3f95d8af0",
 		"id": "radio:mining_start",
 		"role": "control",
-		"speak": "Five seconds before it hears you. Don't drive it. Program it.",
-		"text": "Five seconds before it hears you. Don't drive it. Program it.",
+		"speak": "It'll hear you in five seconds. So don't drive it, program it.",
+		"text": "It'll hear you in five seconds. So don't drive it, program it.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -85,8 +85,8 @@
 		"hash": "a12d1dd7cfba",
 		"id": "radio:mining_conjunction",
 		"role": "control",
-		"speak": "Sun's coming between us. Whatever it's running when we lose you, it keeps running.",
-		"text": "Sun's coming between us. Whatever it's running when we lose you, it keeps running.",
+		"speak": "The Sun's about to come between us. Whatever it's running when we lose you, it'll keep running.",
+		"text": "The Sun's about to come between us. Whatever it's running when we lose you, it'll keep running.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -94,8 +94,8 @@
 		"hash": "8dd2f7d10edc",
 		"id": "radio:mining_restored",
 		"role": "control",
-		"speak": "We have you again. That rockfall… the pattern's too clean. It was placed, not fallen.",
-		"text": "We have you again. That rockfall… the pattern's too clean. It was placed, not fallen.",
+		"speak": "Good, we've got you back. That rockfall's too neat, though. It didn't just fall, it was placed.",
+		"text": "Good, we've got you back. That rockfall's too neat, though. It didn't just fall, it was placed.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -103,8 +103,8 @@
 		"hash": "b17b50e59130",
 		"id": "radio:run_prospect",
 		"role": "control",
-		"speak": "Anything you haven't banked at an uplink pad is lost if we lose the rover.",
-		"text": "Anything you haven't banked at an uplink pad is lost if we lose the rover.",
+		"speak": "Bank your haul at the uplink pads. If we lose the rover, anything unbanked goes with it.",
+		"text": "Bank your haul at the uplink pads. If we lose the rover, anything unbanked goes with it.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -112,8 +112,8 @@
 		"hash": "98a004864c67",
 		"id": "radio:run_camera_upgrade",
 		"role": "control",
-		"speak": "Camera firmware patch is up. Mark Two. Enjoy the view.",
-		"text": "Camera firmware patch is up. Mark Two. Enjoy the view.",
+		"speak": "We've sent you a camera upgrade, the Mark Two. Enjoy the view.",
+		"text": "We've sent you a camera upgrade, the Mark Two. Enjoy the view.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -121,8 +121,8 @@
 		"hash": "e1a00f523b4d",
 		"id": "radio:launch_e_pad",
 		"role": "control",
-		"speak": "Last Signal, Houston. Vehicle is fuelled and the count is running.",
-		"text": "Last Signal, Houston. Vehicle is fuelled and the count is running.",
+		"speak": "Last Signal, this is Houston. You're fuelled, and the count's running.",
+		"text": "Last Signal, this is Houston. You're fuelled, and the count's running.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -130,8 +130,8 @@
 		"hash": "c467ea03d6f0",
 		"id": "radio:launch_e_t10",
 		"role": "control",
-		"speak": "T minus ten. Hold Space through ignition when you're ready.",
-		"text": "T minus ten. Hold Space through ignition when you're ready.",
+		"speak": "T minus ten. When you're ready, hold Space through ignition.",
+		"text": "T minus ten. When you're ready, hold Space through ignition.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -157,8 +157,8 @@
 		"hash": "fc4f49b33661",
 		"id": "radio:launch_e_ignition",
 		"role": "control",
-		"speak": "Ignition sequence start.",
-		"text": "Ignition sequence start.",
+		"speak": "And we have ignition.",
+		"text": "And we have ignition.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -166,8 +166,8 @@
 		"hash": "999007c405af",
 		"id": "radio:launch_e_liftoff",
 		"role": "control",
-		"speak": "Liftoff. We have liftoff.",
-		"text": "Liftoff. We have liftoff.",
+		"speak": "Liftoff. We've got liftoff.",
+		"text": "Liftoff. We've got liftoff.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -175,8 +175,8 @@
 		"hash": "5480295bc6b4",
 		"id": "radio:launch_e_tower",
 		"role": "control",
-		"speak": "Tower clear.",
-		"text": "Tower clear.",
+		"speak": "You've cleared the tower.",
+		"text": "You've cleared the tower.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -184,8 +184,8 @@
 		"hash": "27ba976db18e",
 		"id": "radio:launch_e_hold",
 		"role": "control",
-		"speak": "Holding at T minus three. We need your go: hold Space.",
-		"text": "Holding at T minus three. We need your go: hold Space.",
+		"speak": "We're holding at T minus three. Hold Space to give us your go.",
+		"text": "We're holding at T minus three. Hold Space to give us your go.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -193,8 +193,8 @@
 		"hash": "67167721477e",
 		"id": "radio:launch_e_abort",
 		"role": "control",
-		"speak": "Engine shutdown. Recycling the count.",
-		"text": "Engine shutdown. Recycling the count.",
+		"speak": "Engines are off. We'll run the count again.",
+		"text": "Engines are off. We'll run the count again.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -202,8 +202,8 @@
 		"hash": "f3becc6ab447",
 		"id": "radio:dig_start",
 		"role": "control",
-		"speak": "Below eighty metres we lose you. Whatever you upload is all it'll know down there.",
-		"text": "Below eighty metres we lose you. Whatever you upload is all it'll know down there.",
+		"speak": "We'll lose you below eighty metres. So the bot only knows what you upload now.",
+		"text": "We'll lose you below eighty metres. So the bot only knows what you upload now.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -211,8 +211,8 @@
 		"hash": "475c2833742b",
 		"id": "radio:dig_echo_rare",
 		"role": "control",
-		"speak": "Probe's back. That echo isn't rock. That's the good stuff.",
-		"text": "Probe's back. That echo isn't rock. That's the good stuff.",
+		"speak": "The probe's back, and that echo isn't rock. That's the good stuff.",
+		"text": "The probe's back, and that echo isn't rock. That's the good stuff.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -220,8 +220,8 @@
 		"hash": "af43c19d6779",
 		"id": "radio:dig_home",
 		"role": "control",
-		"speak": "Bot's at the shaft. Hauling it up now.",
-		"text": "Bot's at the shaft. Hauling it up now.",
+		"speak": "The bot's at the shaft, so we're hauling it up.",
+		"text": "The bot's at the shaft, so we're hauling it up.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -229,8 +229,8 @@
 		"hash": "ed6da0e07dd4",
 		"id": "radio:dig_lost",
 		"role": "control",
-		"speak": "We've lost the bot. Whatever it was carrying stays down there.",
-		"text": "We've lost the bot. Whatever it was carrying stays down there.",
+		"speak": "We've lost the bot, I'm afraid. Whatever it was carrying stays down there.",
+		"text": "We've lost the bot, I'm afraid. Whatever it was carrying stays down there.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -238,8 +238,8 @@
 		"hash": "260b6091336e",
 		"id": "radio:run_return",
 		"role": "control",
-		"speak": "Copy, bringing you home. Extraction is ahead: keep it in one piece until you get there.",
-		"text": "Copy, bringing you home. Extraction is ahead: keep it in one piece until you get there.",
+		"speak": "Okay, we're bringing you home. Extraction's just ahead, so keep it in one piece until then.",
+		"text": "Okay, we're bringing you home. Extraction's just ahead, so keep it in one piece until then.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -247,8 +247,8 @@
 		"hash": "02b79854b08e",
 		"id": "radio:launch_e_roll",
 		"role": "control",
-		"speak": "Roll programme. Turning onto your heading.",
-		"text": "Roll programme. Turning onto your heading.",
+		"speak": "Rolling now, onto your heading.",
+		"text": "Rolling now, onto your heading.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -256,8 +256,8 @@
 		"hash": "de0ae6f24410",
 		"id": "radio:launch_e_maxq",
 		"role": "control",
-		"speak": "Max Q. Hardest part of the air, holding fine.",
-		"text": "Max Q. Hardest part of the air, holding fine.",
+		"speak": "This is max Q, the roughest air. You're holding fine.",
+		"text": "This is max Q, the roughest air. You're holding fine.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -265,8 +265,8 @@
 		"hash": "2044dce7d9de",
 		"id": "radio:launch_e_meco",
 		"role": "control",
-		"speak": "Main engine cutoff. Stand by for staging.",
-		"text": "Main engine cutoff. Stand by for staging.",
+		"speak": "Main engine's off. Stand by for staging.",
+		"text": "Main engine's off. Stand by for staging.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -274,8 +274,8 @@
 		"hash": "dcd93267b8a0",
 		"id": "radio:launch_e_ses",
 		"role": "control",
-		"speak": "Second stage is lit. Looking good.",
-		"text": "Second stage is lit. Looking good.",
+		"speak": "Second stage is lit, and looking good.",
+		"text": "Second stage is lit, and looking good.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -283,8 +283,8 @@
 		"hash": "fdea00439fa3",
 		"id": "radio:launch_e_seco",
 		"role": "control",
-		"speak": "Engine cutoff. You're in orbit.",
-		"text": "Engine cutoff. You're in orbit.",
+		"speak": "Engine's off. You're in orbit.",
+		"text": "Engine's off. You're in orbit.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -292,8 +292,8 @@
 		"hash": "59c936110b11",
 		"id": "radio:launch_e_orbit",
 		"role": "control",
-		"speak": "Take a look. It's the last you'll see of home for a while.",
-		"text": "Take a look. It's the last you'll see of home for a while.",
+		"speak": "Have a look. You won't see home again for a while.",
+		"text": "Have a look. You won't see home again for a while.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -301,8 +301,8 @@
 		"hash": "9975e169ac62",
 		"id": "radio:launch_e_tmi",
 		"role": "control",
-		"speak": "Go for trans-Mars injection when you're ready.",
-		"text": "Go for trans-Mars injection when you're ready.",
+		"speak": "When you're ready, start your burn for Mars.",
+		"text": "When you're ready, start your burn for Mars.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -310,8 +310,8 @@
 		"hash": "027cd9ad8e30",
 		"id": "radio:launch_e_tmi_short",
 		"role": "control",
-		"speak": "That's short. We need more speed: hold Space again.",
-		"text": "That's short. We need more speed: hold Space again.",
+		"speak": "That's a bit short. Hold Space again, we need more speed.",
+		"text": "That's a bit short. Hold Space again, we need more speed.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -319,8 +319,8 @@
 		"hash": "541a21052af7",
 		"id": "radio:launch_e_tmi_good",
 		"role": "control",
-		"speak": "Good burn. You're on your way to Mars.",
-		"text": "Good burn. You're on your way to Mars.",
+		"speak": "Lovely burn. You're on your way to Mars.",
+		"text": "Lovely burn. You're on your way to Mars.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -328,8 +328,8 @@
 		"hash": "b06c415da820",
 		"id": "radio:launch_e_tmi_long",
 		"role": "control",
-		"speak": "A touch long. We'll trim it on the way. You're Mars bound.",
-		"text": "A touch long. We'll trim it on the way. You're Mars bound.",
+		"speak": "A touch long, but we'll trim it later. You're Mars bound.",
+		"text": "A touch long, but we'll trim it later. You're Mars bound.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -337,8 +337,8 @@
 		"hash": "f81c75066562",
 		"id": "radio:arrival_approach",
 		"role": "control",
-		"speak": "Trim your periapsis into the corridor. Push early, let go early: it lags.",
-		"text": "Trim your periapsis into the corridor. Push early, let go early: it lags.",
+		"speak": "Ease your periapsis into the corridor. It lags, so push early and let go early.",
+		"text": "Ease your periapsis into the corridor. It lags, so push early and let go early.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -346,8 +346,8 @@
 		"hash": "ed89eb7b6e26",
 		"id": "radio:arrival_good",
 		"role": "control",
-		"speak": "In the corridor. Turning for the insertion burn.",
-		"text": "In the corridor. Turning for the insertion burn.",
+		"speak": "You're in the corridor. Turning to burn.",
+		"text": "You're in the corridor. Turning to burn.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -355,8 +355,8 @@
 		"hash": "98e69fb99eaa",
 		"id": "radio:arrival_assist",
 		"role": "control",
-		"speak": "Outside the corridor. The computer is taking up the rest.",
-		"text": "Outside the corridor. The computer is taking up the rest.",
+		"speak": "You're outside the corridor, so the computer's taking it from here.",
+		"text": "You're outside the corridor, so the computer's taking it from here.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -364,8 +364,8 @@
 		"hash": "083279fcf560",
 		"id": "radio:arrival_orbit",
 		"role": "control",
-		"speak": "Captured. You're in orbit around Mars.",
-		"text": "Captured. You're in orbit around Mars.",
+		"speak": "You're captured, in orbit round Mars.",
+		"text": "You're captured, in orbit round Mars.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -373,8 +373,8 @@
 		"hash": "6f68d4ac713f",
 		"id": "radio:landing_entry",
 		"role": "control",
-		"speak": "Entry interface. Ride it down; there's nothing to do but watch.",
-		"text": "Entry interface. Ride it down; there's nothing to do but watch.",
+		"speak": "You're entering the atmosphere. Sit tight, there's nothing to do but watch.",
+		"text": "You're entering the atmosphere. Sit tight, there's nothing to do but watch.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -382,8 +382,8 @@
 		"hash": "0771777811cf",
 		"id": "radio:landing_storm",
 		"role": "control",
-		"speak": "Oh no, sudden dust storm! The autopilot's lost radar lock. You're landing this by hand.",
-		"text": "Oh no, sudden dust storm! The autopilot's lost radar lock. You're landing this by hand.",
+		"speak": "Oh no, a dust storm! The autopilot's lost radar, so you're landing by hand.",
+		"text": "Oh no, a dust storm! The autopilot's lost radar, so you're landing by hand.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -391,8 +391,8 @@
 		"hash": "2b2a9311cf38",
 		"id": "radio:landing_relay",
 		"role": "control",
-		"speak": "We're patching you through the orbiter. There's still lag.",
-		"text": "We're patching you through the orbiter. There's still lag.",
+		"speak": "We're patching you through the orbiter, but there's still some lag.",
+		"text": "We're patching you through the orbiter, but there's still some lag.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -400,8 +400,8 @@
 		"hash": "dd7fd7301b2b",
 		"id": "radio:landing_cut",
 		"role": "control",
-		"speak": "Cut the engines just above the ground. Remember your cutoff takes a moment to get there.",
-		"text": "Cut the engines just above the ground. Remember your cutoff takes a moment to get there.",
+		"speak": "Cut just above the ground. It takes a moment to reach you.",
+		"text": "Cut just above the ground. It takes a moment to reach you.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -409,8 +409,8 @@
 		"hash": "136dbe7aba4c",
 		"id": "radio:landing_cutoff",
 		"role": "control",
-		"speak": "Engines off.",
-		"text": "Engines off.",
+		"speak": "Engines are off.",
+		"text": "Engines are off.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -418,8 +418,8 @@
 		"hash": "5f20979424fb",
 		"id": "radio:landing_soft",
 		"role": "control",
-		"speak": "Touchdown. Soft as you like. Welcome to Mars.",
-		"text": "Touchdown. Soft as you like. Welcome to Mars.",
+		"speak": "Touchdown, and a soft one. Welcome to Mars.",
+		"text": "Touchdown, and a soft one. Welcome to Mars.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -427,8 +427,8 @@
 		"hash": "f3ef03b538e0",
 		"id": "radio:landing_hard",
 		"role": "control",
-		"speak": "You're down, but that was hard. We'll have repairs to pay for.",
-		"text": "You're down, but that was hard. We'll have repairs to pay for.",
+		"speak": "Well, you're down, but that was hard. We'll be paying for repairs.",
+		"text": "Well, you're down, but that was hard. We'll be paying for repairs.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -436,8 +436,8 @@
 		"hash": "240c37833837",
 		"id": "radio:landing_crash",
 		"role": "control",
-		"speak": "We've lost her. Resetting to the start of the descent.",
-		"text": "We've lost her. Resetting to the start of the descent.",
+		"speak": "We've lost her. Let's take it again from the top of the descent.",
+		"text": "We've lost her. Let's take it again from the top of the descent.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -454,8 +454,8 @@
 		"hash": "294845133c9f",
 		"id": "radio:cs_solkin_hold",
 		"role": "control",
-		"speak": "Whatever that is, don't move. Let it look.",
-		"text": "Whatever that is, don't move. Let it look.",
+		"speak": "Whatever that is, don't move. Let it look at you.",
+		"text": "Whatever that is, don't move. Let it look at you.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -463,136 +463,168 @@
 		"hash": "d457fb24d5b9",
 		"id": "radio:cs_solkin_after",
 		"role": "control",
-		"speak": "We're never as quick as whatever that was. Log everything, and go carefully.",
-		"text": "We're never as quick as whatever that was. Log everything, and go carefully."
+		"speak": "Nothing of ours moves that fast. Write everything down, and go carefully.",
+		"text": "Nothing of ours moves that fast. Write everything down, and go carefully."
 	},
 	{
 		"file": "18203fae3a58.mp3",
 		"hash": "18203fae3a58",
 		"id": "radio:cs_echo_ridge",
 		"role": "control",
-		"speak": "Movement on the ridge, left side. Our map says nothing lives up there.",
-		"text": "Movement on the ridge, left side. Our map says nothing lives up there."
+		"speak": "There's movement up on the ridge, to your left. Our map says nothing lives there.",
+		"text": "There's movement up on the ridge, to your left. Our map says nothing lives there."
 	},
 	{
 		"file": "459d27022257.mp3",
 		"hash": "459d27022257",
 		"id": "radio:cs_echo_frames",
 		"role": "control",
-		"speak": "That isn't a Solkin. Our frames tear every time it moves.",
-		"text": "That isn't a Solkin. Our frames tear every time it moves."
+		"speak": "That's not a Solkin. Our picture tears every time it moves.",
+		"text": "That's not a Solkin. Our picture tears every time it moves."
 	},
 	{
 		"file": "3fa7b22f454f.mp3",
 		"hash": "3fa7b22f454f",
 		"id": "radio:cs_echo_name",
 		"role": "control",
-		"speak": "We keep hearing it back on the link. Call it an Echo. Expect more, and keep moving.",
-		"text": "We keep hearing it back on the link. Call it an Echo. Expect more, and keep moving."
+		"speak": "We keep hearing it back on the link, so we're calling it an Echo. Keep moving.",
+		"text": "We keep hearing it back on the link, so we're calling it an Echo. Keep moving."
 	},
 	{
 		"file": "radio_boss_dead_zone.mp3",
 		"hash": "",
 		"id": "radio:boss_dead_zone",
 		"role": "control",
-		"speak": "Our telemetry in this area seems to be down. Send a rover to investigate, carefully.",
-		"text": "Our telemetry in this area seems to be down. Send a rover to investigate, carefully."
+		"speak": "We've lost telemetry from this whole area. Send a rover to take a look, and go carefully.",
+		"text": "We've lost telemetry from this whole area. Send a rover to take a look, and go carefully."
 	},
 	{
 		"file": "radio_boss_dead_zone_first.mp3",
 		"hash": "",
 		"id": "radio:boss_dead_zone_first",
 		"role": "control",
-		"speak": "I'd strongly recommend upgrading the rover first. At the very least get the Armoury running.",
-		"text": "I'd strongly recommend upgrading the rover first. At the very least get the Armoury running."
+		"speak": "I'd really upgrade that rover first, though. At the very least, get the Armoury running.",
+		"text": "I'd really upgrade that rover first, though. At the very least, get the Armoury running."
 	},
 	{
 		"file": "radio_boss_mirror_down.mp3",
 		"hash": "",
 		"id": "radio:boss_mirror_down",
 		"role": "control",
-		"speak": "Telemetry's back. Whatever that was, it has gone dark.",
-		"text": "Telemetry's back. Whatever that was, it has gone dark."
+		"speak": "Our telemetry's back. Whatever that was, it's gone dark.",
+		"text": "Our telemetry's back. Whatever that was, it's gone dark."
 	},
 	{
 		"file": "radio_chase_start.mp3",
 		"hash": "",
 		"id": "radio:chase_start",
 		"role": "control",
-		"speak": "Something's following you. It isn't one of ours.",
-		"text": "Something's following you. It isn't one of ours."
+		"speak": "Something's following you, and it isn't one of ours.",
+		"text": "Something's following you, and it isn't one of ours."
+	},
+	{
+		"file": "radio_chase_ahead.mp3",
+		"hash": "",
+		"id": "radio:chase_ahead",
+		"role": "control",
+		"speak": "Wait. There's something on the track ahead, and it isn't one of ours.",
+		"text": "Wait. There's something on the track ahead, and it isn't one of ours."
+	},
+	{
+		"file": "radio_chase_stop.mp3",
+		"hash": "",
+		"id": "radio:chase_stop",
+		"role": "control",
+		"speak": "We're stopping the rover. Hold still while we take a look.",
+		"text": "We're stopping the rover. Hold still while we take a look."
+	},
+	{
+		"file": "radio_chase_charge.mp3",
+		"hash": "",
+		"id": "radio:chase_charge",
+		"role": "control",
+		"speak": "It's coming straight at you!",
+		"text": "It's coming straight at you!"
+	},
+	{
+		"file": "radio_chase_reverse.mp3",
+		"hash": "",
+		"id": "radio:chase_reverse",
+		"role": "control",
+		"speak": "Turn it round! Go back the way you came!",
+		"text": "Turn it round! Go back the way you came!"
 	},
 	{
 		"file": "radio_chase_unarmed.mp3",
 		"hash": "",
 		"id": "radio:chase_unarmed",
 		"role": "control",
-		"speak": "You're carrying no weapons. Nobody expected this. Keep driving.",
-		"text": "You're carrying no weapons. Nobody expected this. Keep driving."
+		"speak": "You've got no weapons. Nobody expected this, so keep driving.",
+		"text": "You've got no weapons. Nobody expected this, so keep driving."
 	},
 	{
 		"file": "radio_chase_interceptor_ready.mp3",
 		"hash": "",
 		"id": "radio:chase_interceptor_ready",
 		"role": "control",
-		"speak": "We're readying a fast interceptor. Mark the lane it will be in, then get clear.",
-		"text": "We're readying a fast interceptor. Mark the lane it will be in, then get clear."
+		"speak": "We're readying an interceptor. Mark the lane it'll be in, then get clear.",
+		"text": "We're readying an interceptor. Mark the lane it'll be in, then get clear."
 	},
 	{
 		"file": "radio_chase_missile_away.mp3",
 		"hash": "",
 		"id": "radio:chase_missile_away",
 		"role": "control",
-		"speak": "Missile away from Earth. Six seconds to impact.",
-		"text": "Missile away from Earth. Six seconds to impact."
+		"speak": "Missile's away. It'll hit in six seconds.",
+		"text": "Missile's away. It'll hit in six seconds."
 	},
 	{
 		"file": "radio_chase_clear_lane.mp3",
 		"hash": "",
 		"id": "radio:chase_clear_lane",
 		"role": "control",
-		"speak": "Get out of that lane before it lands.",
-		"text": "Get out of that lane before it lands."
+		"speak": "Now get out of that lane.",
+		"text": "Now get out of that lane."
 	},
 	{
 		"file": "radio_chase_miss.mp3",
 		"hash": "",
 		"id": "radio:chase_miss",
 		"role": "control",
-		"speak": "Miss. It's closing on you.",
-		"text": "Miss. It's closing on you."
+		"speak": "That one missed, and it's closing on you.",
+		"text": "That one missed, and it's closing on you."
 	},
 	{
 		"file": "radio_chase_hit.mp3",
 		"hash": "",
 		"id": "radio:chase_hit",
 		"role": "control",
-		"speak": "Hit. It's hurt, but it's still coming.",
-		"text": "Hit. It's hurt, but it's still coming."
+		"speak": "That's a hit. It's hurt, but it's still coming.",
+		"text": "That's a hit. It's hurt, but it's still coming."
 	},
 	{
 		"file": "radio_chase_copies.mp3",
 		"hash": "",
 		"id": "radio:chase_copies",
 		"role": "control",
-		"speak": "We're seeing more than one of it. The telemetry's being faked. Only one is real.",
-		"text": "We're seeing more than one of it. The telemetry's being faked. Only one is real."
+		"speak": "Now we're seeing copies. Something's faking the telemetry, and only one's real.",
+		"text": "Now we're seeing copies. Something's faking the telemetry, and only one's real."
 	},
 	{
 		"file": "radio_chase_fake_hit.mp3",
 		"hash": "",
 		"id": "radio:chase_fake_hit",
 		"role": "control",
-		"speak": "That one was a ghost. The real one is still there.",
-		"text": "That one was a ghost. The real one is still there."
+		"speak": "That one was a ghost. The real one's still there.",
+		"text": "That one was a ghost. The real one's still there."
 	},
 	{
 		"file": "radio_chase_last_missile.mp3",
 		"hash": "",
 		"id": "radio:chase_last_missile",
 		"role": "control",
-		"speak": "That's our last missile. Make it count.",
-		"text": "That's our last missile. Make it count."
+		"speak": "That's our last missile, so let's make it count.",
+		"text": "That's our last missile, so let's make it count."
 	},
 	{
 		"file": "radio_chase_close.mp3",
@@ -607,8 +639,8 @@
 		"hash": "",
 		"id": "radio:chase_destroyed",
 		"role": "control",
-		"speak": "Direct hit. It's down.",
-		"text": "Direct hit. It's down."
+		"speak": "Direct hit. It's down!",
+		"text": "Direct hit. It's down!"
 	},
 	{
 		"file": "radio_chase_escaped.mp3",
@@ -623,16 +655,16 @@
 		"hash": "",
 		"id": "radio:chase_caught",
 		"role": "control",
-		"speak": "It's got hold of you. Hang on.",
-		"text": "It's got hold of you. Hang on."
+		"speak": "It's got hold of you. Hang on!",
+		"text": "It's got hold of you. Hang on!"
 	},
 	{
 		"file": "radio_cs_cliff_wreck.mp3",
 		"hash": "",
 		"id": "radio:cs_cliff_wreck",
 		"role": "control",
-		"speak": "It's not moving. Whatever it was, that's the end of it.",
-		"text": "It's not moving. Whatever it was, that's the end of it."
+		"speak": "It's not moving. I think that's the end of it.",
+		"text": "It's not moving. I think that's the end of it."
 	},
 	{
 		"file": "radio_cs_cliff_ridge.mp3",
@@ -647,16 +679,48 @@
 		"hash": "",
 		"id": "radio:cs_cliff_rescue",
 		"role": "control",
-		"speak": "We need to get them out.",
-		"text": "We need to get them out."
+		"speak": "We need to get them out of there.",
+		"text": "We need to get them out of there."
+	},
+	{
+		"file": "radio_base_not_much.mp3",
+		"hash": "",
+		"id": "radio:base_not_much",
+		"role": "control",
+		"speak": "It's not much, but it'll have to do for now.",
+		"text": "It's not much, but it'll have to do for now."
+	},
+	{
+		"file": "radio_base_proper.mp3",
+		"hash": "",
+		"id": "radio:base_proper",
+		"role": "control",
+		"speak": "We hope to set up a real base here, so we can keep exploring.",
+		"text": "We hope to set up a real base here, so we can keep exploring."
+	},
+	{
+		"file": "radio_base_materials.mp3",
+		"hash": "",
+		"id": "radio:base_materials",
+		"role": "control",
+		"speak": "Building takes materials, and the rover is how we get them.",
+		"text": "Building takes materials, and the rover is how we get them."
+	},
+	{
+		"file": "radio_base_rover.mp3",
+		"hash": "",
+		"id": "radio:base_rover",
+		"role": "control",
+		"speak": "Drive out, scoop regolith, bank it at an uplink pad, bring it home.",
+		"text": "Drive out, scoop regolith, bank it at an uplink pad, bring it home."
 	},
 	{
 		"file": "d5c176f7b009.mp3",
 		"hash": "d5c176f7b009",
 		"id": "teach:delay",
 		"role": "control",
-		"speak": "That number is how long our signals take to reach you. It grows the further you go.",
-		"text": "That number is how long our signals take to reach you. It grows the further you go.",
+		"speak": "See that number? It's how long our signals take to reach you. The further out you go, the bigger it gets.",
+		"text": "See that number? It's how long our signals take to reach you. The further out you go, the bigger it gets.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -664,8 +728,8 @@
 		"hash": "cf3a1ca63b83",
 		"id": "teach:packet_line",
 		"role": "control",
-		"speak": "This is the link. Your commands go out to the ship, its telemetry comes back.",
-		"text": "This is the link. Your commands go out to the ship, its telemetry comes back.",
+		"speak": "This is your link. Your commands go out to the ship along it, and its telemetry comes back.",
+		"text": "This is your link. Your commands go out to the ship along it, and its telemetry comes back.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -673,8 +737,8 @@
 		"hash": "5f1d372bd8c0",
 		"id": "teach:status_light",
 		"role": "control",
-		"speak": "Every command shows here. Red: on its way. Yellow: the ship has it. Green: you can see it happen.",
-		"text": "Every command shows here. Red: on its way. Yellow: the ship has it. Green: you can see it happen.",
+		"speak": "Watch this strip. Each command you send turns red while it's on its way, yellow once the ship has it, and green when you can see it happen.",
+		"text": "Watch this strip. Each command you send turns red while it's on its way, yellow once the ship has it, and green when you can see it happen.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -682,8 +746,8 @@
 		"hash": "69e99c4d1b46",
 		"id": "teach:queue",
 		"role": "control",
-		"speak": "Your view is live, but your commands arrive late. Each one waits here until the ship has it.",
-		"text": "Your view is live, but your commands arrive late. Each one waits here until the ship has it.",
+		"speak": "Your view is live, but your commands aren't. So each one waits here until the ship has it.",
+		"text": "Your view is live, but your commands aren't. So each one waits here until the ship has it.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -691,8 +755,8 @@
 		"hash": "2a9902429d77",
 		"id": "teach:rock_ahead",
 		"role": "control",
-		"speak": "Rock ahead. Steer early with W, A, S, D: your command takes a moment to arrive.",
-		"text": "Rock ahead. Steer early with W A S D: your command takes a moment to arrive.",
+		"speak": "There's a rock ahead. Steer early with W, A, S, and D, because your command takes a moment to arrive.",
+		"text": "There's a rock ahead. Steer early with W A S D, because your command takes a moment to arrive.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -700,8 +764,8 @@
 		"hash": "5cfb173c6a07",
 		"id": "teach:demo",
 		"role": "control",
-		"speak": "Your commands arrive late. This is how late. Steer early.",
-		"text": "Your commands arrive late. This is how late. Steer early.",
+		"speak": "That's how late your commands arrive. So steer early.",
+		"text": "That's how late your commands arrive. So steer early.",
 		"voiced_by": "en-US-AndrewNeural|+4%|-2Hz"
 	},
 	{
@@ -728,8 +792,8 @@
 		"id": "card:after_launch:spoken",
 		"role": "narrator",
 		"shown": "That asteroid field is denser than predicted… On approach: a freak dust storm, right over the landing site. Next stop: Mars. Delay: 2 seconds.",
-		"speak": "Good flying. The worst of the rocks are behind you. Get some rest; the landing won't be gentle.",
-		"text": "Good flying. The worst of the rocks are behind you. Get some rest; the landing won't be gentle.",
+		"speak": "Nice flying. You're through the worst of the rocks. Get some rest, because the landing won't be gentle.",
+		"text": "Nice flying. You're through the worst of the rocks. Get some rest, because the landing won't be gentle.",
 		"voiced_by": "en-US-AvaNeural|-6%|-2Hz"
 	},
 	{
@@ -738,8 +802,8 @@
 		"id": "card:after_run:spoken",
 		"role": "narrator",
 		"shown": "Strange tracks run beside the road. Not ours. On the ridge, for a few frames of the feed, something stood and watched.",
-		"speak": "Drive complete. We're going back over that footage, and nobody here likes what's in it.",
-		"text": "Drive complete. We're going back over that footage, and nobody here likes what's in it.",
+		"speak": "That's the drive done. We're going back over your footage, and nobody here likes what's in it.",
+		"text": "That's the drive done. We're going back over your footage, and nobody here likes what's in it.",
 		"voiced_by": "en-US-AvaNeural|-6%|-2Hz"
 	},
 	{
@@ -748,8 +812,8 @@
 		"id": "card:after_mining:spoken",
 		"role": "narrator",
 		"shown": "The Lumenite crystals trap light and release it later. The rockfall during the blackout was placed, not fallen.",
-		"speak": "Dig secured. The lab has the samples now. We need to talk about what happened while you were dark.",
-		"text": "Dig secured. The lab has the samples now. We need to talk about what happened while you were dark.",
+		"speak": "The dig's safe, and the lab has your samples. Now we need to talk about what happened while you were dark.",
+		"text": "The dig's safe, and the lab has your samples. Now we need to talk about what happened while you were dark.",
 		"voiced_by": "en-US-AvaNeural|-6%|-2Hz"
 	},
 	{
@@ -758,8 +822,8 @@
 		"id": "card:end:spoken",
 		"role": "narrator",
 		"shown": "Every order you gave arrived late. Somewhere out there, something has been watching the same delay.",
-		"speak": "That's the end of this transmission. Stay by the radio. We may not be the only ones calling.",
-		"text": "That's the end of this transmission. Stay by the radio. We may not be the only ones calling.",
+		"speak": "That's the end of this transmission. Stay by the radio, though. We might not be the only ones calling.",
+		"text": "That's the end of this transmission. Stay by the radio, though. We might not be the only ones calling.",
 		"voiced_by": "en-US-AvaNeural|-6%|-2Hz"
 	},
 	{
