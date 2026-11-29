@@ -55,7 +55,7 @@ func send(payload: Dictionary) -> void:
 	StoryDirector.on_event("shipment_sent")
 
 
-## Oldest first: {id, recipe, name, payload, leg, runs_left (in this leg), progress 0..1}.
+## Oldest first: {id, recipe, name, payload, leg, runs_left and leg_runs (of this leg)}.
 func in_transit() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for s in _list:
@@ -69,7 +69,7 @@ func in_transit() -> Array[Dictionary]:
 		var recipe: Dictionary = data()["recipes"][s["recipe"]]
 		out.append({"id": s["id"], "recipe": s["recipe"], "name": recipe["name"],
 				"payload": _times(recipe["cost"], s["batches"]), "leg": LEGS[leg], "runs_left": left,
-				"progress": float(s["done"]) / _total(s)})
+				"leg_runs": int(s["runs"][leg])})
 	return out
 
 
