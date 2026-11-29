@@ -143,3 +143,60 @@ func test_a_card_shows_its_lines_under_the_title() -> void:
 	check_eq(shown.size(), 3)
 	player.skip()
 	GameState.story.erase("seen_cutscene_t")
+
+
+# --- CB-005: what the Echoes are --------------------------------------------------
+
+func _after_the_chase() -> void:
+	GameState.chapter = 3
+	for id: String in ["first_solkin", "first_echo", "solkin_plea"]:
+		_see(id)
+	StoryDirector.set_flag("chase_won")
+
+
+func _said(s: CutsceneScript) -> String:
+	var out := ""
+	for c: Dictionary in s.data.get("radio", []):
+		out += RadioLines.text(c["line"]).to_lower() + " "
+	return out
+
+
+func test_the_miniboss_shards_bring_a_first_hint() -> void:
+	_after_the_chase()
+	check_eq(_unseen(), [] as Array[String], "nothing to look at yet")
+	GameState.echo_shards = 1
+	check_eq(_unseen(), ["lab_shards"] as Array[String])
+	var s := _check_script("lab_shards", ["lab", "ore"])
+	check(not "solkin" in _said(s), "not the answer yet")
+
+
+func test_the_first_rarer_ore_ties_it_to_the_echoes() -> void:
+	_after_the_chase()
+	Economy.earn({"iron": 5, "lumenite": 5})
+	check_eq(_unseen(), [] as Array[String], "the common ores say nothing")
+	Economy.earn({"vantrium": 1})
+	check_eq(_unseen(), ["lab_ores"] as Array[String])
+	var s := _check_script("lab_ores", ["heat", "pressure", "echo"])
+	check(not "solkin" in _said(s), "not the answer yet")
+
+
+func test_the_hints_wait_for_the_chase() -> void:
+	GameState.chapter = 3
+	for id: String in ["first_solkin", "first_echo"]:
+		_see(id)
+	GameState.echo_shards = 1
+	Economy.earn({"areite": 1})
+	check_eq(_unseen(), [] as Array[String])
+
+
+func test_the_silence_intro_reveals_what_they_are() -> void:
+	var s := _check_script("the_silence", ["the echoes are ours", "solkin, changed", "ores", "heat", "pressure"])
+	var cue := func(id: String) -> float:
+		return float(s.data["radio"].filter(func(c: Dictionary) -> bool: return c["line"] == id)[0]["t"])
+	for p: Dictionary in s.data["pulses"]:
+		var pulse := PulseLine.new(p["text"], float(p["t"]), float(p["letter_s"]), float(p["decode_lag"]))
+		check(pulse.end() <= cue.call("cs_silence_kin"), "Houston answers once '%s' is read" % p["text"])
+
+
+func test_the_epilogue_remembers_the_changed_ones() -> void:
+	_check_script("epilogue", ["changed", "come back"])

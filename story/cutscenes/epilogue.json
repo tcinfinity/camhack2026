@@ -41,6 +41,7 @@
 	"radio": [
 		{"t": 1.5, "line": "cs_epi_free"},
 		{"t": 8.0, "line": "cs_epi_link"},
+		{"t": 14.0, "line": "cs_epi_changed"},
 		{"t": 20.5, "line": "cs_epi_thanks"},
 		{"t": 30.5, "line": "cs_epi_end"}
 	],
