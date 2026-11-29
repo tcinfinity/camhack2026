@@ -3,9 +3,12 @@ extends Node
 ## flows and an ash cloud under a 1.5 s command delay. The rover is sent round
 ## them by itself; W/S/A/D/Space work too.
 ## Flags after `--`: --preset=hell, --camera-tier=N, --manual (no scripted
-## commands), --from=metres.
+## commands), --from=metres, --pool (the site's own road chunks, hardest last,
+## with rocks and cracks, run through VolcanicRun as a surface run would).
 
 const LENGTH_M := 700.0
+const POOL_ROAD: Array[String] = ["start", "bomb", "flow_left", "ash", "crack", "twin_bombs",
+	"gauntlet", "pad"]
 const DELAY := 1.5
 const EVENTS := [
 	{"type": "lava_bomb", "lane": 1, "at": 90.0},
@@ -21,6 +24,8 @@ const INPUTS := {"move_up": "speed_up", "move_down": "slow_down", "move_left": "
 	"move_right": "lane_right", "primary": "jump"}
 
 var _level: RunLevel
+var _pool: VolcanicRun        # --pool only
+var _course: RunCourse
 var _scenery: VolcanicScenery
 var _hazards: LavaHazards
 var _rover: RunRover
@@ -38,26 +43,33 @@ func _ready() -> void:
 	var from := float(GameState.arg_value("--from", "0"))
 	_level = RunLevel.endless("volcanic_demo")
 	_level.is_endless = false
-	_level.append_chunk({"slope": 0.0, "length": LENGTH_M})
+	if GameState.has_arg("--pool"):
+		_append_pool()
+	else:
+		_level.append_chunk({"slope": 0.0, "length": LENGTH_M})
 
 	_rover = RunRover.new()
 	_rover.level = _level
 	_rover.distance = from
 	_rover.speed = Tuning.RUN_SPEEDS[_rover.speed_step]
-	_rover.end_distance = LENGTH_M - 10.0
+	_rover.end_distance = _level.length - 10.0
 
 	var feed := FeedView.new()
 	add_child(feed)
 	var env := MarsEnvironment.new()
 	feed.world.add_child(env)
-	VolcanicLook.dress(env, preset)
-	var road := RunRoad.build(from - 45.0, LENGTH_M + 60.0, _level)
-	road.material_override = VolcanicLook.ground_material(preset)
+	var road := Node3D.new()
+	road.add_child(RunRoad.build(from - 45.0, _level.length + 60.0, _level))
 	feed.world.add_child(road)
-	_scenery = VolcanicScenery.new(preset,
-		func(x: float, d: float) -> float: return RunTerrain.height(_level, x, d))
-	feed.world.add_child(_scenery)
-	_scenery.add_range(from - 45.0, LENGTH_M + 60.0)
+	_pool = VolcanicRun.new()
+	feed.world.add_child(_pool)
+	_pool.setup(_level, env, road, preset)
+	_scenery = _pool.scenery
+	_hazards = _pool.hazards
+	if GameState.has_arg("--pool"):
+		_course = RunCourse.new()
+		feed.world.add_child(_course)
+		_course.build(_level, INF)
 	_guides = RunLaneGuides.new()
 	_guides.level = _level
 	feed.world.add_child(_guides)
@@ -79,11 +91,8 @@ func _ready() -> void:
 	_markers = RunMarkers.new()
 	_markers.level = _level
 	feed.world.add_child(_markers)
-	_hazards = LavaHazards.new()
-	_hazards.level = _level
-	_hazards.crater = func(d: float) -> Vector3: return _scenery.crater_ahead(d)
-	feed.world.add_child(_hazards)
-	_hazards.add_events(EVENTS.filter(func(e: Dictionary) -> bool: return e["at"] > from))
+	if not GameState.has_arg("--pool"):
+		_hazards.add_events(EVENTS.filter(func(e: Dictionary) -> bool: return e["at"] > from))
 	_start = _rover.get_true_state()
 	Link.set_craft(_rover)
 	Link.command_arrived.connect(_rover.apply)
@@ -99,8 +108,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	var from := _rover.distance
 	_rover.step(delta)
-	_hazards.tick(_rover)
+	_pool.tick(_rover)
+	if _course != null:
+		_course.collide(_rover, from)
 
 
 func _process(_delta: float) -> void:
@@ -108,14 +120,16 @@ func _process(_delta: float) -> void:
 	if shown.is_empty():
 		shown = _start
 	var d := float(shown["distance"])
-	while not GameState.has_arg("--manual") and _next_send < SCRIPT_SENDS.size() \
+	while not GameState.has_arg("--manual") and not GameState.has_arg("--pool") and _next_send < SCRIPT_SENDS.size() \
 			and d >= float(SCRIPT_SENDS[_next_send][0]):
 		Link.send({"type": SCRIPT_SENDS[_next_send][1]})
 		_next_send += 1
 	_draw(shown)
 	_guides.update(d)
 	_markers.update(shown)
-	_hazards.update_view(_camera)
+	_pool.update(_camera, d)
+	if _course != null:
+		_course.update_view(d)
 	HUD.set_status({"speed": float(shown["speed"]) * Tuning.RUN_KMH_PER_MPS,
 		"speed_step": int(shown["speed_step"]) + 1, "speed_steps": Tuning.RUN_SPEEDS.size(),
 		"hull": int(shown["hull"]), "hull_max": Tuning.HULL_MAX})
@@ -129,4 +143,14 @@ func _draw(shown: Dictionary) -> void:
 	var cam_x := pos.x * Tuning.RUN_CAM_LANE_FOLLOW
 	_camera.position = Vector3(cam_x, y + Tuning.RUN_CAM_HEIGHT, pos.z + Tuning.RUN_CAM_BACK)
 	_camera.look_at(Vector3(cam_x, y, pos.z - Tuning.RUN_CAM_LOOK_AHEAD))
-	_scenery.update(_camera)
+
+
+## A road from the volcanic pool, as RunGenerator would lay it.
+func _append_pool() -> void:
+	var chunks: Dictionary = VolcanicSite.chunks()["chunks"]
+	for id in POOL_ROAD:
+		var chunk: Dictionary = chunks[id].duplicate(true)
+		for key: String in ["hazards", "events"]:
+			for e: Dictionary in chunk.get(key, []):
+				e["at"] = _level.length + float(e["at"])
+		_level.append_chunk(chunk)
