@@ -1,0 +1,46 @@
+{
+	"duration": 26.0,
+	"set": "cave",
+	"skippable": true,
+	"camera": [
+		{"t": 0.0, "pos": [2.6, 2.4, 6.4], "look": [-0.4, 1.0, -3.0], "fov": 58},
+		{"t": 5.0, "pos": [2.2, 2.2, 4.6], "look": [-0.2, 1.4, -6.0], "fov": 54},
+		{"t": 11.0, "pos": [-2.6, 2.1, -1.6], "look": [0.0, 1.4, -7.0], "fov": 50},
+		{"t": 18.0, "pos": [1.6, 1.7, -2.8], "look": [0.0, 1.5, -7.0], "fov": 46},
+		{"t": 26.0, "pos": [3.0, 2.8, 4.0], "look": [-0.5, 1.2, -5.0], "fov": 56}
+	],
+	"actors": [
+		{"id": "rover", "kind": "rover", "scale": 0.75, "keys": [
+			{"t": 0.0, "pos": [-0.3, 0.0, 1.2], "yaw": 0},
+			{"t": 4.0, "pos": [-0.5, 0.0, -1.8], "yaw": 4}
+		]},
+		{"id": "face1", "kind": "rock", "scale": 1.5, "leave": 7.0, "keys": [
+			{"t": 4.0, "pos": [-0.6, 0.4, -5.9], "yaw": 0},
+			{"t": 5.6, "pos": [-3.4, -0.6, -4.6], "yaw": 60}
+		]},
+		{"id": "face2", "kind": "rock", "scale": 1.4, "leave": 7.0, "keys": [
+			{"t": 4.0, "pos": [0.9, 0.9, -6.0], "yaw": 90},
+			{"t": 5.6, "pos": [3.6, -0.8, -4.8], "yaw": 150}
+		]}
+	],
+	"subtitles": [
+		{"t": 0.5, "dur": 3.4, "text": "The bot breaks into a pocket under the rock."},
+		{"t": 4.4, "dur": 3.4, "text": "The face falls away. Something behind it is lit."},
+		{"t": 22.0, "dur": 4.0, "text": "Nobody at Mission Control is talking about iron now."}
+	],
+	"radio": [
+		{"t": 5.2, "line": "cs_lume_glow"},
+		{"t": 9.8, "line": "cs_lume_lamp"},
+		{"t": 14.2, "line": "cs_lume_name"},
+		{"t": 19.4, "line": "cs_lume_power"}
+	],
+	"audio": [
+		{"t": 4.0, "sfx": "impact"},
+		{"t": 5.6, "sfx": "powerup"},
+		{"t": 12.0, "sfx": "pickup"}
+	],
+	"glitches": [
+		{"t": 4.1, "dur": 0.3, "kind": "shift"},
+		{"t": 11.4, "dur": 0.2, "kind": "repeat"}
+	]
+}

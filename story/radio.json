@@ -90,5 +90,12 @@
 	"debrief_short_1": {"text": "Good first haul. Not enough to build yet, so get back out there.", "audio": ""},
 	"debrief_short_2": {"text": "Getting closer. Keep banking and we can start building.", "audio": ""},
 	"debrief_short_3": {"text": "It all adds up. Keep driving, and this place will grow.", "audio": ""},
-	"debrief_nothing": {"text": "Nothing in the hopper this time. Scoop, then bank it at an uplink pad.", "audio": ""}
+	"debrief_nothing": {"text": "Nothing in the hopper this time. Scoop, then bank it at an uplink pad.", "audio": ""},
+	"cs_lume_glow": {"text": "Hold on. Look at that glow in the rock, just past the drill.", "audio": ""},
+	"cs_lume_lamp": {"text": "We've switched the bot's lamp off, and it's still shining.", "audio": ""},
+	"cs_lume_name": {"text": "It soaks up light and lets it out later. The lab wants to call it Lumenite.", "audio": ""},
+	"cs_lume_power": {"text": "If we can tap that, it's power. Enough to run a real base out there.", "audio": ""},
+	"cs_plea_here": {"text": "There's a Solkin by the wreck. I think it's been waiting for us.", "audio": ""},
+	"cs_plea_kin": {"text": "So that's what we saw on the ridge. The Echoes have got their people.", "audio": ""},
+	"cs_plea_go": {"text": "Okay. We'll need a rover that can fight, but we're not leaving them there.", "audio": ""}
 }
