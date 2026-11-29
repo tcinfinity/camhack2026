@@ -1,6 +1,6 @@
 extends Node
-## --present: the live 3 minute pitch, played by a person. No splash or menu:
-## the asteroid field -> a surface run -> the Echo chase -> the rover's haul ->
+## --present: the live 3 minute pitch, played by a person. From the title screen:
+## New Game -> the whole launch from the pad (ENTER skips the ascent) -> a surface run -> the Echo chase -> the rover's haul ->
 ## a few seconds of The Silence ("To be continued") -> the end card. The demo
 ## variant of each (--present implies demo_mode), a one-line title card where a
 ## jump needs one, and nothing else between.
@@ -15,12 +15,12 @@ extends Node
 
 signal section_changed(id: String)
 
-const PRESENT_STEPS: Array[String] = ["field", "run", "chase", "home", "silence", "end"]
+const PRESENT_STEPS: Array[String] = ["splash", "launch", "run", "chase", "home", "silence", "end"]
 ## The title card that opens a section; the others start at once.
 const TITLES := {"run": "MARS · SURFACE RUN", "chase": "SOMETHING IS FOLLOWING",
 	"home": "BACK AT BASE", "silence": "THE SILENCE"}
 const SCENES := {
-	"field": "res://missions/launch/Launch.tscn",
+	"launch": "res://missions/launch/Launch.tscn",
 	"run": "res://missions/run/Run.tscn",
 	"chase": "res://missions/chase/Chase.tscn",
 	"silence": "res://bosses/silence/SilenceArena.tscn",
@@ -189,6 +189,8 @@ func _open() -> void:
 		_screen.queue_free()
 		_screen = null
 	match section():
+		"splash":
+			_show_splash()
 		"home":
 			_show_haul()
 		"end":
@@ -206,17 +208,25 @@ func _start_mission(id: String) -> void:
 	_strike_s = -1.0
 	_mission = (load(SCENES[id]) as PackedScene).instantiate()
 	_mission.process_mode = Node.PROCESS_MODE_PAUSABLE
-	if id in ["field", "silence"]:
+	if id == "silence":
 		_mission.set_meta("demo_cut", true)
 	if id == "run" and RunTutorial.wanted(GameState.story):
 		_mission.set_meta("tutorial", true)   # the short road that ends itself
 	_mission.finished.connect(_on_finished.bind(id, _generation), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	add_child(_mission)
-	if _autoplay and id in ["field", "run"]:
+	if _autoplay and id in ["launch", "run"]:
 		var pilot := DemoPilot.new()
 		pilot.mission = _mission
-		pilot.kind = "launch" if id == "field" else "run"
+		pilot.kind = id
 		_mission.add_child(pilot)
+
+
+## The game's own title screen: New Game (SPACE) goes on to the pad. It presses
+## itself under --autoplay.
+func _show_splash() -> void:
+	var splash: Splash = load("res://scenes/Splash.tscn").instantiate()
+	splash.new_game.connect(_skip.bind(_generation), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	_set_screen(splash)
 
 
 ## Won, lost or skipped, the pitch moves on.
