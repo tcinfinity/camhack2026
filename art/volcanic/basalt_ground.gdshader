@@ -62,6 +62,14 @@ vec2 hash22(vec2 p) {
 	return fract((a.xx + a.yz) * a.zy);
 }
 
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash22(i).x, hash22(i + vec2(1, 0)).x, f.x),
+		mix(hash22(i + vec2(0, 1)).x, hash22(i + vec2(1, 1)).x, f.x), f.y);
+}
+
 // Distance to the nearest Voronoi cell edge: small along the cracks.
 float cell_edge(vec2 p) {
 	vec2 i = floor(p);
@@ -93,6 +101,20 @@ void fragment() {
 	ALBEDO = mix(rock, track, on_road);
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.3;
+	if (natural) {
+		// off the track: broad patches of ash and darker flows, and a bumpy
+		// surface, so the big slopes beside the road never read as flat facets
+		// fades out with distance, before its detail is finer than a pixel
+		float wild = (1.0 - on_road) * (1.0 - smoothstep(45.0, 110.0, length(VERTEX)));
+		vec2 w = world.xz;
+		float m = vnoise(w * 0.05) * 0.55 + vnoise(w * 0.19) * 0.3 + vnoise(w * 0.8) * 0.15;
+		ALBEDO = mix(ALBEDO, mix(ground_dark * 0.7, vec3(0.14, 0.105, 0.1), smoothstep(0.3, 0.75, m)), (1.0 - on_road) * 0.75);
+		vec2 b = w * 0.3;
+		float nx = vnoise(b + vec2(0.4, 0.0)) - vnoise(b - vec2(0.4, 0.0));
+		float nz = vnoise(b + vec2(0.0, 0.4)) - vnoise(b - vec2(0.0, 0.4));
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(-nx, 0.0, -nz, 0.0)).xyz * 1.1 * wild);
+		ROUGHNESS = mix(0.85, 0.95, m);
+	}
 
 	vec2 p = world.xz * 0.22;
 	p += vec2(sin(world.z * 0.31), sin(world.x * 0.27)) * 0.18;   // crooked edges

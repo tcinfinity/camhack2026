@@ -5,9 +5,12 @@ extends Node3D
 ## is the middle of its base. The rim glows with the crater's heat, a halo hangs
 ## over the crater, and from High up (LavaFX) the crater lights the flank.
 
-const ROCK := Color("140d0d")
-const SIDES := 18
-const RINGS := 6
+const ROCK := Color("2b201e")
+const SIDES := 56
+const RINGS := 18
+## Smooth bumps on the jagged outline, then gullies down it (fractions of the radius).
+const JAG := 0.16
+const GULLY := 0.05
 ## Smoke and sparks draw before the ash veil (-1) and the command markers (0).
 const UNDER_VEIL := -2
 
@@ -24,9 +27,21 @@ func _init(cone_radius := 15.0, cone_height := 20.0, preset := "cinder", seed_va
 	_name = preset
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
+	# a jagged outline that is smooth round the cone (no single-side spikes)
+	var outline := FastNoiseLite.new()
+	outline.seed = seed_value
+	outline.frequency = 0.9
+	outline.fractal_octaves = 3
+	var gullies := FastNoiseLite.new()
+	gullies.seed = seed_value + 7
+	gullies.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	gullies.frequency = 2.6
+	gullies.fractal_octaves = 2
 	var jag: Array[float] = []
 	for i in SIDES:
-		jag.append(rng.randf_range(0.82, 1.15))
+		var a := TAU * i / SIDES
+		jag.append(1.0 + JAG * outline.get_noise_2d(cos(a), sin(a))
+			- GULLY * (0.5 + 0.5 * gullies.get_noise_2d(cos(a), sin(a))))
 	add_child(_flank(jag))
 	for i in 4:
 		add_child(_streak(rng.randi_range(0, SIDES - 1), rng.randf_range(0.45, 1.0), jag,
@@ -63,20 +78,24 @@ func _point(i: int, t: float, jag: Array[float], out := 0.0) -> Vector3:
 	var a := TAU * i / SIDES
 	# concave profile: steep near the top, spreading at the foot
 	var r := lerpf(radius, radius * 0.26, pow(t, 0.7)) * lerpf(jag[i % SIDES], 1.0, t * 0.6) + out
-	var notch := 1.0 - 0.07 * (jag[(i * 5) % SIDES] - 0.8) * t * t * 4.0
+	# a ragged rim: some sides stand a little higher than others
+	var notch := 1.0 - 0.35 * (1.0 - jag[(i * 7) % SIDES]) * t * t
 	return Vector3(cos(a) * r, height * t * notch, sin(a) * r)
 
 
 func _flank(jag: Array[float]) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# a shared grid, so the normals are smooth and no facet shows
+	for ring in RINGS + 1:
+		for i in SIDES + 1:
+			st.add_vertex(_point(i, float(ring) / RINGS, jag))
+	var w := SIDES + 1
 	for ring in RINGS:
 		for i in SIDES:
-			var t0 := float(ring) / RINGS
-			var t1 := float(ring + 1) / RINGS
-			for v: Vector3 in [_point(i, t0, jag), _point(i, t1, jag), _point(i + 1, t1, jag),
-					_point(i, t0, jag), _point(i + 1, t1, jag), _point(i + 1, t0, jag)]:
-				st.add_vertex(v)
+			var k := ring * w + i
+			for v: int in [k, k + w, k + w + 1, k, k + w + 1, k + 1]:
+				st.add_index(v)
 	st.generate_normals()
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://art/volcanic/cone_rock.gdshader")
