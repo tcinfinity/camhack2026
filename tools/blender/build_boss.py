@@ -1,4 +1,4 @@
-"""Martian boss v2 — high-detail organic SDF sculpt -> marching cubes -> .glb
+"""Martian boss v2 — high-detail organic SDF sculpt -> marching cubes -> skinned .glb
 Units metres, +Y up, faces +Z. ~2.4 m tall.
 usage: python build_boss.py [voxel_size=0.007] [out_prefix=martian_boss]
 Writes <prefix>.glb (hero detail) and <prefix>_game.glb (lighter LOD).
@@ -639,7 +639,71 @@ def glow_mesh(F=None):
     return v, f.astype(np.uint32), n
 
 
-def write_glb(path, meshes):
+# ================================================================== rig: skeleton + skin weights
+# Joints in sculpt space (before pose()); side +1 is the model's left (+X). art/enemies/pursuer.gd
+# animates these bones by name. Every bone's rest rotation is identity.
+def joints():
+    out = [("hips", None, (0, 1.18, -0.01)), ("spine", "hips", (0, 1.32, 0)), ("chest", "spine", (0, 1.55, 0)),
+           ("neck", "chest", (0, 1.92, -0.01)), ("head", "neck", (0, 2.08, 0.0))]
+    for s, x in ((1, "_l"), (-1, "_r")):
+        out += [("upper_arm" + x, "chest", (s * 0.33, 1.82, 0.0)), ("forearm" + x, "upper_arm" + x, (s * 0.47, 1.42, -0.06)),
+                ("hand" + x, "forearm" + x, (s * 0.56, 1.04, 0.05)),
+                ("thigh" + x, "hips", (s * 0.15, 1.12, 0.0)), ("shin" + x, "thigh" + x, (s * 0.22, 0.66, 0.07)),
+                ("foot" + x, "shin" + x, (s * 0.25, 0.24, -0.09)), ("toe" + x, "foot" + x, (s * 0.27, 0.05, 0.08))]
+    return out
+
+
+JOINTS = joints()
+BONE_ID = {name: i for i, (name, _, _) in enumerate(JOINTS)}
+
+
+def by_distance(v, segments, soft=0.025):
+    """weights over (a, b, radius) segments: the nearest surface wins, blending across joints"""
+    d = np.stack([seg(a, b, 0.0)[2](v.T) - r for a, b, r in segments], 1)
+    w = np.exp(-(d - d.min(1, keepdims=True)) / soft)
+    return w / w.sum(1, keepdims=True)
+
+
+def skin_weights(v):
+    """(joint ids, weights), four per vertex, for vertices in sculpt space"""
+    x, y = v[:, 0], v[:, 1]
+    at = {name: np.array(p, np.float32) for name, _, p in JOINTS}
+    W = np.zeros((len(v), len(JOINTS)), np.float32)
+    # trunk: by height
+    edges = [smoothstep(a, b, y) for a, b in ((1.22, 1.40), (1.46, 1.64), (1.94, 2.02), (2.05, 2.13))]
+    below = 1.0
+    for name, e in zip(("hips", "spine", "chest", "neck"), edges):
+        W[:, BONE_ID[name]] = below * (1 - e)
+        below = below * e
+    W[:, BONE_ID["head"]] = below
+    # legs take over the trunk below the hips; the groin stays with the pelvis
+    leg = smoothstep(1.20, 0.98, y) * smoothstep(0.0, 0.10, np.abs(x) + np.maximum(1.0 - y, 0))
+    W *= (1 - leg)[:, None]
+    left = smoothstep(-0.04, 0.04, x)
+    # arms: whatever the ARM field claims; the shoulder carapace, horns and spikes stay on the chest
+    arm = smoothstep(0.065, 0.035, sample(ARM, v))
+    girdle = smoothstep(1.72, 1.90, y)
+    W *= (1 - arm)[:, None]
+    W[:, BONE_ID["chest"]] += arm * girdle
+    for s, side, share in ((1, "_l", left), (-1, "_r", 1 - left)):
+        hip, kn, hk, ball = (at[n + side] for n in ("thigh", "shin", "foot", "toe"))
+        w = by_distance(v, [(hip, kn, 0.10), (kn, hk, 0.065), (hk, ball, 0.045),
+                            (ball, ball + V(s * 0.02, -0.03, 0.2), 0.035)])
+        for i, n in enumerate(("thigh", "shin", "foot", "toe")):
+            W[:, BONE_ID[n + side]] += leg * (1 - arm) * share * w[:, i]
+        sh, el, wr = (at[n + side] for n in ("upper_arm", "forearm", "hand"))
+        w = by_distance(v, [(sh, el, 0.07), (el, wr, 0.06), (wr, V(s * 0.60, 0.68, 0.12), 0.05)], 0.018)
+        for i, n in enumerate(("upper_arm", "forearm", "hand")):
+            W[:, BONE_ID[n + side]] += arm * (1 - girdle) * (s * x > 0) * w[:, i]
+    ids = np.argsort(-W, 1)[:, :4]
+    top = np.take_along_axis(W, ids, 1)
+    top = np.round(255 * top / top.sum(1, keepdims=True)).astype(np.int32)
+    top[:, 0] += 255 - top.sum(1)  # the heaviest takes the rounding error
+    ids[top == 0] = 0
+    return ids.astype(np.uint8), top.astype(np.uint8)
+
+
+def write_glb(path, meshes, joint_pos):
     bin_ = bytearray()
     views, accs, gl_meshes, nodes = [], [], [], []
 
@@ -648,7 +712,7 @@ def write_glb(path, meshes):
         while len(bin_) % 4:
             bin_ += b"\0"
         data = arr.tobytes()
-        views.append({"buffer": 0, "byteOffset": len(bin_), "byteLength": len(data), "target": target})
+        views.append({"buffer": 0, "byteOffset": len(bin_), "byteLength": len(data), **({"target": target} if target else {})})
         bin_ += data
         a = {"bufferView": len(views) - 1, "componentType": comp, "count": len(arr), "type": typ}
         if minmax:
@@ -656,26 +720,43 @@ def write_glb(path, meshes):
         accs.append(a)
         return len(accs) - 1
 
-    for name, Vv, parts, Nn, C in meshes:
+    for name, Vv, parts, Nn, C, (J, Wt) in meshes:
         attrs = {"POSITION": push(Vv.astype(np.float32), 34962, 5126, "VEC3", True),
                  "NORMAL": push(Nn.astype(np.float32), 34962, 5126, "VEC3")}
         if C is not None:
             c4 = np.concatenate([C, np.ones((len(C), 1))], 1)
             attrs["COLOR_0"] = push((c4 * 255).round().astype(np.uint8), 34962, 5121, "VEC4")
             accs[-1]["normalized"] = True
+        attrs["JOINTS_0"] = push(J, 34962, 5121, "VEC4")
+        attrs["WEIGHTS_0"] = push(Wt, 34962, 5121, "VEC4")
+        accs[-1]["normalized"] = True
         prims = []
         for F, mat in parts:
             if len(F) == 0:
                 continue
             prims.append({"attributes": attrs, "indices": push(F.astype(np.uint32).reshape(-1), 34963, 5125, "SCALAR"), "material": mat})
         gl_meshes.append({"name": name, "primitives": prims})
-        nodes.append({"name": name, "mesh": len(gl_meshes) - 1})
+        nodes.append({"name": name, "mesh": len(gl_meshes) - 1, "skin": 0})
+    # bone nodes after the mesh nodes, then the root
+    first = len(nodes)
+    for i, (name, parent, _) in enumerate(JOINTS):
+        at = joint_pos[i] - (joint_pos[BONE_ID[parent]] if parent else 0)
+        node = {"name": name, "translation": [float(c) for c in at]}
+        kids = [first + j for j, (_, p, _) in enumerate(JOINTS) if p == name]
+        if kids:
+            node["children"] = kids
+        nodes.append(node)
+    inverse = np.tile(np.eye(4, dtype=np.float32), (len(JOINTS), 1, 1))
+    inverse[:, 3, :3] = -joint_pos  # column-major: the translation is the last four's first three
+    skin = {"joints": list(range(first, len(nodes))), "skeleton": first,
+            "inverseBindMatrices": push(inverse.reshape(len(JOINTS), 16), None, 5126, "MAT4")}
     gltf = {
         "asset": {"version": "2.0", "generator": "martian_boss sdf sculpt v2"},
         "extensionsUsed": ["KHR_materials_emissive_strength"],
         "scene": 0,
         "scenes": [{"name": "MartianBoss", "nodes": [len(nodes)]}],
-        "nodes": nodes + [{"name": "MartianBoss", "children": list(range(len(nodes)))}],
+        "nodes": nodes + [{"name": "MartianBoss", "children": list(range(len(gl_meshes))) + [first]}],
+        "skins": [skin],
         "meshes": gl_meshes,
         "materials": [
             {"name": "MartianSkin", "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0.0, "roughnessFactor": 0.42}},
@@ -769,6 +850,7 @@ jn = mesh_normals(jv, jf)
 for step, suffix in ((1, ""), (2, "_game")):
     v, f, n = build_mesh(step)
     c, mat = colourize(v, n, f, step)
+    weights = skin_weights(v)
     v = pose(v)
     if step == 1:
         FLOOR = float(v[:, 1].min())
@@ -776,12 +858,15 @@ for step, suffix in ((1, ""), (2, "_game")):
         ev[:, 1] -= FLOOR
         jv[:, 1] -= FLOOR
     v[:, 1] -= FLOOR
+    joint_pos = pose(np.array([p for _, _, p in JOINTS], np.float32))
+    joint_pos[:, 1] -= FLOOR
     n = mesh_normals(v, f)
     fm = mat[f]
     # face material = majority vote of its 3 vertices (ties -> lowest id present twice, else vertex 0)
     fmat = np.where(fm[:, 1] == fm[:, 2], fm[:, 1], fm[:, 0])
     parts = [(f[fmat != 3], 0), (f[fmat == 3], 1)]   # skin, bone
-    write_glb(f"{PREFIX}{suffix}.glb", [("Body", v, parts, n, c), ("Eyes", ev, [(ef, 2)], en, None), ("JawGlow", jv, [(jf, 3)], jn, None), ("Glow", gv, [(gf, 4)], gn, None)])
+    write_glb(f"{PREFIX}{suffix}.glb", [("Body", v, parts, n, c, weights), ("Eyes", ev, [(ef, 2)], en, None, skin_weights(ev0)),
+                                    ("JawGlow", jv, [(jf, 3)], jn, None, skin_weights(jv0)), ("Glow", gv, [(gf, 4)], gn, None, skin_weights(gv0))], joint_pos)
     np.savez(f"mesh{suffix}.npz", v=v, f=f, n=n, c=c, gv=gv, gf=gf, gn=gn, ev=ev, ef=ef, en=en, jv=jv, jf=jf, jn=jn, fmat=fmat)
     print(f"{PREFIX}{suffix}.glb  body tris {len(f):,} (skin {np.sum(fmat!=3):,} bone {np.sum(fmat==3):,})  glow tris {len(gf):,}  height {v[:,1].max():.2f} m")
 print(f"total {time.time()-T0:.1f}s")
