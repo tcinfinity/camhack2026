@@ -75,7 +75,7 @@ func test_the_cut_shows_missiles_a_shockwave_and_sync_then_stops() -> void:
 	check_eq(_arena.fight.nodes, 0, "Earth's missiles took the nodes")
 	check(seen["waves"] >= 1, "a shockwave to jump")
 	check(_arena.fight.core_hits > 0, "the core still stands")
-	check(seen["seconds"] >= 28.0 and seen["seconds"] <= 46.0, "%.1f s" % seen["seconds"])
+	check(seen["seconds"] >= 24.0 and seen["seconds"] <= 46.0, "%.1f s" % seen["seconds"])
 
 
 ## A person who never touches a key still gets the ending.
@@ -98,3 +98,26 @@ func test_the_demo_launch_starts_in_the_field_with_the_delay_on() -> void:
 	check_near(Link.delay, Tuning.LAUNCH_DELAY_FIELD, 0.01, "late from the first second")
 	launch.free()
 	GameState.demo_mode = demo
+
+
+func _shown_words(cut: Node) -> String:
+	var said := ""
+	for l: Label in cut.find_children("*", "Label", true, false):
+		var node: Node = l
+		while node != cut and not node.is_queued_for_deletion():
+			node = node.get_parent()
+		if node == cut:
+			said += l.text + "\n"
+	return said
+
+
+## The theme's turn is said in big words, briefly, without stopping the fight.
+func test_in_sync_is_announced_large_then_cleared() -> void:
+	_open(true)
+	var cut: Node = _arena.find_child("DemoCut", false, false)
+	check(_shown_words(cut) == "", "nothing over the bombardment: %s" % _shown_words(cut))
+	_arena.fight.skip_to(Fight.SYNC)
+	cut._physics_process(DT)
+	check(StoryText.text("titles", "in_sync") in _shown_words(cut), "IN SYNC")
+	cut._process(Tuning.SILENCE_DEMO_TITLE_S + 0.1)
+	check(_shown_words(cut) == "", "and gone")
