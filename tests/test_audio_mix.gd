@@ -5,21 +5,28 @@ extends "res://tests/TestCase.gd"
 const TMP := "user://test_audio_settings.cfg"
 
 var _volumes: Dictionary
-var _unattended := false
+var _save_path := ""
 
 
 func before() -> void:
 	_volumes = GraphicsSettings.current.volumes.duplicate()
+	_save_path = Controls.settings_menu.save_path
 	Controls.settings_menu.save_path = TMP
 
 
 func after() -> void:
 	Controls.settings_menu.close()
-	Controls.settings_menu.save_path = GraphicsSettings.PATH
+	Controls.settings_menu.save_path = _save_path
 	GraphicsSettings.current.volumes = _volumes
 	AudioSettings.apply(AudioSettings.defaults())
 	Audio.duck(10.0, false)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
+
+
+## Whatever this machine has saved: the run reads none of it and writes none.
+func test_the_run_starts_from_default_settings_and_leaves_the_players_file_alone() -> void:
+	check_eq(_volumes, AudioSettings.defaults())
+	check(_save_path != GraphicsSettings.PATH, "saves go elsewhere")
 
 
 func test_music_ducks_while_a_voice_speaks_and_comes_back() -> void:

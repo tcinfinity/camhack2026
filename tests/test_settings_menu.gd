@@ -4,12 +4,14 @@ extends "res://tests/TestCase.gd"
 const TMP := "user://test_settings.cfg"
 
 var _saved: Dictionary
+var _save_path := ""
 
 
 func before() -> void:
 	var g := GraphicsSettings.current
 	_saved = {"quality": g.quality, "render_scale": g.render_scale, "display": g.display,
 		"vsync": g.vsync, "max_fps": g.max_fps, "show_fps": g.show_fps}
+	_save_path = Controls.settings_menu.save_path
 	Controls.settings_menu.save_path = TMP
 
 
@@ -19,7 +21,7 @@ func after() -> void:
 		g.set(k, _saved[k])
 	g.apply(tree)
 	Controls.settings_menu.close()
-	Controls.settings_menu.save_path = GraphicsSettings.PATH
+	Controls.settings_menu.save_path = _save_path
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 
 
