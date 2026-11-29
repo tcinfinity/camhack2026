@@ -48,8 +48,8 @@ func make(item: Dictionary, level: RunLevel) -> Node3D:
 				patch.run(item["warned_at"], item["strike_at"], _end_of(item))
 				patch.visible = false
 				root.add_child(patch)
-				var body: Node3D = preload("res://art/lava_bomb.tscn").instantiate()
-				body.add_child(_trail())
+				var body := LavaRock.new(0.85, lane + 1)
+				body.add_child(LavaSpray.smoke(1.3))
 				root.add_child(body)
 				targets.append({"lane": lane, "body": body, "shadow": shadow, "mark": mark,
 					"patch": patch, "end": _ground(level, x, at)})
@@ -102,7 +102,10 @@ func strike(item: Dictionary) -> void:
 				t["shadow"].visible = false
 				t["mark"].visible = false
 				t["patch"].visible = true
-				view.add_child(_splash(t["end"]))
+				var splash := LavaSpray.splash(1.0)
+				splash.position = t["end"] + Vector3(0.0, 0.2, 0.0)
+				splash.emitting = true
+				view.add_child(splash)
 		"lava_flow":
 			view.get_meta("mark").visible = false
 
@@ -173,37 +176,3 @@ func _marker_material() -> StandardMaterial3D:
 
 func _alpha(mark: MeshInstance3D, alpha: float) -> void:
 	(mark.material_override as StandardMaterial3D).albedo_color.a = alpha
-
-
-func _trail() -> CPUParticles3D:
-	var trail := CPUParticles3D.new()
-	trail.amount = 30
-	trail.lifetime = 0.6
-	trail.local_coords = false
-	trail.gravity = Vector3(0.0, 1.0, 0.0)
-	trail.scale_amount_min = 0.5
-	trail.scale_amount_max = 1.2
-	var quad := QuadMesh.new()
-	quad.size = Vector2(1.1, 1.1)
-	quad.material = VolcanicCone.glow_material(Color("ff6a1f"), 2.0)
-	trail.mesh = quad
-	return trail
-
-
-func _splash(at: Vector3) -> CPUParticles3D:
-	var splash := CPUParticles3D.new()
-	splash.position = at + Vector3(0.0, 0.3, 0.0)
-	splash.one_shot = true
-	splash.explosiveness = 1.0
-	splash.amount = 50
-	splash.lifetime = 0.9
-	splash.direction = Vector3.UP
-	splash.spread = 70.0
-	splash.gravity = Vector3(0.0, -14.0, 0.0)
-	splash.initial_velocity_min = 3.0
-	splash.initial_velocity_max = 8.0
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.28, 0.28)
-	quad.material = VolcanicCone.glow_material(Color("ff8a24"), 2.6)
-	splash.mesh = quad
-	return splash

@@ -62,6 +62,24 @@ static func cones(name_: String, from: float, to: float) -> Array:
 	return out
 
 
+## Where a cone's lobbed bombs come down, in the cone's space: round its foot,
+## never as near the road as ROAD_CLEAR_M.
+static func landings(c: Dictionary) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(c["seed"]) + 101
+	var away := signf(float(c["x"]))
+	for i in 3:
+		var a := rng.randf_range(-PI, PI)
+		var r := float(c["radius"]) * rng.randf_range(1.15, 1.5)
+		var at := Vector3(cos(a) * r, 1.6, sin(a) * r)
+		# one that would come down by the road is thrown to the far side instead
+		if (float(c["x"]) + at.x) * away < ROAD_CLEAR_M + 3.0:
+			at.x = -at.x
+		out.append(at)
+	return out
+
+
 func add_range(from: float, to: float) -> void:
 	var stretch := Node3D.new()
 	stretch.set_meta("to", to)
@@ -77,6 +95,8 @@ func add_range(from: float, to: float) -> void:
 		var cone := VolcanicCone.new(c["radius"], c["height"], preset_name, c["seed"])
 		cone.position = Vector3(c["x"], _height.call(c["x"], c["d"]) - 1.5, -float(c["d"]))
 		stretch.add_child(cone)
+		var lobbed := CraterBombs.new(cone.crater(), landings(c), preset_name, c["seed"])
+		cone.add_child(lobbed)
 		_cones.append({"d": c["d"], "node": cone})
 	add_child(stretch)
 
