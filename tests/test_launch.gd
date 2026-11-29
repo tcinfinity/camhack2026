@@ -185,14 +185,14 @@ func test_hull_breach_restarts_the_field() -> void:
 	check(launch._hits >= Tuning.HULL_MAX, "hits counted")
 
 
-func test_demo_launch_fits_about_30_s() -> void:
+func test_demo_launch_is_under_45_s() -> void:
 	GameState.demo_mode = true
 	bot = true
 	_start()
 	_liftoff()
 	_tick(60.0)
 	check(done, "finished")
-	check(result.get("time", 0.0) < 32.0, "time %.1f s" % result.get("time", 0.0))
+	check(result.get("time", 0.0) < 45.0, "time %.1f s" % result.get("time", 0.0))
 	check(result.get("hits", 99) < Tuning.HULL_MAX, "completable without a breach (%d hits)"
 		% result.get("hits", 99))
 	check_eq(result.get("next", ""), "Next stop: Mars. Delay: 2 seconds.", "end card line")
@@ -280,6 +280,7 @@ func test_delay_ramps_from_0_2_to_1_0_through_the_field() -> void:
 	_start()
 	launch.start_tutorial()
 	var start: float = Link.delay
+	launch._field.hold_s = 999.0   # no rocks: a breach would restart the ramp
 	_tick(launch._field_s * 0.5)
 	var middle: float = Link.delay
 	_tick(launch._field_s * 0.4)
@@ -292,7 +293,7 @@ func test_teach_beats_in_order_once_and_only_one_in_demo() -> void:
 	_start()
 	launch.start_tutorial()
 	for i in 4:
-		launch._teach.update(3.5 * (i + 1), launch._field, launch._rocket)
+		launch._teach.update(float(LaunchTeach.BEATS[i]["at"]), launch._field, launch._rocket)
 		HUD.clear()  # dismiss the beat, as Space would
 	launch._teach.update(99.0, launch._field, launch._rocket)
 	var shown: Array[String] = launch._teach.shown
@@ -327,6 +328,78 @@ func test_easy_rock_is_dodged_by_steering_when_it_appears() -> void:
 	launch.send_axis(Vector2.ZERO)
 	_tick(6.0)
 	check_eq(launch._rocket.hull, Tuning.HULL_MAX, "dodged")
+
+
+# --- Playtest amendments: longer field, Mars ahead --------------------------
+
+func test_field_is_75_s_and_30_s_in_demo() -> void:
+	check_eq(Tuning.LAUNCH_FIELD_S, 75.0, "full game")
+	check_eq(Tuning.LAUNCH_FIELD_DEMO_S, 30.0, "--demo")
+
+
+func test_teach_beats_are_spread_out_and_leave_room_for_rocks() -> void:
+	for i in range(1, LaunchTeach.BEATS.size()):
+		check(float(LaunchTeach.BEATS[i]["at"]) - float(LaunchTeach.BEATS[i - 1]["at"]) >= 4.0,
+			"beat %d has room" % i)
+	var calm := LaunchTeach.new(false).calm_s()
+	check(calm > 20.0 and calm < Tuning.LAUNCH_FIELD_S * 0.4, "calm %.0f s" % calm)
+
+
+func test_mars_is_called_and_grows_at_the_end_of_the_field() -> void:
+	for demo: bool in [false, true]:
+		GameState.demo_mode = demo
+		var field := LaunchField.new()
+		tree.root.add_child(field)
+		var rocket := LaunchRocket.new()
+		rocket.launched = true
+		field.mode = "asteroids"
+		var length := 30.0 if demo else 75.0
+		var approach := 8.0 if demo else 15.0
+		_step_field(field, rocket, length - approach - 0.5)
+		check(not field.mars_called, "demo=%s: not yet" % demo)
+		var small: float = field.mars.scale.x
+		_step_field(field, rocket, 1.0)
+		check(field.mars_called, "demo=%s: Houston calls Mars" % demo)
+		_step_field(field, rocket, approach)
+		check(field.mars.scale.x > small * 4.0, "demo=%s: Mars grows" % demo)
+		check_near(field.mars.scale.x, MarsPlanet.END_RADIUS, 0.01, "ends at the defined size")
+		check_eq(field.mars.position, MarsPlanet.END_POS, "and place")
+		check(field.rocks.is_empty(), "demo=%s: clear sky at the end" % demo)
+		field.clear()
+		check(not field.mars_called, "restart calls it again")
+		check_near(field.mars.scale.x, MarsPlanet.START_RADIUS, 0.01, "and Mars is far again")
+		field.free()
+
+
+func test_scenery_stays_out_of_the_steering_box() -> void:
+	var field := LaunchField.new()
+	tree.root.add_child(field)
+	check(field.scenery_positions().size() > 0, "there is scenery")
+	for at: Vector3 in field.scenery_positions():
+		if Vector2(at.x, at.y).length() < Tuning.LAUNCH_SCENERY_CLEAR_M:
+			check(false, "scenery rock at %s could be mistaken for a threat" % at)
+			break
+	field.free()
+
+
+func test_asteroid_shapes_match_their_hit_radius() -> void:
+	for variant in AsteroidMesh.VARIANTS:
+		var mesh := AsteroidMesh.get_mesh(variant)
+		var verts: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var total := 0.0
+		var far := 0.0
+		for v in verts:
+			total += v.length()
+			far = maxf(far, v.length())
+		check_near(total / verts.size(), 0.5, 0.01, "mean radius of variant %d" % variant)
+		check(far < 0.7, "no long spikes (%.2f)" % far)
+
+
+func _step_field(field: LaunchField, rocket: LaunchRocket, seconds: float) -> void:
+	for i in roundi(seconds / DT):
+		rocket.hull = Tuning.HULL_MAX
+		field.step(DT, rocket)
+		field.update_view()
 
 
 func _climb_s() -> float:
