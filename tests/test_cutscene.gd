@@ -274,7 +274,6 @@ func test_the_cliffhanger_after_a_lost_chase_has_no_wreck() -> void:
 		return
 	check(s.duration >= 8.0 and s.duration <= 15.0, "8-15 s (%.1f)" % s.duration)
 	check(s.data.get("skippable", false), "skippable")
-	check_eq(s.data.get("card", {}).get("title"), "TO BE CONTINUED")
 	var kinds: Array = s.data["actors"].map(func(a: Dictionary) -> String: return a["kind"])
 	check(not "wreck" in kinds, "no wreck")
 	check("solkin" in kinds and kinds.count("martian") >= 3, "the ridge reveal")
@@ -284,6 +283,24 @@ func test_the_cliffhanger_after_a_lost_chase_has_no_wreck() -> void:
 		check(not "burns" in str(sub["text"]), str(sub["text"]))
 
 
+func test_only_the_demo_ends_the_cliffhanger_on_to_be_continued() -> void:
+	var was := GameState.demo_mode
+	for id: String in ["cliffhanger", "cliffhanger_away"]:
+		GameState.demo_mode = true
+		var demo := Script_.load_id(id)
+		check_eq(demo.data.get("card", {}).get("title"), "TO BE CONTINUED", id + " in the demo")
+		GameState.demo_mode = false
+		var play := Script_.load_id(id)
+		check(not play.data.has("card"), id + ": the story goes on, no card")
+		var card_at: float = demo.data["card"]["t"]
+		check(play.duration < demo.duration, id + ": nothing held where the card was")
+		check(play.cues_between(card_at - 0.001, 99.0).is_empty(), id + ": nor its sound")
+		# The last line is still heard out (the recorded one is 2 s).
+		var last: float = play.data["radio"].back()["t"]
+		check(play.duration >= last + 2.0, "%s ends at %.1f, line at %.1f" % [id, play.duration, last])
+	GameState.demo_mode = was
+
+
 func test_the_cliffhanger_is_complete() -> void:
 	var s := Script_.load_id("cliffhanger")
 	check(s != null, "story/cutscenes/cliffhanger.json")
@@ -291,7 +308,6 @@ func test_the_cliffhanger_is_complete() -> void:
 		return
 	check(s.duration >= 10.0 and s.duration <= 15.0, "10-15 s (%.1f)" % s.duration)
 	check(s.data.get("skippable", false), "skippable")
-	check_eq(s.data.get("card", {}).get("title"), "TO BE CONTINUED")
 	var kinds := {}
 	for a: Dictionary in s.data["actors"]:
 		kinds[a["kind"]] = int(kinds.get(a["kind"], 0)) + 1
