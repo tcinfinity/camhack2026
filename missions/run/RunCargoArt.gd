@@ -1,7 +1,7 @@
 class_name RunCargoArt
 extends RefCounted
 ## Models for prospecting cargo: rich soil patches, uplink pads, the extraction
-## pad and the banked canister. Cyan is reserved for command markers, so pads
+## pad. Cyan is reserved for command markers, so pads
 ## are white and green and the soil glints amber.
 
 const SOIL := Color("2a120d")        # darker than the track
@@ -9,6 +9,8 @@ const VEIN := Color("ffd48a")
 const DECK := Color("8d929e")
 const BEACON := Color("7dffb0")
 const EXTRACT := Color("ffb347")
+const ROCKET_X := 6.8                # off the road, outside the right-hand mast
+const ROCKET_AHEAD_M := 18.0         # beyond the pad
 const PAD_SIZE := Vector3(3.0, 3.6, 4.0)
 const PATCH_HALF_WIDTH := 1.25
 const LIFT := 0.04                   # above the road surface
@@ -64,14 +66,10 @@ static func glint(patch_root: Node3D, clock: float) -> void:
 	mat.albedo_color = Color(VEIN, lerpf(0.45, 1.0, wave * wave))
 
 
-## An uplink pad: a deck in its lane, beacon masts either side and a canister
-## waiting on the deck edge.
+## An uplink pad: a deck in its lane and beacon masts either side. Its rocket
+## (BankRocket) stands ROCKET_X to the side and ROCKET_AHEAD_M further on.
 static func pad() -> Node3D:
-	var root := _platform(BEACON)
-	var can := canister()
-	can.position = Vector3(RunRover.lane_x(Tuning.RUN_PAD_LANE) + 1.15, 0.0, -1.4)
-	root.add_child(can)
-	return root
+	return _platform(BEACON)
 
 
 ## Where RETURN ends: the same platform, lit amber across all lanes.
@@ -80,16 +78,6 @@ static func extraction() -> Node3D:
 	var bar := ArtKit.part(ArtKit.rounded_box(Vector3(10.4, 0.22, 0.22), 0.05),
 		_glow(EXTRACT), Vector3(0.0, 4.2, 0.0))
 	root.add_child(bar)
-	return root
-
-
-static func canister() -> Node3D:
-	var root := Node3D.new()
-	root.add_child(ArtKit.part(ArtKit.cylinder(0.22, 0.9), ArtKit.material(Color("e8e8ec"), 0.4, 0.4),
-		Vector3(0.0, 0.6, 0.0)))
-	root.add_child(ArtKit.part(ArtKit.sphere(0.22, 0.44), ArtKit.material(EXTRACT, 0.4),
-		Vector3(0.0, 1.05, 0.0)))
-	root.add_child(ArtKit.part(ArtKit.sphere(0.14, 0.4), _glow(EXTRACT), Vector3(0.0, 0.08, 0.0)))
 	return root
 
 

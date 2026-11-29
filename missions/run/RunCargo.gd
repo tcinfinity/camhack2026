@@ -7,7 +7,7 @@ extends Node3D
 ## - Mars: collide() scoops under the TRUE rover and banks at pads, through
 ##   RunState. Scooping and banking follow RunState the moment they happen.
 ## - Earth: update_view() runs on the DISPLAYED telemetry: it launches the
-##   canister, says what happened and brackets the pads.
+##   pad's rocket, says what happened and brackets the pads.
 ##
 ## CB-005: the ground is richer further out (richness_at): each scooped unit is
 ## worth more and takes the same space, so a deep hold is worth more to lose.
@@ -15,7 +15,7 @@ extends Node3D
 ## A pad sits in lane RUN_PAD_LANE: driving over it banks by itself, and a
 ## rover that has had BANK (bank_armed) banks there from any lane.
 
-## Canisters launched from pads (banking on return is not counted).
+## Rockets launched from pads (banking on return is not counted).
 var pad_banks := 0
 
 const BANKED_SFX := "uplink"   # success, unlike the upload buzz it used to share
@@ -24,7 +24,7 @@ var _level: RunLevel
 var _patches: Array[Dictionary] = []   # {lane, at, length, view, glints}
 ## {at, view, track, banked (amount sent from Mars, -1 until passed), seen}
 var _pads: Array[Dictionary] = []
-var _canisters: Array[Dictionary] = []  # {node, age}
+var _flights: Array[BankRocket] = []
 var _extraction: Node3D
 var _extraction_track := -1
 var _scoop_fraction := 0.0
@@ -47,7 +47,14 @@ func add_chunk(chunk: Dictionary) -> void:
 		_patches.append(patch)
 	for at: float in chunk.get("pads", []):
 		var view := _place(RunCargoArt.pad(), at)
-		_pads.append({"at": at, "view": view, "track": -1, "banked": -1, "seen": false})
+		var rocket := BankRocket.new()
+		var x := RunCargoArt.ROCKET_X
+		var stand: float = at + RunCargoArt.ROCKET_AHEAD_M   # in view when it lights
+		rocket.position = Vector3(x, RunTerrain.height(_level, x, stand) - _level.height_at(at) + 0.05,
+			-RunCargoArt.ROCKET_AHEAD_M)
+		view.add_child(rocket)
+		_pads.append({"at": at, "view": view, "rocket": rocket, "track": -1, "banked": -1,
+			"seen": false})
 
 
 ## What one scooped unit is worth `metres` into the run (Tuning.RUN_RICHNESS).
@@ -96,7 +103,7 @@ func update_view(delta: float, shown: Dictionary) -> void:
 				{"size": RunCargoArt.PAD_SIZE, "edge_arrow": false})
 	_update_full(shown)
 	_update_extraction(shown)
-	_update_canisters(delta)
+	_update_flights(delta)
 
 
 ## The drawn patch or pad ("patch" | "pad") next beyond `d`; null if none.
@@ -152,7 +159,7 @@ func _scoop(rover: RunRover, from: float) -> void:
 ## Earth sees the rover cross a pad.
 func _report_pad(pad: Dictionary, shown: Dictionary) -> void:
 	if pad["banked"] > 0:
-		_launch_canister(pad["at"])
+		_launch_rocket(pad)
 		HUD.notify("CANISTER LAUNCHED", "pickup", 3.0, "%d regolith safe in orbit" % pad["banked"])
 		Audio.sfx(BANKED_SFX)
 	elif int(shown.get("unbanked", 0)) > 0:
@@ -178,22 +185,24 @@ func _update_extraction(shown: Dictionary) -> void:
 		% [maxi(at - int(shown["distance"]), 0), roundi(Tuning.RUN_RETURN_SALVAGE_SHARE * 100.0)])
 
 
-func _launch_canister(at: float) -> void:
-	var node := _place(RunCargoArt.canister(), at)
-	node.position.x = RunRover.lane_x(Tuning.RUN_PAD_LANE)
-	_canisters.append({"node": node, "age": 0.0})
+## The rocket waiting at (or gone from) pad `i` (tests and captures).
+func pad_rocket(i: int) -> BankRocket:
+	return _pads[i]["rocket"]
 
 
-func _update_canisters(delta: float) -> void:
-	for i in range(_canisters.size() - 1, -1, -1):
-		var c := _canisters[i]
-		c["age"] += delta
-		var node: Node3D = c["node"]
-		node.position += Vector3(0.0, Tuning.RUN_CANISTER_UP_MPS, -Tuning.RUN_CANISTER_AHEAD_MPS) \
-			* delta
-		if c["age"] >= Tuning.RUN_CANISTER_S:
-			node.queue_free()
-			_canisters.remove_at(i)
+## It leaves its pad's node first: the pad is pruned while it is still flying.
+func _launch_rocket(pad: Dictionary) -> void:
+	var rocket: BankRocket = pad["rocket"]
+	rocket.reparent(self)
+	rocket.launch()
+	_flights.append(rocket)
+
+
+func _update_flights(delta: float) -> void:
+	for i in range(_flights.size() - 1, -1, -1):
+		if not _flights[i].step(delta):
+			_flights[i].queue_free()
+			_flights.remove_at(i)
 
 
 func _place(node: Node3D, at: float) -> Node3D:
