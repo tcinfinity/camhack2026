@@ -476,65 +476,59 @@ func test_not_applies_to_a_dig_condition() -> void:
 	check_eq(w.log, ["extract"] as Array[String], "linked")
 
 
-## The program from design 10, run on a real DigWorld with its time.
-func test_the_design_10_program_mines_and_comes_home() -> void:
-	RunState.begin("dig", "ash_ridge", 6)
-	var w := DigWorld.new({"width": 12, "height": 18, "shaft_x": 2, "cargo_max": 6,
-		"deposits": [{"x": 2, "y": 2, "res": "iron", "n": 3}, {"x": 2, "y": 4, "res": "ice", "n": 3}]})
-	w.run_state = RunState
+## The program from design 13, run on a real DigState with its time.
+func test_the_design_program_mines_and_comes_home() -> void:
+	var w := DigState.new({"shaft": [0, 1], "layers": [{"id": 1, "depth_m": [0, 18], "rows": ["rrrrrr", "Orrrrr"],
+		"ore": [{"at": [2, 1], "res": "iron", "units": 3}, {"at": [4, 1], "res": "ice", "units": 3}]}]}, {"cargo_max": 6})
 	var program := [
 		{"op": "repeat_until", "cond": {"any": ["cargo_full", {"cond": "battery_lt", "n": 20}]}, "body": [
-			{"op": "if", "cond": "gas_ahead", "then": [{"op": "turn_down"}], "else": [
-				{"op": "if", "cond": "hard_rock_ahead", "then": [{"op": "drill", "n": 2}],
-					"else": [{"op": "forward", "n": 1}]}]},
+			{"op": "if", "cond": "gas_ahead", "then": [{"op": "turn_left"}], "else": [{"op": "forward"}]},
 			{"op": "if", "cond": "ore_here", "then": [{"op": "extract"}], "else": []},
 		]},
-		{"op": "return_to_shaft"},
+		{"op": "go_to_shaft"},
 	]
 	var it := Interp.new()
 	it.load_program(program, w)
-	var t := 0.0
-	while it.state == "running" and t < 200.0:
-		if not w.busy():
-			it.step()
-		w.advance(0.1)
-		t += 0.1
+	_drive(w, it, 0.1, 200.0)
 	check_eq(it.state, "done", "finished")
 	check(w.at_shaft(), "home")
 	check_eq(w.banked, {"iron": 3, "ice": 3}, "mined both deposits and banked them")
-	check(w.battery() > 0.2, "with battery to spare")
-	RunState.finish("returned")
+	check(w.battery > 0.2, "with battery to spare")
 
 
 func test_endless_blocked_loops_still_end_on_the_battery() -> void:
-	var w := DigWorld.new({"width": 4, "height": 6, "shaft_x": 0, "battery": 0.2})
-	w.heading = DigWorld.UP
+	var w := DigState.new({"shaft": [0, 0], "layers": [{"id": 1, "depth_m": [0, 18], "rows": ["Or"]}]}, {"battery": 0.2})
+	w.heading = DigState.NORTH  # off the layer: always blocked
 	var it := Interp.new()
 	it.load_program([{"op": "repeat_until", "cond": "cargo_full", "body": [{"op": "forward", "n": 1}]}], w)
-	var t := 0.0
-	while it.state == "running" and t < 600.0:
-		if not w.busy():
-			it.step()
-		w.advance(0.5)
-		t += 0.5
+	_drive(w, it, 0.5, 600.0)
 	check_eq(it.stop_reason, "battery", "the battery ends it")
 	w.advance(0.1)
-	check(w.lost and w.lost_reason == "battery", "and the bot is lost, not just stopped")
+	check(w.lost and w.lost_reason == "battery", "and the rover is lost, not just stopped")
 
 
-func test_the_echo_probe_is_used_from_a_block() -> void:
-	var w := DigWorld.new({"width": 6, "height": 8, "shaft_x": 2, "consumables": {"echo_probe": 1},
-		"echoes": [{"x": 2, "y": 3, "contents": "rare"}]})
+## Old programs may still hold them (CONTRACTS §15).
+func test_the_side_on_turns_are_blocked_and_a_consumable_is_used_from_a_block() -> void:
+	var w := DigState.new({"shaft": [0, 0], "layers": [{"id": 1, "depth_m": [0, 18], "rows": ["Or"]}]},
+		{"consumables": {"deep_sonar": 1}})
 	var it := Interp.new()
-	it.load_program([{"op": "use", "item": "echo_probe"}, {"op": "use", "item": "echo_probe"}], w)
+	it.load_program([{"op": "turn_up"}, {"op": "turn_down"}, {"op": "use", "item": "deep_sonar"}], w)
 	it.step()
-	var events: Array = w.advance(0.0)
-	check(events.any(func(e: Dictionary) -> bool: return e["type"] == "echo" and e["contents"] == "rare"),
-		"an echo event with the contents")
-	check_eq(w.tile(Vector2i(2, 3))["echo"], "rare", "revealed")
-	check_eq(w.consumables.get("echo_probe", 0), 0, "used up")
+	check(w.last_blocked, "turn up")
+	check_eq(w.heading, DigState.EAST)
 	it.step()
-	check(w.last_blocked, "none left: blocked, not a crash")
+	check(w.last_blocked, "turn down")
+	it.step()
+	check_eq(w.consumables["deep_sonar"], 0, "used up")
+
+
+func _drive(w: DigState, it: Object, dt: float, limit: float) -> void:
+	var t := 0.0
+	while it.state == "running" and t < limit:
+		if not w.busy():
+			it.step()
+		w.advance(dt)
+		t += dt
 
 
 func test_layered_dig_ops_and_conditions_reach_the_world_through_act_and_check() -> void:

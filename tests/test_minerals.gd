@@ -3,7 +3,7 @@ extends "res://tests/TestCase.gd"
 ## pays out, and the old "rare" in a save.
 
 const Sieve := preload("res://data/Sieve.gd")
-const DigSites := preload("res://missions/dig/DigSites.gd")
+const DigSite := preload("res://missions/dig/DigSite.gd")
 
 ## Sites in the order a player reaches them.
 const PATH_OF_SITES: Array[String] = ["deep_canyon", "plains_of_dust", "polar_rim", "ash_ridge"]
@@ -63,17 +63,11 @@ func test_a_run_is_sieved_by_the_surface() -> void:
 	check_eq(Sieve.earnings(result), Sieve.process(20, "deep_canyon"))
 
 
-func test_a_dense_echo_holds_the_sites_rarest() -> void:
+func test_a_digs_ore_is_only_what_its_site_yields() -> void:
 	for site: String in PATH_OF_SITES:
-		check_eq(DigSites.level(site)["world"].get("echo_res", ""), Sieve.rarest(site), site)
-
-
-func test_a_generated_dig_puts_the_rarest_ahead_of_the_bot() -> void:
-	for site: String in ["deep_canyon", "plains_of_dust", "polar_rim"]:
-		var world: Dictionary = DigSites.level(site)["world"]
-		check_eq(world["deposits"][0]["res"], Sieve.rarest(site), site)
-		for d: Dictionary in world["deposits"]:
-			check(d["res"] in Sieve.minerals(site, "dig"), "%s: %s" % [site, d["res"]])
+		for layer: Dictionary in DigSite.level(site)["layers"]:
+			for d: Dictionary in layer["ore"]:
+				check(d["res"] in Sieve.minerals(site, "dig"), "%s: %s" % [site, d["res"]])
 
 
 func test_an_old_saves_rare_ore_becomes_areite() -> void:

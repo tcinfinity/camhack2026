@@ -49,12 +49,6 @@ func _draw() -> void:
 			draw_line(Vector2(s * 0.45, s * 0.5), Vector2(s * 0.95, s * 0.5), color, WIDTH, true)
 			draw_polyline(PackedVector2Array([Vector2(s * 0.75, s * 0.32), Vector2(s * 0.95, s * 0.5),
 				Vector2(s * 0.75, s * 0.68)]), color, WIDTH, true)
-		"turn_up", "turn_down":
-			var tip := Vector2(c.x, s * (0.12 if op == "turn_up" else 0.88))
-			var back := -1.0 if op == "turn_down" else 1.0
-			draw_line(Vector2(c.x, s - tip.y), tip, color, WIDTH, true)
-			draw_polyline(PackedVector2Array([tip + Vector2(-s * 0.22, s * 0.22 * back), tip,
-				tip + Vector2(s * 0.22, s * 0.22 * back)]), color, WIDTH, true)
 		"extract":
 			draw_polyline(PackedVector2Array([Vector2(s * 0.14, s * 0.6), Vector2(s * 0.14, s * 0.9),
 				Vector2(s * 0.86, s * 0.9), Vector2(s * 0.86, s * 0.6)]), color, WIDTH, true)

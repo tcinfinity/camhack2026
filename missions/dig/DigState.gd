@@ -218,6 +218,8 @@ func act(op: Variant) -> bool:
 			_lift(int(op.get("to", op.get("n", -1))) if op is Dictionary else -1)
 		"brace":
 			_start("brace", Tuning.DIG_BRACE_S, ahead())
+		"turn_up", "turn_down":  # the side-on dig's; old programs may hold them
+			_blocked()
 		"wait":
 			_drain(Tuning.DIG_COST_WAIT)
 			_start("wait", Tuning.DIG_WAIT_S, rover_cell)
