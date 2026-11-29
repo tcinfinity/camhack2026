@@ -47,8 +47,12 @@ func _play_out() -> void:
 
 
 func test_the_scripted_fight_is_won() -> void:
+	Audio.music("menu", 0.0)
 	_open(true)
+	check_eq(Audio.music_track(), "final_boss", "the battle track for the fight")
 	_play_out()
+	check_eq(Audio.music_track(), "run", "won: back to the soundtrack")
+	Audio.music("", 0.0)
 	check_eq(results.size(), 1, "finished")
 	check_eq(results[0].get("won"), true, str(results[0]))
 	check(StoryDirector.flag("silence_defeated"), "story told")
@@ -74,12 +78,3 @@ func test_an_earth_missile_shakes_the_screen() -> void:
 	check_eq(shake._shake.strength, 0.0, "still")
 	arena._on_event({"type": "node", "hit": true, "lane": 1, "left": 3})
 	check(shake._shake.strength > 0.0, "shaken")
-
-
-func test_the_fight_has_the_battle_track_until_it_is_over() -> void:
-	Audio.music("menu", 0.0)
-	_open(true)
-	check_eq(Audio.music_track(), "final_boss", "in the fight")
-	_play_out()
-	check_eq(Audio.music_track(), "run", "won: back to the soundtrack")
-	Audio.music("", 0.0)
