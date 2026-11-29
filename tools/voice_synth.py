@@ -1,16 +1,17 @@
-"""Records the lines in audio/voice/manifest.json with Microsoft's neural voices
-through the edge-tts package (needs internet). Run tools/voice.sh, which updates
-the manifest first and imports afterwards.
+"""Records the lines in audio/voice/manifest.json. The engine comes from
+VOICE_BACKEND (default edge-tts, needs internet); see voice_backends.py for the
+others. Run tools/voice.sh, which updates the manifest first, sets up the
+engine's uv environment and imports afterwards.
 
     voice_synth.py              # missing and stale lines only
     voice_synth.py --all        # every line
     voice_synth.py --prune      # also delete clips no line uses
     voice_synth.py --dry-run    # say what would happen, change nothing
     voice_synth.py radio:run_start card_end_spoken.mp3   # just these (id or file)
-    voice_synth.py --audition   # one sample per candidate voice into out/voice-audition/
+    voice_synth.py --audition   # samples per candidate voice into out/voice-audition2/
 
-A line is stale when its words, or its role's voice setting, changed since it
-was recorded.
+A line is stale when its words, or its role's voice setting (which names the
+backend), changed since it was recorded.
 """
 
 import argparse
@@ -18,78 +19,66 @@ import asyncio
 import hashlib
 import json
 import pathlib
+import shlex
+import sys
+
+sys.dont_write_bytecode = True  # no __pycache__ in tools/
+import voice_backends
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 VOICE_DIR = ROOT / "audio" / "voice"
 MANIFEST = VOICE_DIR / "manifest.json"
+NAME = voice_backends.chosen()
+BACKEND = voice_backends.BACKENDS[NAME]
 
-# THE setting: change a role's voice here, then record the set again.
-# role -> neural voice and delivery. Houston is a calm, warm CAPCOM; the
-# narrator takes her time; the Solkin speak slowly and low (the game's Solkin
-# bus pitches them down further and adds an echo).
-ROLES = {
-    "control": {"voice": "en-US-AndrewNeural", "rate": "+4%", "pitch": "-2Hz"},
-    "narrator": {"voice": "en-US-AvaNeural", "rate": "-6%", "pitch": "-2Hz"},
-    "solkin": {"voice": "en-US-SteffanNeural", "rate": "-18%", "pitch": "-8Hz"},
-}
-
-
-# --audition: role -> (one sample line, candidate settings like ROLES)
+# --audition: role -> {short name: line}; every candidate voice says each one
 AUDITION = {
-    "narrator": (
-        "Good flying. The worst of the rocks are behind you. Get some rest; the landing won't be gentle.",
-        [
-            {"voice": "en-US-EmmaMultilingualNeural", "rate": "-6%", "pitch": "-2Hz"},
-            {"voice": "en-US-AvaMultilingualNeural", "rate": "-6%", "pitch": "-1Hz"},
-            {"voice": "en-GB-RyanNeural", "rate": "-5%", "pitch": "-2Hz"},
-            {"voice": "en-GB-SoniaNeural", "rate": "-5%", "pitch": "-1Hz"},
-        ],
-    ),
-    "control": (
-        "Last Signal, Houston. Vehicle is fuelled and the count is running.",
-        [
-            {"voice": "en-US-BrianMultilingualNeural", "rate": "-2%", "pitch": "-2Hz"},
-            {"voice": "en-US-EricNeural", "rate": "-2%", "pitch": "-2Hz"},
-            {"voice": "en-AU-WilliamMultilingualNeural", "rate": "-2%", "pitch": "-2Hz"},
-            {"voice": "en-US-ChristopherNeural", "rate": "-2%", "pitch": "+0Hz"},
-        ],
-    ),
+    "control": {
+        "calm": "Last Signal, Houston. Vehicle is fuelled and the count is running.",
+        "chase": "Get out of that lane before it lands.",
+        "count": "Five.",
+    },
+    "narrator": {
+        "tagline": "You see the past. You control the future.",
+        "card": "Good flying. The worst of the rocks are behind you. Get some rest; the landing won't be gentle.",
+    },
 }
-AUDITION_DIR = ROOT / "out" / "voice-audition"
-
-
-def edge():
-    import edge_tts  # only when something is recorded
-
-    return edge_tts
+AUDITION_DIR = ROOT / "out" / "voice-audition2"
 
 
 async def speak(text: str, setting: dict, out: pathlib.Path) -> bool:
-    """Records one clip; leaves `out` as it was when the service fails."""
-    edge_tts = edge()
+    """Records one clip; leaves `out` as it was when the engine fails."""
     tmp = out.with_suffix(".part")
-    for _ in range(3):  # the service now and then sends nothing
+    for attempt in range(3):  # the online services now and then send nothing
         try:
-            tts = edge_tts.Communicate(text, setting["voice"], rate=setting["rate"], pitch=setting["pitch"])
-            await tts.save(str(tmp))
+            await BACKEND.record(text, setting, tmp)
             tmp.replace(out)
             return True
-        except Exception as error:  # network or service trouble
+        except Exception as error:  # network, service or engine trouble
             last = error
             tmp.unlink(missing_ok=True)
-            await asyncio.sleep(2.0)
-    print(f"FAILED {out.name}: {type(last).__name__}")
+            if attempt < 2:
+                await asyncio.sleep(2.0)
+    print(f"FAILED {out.name}: {type(last).__name__}: {last}")
     return False
 
 
-async def audition() -> None:
+async def audition() -> int:
+    """<role>-<line>-<engine>-<voice>.mp3, plus the engine's current setting."""
     AUDITION_DIR.mkdir(parents=True, exist_ok=True)
-    for role, (text, candidates) in AUDITION.items():
-        for c in candidates + [ROLES[role]]:  # plus today's voice, to compare
-            name = "current" if c is ROLES[role] else c["voice"]
-            out = AUDITION_DIR / f"{role}-{name}.mp3"
-            if await speak(text, c, out):
-                print(f'{out}  {c["voice"]} rate {c["rate"]} pitch {c["pitch"]}')
+    failed = 0
+    for role, texts in AUDITION.items():
+        candidates = dict(BACKEND.candidates[role])
+        if NAME == "edge":
+            candidates["current"] = BACKEND.roles[role]  # today's voice, to compare
+        for voice, setting in candidates.items():
+            for line, text in texts.items():
+                out = AUDITION_DIR / f"{role}-{line}-{NAME}-{voice}.mp3"
+                if await speak(text, setting, out):
+                    print(out)
+                else:
+                    failed += 1
+    return 1 if failed else 0
 
 
 def text_hash(text: str) -> str:
@@ -98,8 +87,7 @@ def text_hash(text: str) -> str:
 
 
 def signature(role: str) -> str:
-    setting = ROLES[role]
-    return f'{setting["voice"]}|{setting["rate"]}|{setting["pitch"]}'
+    return BACKEND.signature(BACKEND.roles[role])
 
 
 def status(line: dict) -> str:
@@ -147,7 +135,7 @@ async def main(args: argparse.Namespace) -> int:
         if args.dry_run:
             continue
         name = own_file(line, lines)
-        if await speak(line["speak"], ROLES[line["role"]], VOICE_DIR / name):
+        if await speak(line["speak"], BACKEND.roles[line["role"]], VOICE_DIR / name):
             line.update(file=name, hash=text_hash(line["speak"]), voiced_by=signature(line["role"]))
             save(lines)  # a run stopped half-way keeps what it has
             recorded += 1
@@ -174,8 +162,13 @@ if __name__ == "__main__":
     parser.add_argument("--prune", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--audition", action="store_true")
+    parser.add_argument("--uv-args", action="store_true", help="print the backend's uv flags (for voice.sh)")
     options = parser.parse_args()
-    if options.audition:
-        asyncio.run(audition())
-    else:
-        raise SystemExit(asyncio.run(main(options)))
+    if options.uv_args:
+        print(shlex.join(BACKEND.uv))
+        raise SystemExit(0)
+    # only elevenlabs needs anything (a key); a dry run records nothing
+    problem = getattr(BACKEND, "ready", str)()
+    if problem and not options.dry_run:
+        raise SystemExit(problem)
+    raise SystemExit(asyncio.run(audition() if options.audition else main(options)))
