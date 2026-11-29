@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c0rtideoi5p4a"
-path="res://.godot/imported/martian_albedo.png-3e99bc8f5a3e42536cbe9c9e5e8a8b06.ctex"
+uid="uid://yq4ipnv6v3p7"
+path="res://.godot/imported/Image_0.001.jpg-81ef03e93af61dc7181aff3c2265bd96.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/enemies/martian/martian_albedo.png"
-dest_files=["res://.godot/imported/martian_albedo.png-3e99bc8f5a3e42536cbe9c9e5e8a8b06.ctex"]
+source_file="res://art/enemies/martian/Image_0.001.jpg"
+dest_files=["res://.godot/imported/Image_0.001.jpg-81ef03e93af61dc7181aff3c2265bd96.ctex"]
 
 [params]
 
