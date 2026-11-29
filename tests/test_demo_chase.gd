@@ -1,5 +1,5 @@
 extends "res://tests/TestCase.gd"
-## CB-004 §4: --demo ends run -> chase -> cliffhanger -> end card, and normal
+## CB-004 §4: --demo goes run -> chase -> cliffhanger -> The Silence, and normal
 ## play reaches the chase from the hub once the first Echo chapter has started. A
 ## bare Mission stands in for the chase (the soak plays the real one) (WS-1).
 
@@ -68,14 +68,17 @@ func _chase_button() -> Button:
 	return _main._screen.find_child("Chase", true, false)
 
 
-func test_the_demo_goes_chase_then_cliffhanger_then_end() -> void:
+func test_the_demo_goes_chase_then_cliffhanger_then_the_silence() -> void:
 	await _go("chase")
 	await _finish_chase("destroyed")
 	check_eq(_main.step, "cliffhanger", "no back-safe page")
 	check(tree.root.get_node_or_null("Cutscene_cliffhanger_demo") != null, "the cutscene is up")
 	await _skip()
-	check_eq(_main.step, "end", "to be continued, then the end card")
+	check_eq(_main.step, "silence", "the fight is the end")
+	check(_main.mission().has_meta("demo_cut"), "the short cut of it")
 	check(not tree.paused, "unpaused")
+	await _skip()
+	check_eq(_main.step, "end", "then the end card")
 	var rows := ""
 	for l: Label in _main.find_children("*", "Label", true, false):
 		rows += l.text + "\n"
@@ -92,16 +95,16 @@ func test_the_demo_ends_with_the_cliffhanger_even_if_it_got_away() -> void:
 			reason + ": the one with no wreck")
 		check(tree.root.get_node_or_null("Cutscene_cliffhanger_demo") == null, reason)
 		await _skip()
-		check_eq(_main.step, "end", reason)
+		check_eq(_main.step, "silence", reason)
 
 
 ## #215 5: the road and the sounds are made ahead of the chase (while the results
-## are up; in --demo, which has none, during the base arrival).
+## are up; in --demo, which has none, during the landing).
 func test_the_chase_is_got_ready_ahead() -> void:
 	ChaseArena._mesh = null
 	ChaseArena._arrays = []
 	ChaseSfx._streams.clear()
-	await _go("arrival")
+	await _go("landing")
 	var warm: Node = _main.find_child("ChaseWarm", true, false)
 	check(warm != null, "nothing warming")
 	if warm == null:

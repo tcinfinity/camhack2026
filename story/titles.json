@@ -12,5 +12,6 @@
 	"slot_empty": {"text": "empty"},
 	"delete_ask": {"text": "Delete the game in slot %d? This cannot be undone."},
 	"delete_keep": {"text": "Keep it"},
-	"delete_yes": {"text": "Delete"}
+	"delete_yes": {"text": "Delete"},
+	"to_be_continued": {"text": "TO BE CONTINUED"}
 }

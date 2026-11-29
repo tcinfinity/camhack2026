@@ -525,8 +525,8 @@ func test_autopilot_lands_the_demo_cut_in_about_20_s() -> void:
 	check(sent[0] < 80, "steers like a player, not every tick (%d commands)" % sent[0])
 	print("      autoland: %.1f s, %d commands, touchdown %s, %.1f m off, fuel %.1f" % [t, sent[0], _touch, _off, _fuel])
 	check_eq(results[0].get("outcome"), "soft", "demo descent")
-	# The demo budget (CB-004) has no room for a longer landing than this one.
-	check_near(t, 17.0, 0.01, "demo takes %.1f s" % t)
+	# The demo budget (a 3 minute slot) has no room for a longer landing than this one.
+	check_near(t, 16.0, 0.01, "demo takes %.1f s" % t)
 
 
 func _autoland() -> float:

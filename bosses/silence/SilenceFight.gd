@@ -47,6 +47,10 @@ var core_hits := Tuning.SILENCE_CORE_HITS
 var lance := false              # the Tachyon lance is fitted
 var lost_commands := 0
 var pulse_at := 0.0             # when the next jammer pulse starts
+## For a shorter cut of the fight: the patterns thrown first, and the phase the
+## last node leads to.
+var opening: Array[String] = []
+var after_bombardment := STATIC
 var flying: Array[Dictionary] = []   # Earth missiles: {id, lane, lands_at}
 
 var _trust := 0
@@ -310,7 +314,7 @@ func _lance_hit() -> void:
 func _advance_phase() -> void:
 	if phase == BOMBARDMENT:
 		if nodes <= 0:
-			skip_to(STATIC)
+			skip_to(after_bombardment)
 		elif missiles <= 0 and flying.is_empty():
 			_end(false, "out_of_missiles")
 	elif phase == STATIC:
@@ -374,7 +378,10 @@ func _schedule() -> void:
 	var from := maxf(_next_from, Link.now + lead)
 	if phase == SYNC and from > phase_started + Tuning.SILENCE_SYNC_S:
 		return
-	var pattern := "titan" if titan else Attacks.pick(phase, _last_pattern, _rng)
+	var pattern := "titan"
+	if not titan:
+		pattern = Attacks.pick(phase, _last_pattern, _rng) if opening.is_empty() \
+				else opening.pop_front()
 	var v := Attacks.make(pattern, from, _rng)
 	if titan:
 		_titan_at = from + Tuning.SILENCE_TITAN_EVERY_S
@@ -383,6 +390,11 @@ func _schedule() -> void:
 	v["warned_at"] = Link.now
 	hazards.add(v)
 	_events.append({"type": "warn", "volley": v})
+
+
+## No wall across every lane in this fight.
+func no_titan() -> void:
+	_titan_at = INF
 
 
 ## A wall across every lane, only while an interceptor can answer it.

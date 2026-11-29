@@ -91,7 +91,8 @@ var _move_now := LaunchMoveNow.new()
 
 func _ready() -> void:
 	var skip := GameState.arg_value("--launch-phase")
-	if earth and skip == "":
+	var demo_cut := has_meta("demo_cut")   # --demo: straight into the field
+	if earth and skip == "" and not demo_cut:
 		_earth = EarthLaunch.new()
 		add_child(_earth)   # before the tutorial's feed, so the HUD keeps that one
 	_build_world()
@@ -111,7 +112,7 @@ func _ready() -> void:
 	HUD.teach_done.connect(func(_id: String) -> void: _resend_axis.call_deferred())
 	if _earth != null:
 		_start_earth()
-	elif skip == "field":
+	elif skip == "field" or (demo_cut and skip == ""):
 		start_tutorial()
 	elif skip == "arrival":
 		start_tutorial.call_deferred()
@@ -187,7 +188,8 @@ func start_tutorial() -> void:
 	_shown_hull = Tuning.HULL_MAX
 	_shown_misses = 0
 	_last_axis = Vector2.ZERO
-	Link.reset(Tuning.LAUNCH_DELAY_CLIMB)
+	# --demo has no climb: the delay is there from the first second.
+	Link.reset(Tuning.LAUNCH_DELAY_FIELD if has_meta("demo_cut") else Tuning.LAUNCH_DELAY_CLIMB)
 	Link.set_craft(self)
 	HUD.set_hints("WASD steer")
 	_enter("field")
@@ -382,7 +384,7 @@ func _process(delta: float) -> void:
 				_targeting_line_sent = true
 				Link.radio("launch_targeting_off")   # the crosshair goes when it arrives
 			if _phase_t >= _field_s:
-				if earth:
+				if earth and not has_meta("demo_cut"):
 					_start_arrival()
 					return
 				_enter("done")
