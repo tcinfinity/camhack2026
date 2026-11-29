@@ -62,6 +62,7 @@ const DIG_TILE_M := 8.0
 const DIG_DELAY := 5.0
 const LANDING_DELAY := 0.8            # relay through the orbiter
 const COMMAND_CONFIRMED_SHOW_S := 1.5 # how long a confirmed command stays listed (green)
+const COMMAND_STEP_MIN_S := 0.6     # status light: each colour shows at least this long
 
 # --- Feed / FX --------------------------------------------------------------
 const FEED_SIZE := Vector2i(320, 180)

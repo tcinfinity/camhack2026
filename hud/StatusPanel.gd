@@ -27,7 +27,7 @@ const KEY_ROW := {
 const POWERUPS := {
 	"shield": ["SHIELD READY", "absorbs one impact"],
 	"booster": ["BOOSTER READY", "short burst of speed"],
-	"predictor": ["PREDICTOR READY", "true position for 5 s"],
+	"predictor": ["PREDICTOR READY", "landing ghost for 5 s"],
 	"signal_boost": ["SIGNAL BOOST READY", "delay halved for 5 s"],
 }
 
