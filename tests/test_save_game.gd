@@ -39,7 +39,7 @@ func test_a_scratch_folder_starts_empty_and_is_removed_on_exit() -> void:
 
 func test_save_and_load_round_trip_everything() -> void:
 	SaveGame.new_game()
-	Economy.earn({"iron": 7, "rare": 2})
+	Economy.earn({"iron": 7, "areite": 2})
 	Loadout.set_chassis("prospector")
 	GameState.set_site_state("ash_ridge", "available")
 	GameState.set_site_explored("deep_canyon", 0.5)
@@ -56,7 +56,7 @@ func test_save_and_load_round_trip_everything() -> void:
 	check(GameState.story.is_empty(), "and story")
 	check(SaveGame.load_slot(SaveGame.AUTO_SLOT), "loaded")
 	check_eq(Economy.amount("iron"), 7, "inventory")
-	check_eq(Economy.amount("rare"), 2, "rare")
+	check_eq(Economy.amount("areite"), 2, "areite")
 	check_eq(Loadout.chassis, "prospector", "loadout")
 	check_eq(GameState.site_state("ash_ridge"), "available", "site state")
 	check_near(GameState.site_explored("deep_canyon"), 0.5, 0.001, "explored")

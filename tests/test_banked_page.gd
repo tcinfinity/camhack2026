@@ -50,7 +50,7 @@ func test_it_tips_pours_settles_then_turns() -> void:
 
 func test_counters_tick_up_to_exactly_what_was_earned() -> void:
 	_open(20)
-	check_eq(_shown(), {"iron": 0, "ice": 0, "lumenite": 0, "rare": 0}, "empty")
+	check_eq(_shown(), {"iron": 0, "ice": 0, "lumenite": 0, "vantrium": 0, "areite": 0, "solite": 0}, "empty")
 	_play(Tuning.BANKED_TIP_S + Tuning.BANKED_POUR_S * 0.6)
 	var mid: int = _shown()["iron"]
 	check(mid > 0 and mid < 12, "part way: %d" % mid)
@@ -61,15 +61,15 @@ func test_counters_tick_up_to_exactly_what_was_earned() -> void:
 
 
 func test_beads_follow_the_amounts_and_are_capped() -> void:
-	var few := BankedSequence.new({"iron": 6, "ice": 2, "lumenite": 0, "rare": 0})
-	var many := BankedSequence.new({"iron": 600, "ice": 200, "lumenite": 150, "rare": 1})
+	var few := BankedSequence.new({"iron": 6, "ice": 2, "lumenite": 0, "areite": 0})
+	var many := BankedSequence.new({"iron": 600, "ice": 200, "lumenite": 150, "areite": 1})
 	check(few.beads.size() < many.beads.size(), "more banked, more beads")
 	check(many.beads.size() <= Tuning.BANKED_BEADS_MAX, "capped: %d" % many.beads.size())
 	var per := {}
 	for b: Dictionary in many.beads:
 		per[b["resource"]] = int(per.get(b["resource"], 0)) + 1
-	check(per["iron"] > per["ice"] and per.get("rare", 0) > 0, "in proportion: %s" % per)
-	check(not few.beads.any(func(b: Dictionary) -> bool: return b["resource"] == "rare"), "none of none")
+	check(per["iron"] > per["ice"] and per.get("areite", 0) > 0, "in proportion: %s" % per)
+	check(not few.beads.any(func(b: Dictionary) -> bool: return b["resource"] == "areite"), "none of none")
 
 
 func test_space_skips_to_the_end_then_continues() -> void:

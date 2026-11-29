@@ -2,10 +2,6 @@
 	"id": "plains_of_dust",
 	"name": "Plains of Dust",
 	"danger": 1,
-	"resources": [
-		"iron",
-		"ice"
-	],
 	"hazards": [
 		"dust_devil"
 	],

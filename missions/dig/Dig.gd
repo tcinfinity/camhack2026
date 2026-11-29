@@ -213,7 +213,7 @@ func simulate() -> void:
 func get_true_state() -> Dictionary:
 	return {
 		"depth": _world.depth_m(), "hull": _world.hull, "battery": _world.battery(),
-		"cargo": _world.cargo_total(), "banked": _banked_total(),
+		"cargo": _world.cargo_total(), "banked": _banked_total(), "minerals": _minerals(),
 		"action": _world.action_type(), "progress": _world.progress(),
 		"active_block": _interp.active_path.duplicate(), "program_state": _interp.state,
 		"program_name": _program_name, "missed": _missed, "echo_log": _echo_log,
@@ -277,6 +277,24 @@ func _take_map() -> void:
 	_map["run"] = _interp.fork(null) if _interp.state == "running" else null
 
 
+## Everything mined so far, aboard and banked, by mineral.
+func _minerals() -> Dictionary:
+	var out: Dictionary = _world.banked.duplicate()
+	for res: String in _world.cargo:
+		out[res] = int(out.get(res, 0)) + int(_world.cargo[res])
+	return out
+
+
+## CB-005: the first lumenite Earth sees. The base reads the flag to open building.
+func _discover(minerals: Dictionary) -> void:
+	if int(minerals.get("lumenite", 0)) <= 0 or GameState.story.get("lumenite_found", false):
+		return
+	GameState.story["lumenite_found"] = true
+	_view.discover("lumenite")
+	Audio.sfx("chime")
+	Link.radio("dig_lumenite_found")
+
+
 func _banked_total() -> int:
 	var n := 0
 	for res: String in _world.banked:
@@ -321,6 +339,7 @@ func _tick_ending(delta: float) -> void:
 			Audio.sfx("alarm")
 	if _end_timer > 0.0:
 		return
+	_discover(_world.banked)  # in case the bot was home before the picture was
 	var result := RunState.finish(_over)
 	if _over != "returned":
 		Loadout.on_craft_lost()
@@ -367,6 +386,7 @@ func _process(_delta: float) -> void:
 func _show_news(seen: Dictionary) -> void:
 	if seen.is_empty():
 		return
+	_discover(seen.get("minerals", {}))
 	if not _sent.is_empty() and seen.get("program_name", "") == _sent["name"]:
 		_sent = {}
 	var missed: int = seen.get("missed", 0)

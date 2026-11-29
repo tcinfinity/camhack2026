@@ -7,7 +7,6 @@ extends RefCounted
 ##   id           String, matches the file name and a key of GameState.sites
 ##   name         String, player-facing (working name)
 ##   danger       int 1..5
-##   resources    [String]: what can be mined there, e.g. ["rare ore", "Lumenite"]
 ##   hazards      [String]: "rockfall" | "quake" | "echo" | "eruption" | "lava_flow" |
 ##                "dust_devil" | "blizzard" | "cold" (for the briefing card)
 ##   unlock       {"type": "none" | "ore" | "story" | "survey", "value": resource

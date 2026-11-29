@@ -7,7 +7,7 @@ var _sequence: BankedSequence
 
 
 func before() -> void:
-	_sequence = BankedSequence.new({"iron": 20, "ice": 7, "lumenite": 5, "rare": 1})
+	_sequence = BankedSequence.new({"iron": 20, "ice": 7, "lumenite": 5, "vantrium": 2, "areite": 2, "solite": 1})
 	_scene = BankedScene.new()
 	tree.root.add_child(_scene)
 	_scene.setup(_sequence, "scrap_bot", [])
@@ -28,7 +28,7 @@ func test_each_resource_has_its_own_surface() -> void:
 		seen[Vector2(m.roughness, m.metallic)] = r
 		check(not m.emission_enabled or m.emission_energy_multiplier <= 0.3,
 				"%s is shaded, not a flat glow" % r)
-	check_eq(seen.size(), Economy.RESOURCES.size(), "four different surfaces")
+	check_eq(seen.size(), Economy.RESOURCES.size(), "a different surface each")
 	check(_material("iron").roughness > _material("ice").roughness + 0.3, "dull ore, glossy ice")
 
 

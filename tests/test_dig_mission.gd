@@ -71,7 +71,7 @@ func test_the_bot_waits_for_the_upload_to_arrive() -> void:
 	check(mission.world().pos != start or mission.world().busy(), "digging")
 
 
-func test_the_level_program_brings_lumenite_and_the_echo_home() -> void:
+func test_the_level_program_brings_areite_and_the_echo_home() -> void:
 	mission.editor().upload()
 	var t := _until(func() -> bool: return not results.is_empty(), 200.0)
 	check_eq(results.size(), 1, "finished once (after %d s)" % t)
@@ -79,8 +79,8 @@ func test_the_level_program_brings_lumenite_and_the_echo_home() -> void:
 		return
 	var r: Dictionary = results[0]
 	check_eq(r["reason"], "returned", "home")
-	check_eq(r["resources"].get("lumenite", 0), 3, "lumenite")
-	check_eq(r["resources"].get("rare", 0), 3, "the echo was rare ore")
+	check_eq(r["resources"].get("areite", 0), 3, "areite")
+	check_eq(r["resources"].get("solite", 0), 3, "the echo was the site's rarest")
 	check_eq(r["ore"], 6, "units")
 	check_eq(r["kind"], "dig", "kind")
 	check(not RunState.active, "the run is closed")
@@ -200,3 +200,16 @@ func test_dig_news_sits_in_the_header_clear_of_the_rig_and_the_map() -> void:
 	check(area.end.x <= 1600.0 - HudStyle.INSET - Tuning.HUD_DIG_EDITOR_WIDTH, "left of the editor")
 	view._process(10.0)
 	check_eq(view.news_head, "", "and it goes away")
+
+
+func test_the_first_lumenite_seen_is_a_discovery_once() -> void:
+	GameState.story.erase("lumenite_found")
+	mission._show_news({"minerals": {"iron": 2}})
+	check(not GameState.story.get("lumenite_found", false), "iron is no news")
+	mission._show_news({"minerals": {"lumenite": 2}})
+	check(GameState.story.get("lumenite_found", false), "flagged for the base")
+	check_eq(mission._view.discovery, "lumenite", "highlighted")
+	mission._view.discovery = ""
+	mission._show_news({"minerals": {"lumenite": 4}})
+	check_eq(mission._view.discovery, "", "only the first time")
+	GameState.story.erase("lumenite_found")

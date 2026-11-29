@@ -4,9 +4,13 @@ extends Node
 
 signal changed
 
-const RESOURCES: Array[String] = ["iron", "ice", "lumenite", "rare"]
+## Commonest first. Ice is water; the other five are the mineral ladder, each
+## found further from the first site (data/yields.json).
+const RESOURCES: Array[String] = ["iron", "ice", "lumenite", "vantrium", "areite", "solite"]
+const NAMES := {"iron": "Iron", "ice": "Ice", "lumenite": "Lumenite", "vantrium": "Vantrium",
+		"areite": "Areite", "solite": "Solite"}
 
-var _stock := {"iron": 0, "ice": 0, "lumenite": 0, "rare": 0}
+var _stock := {"iron": 0, "ice": 0, "lumenite": 0, "vantrium": 0, "areite": 0, "solite": 0}
 
 
 func amount(resource: String) -> int:
@@ -62,4 +66,5 @@ func to_dict() -> Dictionary:
 func from_dict(d: Dictionary) -> void:
 	for r in RESOURCES:
 		_stock[r] = maxi(int(d.get(r, 0)), 0)
+	_stock["areite"] += maxi(int(d.get("rare", 0)), 0)  # saves from before the ladder
 	changed.emit()

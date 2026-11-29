@@ -156,7 +156,7 @@ func _sample() -> void:
 	SaveGame.new_game()
 	GameState.buildings = {"return_launcher": 2}
 	GameState.propellant = 12
-	Economy.from_dict({"iron": 80, "ice": 20, "lumenite": 60, "rare": 6})
+	Economy.from_dict({"iron": 80, "ice": 20, "lumenite": 60, "areite": 6})
 	StoryDirector.set_flag("unlocked_earth_missiles")
 	StoryDirector.set_flag("shipment_sent")
 	var backdrop := ColorRect.new()

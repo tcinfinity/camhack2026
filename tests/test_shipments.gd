@@ -1,7 +1,7 @@
 extends "res://tests/TestCase.gd"
 ## CB-003 §3: shipments to Earth and back (acceptance check 4). WS-6.
 
-const MISSILES := {"lumenite": 8, "rare": 2}
+const MISSILES := {"lumenite": 8, "areite": 2}
 const FUNDING := {"lumenite": 6}
 
 var _saved := {}
@@ -11,7 +11,7 @@ var _arrived: Array[Dictionary] = []
 func before() -> void:
 	_saved = SaveGame.snapshot()
 	SaveGame.new_game()
-	Economy.from_dict({"iron": 200, "lumenite": 50, "rare": 10})
+	Economy.from_dict({"iron": 200, "lumenite": 50, "areite": 10})
 	GameState.buildings = {"return_launcher": 1}
 	GameState.propellant = 10
 	StoryDirector.set_flag("unlocked_earth_missiles")
@@ -41,7 +41,7 @@ func _legs() -> Array:
 
 func test_missiles_go_out_2_runs_are_made_in_1_and_come_back_in_2() -> void:
 	Shipments.send(MISSILES)
-	check_eq([Economy.amount("lumenite"), Economy.amount("rare")], [42, 8], "payload loaded")
+	check_eq([Economy.amount("lumenite"), Economy.amount("areite")], [42, 8], "payload loaded")
 	check_eq(GameState.propellant, 8, "propellant burnt")
 	var seen := [_legs()]
 	for i in 4:
@@ -74,9 +74,9 @@ func test_a_launch_needs_the_launcher_propellant_and_the_materials() -> void:
 	GameState.propellant = 1
 	check_eq(_refused(MISSILES), "Needs 2 propellant")
 	GameState.propellant = 2
-	Economy.from_dict({"lumenite": 7, "rare": 2})
+	Economy.from_dict({"lumenite": 7, "areite": 2})
 	check_eq(_refused(MISSILES), "Not enough resources")
-	check_eq(_refused({"lumenite": 7, "rare": 2}), "Not a payload Earth can use")
+	check_eq(_refused({"lumenite": 7, "areite": 2}), "Not a payload Earth can use")
 	check_eq(_refused({}), "Not a payload Earth can use")
 
 
@@ -100,10 +100,10 @@ func test_funding_comes_back_as_resources() -> void:
 
 
 func test_bigger_canisters_carry_two_batches_and_tier_3_is_faster() -> void:
-	var double := {"lumenite": 16, "rare": 4}
+	var double := {"lumenite": 16, "areite": 4}
 	check_eq(_refused(double), "Needs bigger canisters (Return Launcher tier 2)")
 	GameState.buildings = {"return_launcher": 2}
-	check_eq(_refused({"lumenite": 24, "rare": 6}), "Too big for the canister")
+	check_eq(_refused({"lumenite": 24, "areite": 6}), "Too big for the canister")
 	Shipments.send(double)
 	_runs(5)
 	check_eq(_arrived, [{"earth_missiles": 8}])

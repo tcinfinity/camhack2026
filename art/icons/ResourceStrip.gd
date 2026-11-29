@@ -1,7 +1,8 @@
 class_name ResourceStrip
-extends HBoxContainer
-## What is in store: an icon, name and amount per resource, on one line. Used by
-## the hub and the loadout screen. Owner: D.
+extends GridContainer
+## What is in store: an icon, name and amount per resource, on one line unless
+## `columns` is lowered (the hub wraps it clear of the globe). Used by the hub
+## and the loadout screen. Owner: D.
 
 const ICON := 20
 
@@ -13,7 +14,9 @@ var _color := HudStyle.TEXT
 
 func _init(color := HudStyle.TEXT) -> void:
 	_color = color
-	add_theme_constant_override("separation", 20)
+	columns = Economy.RESOURCES.size()
+	add_theme_constant_override("h_separation", 20)
+	add_theme_constant_override("v_separation", 4)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 

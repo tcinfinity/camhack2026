@@ -1,5 +1,5 @@
 {
-	"echo_probe": {"name": "Echo probe", "cost": {"iron": 6}, "text": "Reveals what a dense echo holds: rare ore, a void or gas.",
+	"echo_probe": {"name": "Echo probe", "cost": {"iron": 6}, "text": "Reveals what a dense echo holds: rich ore, a void or gas.",
 		"preview": {"parts": ["probe_rack"]}},
 	"deep_sonar": {"name": "Deep sonar charge", "cost": {"iron": 8, "ice": 2}, "text": "One large mapping pulse.",
 		"preview": {"parts": ["sonar_puck"]}},

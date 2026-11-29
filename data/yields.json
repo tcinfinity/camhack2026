@@ -1,7 +1,15 @@
 {
-	"_comment": "Sieving: resources per 10 units of banked regolith, per site, at refinery tier 0. Owner: C.",
-	"deep_canyon": {"iron": 6, "ice": 2, "lumenite": 1.5, "rare": 0.2},
-	"plains_of_dust": {"iron": 7, "ice": 3, "lumenite": 0, "rare": 0},
-	"ash_ridge": {"iron": 4, "ice": 0.5, "lumenite": 3, "rare": 0.1},
-	"polar_rim": {"iron": 2, "ice": 8, "lumenite": 0.2, "rare": 0}
+	"_comment": "Per site. surface: resources per 10 units of banked regolith from a surface run, at refinery tier 0. dig: how the deep dig's deposits are shared out (weights); its rarest entry fills the dense echoes. A dig pays what the bot banks. Owner: C.",
+	"deep_canyon": {
+		"surface": {"iron": 10},
+		"dig": {"iron": 4, "ice": 2, "lumenite": 5}},
+	"plains_of_dust": {
+		"surface": {"iron": 7, "ice": 3, "lumenite": 1, "vantrium": 1},
+		"dig": {"iron": 2, "lumenite": 4, "vantrium": 4}},
+	"polar_rim": {
+		"surface": {"ice": 8, "lumenite": 0.2, "vantrium": 1.5, "areite": 0.3},
+		"dig": {"lumenite": 3, "vantrium": 4, "areite": 3}},
+	"ash_ridge": {
+		"surface": {"ice": 0.5, "vantrium": 4, "areite": 2, "solite": 0.3},
+		"dig": {"vantrium": 3, "areite": 5, "solite": 2}}
 }

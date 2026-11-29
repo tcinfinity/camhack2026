@@ -311,7 +311,7 @@ func clear() -> void
 
 ## 11. Economy, loadout, run state, sites and saves (CB-002 §2–§4)
 
-Five autoloads. Amounts and costs are Dictionaries of resource id → int; resource ids are `iron`, `ice`, `lumenite`, `rare`. `GameState.ore` stays as a per-mission score only; **what the player owns is `Economy`**.
+Five autoloads. Amounts and costs are Dictionaries of resource id → int; resource ids are `iron`, `ice`, `lumenite`, `vantrium`, `areite`, `solite` (commonest first; names in `Economy.NAMES`; a save's old `rare` loads as `areite`). `data/yields.json` gives each site a `surface` row (sieved per 10 units) and a `dig` row (deposit weights; a dig pays what the bot banked). A run result with `tutorial: true` is sieved to iron only. The dig sets `GameState.story["lumenite_found"]` when Earth first sees lumenite aboard. `GameState.ore` stays as a per-mission score only; **what the player owns is `Economy`**.
 
 ```gdscript
 # Economy (owner A)
