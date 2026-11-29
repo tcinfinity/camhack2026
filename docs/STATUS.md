@@ -30,6 +30,23 @@ Cut order if time runs short: CB2-10, then CB2-11, then CB2-13, then CB2-12, the
 
 Tags: `demo-v0.1` … `demo-v0.5` (`5df8bf1`, old flow), `demo-v0.6` (`99067b7`, CB-002 flow without the landing).
 
+## CB-003 (adopted 2026-11-29; behind the CB-002 demo path)
+
+| WS | What | Folders | Owner | State |
+|---|---|---|---|---|
+| CB3-0 | Contracts and stubs, `FEED_DELAY` (default 0), audit of 2 x delay | `autoload/`, `docs/CONTRACTS.md`, `project.godot` | Lead (via A) | in progress |
+| WS-1 | Base diorama and buildings | `base/`, `art/base/`, `data/buildings.json`, `data/upgrades.json`, `tools/blender/` | wave 1 | after CB3-0 |
+| WS-2 | Combat and weapons | `combat/`, `data/weapons.json` | wave 1 | after CB3-0 |
+| WS-3 | Story and cutscenes | `story/`, `cutscenes/`, `autoload/StoryDirector.gd` | wave 1 | after CB3-0 |
+| WS-4 | Ice, Polar Rim, water | `mechanics/surfaces/`, `levels/sites/polar_rim/`, `art/polar/` | wave 1 | after CB3-0 |
+| WS-5 | Echo minibosses | `enemies/` | wave 2 | after WS-2 |
+| WS-6 | Earth logistics | `logistics/`, `data/earth_recipes.json` | wave 2 | after WS-1 |
+| WS-7 | Bosses and The Silence | `bosses/` | last | after WS-2, WS-3, WS-5 |
+
+Backlog only (no milestone blocks on it): **WS-8** graphics pipeline and GPU roadmap (CB-003 section 8): GPU Cycles renders, real volumetrics, SDFGI, GPU particles, triplanar terrain, LODs, `Tuning.GRAPHICS_QUALITY`.
+
+CB-003 cut order: Defence Grid, Frost Warden, cargo escort, Earth recipe variety, boss 2 dead zone, full final-boss phases (keep the scripted IN SYNC), section 8.
+
 ## Blockers
 
 None. Open questions for Timothy: status-light colours (CB-002 asks to confirm at the first playtest); the packet strip (dots or arrowheads); whether Run at 1.0 → 1.6 s is the right difficulty. Also: the dig radio shadow blocks commands only and an unprogrammed bot below it is lost after 6 s (#104); any surface run reveals a site's deposit and the authored story run is off the hub flow (#114); 3 consumable slots and battery 1 = 1 s (#106).
