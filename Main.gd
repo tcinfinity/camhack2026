@@ -65,6 +65,7 @@ const LOADOUT := "res://scenes/Loadout.tscn"
 const RESULTS := "res://scenes/Results.tscn"
 const MISSIONS: Array[String] = ["launch", "landing", "run", "chase"]  # the demo's
 const AUTOSAVE_AFTER: Array[String] = ["run", "mining", "dig", "silence"]
+const DEMO_END_LINE_SIZE := 36  # the closing lines, read from the back of a room
 const SKIP_FRAMES := 3  # a skipped screen's signal arrives within these
 const SOAK_LIMIT_S := 600.0  # safety cap so a stuck soak run cannot hang CI
 const FULL_SOAK_LIMIT_S := 14400.0  # the same for --full: four hours of game
@@ -449,7 +450,19 @@ func _reset_between_missions() -> void:
 	Audio.music("menu")   # the soundtrack carries the cards and the hub
 
 
+## The demo ends on the title and the two closing lines alone: a stats table
+## would only advertise the clock.
 func _end_card() -> StoryCard:
+	if GameState.demo_mode:
+		_started_at = 0.0
+		var bare := StoryCard.new()
+		bare.setup("END OF TRANSMISSION", "", "end")
+		for l: Label in bare.find_children("*", "Label", true, false):
+			if l.text in StoryCards.lines("end"):
+				l.label_settings.font_size = DEMO_END_LINE_SIZE
+			elif l.text.to_upper() == "INCOMING TRANSMISSION":
+				l.visible = false
+		return bare
 	var rows := []
 	var total_time := 0.0
 	for id in _tour_missions():

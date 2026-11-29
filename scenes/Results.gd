@@ -216,7 +216,9 @@ func _build_banked() -> void:
 	var news := "%d units banked safely" % banked if banked > 0 \
 			else "Nothing was banked, so there is nothing to sieve"
 	if _from_chase():
-		news = "The rover got away"
+		# Main passes "returned" here; the chase's own result says how it ended.
+		var chase: Dictionary = GameState.results.get("chase", {})
+		news = "Echo destroyed" if chase.get("reason", "") == "destroyed" else "The rover got away"
 	head.add_child(HudStyle.text(news, 20, HudStyle.TEXT))
 	var left := int(result.get("lost", 0))
 	if left > 0:
