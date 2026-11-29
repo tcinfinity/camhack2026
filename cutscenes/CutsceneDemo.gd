@@ -13,6 +13,9 @@ func _ready() -> void:
 	Link.reset(float(GameState.arg_value("--delay", "2.0")))
 	if GameState.has_arg("--seen"):
 		GameState.story["seen_cutscene_" + id] = true
+	GameState.chapter = int(GameState.arg_value("--chapter", "1"))  # for the recap
+	if GameState.has_arg("--chapter"):
+		StoryDirector.set_flag("landed")
 	GameState.camera_tier = int(GameState.arg_value("--camera-tier", "2"))
 	_play.call_deferred(id)
 

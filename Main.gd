@@ -63,6 +63,7 @@ const SOAK_LIMIT_S := 420.0  # safety cap so a stuck soak run cannot hang CI
 var step := ""
 var _kind := "run"  # "run" | "dig": what the hub sent to the loadout
 var _to_debrief := {}  # the result of the run or dig the hub has yet to talk about
+var _recap := false  # a save was just continued: say where it had got to
 var _mission_t := 0.0  # game seconds in the current mission
 var _mission: Mission = null
 var _done_mission: Mission = null  # finished, still on screen until the swap
@@ -483,6 +484,7 @@ func _show_splash() -> void:
 	splash.new_game.connect(_next, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	splash.continue_game.connect(func() -> void:
 		GameState.results = {}
+		_recap = true
 		_change("globe"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 
 
@@ -501,6 +503,9 @@ func _show_globe() -> void:
 		_site = site_id
 		_kind = kind
 		_next(), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	if _recap and not GameState.demo_mode and not _autoplay:
+		Cutscene.play("recap")  # before any chapter cutscene still unseen
+	_recap = false
 	_play_chapter_cutscenes()
 	if not debrief.is_empty():
 		globe.add_child(RunDebrief.new(debrief))

@@ -78,6 +78,17 @@ func unseen_cutscenes() -> Array[String]:
 	return out
 
 
+## The radio.json id saying where the story has got to: the chapter's "recap",
+## or that of the latest of its beats already seen.
+func recap_line() -> String:
+	var entry := _entry(GameState.chapter)
+	var line := str(entry.get("recap", ""))
+	for beat: Dictionary in entry.get("beats", []):
+		if flag("seen_cutscene_" + str(beat["cutscene"])):
+			line = str(beat.get("recap", line))
+	return line
+
+
 ## The hub's "NEXT: build the Armoury"; "" once the story is over. After the
 ## first Echo it points at a weapon until the rover has one (CB-005 step 6).
 func next_goal() -> String:
