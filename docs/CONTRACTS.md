@@ -349,7 +349,9 @@ func scoop(amount: int) -> int                # returns how much fitted
 func cargo_full() -> bool
 func bank() -> int                            # the hold becomes safe
 func add_distance(metres: float) -> void
-func finish(reason: String) -> Dictionary     # "returned" | "destroyed" | "battery" -> {reason, site_id, kind, distance, banked, lost}
+func finish(reason: String, salvage_share := 1.0) -> Dictionary
+    # reason "returned" | "destroyed" | "battery" -> {reason, site_id, kind, distance, banked, lost, salvaged}
+    # #142: only "returned" salvages: salvaged = round(unbanked * salvage_share) moves to banked; the rest is lost
 
 # SiteRegistry (owner C data, A hub): prospects and unlock progress on top of GameState.sites
 signal prospect_detected(site_id); signal site_unlocked(site_id); signal progress_changed(site_id)
@@ -373,7 +375,8 @@ func snapshot() -> Dictionary; func restore(d: Dictionary) -> void
 
 Rules that every owner must keep:
 
-- **Unbanked cargo is lost** when the craft is destroyed or the battery runs out; banked cargo never is. The mission calls `RunState.finish(reason)` exactly once, then `Loadout.on_craft_lost()` if the craft was lost.
+- **Unbanked cargo is lost** when the craft is destroyed or the battery runs out; banked cargo never is. The mission calls `RunState.finish(reason, salvage_share)` exactly once, then `Loadout.on_craft_lost()` if the craft was lost.
+- #142: a surface run passes `Tuning.RUN_RETURN_SALVAGE_SHARE` (0.5), so `return` saves half the hold (pads save all). Only a `destroyed` rover is lost; a flat one is recovered with its chassis and modules. The run's mission result adds `craft_lost: bool` to `finish`'s keys, and the results screen reads it (absent = lost unless `returned`, as for a dig).
 - **The player must be told** before the first prospecting run (Houston line), on the loadout screen, and by separate UNBANKED (amber) and BANKED counters in the HUD.
 - Banking and returning are commands (`bank`, `return`) and travel with the delay. Driving over an uplink pad banks by itself.
 - Scooping, banking and the cargo shown on the HUD follow the usual rule: Mars decides, Earth sees it one delay later.
@@ -437,7 +440,7 @@ All bodies below are **stubs** (safe no-ops) unless noted; the workstream that o
 | `HazardDirector.min_warning_lead(d)` | `d + f + 2` |
 | Shot lead time (combat) | `d + f + t_flight` |
 
-`FEED_DELAY` is the **only** downlink delay: telemetry and radio, in every mission (`Link.downlink_scale` and `Tuning.DOWNLINK_SCALE` are gone). At 0 the `T−x.x s` tag and the tutorial's true-position outline are hidden. Only commands are late.
+`FEED_DELAY` is the **only** downlink delay: telemetry and radio, in every mission (`Link.downlink_scale` and `Tuning.DOWNLINK_SCALE` are gone, #144). At 0 the `T−x.x s` tag and the tutorial's true-position outline are hidden. Only commands are late.
 
 Other `Tuning` values: `TACHYON_DELAY` 0.1 s, `EARTH_MISSILE_DELAY` 3.0 (**times** `d`), `ICE_PATCH_MAX_SECONDS` 2.0, `ICE_EXIT_CLEAR_SECONDS` 1.0, `BUILD_COMPLETES_AFTER_RUNS` 1, `GRAPHICS_QUALITY` "low".
 
