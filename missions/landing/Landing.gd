@@ -22,6 +22,7 @@ extends Mission
 const HINTS := "WASD lean · SPACE / SHIFT thrust · E cut"
 const CUT_HINT_ALT_M := 18.0   # Houston's cutoff reminder
 const AUTOPILOT_CUT_ALT_M := 0.6
+const LESSON_MIN_ALT_M := 20.0
 const AUTOPILOT_THINK_S := 0.25  # steers no more often than this, like a player
 const AUTOPILOT_DECEL := 1.8     # m/s^2 it brakes at
 const AUTOPILOT_FALL := 7.0      # fastest it lets the lander fall, m/s
@@ -29,6 +30,10 @@ const AUTOPILOT_FALL := 7.0      # fastest it lets the lander fall, m/s
 var autopilot := GameState.has_arg("--autoplay")
 var intro := GameState.arg_value("--landing-phase") != "fly"
 var crashes := 0
+var lessons := true    # the pause-and-teach beats
+var lesson := ""       # the latest one shown
+
+var _taught: Array[String] = []
 
 var _sim: LandingSim
 var _start_state := {}      # shown until the first telemetry arrives
@@ -68,6 +73,7 @@ func _ready() -> void:
 	_rumble = EarthRumble.new()
 	add_child(_rumble)
 	Link.command_arrived.connect(_on_command_arrived)
+	HUD.teach_done.connect(_on_lesson_done)
 	Audio.music("launch")
 	_begin()
 	if intro:
@@ -211,6 +217,38 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_draw(delta)
+	_teach()
+
+
+# --- Lessons (pause-and-teach) -------------------------------------------------
+
+## The controls as soon as they are live, then the first gust as it is
+## announced. Not to a lander that is already nearly down.
+func _teach() -> void:
+	if not lessons or _finished or _intro != null or _seen != "" or _sim.alt < LESSON_MIN_ALT_M:
+		return
+	if not "landing_teach_fly" in _taught:
+		_pause_to_teach("landing_teach_fly")
+	elif not "landing_teach_gust" in _taught and not (Link.displayed_state().get("gust", []) as Array).is_empty():   # its banner is up
+		_pause_to_teach("landing_teach_gust")
+
+
+func _pause_to_teach(id: String) -> void:
+	_taught.append(id)
+	lesson = id
+	var text := StoryText.text("radio", id)
+	if not autopilot:   # nobody to read to, and it would run into the next lines
+		Audio.voice(text, "control", "radio:" + id)
+	HUD.teach("", text)
+
+
+## Keys let go while the game stood still never reached us.
+func _on_lesson_done(_element: String) -> void:
+	if autopilot or _seen != "":
+		return
+	_shift = Input.is_physical_key_pressed(KEY_SHIFT)
+	_send_tilt(Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_down", "move_up")))
+	_send_throttle()
 
 
 func _draw(delta: float) -> void:

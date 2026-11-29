@@ -193,6 +193,34 @@ func _entry_tick(seconds: float) -> void:
 			landing._intro.step(DT)
 
 
+func test_it_pauses_to_teach_at_the_start_and_again_at_the_first_gust() -> void:
+	_start()
+	landing.lessons = true
+	_tick(DT)
+	check(HUD.is_teaching() and tree.paused, "paused to teach the controls")
+	check_eq(landing.lesson, "landing_teach_fly", "throttle first")
+	HUD._teach.proceed()
+	check(not tree.paused, "and on")
+	while landing._sim.next_gust(landing._sim.time).is_empty():
+		check(not HUD.is_teaching(), "nothing more until a gust is announced")
+		_tick(0.1)
+	_tick(0.1)
+	check(HUD.is_teaching(), "paused at the first gust")
+	check_eq(landing.lesson, "landing_teach_gust", "how to lean against it")
+	check(landing._sim.next_gust(landing._sim.time).get("in", 0.0) > Tuning.LANDING_DELAY, "still time to act")
+	HUD._teach.proceed()
+	landing._begin()   # a crash retry
+	_tick(Tuning.LANDING_GUST_FIRST_S + 1.0)
+	check(not HUD.is_teaching(), "each lesson only once")
+
+
+func test_both_lessons_are_written_in_plain_words() -> void:
+	var fly := StoryText.text("radio", "landing_teach_fly")
+	for word: String in ["SPACE", "SHIFT", "fuel", " E "]:
+		check(fly.contains(word), "the first lesson mentions '%s'" % word)
+	check(StoryText.text("radio", "landing_teach_gust").contains("W A S D"), "the second says how to lean")
+
+
 func test_commands_reach_the_lander_only_after_the_delay() -> void:
 	_start()
 	Link.send({"type": "cutoff"})
@@ -316,6 +344,7 @@ func _fly(sim: LandingSim, seconds: float) -> void:
 func _start() -> void:
 	landing = load(SCENE).instantiate()
 	landing.intro = false
+	landing.lessons = false
 	landing.finished.connect(func(r: Dictionary) -> void: results.append(r))
 	tree.root.add_child(landing)
 	landing.autopilot = false

@@ -43,6 +43,8 @@
 	"landing_entry": {"text": "You're entering the atmosphere. Sit tight, there's nothing to do but watch.", "audio": ""},
 	"landing_storm": {"text": "Oh no, a dust storm! The autopilot's lost radar, so you're landing by hand.", "audio": ""},
 	"landing_relay": {"text": "We're patching you through the orbiter, but there's still some lag.", "audio": ""},
+	"landing_teach_fly": {"text": "You've got the lander. SPACE adds thrust and SHIFT takes it off. Let it fall while you're high, then brake into the green band. Don't hover, because fuel's short. Then press E just above the ground to cut the engines.", "audio": ""},
+	"landing_teach_gust": {"text": "There's a gust coming, and it'll tip you and push you off the pad. Hold the W A S D key on the warning until the dot's back in the ring, then steer for the pad.", "speak": "There's a gust coming, and it'll tip you and push you off the pad. Hold the key that's on the warning until the dot's back in the ring, then steer for the pad.", "audio": ""},
 	"landing_cut": {"text": "Cut just above the ground. It takes a moment to reach you.", "audio": ""},
 	"landing_cutoff": {"text": "Engines are off.", "audio": ""},
 	"landing_soft": {"text": "Touchdown, and a soft one. Welcome to Mars.", "audio": ""},
