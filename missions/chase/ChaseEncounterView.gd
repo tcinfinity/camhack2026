@@ -1,16 +1,22 @@
 extends "res://missions/chase/ChaseView.gd"
 ## The "encounter" chase as Earth sees it. On the approach the camera is behind
-## the rover with the Echo up the road; it lifts for a better look; and as the
-## Echo arrives the screen fades through black to the other way round: the rover
+## the rover with the Echo up the road; for a better look it lifts and zooms, the
+## rover low in frame and the Echo filling more and more of it; and as the Echo
+## arrives the screen fades through black to the other way round: the rover
 ## driving away up the screen, the Echo at the bottom of it, gaining.
 
 const Rules := preload("res://missions/chase/ChaseEncounterRules.gd")
 const EASE_S := 1.5
-const FADE_S := 0.6
+const FADE_S := 0.5
+## The look's framing: this much sky over the Echo's head (radians), and the
+## rover this far down the screen. The lens closes in as the Echo comes.
+const HEADROOM := 0.09
+const ROVER_AT := 0.8
+const ROVER_MID_M := 1.0
 ## [height, metres behind the rover, aimed this far up the road from it]
 const SHOTS := {
 	"drive": Vector3(Tuning.RUN_CAM_HEIGHT, Tuning.RUN_CAM_BACK, Tuning.RUN_CAM_LOOK_AHEAD),
-	"look": Vector3(8.0, 11.0, 13.0),
+	"look": Vector3(8.0, 9.0, 8.0),
 	"chase": Vector3(9.0, 28.0, 10.0),   # far back: the Echo is between it and the rover
 }
 const SHOT_OF := {"approach": "drive", "stop": "drive", "look": "look", "charge": "look",
@@ -21,6 +27,7 @@ var _from: Vector3 = SHOTS["drive"]
 var _now: Vector3 = SHOTS["drive"]
 var _eased := 1.0              # 0..1 of the way from _from to the shot
 var _black := ColorRect.new()
+var _zoom := 0.0               # 0 the run's lens .. 1 framed on the Echo
 
 
 func _ready() -> void:
@@ -88,12 +95,30 @@ func _aim_camera(rover_x: float, d: float, shown: Dictionary, delta: float) -> v
 	var cam_x := rover_x * Tuning.RUN_CAM_LANE_FOLLOW
 	_camera.position = Vector3(cam_x, _now.x, -d + _now.y)
 	_camera.look_at(Vector3(cam_x, 0.0, -d - _now.z))
+	var want := 1.0 if _shot == "look" else 0.0
+	_zoom = want if _shot == "chase" else move_toward(_zoom, want, delta / EASE_S)
+	_frame_echo(shown, smoothstep(0.0, 1.0, _zoom))
+
+
+## Blends the lens towards the one that holds the Echo's head near the top of
+## the frame and the rover near the bottom of it.
+func _frame_echo(shown: Dictionary, weight: float) -> void:
+	_camera.fov = Tuning.RUN_CAM_FOV
+	if weight <= 0.0:
+		return
+	# Angles below level, from the camera.
+	var head := atan2(_now.x - Pursuer.HEIGHT, _now.y + float(shown["ahead"]))
+	var low := atan2(_now.x - ROVER_MID_M, _now.y)
+	var top := head - HEADROOM
+	var fov := minf((low - top) / ROVER_AT, deg_to_rad(Tuning.RUN_CAM_FOV))
+	_camera.fov = lerpf(Tuning.RUN_CAM_FOV, rad_to_deg(fov), weight)
+	_camera.rotation.x = lerpf(_camera.rotation.x, -(top + fov * 0.5), weight)
 
 
 ## Black as the charge arrives, clearing on the other side.
 func _fade(shown: Dictionary, delta: float) -> void:
 	if shown["phase"] == "charge":
-		var left := (float(shown["ahead"]) - Tuning.CHASE_GAP_M) / Tuning.CHASE_ENC_RUN_MPS
+		var left := (float(shown["ahead"]) - Tuning.CHASE_ENC_CLOSE_M) / Tuning.CHASE_ENC_RUN_MPS
 		_black.color.a = clampf(1.0 - (left - 0.1) / FADE_S, 0.0, 1.0)   # black just before the cut
 	elif shown["phase"] == "chase":
 		_black.color.a = maxf(_black.color.a - delta / FADE_S, 0.0)
