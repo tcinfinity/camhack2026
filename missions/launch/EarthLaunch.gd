@@ -341,7 +341,9 @@ func render(dt: float) -> void:
 	else:
 		var shot := _shot()
 		if shot != _shown_shot:
-			_dissolve.grab(_feed, _dissolve_s)   # still the old shot's last frame
+			# A hard cut at main engine cutoff: a dissolve would hide it.
+			if shot != "staging":
+				_dissolve.grab(_feed, _dissolve_s)   # still the old shot's last frame
 			_shown_shot = shot
 		_leave_pad()
 		_feed.set_quality(QUALITY[shot])
@@ -389,7 +391,8 @@ func _shot() -> String:
 		return "climb"
 	if count < beats["upper"]:
 		return "staging"
-	return "upper" if count < beats["seco"] else "orbit"
+	# The second-stage camera stays to watch its engine cut off.
+	return "upper" if count < beats["orbit"] else "orbit"
 
 
 func _shot_time() -> float:

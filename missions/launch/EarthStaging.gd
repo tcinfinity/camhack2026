@@ -117,10 +117,10 @@ func _jets(stage: Node3D, y: float) -> Array[Node3D]:
 		pair.visible = false
 		stage.add_child(pair)
 		var side := 1.0 if i % 2 == 0 else -1.0
-		_jet(pair, along * side * 0.3, (along * side + radial * 0.7).normalized(), 0.2, 3.6,
-			Color(0.9, 0.95, 1.0), Color(0.6, 0.7, 0.9), 0.45).visible = true
-		_jet(pair, Vector3.ZERO, radial, 0.13, 2.2,
-			Color(0.9, 0.95, 1.0), Color(0.6, 0.7, 0.9), 0.35).visible = true
+		_jet(pair, along * side * 0.3, (along * side + radial * 0.7).normalized(), 0.26, 4.2,
+			Color(0.9, 0.95, 1.0), Color(0.6, 0.7, 0.9), 0.6).visible = true
+		_jet(pair, Vector3.ZERO, radial, 0.18, 2.8,
+			Color(0.9, 0.95, 1.0), Color(0.6, 0.7, 0.9), 0.6).visible = true
 		out.append(pair)
 	return out
 
