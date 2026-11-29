@@ -42,7 +42,7 @@ func _init(editor_kind := "") -> void:
 	kind = editor_kind
 	add_theme_stylebox_override("panel", HudStyle.panel())
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
+	col.add_theme_constant_override("separation", 6 if is_dig() else 10)  # the dig's is short
 	add_child(col)
 
 	var head := HBoxContainer.new()

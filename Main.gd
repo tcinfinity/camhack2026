@@ -322,6 +322,10 @@ func _after(from: String) -> String:
 			return "globe"
 		"end":
 			return "splash"
+	# A dig left running with nothing banked has nothing to sieve: straight to the hub.
+	var left: Dictionary = GameState.results.get(from, {})
+	if from == "dig" and left.get("background", false) and int(left.get("ore", 0)) == 0:
+		return "globe"
 	# A mission: prospecting runs and digs are sieved, the rest have story cards.
 	if from == "dig" or (from == "run" and GameState.results.get("run", {}).get("kind", "") != "story"):
 		return "results:" + from
@@ -398,7 +402,8 @@ func _on_finished(result: Dictionary, id: String) -> void:
 		SaveGame.autosave.call_deferred()
 	if id in ["run", "dig"] and not result.get("skipped", false):
 		_advance_one_run()
-		if not GameState.demo_mode:
+		# (a dig left running with nothing up has nothing to debrief yet)
+		if not GameState.demo_mode and not (result.get("background", false) and int(result.get("ore", 0)) == 0):
 			_to_debrief = result
 	if id == "chase" and not result.get("skipped", false) and not GameState.demo_mode:
 		StoryDirector.on_event("chase_finished")  # the first Echo: debriefed at the hub

@@ -1,7 +1,8 @@
 extends Control
 ## The dig's right-hand column (CB-005 §5): the Manual and Program tabs, the manual
-## keys, ABORT and RETREAT, consumables and "run in background". It sits where the
-## HUD's dig chrome leaves room for it, and draws the tabs only without that chrome.
+## keys, the commands in flight (under the keys, or under the HUD's rover numbers in
+## the program tab, where the editor needs the room), ABORT and RETREAT, consumables
+## and "run in background". It sits where the HUD's dig chrome leaves room for it, and draws the tabs only without that chrome.
 ## Owner: C.
 
 signal command(op: String, to: int)
@@ -14,11 +15,15 @@ const TABS_WIDTH := 348.0
 const WIDTH := 396.0
 const TOP := 252.0
 const BOTTOM := 668.0  # clear of the HUD's rover numbers
+## Program tab: the commands in flight go below those numbers (they may wrap to two rows).
+const UNDER_ROVER := 810.0
+const QueueView := preload("res://missions/dig/DigQueue.gd")
 const KEYS := {"move_up": "north", "move_left": "west", "move_down": "south", "move_right": "east",
 	"primary": "drill", "use_powerup": "extract"}
 
 var mode := "manual"  # "manual" | "program"
 var editor: BlockEditor
+var queue: Control = QueueView.new()
 ## The layer Earth last saw the rover on (the lift buttons count from it).
 var layer := 1
 
@@ -28,6 +33,8 @@ var _tabs := {}       # mode -> Button
 var _items := {}      # consumable id -> Button
 var _background: Button
 var _locked := false
+var _column := VBoxContainer.new()
+var _shared := HBoxContainer.new()
 
 
 func _init(autonomy: bool, can_leave: bool, draw_tabs: bool) -> void:
@@ -39,7 +46,7 @@ func _init(autonomy: bool, can_leave: bool, draw_tabs: bool) -> void:
 	offset_top = TOP
 	offset_bottom = BOTTOM
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var column := VBoxContainer.new()
+	var column := _column
 	column.set_anchors_preset(Control.PRESET_FULL_RECT)
 	column.add_theme_constant_override("separation", 6)
 	add_child(column)
@@ -66,7 +73,8 @@ func _init(autonomy: bool, can_leave: bool, draw_tabs: bool) -> void:
 	_program.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_program.add_child(editor)
 	column.add_child(_program)
-	var shared := HBoxContainer.new()
+	column.add_child(queue)
+	var shared := _shared
 	column.add_child(shared)
 	for op: String in ["abort", "retreat"]:
 		var b := _button(op.to_upper(), func() -> void: command.emit(op, -1))
@@ -89,8 +97,23 @@ func set_mode(to: String) -> void:
 	mode = to
 	_manual.visible = to == "manual"
 	_program.visible = to == "program"
+	_place_queue()
 	for id: String in _tabs:
 		(_tabs[id] as Button).add_theme_color_override("font_color", HudStyle.CYAN if id == to else HudStyle.TEXT_DIM)
+
+
+func _place_queue() -> void:
+	var under := mode == "program"
+	var parent: Control = self if under else _column
+	if queue.get_parent() != parent:
+		queue.get_parent().remove_child(queue)
+		parent.add_child(queue)
+		if not under:
+			_column.move_child(queue, _shared.get_index())
+	queue.max_rows = 2 if under else 4
+	if under:
+		queue.position = Vector2(WIDTH - TABS_WIDTH, UNDER_ROVER - TOP)
+		queue.size = Vector2(TABS_WIDTH, queue.custom_minimum_size.y)
 
 
 ## A program has been sent: it can now be left running.
@@ -123,7 +146,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _build_manual() -> void:
 	_manual.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_manual.add_theme_constant_override("separation", 6)
-	var hint := HudStyle.label("Each key sends one command; it reaches the rover a delay later."
+	var hint := HudStyle.label("Each key sends one command; it arrives a delay later."
 		+ ("\nPrograms unlock with Autonomy (Sensor Mast)." if _locked else ""), 15, HudStyle.TEXT_DIM, "label")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_manual.add_child(hint)
