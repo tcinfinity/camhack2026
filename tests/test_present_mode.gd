@@ -279,3 +279,72 @@ func test_tab_on_the_pad_jumps_to_the_asteroid_field_and_again_to_the_run() -> v
 	await _tab()
 	await _tab()
 	check_eq(_mode.section(), "run", "the second Tab")
+
+
+func test_the_hub_is_stocked_so_nothing_is_locked_or_unaffordable() -> void:
+	await _to("hub")
+	for r: String in Economy.RESOURCES:
+		check_eq(Economy.amount(r), 999, r)
+	check_eq([GameState.echo_shards, GameState.water, GameState.propellant], [999, 999, 999])
+	for flag: String in ["precision_optics", "relay_satellite", "unlocked_armoury", "unlocked_greenhouse",
+			"unlocked_sensor_mast_t2"]:
+		check(StoryDirector.flag(flag), flag)
+	check_eq([Buildings.tier("optics_lab"), Buildings.tier("return_launcher"),
+			Buildings.tier("comms_array"), Buildings.tier("defence_grid")], [0, 0, 1, 0])
+	for id: String in ["optics_lab", "return_launcher", "comms_array", "defence_grid"]:
+		check(Buildings.can_build(id)["ok"], "%s: %s" % [id, Buildings.can_build(id)["reason"]])
+	check_eq(GameState.camera_tier, 1, "Mk I to start")
+
+
+## The text of the hub's camera notes.
+func _notes() -> String:
+	var out := ""
+	for l: Label in _mode.find_children("*", "Label", true, false):
+		out += l.text + "\n"
+	return out
+
+
+func test_optics_upgrades_sharpen_the_hub_from_the_base_card_and_the_tree() -> void:
+	var slot := FileAccess.get_file_as_string(SaveGame.path(SaveGame.AUTO_SLOT))
+	var quality: int = GraphicsSettings.current.quality
+	GraphicsSettings.current.quality = 2   # High draws every feed at Mk III or better
+	await _to("hub")
+	var hub: Globe = _mode.screen()
+	var base: Control = hub.page_node()
+	var feed: FeedView = base.feed
+	check_eq(GraphicsSettings.look_tier(GameState.camera_tier), 1, "the picture is Mk I too")
+	var iron := Economy.amount("iron")
+	base.select("optics_lab")   # the BASE plot card: build
+	base.ui.open_menu()
+	base.ui.confirm()
+	await _frames()
+	check_eq([Buildings.tier("optics_lab"), GameState.camera_tier, feed.tier], [1, 2, 2])
+	check_eq(GraphicsSettings.look_tier(GameState.camera_tier), 2, "drawn sharper")
+	check(Economy.amount("iron") < iron, "paid")
+	check("CAM MK II" in _notes(), _notes())
+	hub.show_page("upgrades")   # the UPGRADES tree: Mk III, then Mk IV
+	await _frames()
+	for tier: int in [2, 3]:
+		iron = Economy.amount("iron")
+		base.ui._upgrades.select("optics_lab:%d" % tier)
+		base.ui._upgrades.buy()
+		await _frames()
+		check_eq([Buildings.tier("optics_lab"), GameState.camera_tier, feed.tier], [tier, tier + 1, tier + 1])
+		check_eq(GraphicsSettings.look_tier(GameState.camera_tier), tier + 1)
+		check(Economy.amount("iron") < iron, "paid")
+	check_eq(FileAccess.get_file_as_string(SaveGame.path(SaveGame.AUTO_SLOT)), slot, "no slot written")
+	await _tab()
+	check_eq(GraphicsSettings.current.quality, 2, "the presenter's graphics setting is back")
+	GraphicsSettings.current.quality = quality
+
+
+func test_the_base_card_upgrades_the_optics_lab_too() -> void:
+	await _to("hub")
+	var base: Control = (_mode.screen() as Globe).page_node()
+	GameState.buildings["optics_lab"] = 1
+	base.refresh()
+	base.select("optics_lab")
+	base.ui.open_menu()
+	base.ui.confirm()
+	await _frames()
+	check_eq([Buildings.tier("optics_lab"), GameState.camera_tier], [2, 3])

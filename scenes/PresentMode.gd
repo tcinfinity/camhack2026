@@ -45,10 +45,17 @@ const RUN_CHUNKS := ["start", "one_rock", "lava", "flat_patches", "pad", "rockfa
 	"one_rock", "lava", "gate", "pad", "gauntlet"]
 const RUN_RETURN_AFTER_M := 860.0
 const GLOBE := "res://scenes/Globe.tscn"
-## The hub as a few hours' play would leave it.
-const HUB_BUILDINGS := {"command_hab": 2, "comms_array": 1, "optics_lab": 1, "workshop": 2,
+## The hub as a few hours' play would leave it, with things left to build on
+## stage: the Optics Lab (Camera Mk II to IV), the Return Launcher, the Defence
+## Grid and the Comms Array's tiers.
+const HUB_BUILDINGS := {"command_hab": 2, "comms_array": 1, "workshop": 2,
 	"refinery": 1, "water_plant": 1, "sensor_mast": 1, "armoury": 1}
-const HUB_STORES := {"iron": 260, "ice": 90, "lumenite": 48, "vantrium": 7, "areite": 4}
+const HUB_STOCK := 999   # of everything, so nothing is out of reach
+## Every story and Earth-shipment gate, open: nothing clicked says locked.
+const HUB_FLAGS: Array[String] = ["landed", "dig_done", "base_intro_seen", "unlocked_armoury",
+	"unlocked_greenhouse", "unlocked_sensor_mast_t2", "unlocked_earth_missiles",
+	"precision_optics", "relay_satellite"]
+const CameraNotes := preload("res://hud/Notifications.gd")
 const HUB_PAGES: Array[String] = ["base", "globe", "upgrades"]
 const HUB_PAGE_S := 5.0   # each, under --autoplay
 const SilenceKit := preload("res://bosses/silence/SilenceKit.gd")
@@ -70,6 +77,7 @@ var _tbc_left := 0.0
 var _losses := 0
 var _autoplay := false
 var _hub_s := 0.0
+var _hub_quality := -1   # the presenter's own, while the hub holds it down
 var _demo := true   # demo_mode, off only while the hub is up
 
 
@@ -82,6 +90,7 @@ func _ready() -> void:
 	add_child(_layer)
 	_add_hint()
 	Debug.skip_mission.connect(_on_skip)
+	Buildings.building_changed.connect(_on_building_changed)
 	if DisplayServer.get_name() != "headless" and not GameState.has_arg("--windowed") \
 			and not GameState.has_arg("--capture"):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -91,6 +100,8 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	GameState.demo_mode = _demo
 	Debug.skip_mission.disconnect(_on_skip)
+	Buildings.building_changed.disconnect(_on_building_changed)
+	_restore_graphics()
 
 
 func section() -> String:
@@ -179,6 +190,7 @@ func _go(index: int) -> void:
 
 func _clear() -> void:
 	GameState.demo_mode = _demo
+	_restore_graphics()
 	_generation += 1
 	_title_left = 0.0
 	if _mission != null:
@@ -294,9 +306,17 @@ func _show_hub() -> void:
 func _stock_hub() -> void:
 	for id: String in HUB_BUILDINGS:
 		GameState.buildings[id] = HUB_BUILDINGS[id]
-	Economy.earn(HUB_STORES)
+	var stores := {}
+	for r: String in Economy.RESOURCES:
+		stores[r] = HUB_STOCK
+	Economy.earn(stores)
+	GameState.echo_shards = HUB_STOCK
+	GameState.water = HUB_STOCK
+	GameState.propellant = HUB_STOCK
+	_hub_quality = GraphicsSettings.current.quality
+	_set_hub_camera(1)
 	GameState.chapter = 4
-	for flag: String in ["landed", "dig_done", "base_intro_seen", "unlocked_armoury"]:
+	for flag: String in HUB_FLAGS:
 		StoryDirector.set_flag(flag)
 	GameState.story["surface_runs"] = 3
 	GameState.story["deposits"] = ["deep_canyon"]
@@ -305,6 +325,32 @@ func _stock_hub() -> void:
 	GameState.set_site_state("plains_of_dust", "available")
 	GameState.set_site_state("ash_ridge", "available")
 	SiteRegistry.from_dict({"polar_rim": {"found": true, "progress_m": 2000.0, "target_m": 5000.0}})
+
+
+## The hub's camera, Mk I to IV. A graphics setting draws feeds at some least
+## tier (High: Mk III), which would hide the first upgrades, so while the hub is
+## up it is held no higher than the camera. Never saved; _restore_graphics().
+func _set_hub_camera(tier: int) -> void:
+	GraphicsSettings.current.quality = mini(tier - 1, _hub_quality)
+	GameState.camera_tier = tier
+
+
+## The Optics Lab built or upgraded on stage: the picture sharpens at once.
+func _on_building_changed(id: String, tier: int) -> void:
+	if section() != "hub" or id != "optics_lab" or not _screen is Globe:
+		return
+	_set_hub_camera(tier + 1)
+	var camera: Dictionary = Tuning.CAMERA_TIERS[GameState.camera_tier - 1]
+	var notes := CameraNotes.new()   # the HUD's own are hidden in the hub
+	_screen.add_child(notes)
+	notes.set_left(true)   # the goal card has the right
+	notes.add("CAM %s" % camera["name"], "info", 2.5, camera["label"])
+
+
+func _restore_graphics() -> void:
+	if _hub_quality >= 0:
+		GraphicsSettings.current.quality = _hub_quality
+		_hub_quality = -1
 
 
 ## The game's own title screen: New Game (SPACE) goes on to the pad. It presses
