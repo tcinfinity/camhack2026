@@ -183,6 +183,8 @@ const LAUNCH_RESTART_S := 2.0          # banner time before a checkpoint restart
 const LAUNCH_SHAKE_S := 0.35
 const LAUNCH_GLITCH_NEAR_M := 2.0      # rocks passing this close to the displayed rocket block glitches
 const LAUNCH_SHAKE_M := 0.3
+const ARRIVAL_TEACH_AT_S := 1.0       # pause to explain the burn, once the display is up
+const ARRIVAL_TEACH_LAYER := 21       # the gauge sits above the teach dim (layer 20)
 
 # --- Earth launch and landing (E) ------------------------------------------
 const EARTH_COUNT_S := 20.0          # the countdown starts at T-minus this

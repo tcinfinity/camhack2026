@@ -17,7 +17,7 @@ func _source(id: String) -> Dictionary:
 
 func test_every_teach_beat_is_written_in_teach_json() -> void:
 	var teach := StoryText.all("teach")
-	for beat: Dictionary in LaunchTeach.BEATS + LaunchTeach.DEMO_BEATS:
+	for beat: Dictionary in LaunchTeach.BEATS + LaunchTeach.DEMO_BEATS + LaunchTeach.ARRIVAL_BEATS:
 		var id := str(beat["id"])
 		check(not beat.has("text"), id + ": no words in the script")
 		check(str(teach.get(id, {}).get("text", "")) != "", id + ": in teach.json or teach/")
