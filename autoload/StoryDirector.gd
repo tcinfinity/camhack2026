@@ -9,8 +9,8 @@ extends Node
 ## "unlocked_<id>" for each of its "unlocks", and each flag in its "sets".
 ##
 ## Events: "landed", "run_finished" (once per run or dig), "building_built",
-## "shipment_sent", "shipment_arrived", "boss_defeated". Each also sets the flag
-## of the same name, and a finished dig sets "dig_done".
+## "shipment_sent", "shipment_arrived", "boss_defeated", "chase_finished". Each
+## also sets the flag of the same name, and a finished dig sets "dig_done".
 ##
 ## A chapter's "cutscene" plays once at the hub, unless its "unless" flag is set
 ## by then. Its "beats" ([{"cutscene", "needs"}]) are more of them, each once the
@@ -78,13 +78,29 @@ func unseen_cutscenes() -> Array[String]:
 	return out
 
 
-## The hub's "NEXT: build the Armoury"; "" once the story is over.
+## The hub's "NEXT: build the Armoury"; "" once the story is over. After the
+## first Echo it points at a weapon until the rover has one (CB-005 step 6).
 func next_goal() -> String:
+	var arm := _arm_goal()
+	if arm != "":
+		return arm
 	var next := _entry(GameState.chapter + 1 if flag("landed") else 1)
 	if not next.is_empty():
 		return next["goal"]
 	var finale: Dictionary = _load().get("finale", {})
 	return "" if flag(finale.get("done_flag", "")) else str(finale.get("goal", ""))
+
+
+## "" unless the Echo has been met and the rover never armed.
+func _arm_goal() -> String:
+	if GameState.demo_mode or not flag("chase_finished") or flag("echo_armed") \
+			or not Loadout.fitted_weapons().is_empty():
+		return ""
+	var goals: Dictionary = _load().get("after_chase", {})
+	if int(tier_of.call("armoury")) >= 1:
+		return str(goals.get("fit", ""))
+	var pending: Dictionary = GameState.story.get("building_pending", {})
+	return str(goals.get("building" if pending.has("armoury") else "build", ""))
 
 
 func _advance() -> void:
