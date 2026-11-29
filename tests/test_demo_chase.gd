@@ -85,9 +85,37 @@ func test_the_demo_goes_chase_then_cliffhanger_then_end() -> void:
 
 
 func test_the_demo_ends_with_the_cliffhanger_even_if_it_got_away() -> void:
-	await _go("chase")
-	await _finish_chase("escaped")
-	check_eq(_main.step, "cliffhanger")
+	for reason: String in ["escaped", "caught"]:
+		await _go("chase")
+		await _finish_chase(reason)
+		check_eq(_main.step, "cliffhanger")
+		check(tree.root.get_node_or_null("Cutscene_cliffhanger_away") != null,
+			reason + ": the one with no wreck")
+		check(tree.root.get_node_or_null("Cutscene_cliffhanger") == null, reason)
+		await _skip()
+		check_eq(_main.step, "end", reason)
+
+
+## #215 5: the road and the sounds are made while the results are up, not in the
+## chase's first frame and at the kill.
+func test_the_results_screen_gets_the_chase_ready() -> void:
+	ChaseArena._mesh = null
+	ChaseArena._arrays = []
+	ChaseSfx._streams.clear()
+	await _go("results:run")
+	var warm: Node = _main.find_child("ChaseWarm", true, false)
+	check(warm != null, "nothing warming")
+	if warm == null:
+		return
+	var drawn: Array = warm.find_children("*", "Node3D", true, false)
+	for kind: String in ["Pursuer", "ChaseBlast", "ChaseHit", "ChaseStrikeMarker"]:
+		check(drawn.any(func(n: Node) -> bool:
+			return (n.get_script() as Script) != null and n.get_script().get_global_name() == kind),
+			kind + " is not drawn ahead of time")
+	warm.finish()
+	check(not ChaseArena._arrays.is_empty() or ChaseArena._mesh != null, "the road")
+	for id: String in ChaseSfx.IDS:
+		check(ChaseSfx._streams.has(id), id + " is not made")
 
 
 func test_the_hub_offers_the_chase_from_the_first_echo_chapter() -> void:

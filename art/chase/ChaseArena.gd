@@ -12,6 +12,7 @@ const COPIES := 3          # one behind, the one being driven, one ahead
 const BLEND_M := 30.0      # the start of the chunk fades in from the terrain past its end
 
 static var _mesh: ArrayMesh
+static var _arrays := []             # made ahead by prepare(), until committed
 static var _flat := RunLevel.new()   # no segments: road height 0 everywhere
 
 
@@ -76,10 +77,19 @@ static func loop_arrays() -> Array:
 	return arrays
 
 
+## The slow part of the road, ahead of time. Safe on a worker thread once
+## RunTerrain.warm_up() has run.
+static func prepare() -> void:
+	if _mesh == null and _arrays.is_empty():
+		_arrays = loop_arrays()
+
+
 func _init() -> void:
 	name = "Arena"
 	if _mesh == null:
-		_mesh = RunRoad.commit("", loop_arrays())
+		prepare()
+		_mesh = RunRoad.commit("", _arrays)
+		_arrays = []
 	var one := level(1, false)
 	for i in COPIES:
 		var copy := Node3D.new()

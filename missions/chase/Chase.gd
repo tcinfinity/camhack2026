@@ -25,6 +25,7 @@ const ChaseStrikeView := preload("res://missions/chase/ChaseStrikeView.gd")
 const EncounterRules := preload("res://missions/chase/ChaseEncounterRules.gd")
 const EncounterView := preload("res://missions/chase/ChaseEncounterView.gd")
 const Prompt := preload("res://missions/chase/ChasePrompt.gd")
+const ChaseWarm := preload("res://missions/chase/ChaseWarm.gd")
 const HINTS := "A/D lane · W/S speed · SPACE jump · 1 2 3 missile\nIt follows your tracks: steer out late"
 const INPUT_COMMANDS := {"move_left": "lane_left", "move_right": "lane_right", "primary": "jump",
 	"move_up": "speed_up", "move_down": "slow_down"}
@@ -81,6 +82,7 @@ var _ready_at := READY_LINE_S  # Link.now of the "no weapons" lines
 
 
 func _ready() -> void:
+	ChaseWarm.finish()
 	autoplay = autoplay or GameState.has_arg("--autoplay")
 	_old_feed_delay = Tuning.FEED_DELAY
 	Tuning.FEED_DELAY = maxf(float(GameState.arg_value("--feed-delay", str(Tuning.FEED_DELAY))), 0.0)
