@@ -246,6 +246,8 @@ func _end_prospect(reason: String) -> void:
 		"pad_banks": _cargo.pad_banks, "craft_lost": craft_lost})
 	if _tutorial != null:
 		result["tutorial"] = true
+		if not GameState.demo_mode:
+			GameState.story["teach_first_dig"] = true  # the dig it leads to (DigTeach)
 	finish(result)
 
 
