@@ -205,7 +205,7 @@ class _Overlay extends Control:
 			var left := mid.x - w * 0.5
 			_line(HudStyle.font("title", 40), Vector2(left, mid.y - 48.0), "PREPARE FOR LANDING", 40,
 				HudStyle.TEXT, w)
-			_line(HudStyle.font("label", 22), Vector2(left, mid.y), "WASD tilt  ·  SPACE / SHIFT throttle  ·  E cut engines",
+			_line(HudStyle.font("label", 22), Vector2(left, mid.y), "WASD lean  ·  SPACE more thrust  ·  SHIFT less  ·  E cut engines",
 				22, HudStyle.TEXT, w)
 			_line(caps, Vector2(left, mid.y + 38.0), "YOUR COMMANDS TAKE %.1f s TO ARRIVE" % Tuning.LANDING_DELAY,
 				HudStyle.LABEL, HudStyle.AMBER, w)

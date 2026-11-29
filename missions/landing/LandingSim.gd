@@ -5,17 +5,26 @@ extends RefCounted
 ## Deterministic (the gusts are a function of its own time), so a copy() can be
 ## stepped ahead, which is how the autopilot allows for the delay. Owner: E.
 ##
-## pos is metres over the ground seen from above (x right, y screen-up); alt is
-## the height of the footpads. tilt (x, y radians) pushes the lander that way.
-## level is the throttle: it sets the descent rate the engines hold, from
-## LANDING_VY_MIN (0) to LANDING_VY_MAX (1). After cutoff it free-falls.
+## pos is metres over the ground seen from above (x right, y screen-up) from the
+## pad's centre; alt is the height of the footpads. tilt (x, y radians) pushes
+## the lander that way. level is the throttle: real thrust, LANDING_THRUST at 1,
+## against Mars gravity, burning fuel (seconds of full throttle). The engines
+## stop at cutoff or flame-out, and then it free-falls. Gusts each come from a
+## new side and are announced by next_gust() before they hit.
+
+## The side each gust pushes towards (degrees, 0 = right, 90 = screen-up) and
+## its strength, in turn.
+const GUSTS: Array[Vector2] = [Vector2(-25.0, 1.0), Vector2(170.0, 1.0), Vector2(260.0, 0.9),
+	Vector2(60.0, 0.85), Vector2(215.0, 0.95), Vector2(0.0, 1.0)]
 
 var pos := Vector2.ZERO
 var alt := 0.0
 var vel := Vector2.ZERO      # drift, m/s
-var vy := 0.0                # up is positive
+var vy := -Tuning.LANDING_START_DESCENT   # up is positive
 var tilt := Vector2.ZERO
 var level := Tuning.LANDING_START_LEVEL
+var fuel := Tuning.LANDING_FUEL_S
+var flameout := false
 var tilt_input := Vector2.ZERO
 var throttle_input := 0      # -1 | 0 | 1
 var engines := true
@@ -23,12 +32,15 @@ var outcome := ""            # "" | "soft" | "hard" | "crash"
 var time := 0.0
 var touchdown := Vector3.ZERO  # (descent, drift, tilt) at contact
 var gusts := true
+var gust_period := Tuning.LANDING_GUST_PERIOD_S
 
 
-func _init(start_alt := Tuning.LANDING_START_ALT_M) -> void:
+func _init(start_alt := Tuning.LANDING_START_ALT_M, fuel_s := Tuning.LANDING_FUEL_S,
+		period := Tuning.LANDING_GUST_PERIOD_S) -> void:
 	alt = start_alt
+	fuel = fuel_s
+	gust_period = period
 	vel = Tuning.LANDING_START_DRIFT
-	vy = lerpf(Tuning.LANDING_VY_MIN, Tuning.LANDING_VY_MAX, level)
 
 
 func apply(cmd: Dictionary) -> void:
@@ -41,18 +53,48 @@ func apply(cmd: Dictionary) -> void:
 			engines = false
 
 
-## Sideways gust (m/s^2) and how it rolls the lander (rad/s) at time t.
+## Sideways push of the wind (m/s^2) at time t: calm, then gust after gust.
 func wind(t: float) -> Vector2:
-	if not gusts:
+	var since := t - Tuning.LANDING_GUST_FIRST_S
+	if not gusts or since < 0.0:
 		return Vector2.ZERO
-	return Vector2(sin(t * 0.53 + 0.4) * 0.6 + sin(t * 1.31 + 2.0) * 0.4,
-		sin(t * 0.47 + 2.6) * 0.6 + sin(t * 1.13 + 0.7) * 0.4) * Tuning.LANDING_WIND
+	var i := int(since / gust_period)
+	var from := _gust(i - 1) if i > 0 else Vector2.ZERO
+	return from.lerp(_gust(i), clampf(fmod(since, gust_period) / Tuning.LANDING_GUST_RAMP_S, 0.0, 1.0))
 
 
+## How a gust rolls the lander as it hits (rad/s) at time t.
 func gust_roll(t: float) -> Vector2:
-	if not gusts:
+	var since := t - Tuning.LANDING_GUST_FIRST_S
+	if not gusts or since < 0.0 or fmod(since, gust_period) > Tuning.LANDING_GUST_KICK_S:
 		return Vector2.ZERO
-	return Vector2(sin(t * 0.91 + 1.1), sin(t * 0.77 + 3.9)) * Tuning.LANDING_GUST_TILT
+	return _gust(int(since / gust_period)) / Tuning.LANDING_WIND * Tuning.LANDING_GUST_KICK
+
+
+## The gust about to hit, once it is within the warning time:
+## {"push": Vector2 (as wind()), "in": seconds}, else {}.
+func next_gust(t: float) -> Dictionary:
+	if not gusts:
+		return {}
+	var i := maxi(ceili((t - Tuning.LANDING_GUST_FIRST_S) / gust_period), 0)
+	var wait := Tuning.LANDING_GUST_FIRST_S + i * gust_period - t
+	return {"push": _gust(i), "in": wait} if wait <= Tuning.LANDING_GUST_WARN_S else {}
+
+
+func _gust(i: int) -> Vector2:
+	var g := GUSTS[i % GUSTS.size()]
+	return Vector2.from_angle(deg_to_rad(g.x)) * g.y * Tuning.LANDING_WIND
+
+
+## True once falling this fast at this height means braking has to start now.
+## `lag` is how long a throttle command takes to act.
+static func brake_now(height: float, descent: float, lag: float) -> bool:
+	var safe := Tuning.LANDING_SOFT.x * 0.5
+	if descent <= safe:
+		return false
+	var decel := (Tuning.LANDING_THRUST - Tuning.LANDING_GRAVITY) * 0.75   # some margin
+	var ramp := 0.8 / Tuning.LANDING_LEVEL_RATE                            # throttling up
+	return descent * (lag + ramp) + (descent * descent - safe * safe) / (2.0 * decel) >= height
 
 
 func step(dt: float) -> void:
@@ -63,14 +105,15 @@ func step(dt: float) -> void:
 	var exposure := clampf(alt / 12.0, 0.35, 1.0)
 	if engines:
 		level = clampf(level + throttle_input * Tuning.LANDING_LEVEL_RATE * dt, 0.0, 1.0)
-		var want := lerpf(Tuning.LANDING_VY_MIN, Tuning.LANDING_VY_MAX, level)
-		vy = move_toward(vy, want, Tuning.LANDING_VY_ACCEL * dt)
+		fuel = maxf(fuel - level * dt, 0.0)
+		if fuel <= 0.0:
+			engines = false
+			flameout = true
 		tilt += (tilt_input * Tuning.LANDING_TILT_RATE + gust_roll(time) * exposure) * dt
 		tilt -= tilt * Tuning.LANDING_SELF_LEVEL * dt
 		tilt = tilt.limit_length(Tuning.LANDING_TILT_MAX)
 		vel += Vector2(sin(tilt.x), sin(tilt.y)) * Tuning.LANDING_TILT_ACCEL * dt
-	else:
-		vy -= Tuning.LANDING_GRAVITY * dt
+	vy += ((level * Tuning.LANDING_THRUST if engines else 0.0) - Tuning.LANDING_GRAVITY) * dt
 	vel += wind(time) * exposure * dt
 	vel -= vel * Tuning.LANDING_DRAG * dt
 	pos += vel * dt
@@ -81,12 +124,12 @@ func step(dt: float) -> void:
 
 ## How a touchdown with these numbers ends. Landing with the engines still
 ## running blasts the ground under the legs: never better than "hard".
-static func judge(descent: float, drift: float, lean: float, engines_on: bool) -> String:
+static func judge(descent: float, drift: float, lean: float, engines_on: bool, off_pad := 0.0) -> String:
 	var soft := Tuning.LANDING_SOFT
 	var hard := Tuning.LANDING_HARD
-	if descent > hard.x or drift > hard.y or lean > hard.z:
+	if descent > hard.x or drift > hard.y or lean > hard.z or off_pad > Tuning.LANDING_PAD_CRASH_M:
 		return "crash"
-	if descent > soft.x or drift > soft.y or lean > soft.z or engines_on:
+	if descent > soft.x or drift > soft.y or lean > soft.z or engines_on or off_pad > Tuning.LANDING_PAD_M:
 		return "hard"
 	return "soft"
 
@@ -94,7 +137,7 @@ static func judge(descent: float, drift: float, lean: float, engines_on: bool) -
 func _touch_down() -> void:
 	alt = 0.0
 	touchdown = Vector3(maxf(-vy, 0.0), vel.length(), tilt.length())
-	outcome = judge(touchdown.x, touchdown.y, touchdown.z, engines)
+	outcome = judge(touchdown.x, touchdown.y, touchdown.z, engines, pos.length())
 	engines = false
 	vy = 0.0
 	vel = Vector2.ZERO
@@ -102,7 +145,7 @@ func _touch_down() -> void:
 
 func copy() -> LandingSim:
 	var c := LandingSim.new()
-	for p: String in ["pos", "alt", "vel", "vy", "tilt", "level", "tilt_input", "throttle_input",
-			"engines", "outcome", "time", "touchdown", "gusts"]:
+	for p: String in ["pos", "alt", "vel", "vy", "tilt", "level", "fuel", "flameout", "tilt_input",
+			"throttle_input", "engines", "outcome", "time", "touchdown", "gusts", "gust_period"]:
 		c.set(p, get(p))
 	return c

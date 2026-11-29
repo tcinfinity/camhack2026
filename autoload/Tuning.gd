@@ -235,21 +235,32 @@ const EARTH_FADE_IN_S := 0.6         # the tutorial fades in after the Earth par
 
 # Mars dust-storm landing (CB-002 §1.4). Metres, seconds, radians.
 const LANDING_START_ALT_M := 110.0
-const LANDING_START_ALT_DEMO_M := 50.0
-const LANDING_START_DRIFT := Vector2(1.6, -0.9)  # m/s: right, screen-up
-const LANDING_GRAVITY := 3.71         # Mars, once the engines are cut
-const LANDING_VY_MIN := -10.0         # descent rate at throttle 0 ...
-const LANDING_VY_MAX := 1.0           # ... and at throttle 1
-const LANDING_START_LEVEL := 0.36     # about -6 m/s
-const LANDING_LEVEL_RATE := 0.25      # throttle share per second held
-const LANDING_VY_ACCEL := 3.0         # how fast the descent rate follows the throttle
-const LANDING_TILT_RATE := 0.21       # rad/s while a WASD key is held (12 deg/s)
+const LANDING_START_ALT_DEMO_M := 65.0
+const LANDING_START_DRIFT := Vector2(0.9, -0.5)  # m/s: right, screen-up
+const LANDING_START_DESCENT := 6.0    # m/s down at the start
+const LANDING_GRAVITY := 3.71         # Mars
+const LANDING_THRUST := 8.0           # m/s^2 up at full throttle (hover is 46 %)
+const LANDING_START_LEVEL := 0.3
+const LANDING_LEVEL_RATE := 0.6       # throttle share per second held
+const LANDING_FUEL_S := 12.0          # seconds of full throttle in the tank ...
+const LANDING_FUEL_DEMO_S := 9.0      # ... on the shorter --demo descent
+const LANDING_TILT_RATE := 0.3        # rad/s while a WASD key is held (17 deg/s)
 const LANDING_TILT_MAX := 0.42        # 24 deg
 const LANDING_SELF_LEVEL := 0.12      # 1/s the tilt bleeds off by itself
 const LANDING_TILT_ACCEL := 3.7       # sideways m/s^2 per sin(tilt)
 const LANDING_DRAG := 0.03            # 1/s on the drift
-const LANDING_WIND := 0.28            # m/s^2 of the strongest gust
-const LANDING_GUST_TILT := 0.045      # rad/s a gust can roll the lander
+# Gusts: one every period, each from a new side, announced WARN seconds ahead.
+# Each shoves the lander sideways and rolls it over for the first KICK seconds.
+const LANDING_GUST_FIRST_S := 2.5
+const LANDING_GUST_PERIOD_S := 4.5
+const LANDING_GUST_PERIOD_DEMO_S := 4.0
+const LANDING_GUST_WARN_S := 1.8
+const LANDING_GUST_RAMP_S := 0.4
+const LANDING_WIND := 0.55            # m/s^2 of the strongest gust
+const LANDING_GUST_KICK := 0.22       # rad/s it rolls the lander ...
+const LANDING_GUST_KICK_S := 1.1      # ... for this long
+const LANDING_PAD_M := 8.0            # touch down this close to the pad's centre for "soft"
+const LANDING_PAD_CRASH_M := 30.0     # past this it is rocks
 # Touchdown limits: [descent m/s, drift m/s, tilt rad]. Beyond "hard" is a crash.
 const LANDING_SOFT := Vector3(3.8, 1.5, 0.17)
 const LANDING_HARD := Vector3(6.5, 4.0, 0.36)

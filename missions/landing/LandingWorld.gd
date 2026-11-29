@@ -33,6 +33,7 @@ func _init() -> void:
 	add_child(_env)
 	_build_ground()
 	_build_rocks()
+	_build_pad()
 	_build_lander()
 	_build_dust()
 	camera.fov = 74.0
@@ -111,6 +112,28 @@ func _build_rocks() -> void:
 		mi.multimesh = mm
 		mi.material_override = ArtKit.material(ArtKit.BOULDER.lightened(0.08), 0.9)
 		add_child(mi)
+
+
+## The landing pad at the centre: a bright ring, a cross and four beacons.
+func _build_pad() -> void:
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.albedo_color = Color(0.45, 0.92, 1.0)
+	var radius := Tuning.LANDING_PAD_M
+	for spec: Array in [[radius, 0.45], [radius * 0.4, 0.25]]:
+		var ring := TorusMesh.new()
+		ring.outer_radius = spec[0]
+		ring.inner_radius = float(spec[0]) - float(spec[1])
+		ring.rings = 64
+		var mi := ArtKit.part(ring, paint, Vector3(0.0, 0.4, 0.0))
+		mi.scale.y = 0.15
+		add_child(mi)
+	for arm: Vector3 in [Vector3(radius * 0.6, 0.05, 0.25), Vector3(0.25, 0.05, radius * 0.6)]:
+		add_child(ArtKit.part(ArtKit.rounded_box(arm, 0.02), paint, Vector3(0.0, 0.4, 0.0)))
+	for i in 4:
+		var a := TAU * i / 4.0 + PI * 0.25
+		add_child(ArtKit.part(ArtKit.sphere(0.35, 0.7, 10), paint,
+			Vector3(cos(a), 0.0, sin(a)) * radius + Vector3(0.0, 0.6, 0.0)))
 
 
 ## What the nose camera sees of its own craft: four engines and their flames,
