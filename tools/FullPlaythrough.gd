@@ -313,14 +313,13 @@ func wanted_shipments() -> Array[String]:
 	return out
 
 
-## The buildings the arc needs that neither stand nor are being built. Those
+## The buildings the arc needs that do not stand yet. Those
 ## past the Return Launcher wait until it stands, so they do not eat its iron.
 func _shopping() -> Array:
-	var queued: Dictionary = GameState.story.get(Buildings.PENDING, {})
 	var core := SHOPPING.find(["return_launcher", 1]) + 1
 	var list := SHOPPING if Buildings.tier("return_launcher") >= 1 else SHOPPING.slice(0, core)
 	return list.filter(func(item: Array) -> bool:
-		return Buildings.tier(item[0]) < int(item[1]) and not queued.has(item[0]))
+		return Buildings.tier(item[0]) < int(item[1]))
 
 
 ## Ash Ridge is still unknown and the laser array, which needs it, unsent.
@@ -544,6 +543,7 @@ func build_at_base(base: Control, id: String) -> bool:
 			at = spot
 	if at == "":
 		return false
+	var was := Buildings.tier(id)
 	base.select(at)
 	base.ui.build_button.pressed.emit()
 	var choice: int = base.ui.choices.find(id)
@@ -551,7 +551,7 @@ func build_at_base(base: Control, id: String) -> bool:
 		return false
 	base.ui.choose(choice)
 	base.ui.confirm_button.pressed.emit()
-	return not Buildings.can_build(id)["ok"]
+	return Buildings.tier(id) > was
 
 
 ## The scripted player fits what it can for a run: the lance once the Armoury
