@@ -90,6 +90,8 @@ func test_the_demo_arrival_starts_a_prospecting_run() -> void:
 	check_eq(RunState.site_id, Tuning.GLOBE_DEMO_SITE)
 	main.free()  # skips the cutscene it started
 	tree.paused = false
+	for i in 2:  # ... whose player goes at the end of a frame, still taking keys
+		await tree.process_frame
 	RunState.finish("returned")
 	SaveGame.restore(saved)
 	Link.reset(0.0)

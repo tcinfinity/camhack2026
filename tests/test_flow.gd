@@ -59,8 +59,8 @@ func test_demo_flow_in_order_and_back_to_the_splash() -> void:
 	for id: String in MainScript.MISSIONS:
 		check_eq(GameState.results.get(id, {}).get("skipped", false), true, "%s result" % id)
 	await _skip(1)
-	var want: Array[String] = MainScript.STEPS.duplicate()
-	want.append("splash")
+	var want: Array[String] = ["splash", "launch", "landing", "arrival", "run", "chase",
+			"cliffhanger", "end", "splash"]
 	check_eq(_steps, want, "steps")
 	# The end card read every mission's result before the splash reset them.
 	check(GameState.results.is_empty(), "splash resets results for the next run")
