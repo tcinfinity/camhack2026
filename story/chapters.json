@@ -2,7 +2,7 @@
 	"chapters": [
 		{"n": 1, "title": "Touchdown", "goal": "NEXT: land on Mars",
 			"beat": "The base hub and the first prospecting runs.",
-			"needs": {"flag": "landed"}, "cutscene": "",
+			"cutscene": "",
 			"unlocks": ["workshop", "refinery"]},
 		{"n": 2, "title": "By the road", "goal": "NEXT: drive the story run",
 			"beat": "Something tall is waiting beside the road.",
