@@ -30,7 +30,7 @@ const DRAG_RAD_PER_PX := 0.006
 const ZOOM_MIN := 4.2
 const ZOOM_MAX := 5.8
 const PIN_PICK_PX := 34.0
-const RESOURCE_NAMES := {"iron": "Iron", "ice": "Ice", "lumenite": "Lumenite", "rare": "Rare ore"}
+const RESOURCE_NAMES := Economy.NAMES
 const LABEL_GAP := 14.0
 const STATE_TEXT := {"locked": "LOCKED", "available": "AVAILABLE", "explored": "EXPLORED", "depleted": "DEPLETED"}
 
@@ -87,7 +87,7 @@ func _ready() -> void:
 	var deposit := GameState.arg_value("--globe-deposit")  # captures: hub states
 	if deposit != "":
 		GameState.story["deposits"] = [deposit]
-		Economy.earn({"iron": 42, "ice": 17, "lumenite": 6, "rare": 1})
+		Economy.earn({"iron": 42, "ice": 17, "lumenite": 6, "vantrium": 1})
 	var prospect := GameState.arg_value("--globe-prospect")
 	if prospect != "":
 		SiteRegistry.from_dict({prospect: {"found": true, "progress_m": 2000.0, "target_m": 5000.0}})
@@ -452,6 +452,7 @@ func _build_overlay() -> void:
 	title.add_child(gap)
 	title.add_child(HudStyle.text("In store", 11, HudStyle.TEXT_DIM, "caps"))
 	_resources = ResourceStrip.new()
+	_resources.columns = 3
 	title.add_child(_resources)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.add_child(title)
@@ -511,13 +512,14 @@ func _fill_briefing(s: Dictionary) -> void:
 	add.call(HudStyle.text("Briefing · danger %d / 5" % s["danger"], 12, HudStyle.AMBER, "caps"))
 	add.call(HudStyle.text(s["name"], 34, HudStyle.TEXT, "bold"))
 	var rows := [
-		["Resources", ", ".join(s.get("resources", [])) + "  ·  tier %s" % ["I", "II", "III"][int(s["resource_tier"]) - 1]],
 		["Known hazards", ", ".join(s.get("hazards", []))],
 		["Camera", "Mk %s or better" % ["I", "II", "III", "IV"][clampi(int(s.get("camera_tier", 1)), 1, 4) - 1]],
 		["Upgrades", ", ".join(s.get("upgrades", [])) if not (s.get("upgrades", []) as Array).is_empty() else "none needed"],
 	]
 	if _state(s["id"]) == "explored":
 		rows.append(["Explored", "%d%%" % roundi(GameState.site_explored(s["id"]) * 100.0)])
+	add.call(_minerals_row("Surface run scoops", s["surface"]))
+	add.call(_minerals_row("Deep dig mines · tier %s" % ["I", "II", "III"][int(s["resource_tier"]) - 1], s["dig"]))
 	for r: Array in rows:
 		var row := VBoxContainer.new()
 		row.add_theme_constant_override("separation", 0)
@@ -539,6 +541,24 @@ func _fill_briefing(s: Dictionary) -> void:
 	if not has_deposit(s["id"]):
 		add.call(HudStyle.text("Deep dig: no deposit found here yet", 12, HudStyle.TEXT_DIM, "caps"))
 	add.call(buttons)
+
+
+## An icon and name for each resource a site's run or dig gives.
+func _minerals_row(title: String, resources: Array) -> Control:
+	var row := VBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
+	row.add_child(HudStyle.text(title, 11, HudStyle.TEXT_DIM, "caps"))
+	var line := HFlowContainer.new()
+	line.custom_minimum_size.x = 380.0
+	line.add_theme_constant_override("h_separation", 16)
+	for r: String in resources:
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 6)
+		pair.add_child(ResourceIcon.make(r, 18))
+		pair.add_child(HudStyle.text(RESOURCE_NAMES[r], 17, ResourceIcon.color(r), "label"))
+		line.add_child(pair)
+	row.add_child(line)
+	return row
 
 
 ## A boxless text button: spaced caps with a thin underline.

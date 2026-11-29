@@ -4,7 +4,6 @@ extends Control
 
 signal tab_pressed(tab: String)
 
-const NAMES := {"iron": "Iron", "ice": "Ice", "lumenite": "Lumenite", "rare": "Rare ore", "echo_shards": "Echo shards"}
 const CARD_W := 400.0
 
 var build_button: Button
@@ -103,7 +102,7 @@ func _fill_card() -> void:
 		var cost: Dictionary = {} if building else next.get("cost", {})  # paid already
 		for r: String in cost:
 			var have := GameState.echo_shards if r == "echo_shards" else Economy.amount(r)
-			_add(_lines, "%s  %d  (you have %d)" % [NAMES.get(r, r), int(cost[r]), have], 17,
+			_add(_lines, "%s  %d  (you have %d)" % [Economy.NAMES.get(r, "Echo shards"), int(cost[r]), have], 17,
 					HudStyle.TEXT_DIM if have >= int(cost[r]) else HudStyle.RED)
 	for upgrade in Buildings.upgrades(selected):
 		_add(_lines, "%s · %s" % [upgrade["name"], "Open" if upgrade["locked"] == "" else upgrade["locked"]],
@@ -131,7 +130,7 @@ func _fill_stores() -> void:
 	_clear(_stores)
 	_add(_stores, "Stores", 13, HudStyle.AMBER, "caps", true)
 	for r: String in Economy.RESOURCES:
-		_add(_stores, "%s %d" % [NAMES[r], Economy.amount(r)], 18, HudStyle.TEXT, "medium", true)
+		_add(_stores, "%s %d" % [Economy.NAMES[r], Economy.amount(r)], 18, HudStyle.TEXT, "medium", true)
 	_add(_stores, "Echo shards %d" % GameState.echo_shards, 18, HudStyle.TEXT, "medium", true)
 	var transit := Shipments.in_transit().size()
 	if transit > 0:

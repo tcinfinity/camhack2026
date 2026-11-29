@@ -18,7 +18,9 @@ const SURFACES := {
 	"iron": {"rough": 0.62, "metal": 0.7, "glow": 0.0, "coat": 0.0},
 	"ice": {"rough": 0.06, "metal": 0.05, "glow": 0.18, "coat": 1.0},
 	"lumenite": {"rough": 0.2, "metal": 0.2, "glow": 0.28, "coat": 0.5},
-	"rare": {"rough": 0.24, "metal": 1.0, "glow": 0.1, "coat": 0.0},
+	"vantrium": {"rough": 0.34, "metal": 0.95, "glow": 0.0, "coat": 0.0},
+	"areite": {"rough": 0.14, "metal": 0.4, "glow": 0.12, "coat": 0.8},
+	"solite": {"rough": 0.24, "metal": 1.0, "glow": 0.2, "coat": 0.0},
 }
 ## Turns the rover and hopper side-rear to the camera, which looks down -Z so the
 ## low sun is in shot.
@@ -304,8 +306,12 @@ func _build_beads() -> void:
 	shard.size = Vector3(0.1, 0.13, 0.085)
 	var spike := _crystal(0.048, 0.19, 6)
 	var gem := _crystal(0.088, 0.15, 5)
+	var ingot := BoxMesh.new()
+	ingot.size = Vector3(0.11, 0.07, 0.08)
+	var nodule := ArtKit.sphere(0.065, 0.13, 10)
 	var meshes := {"iron": _faceted(lump, 0.45), "ice": _faceted(shard, 0.2),
-			"lumenite": _faceted(spike), "rare": _faceted(gem)}
+			"lumenite": _faceted(spike), "vantrium": _faceted(ingot), "areite": _faceted(nodule, 0.15),
+			"solite": _faceted(gem)}
 	for r: String in meshes:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D

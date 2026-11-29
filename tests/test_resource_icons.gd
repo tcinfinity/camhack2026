@@ -1,7 +1,8 @@
 extends "res://tests/TestCase.gd"
 ## One distinct icon per resource, and the store strips that carry them.
 
-const ALL: Array[String] = ["iron", "ice", "lumenite", "rare", "water", "propellant", "echo_shard"]
+const ALL: Array[String] = ["iron", "ice", "lumenite", "vantrium", "areite",
+		"solite", "water", "propellant", "echo_shard"]
 
 
 func test_every_resource_has_its_own_icon_that_stays_in_its_box() -> void:
@@ -28,10 +29,10 @@ func test_make_gives_a_square_control_of_that_size() -> void:
 
 func test_a_strip_shows_an_icon_and_amount_per_resource() -> void:
 	var strip := ResourceStrip.new()
-	strip.show_stock({"iron": 31, "ice": 0, "lumenite": 4, "rare": 2})
-	check_eq(strip.icons().size(), 4, "one each")
-	for part: String in ["Iron 31", "Ice 0", "Lumenite 4", "Rare ore 2"]:
+	strip.show_stock({"iron": 31, "ice": 0, "lumenite": 4, "areite": 2})
+	check_eq(strip.icons().size(), Economy.RESOURCES.size(), "one each")
+	for part: String in ["Iron 31", "Ice 0", "Lumenite 4", "Areite 2", "Solite 0"]:
 		check(part in strip.text, "%s in %s" % [part, strip.text])
 	strip.show_stock({"iron": 1})
-	check_eq(strip.icons().size(), 4, "redrawn, not appended")
+	check_eq(strip.icons().size(), Economy.RESOURCES.size(), "redrawn, not appended")
 	strip.free()

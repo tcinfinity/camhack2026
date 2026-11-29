@@ -44,8 +44,8 @@ func _run(banked: int) -> Dictionary:
 func test_a_small_haul_says_how_far_short_the_workshop_is() -> void:
 	var d := _run(10)
 	check_eq(d.get("line"), "debrief_short_1")
-	check_eq(d.get("banked"), "Banked: +6 iron · +2 ice · +2 lumenite")
-	check_eq(d.get("build"), "Next build: Workshop · 24 more iron")
+	check_eq(d.get("banked"), "Banked: +10 iron")
+	check_eq(d.get("build"), "Next build: Workshop · 20 more iron")
 
 
 func test_enough_in_store_names_the_building_and_what_it_opens() -> void:

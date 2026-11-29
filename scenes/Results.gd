@@ -25,6 +25,7 @@ var dings := 0                # counter ticks heard, and final chimes
 var chimes := 0
 
 var _yields := {}
+var _shown: Array[String] = []  # the bins: what this site and haul can give
 var _ticked := 0
 var _last_ding := -1.0
 var _t := 0.0
@@ -39,8 +40,11 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if get_tree().current_scene == self and GameState.has_arg("--results-sample"):
 		_sample()
-	_yields = Sieve.process(int(result.get("banked", 0)), str(result.get("site_id", "")), refinery_tier)
+	_yields = Sieve.earnings(result, refinery_tier)
 	Economy.earn(_yields)
+	var here: Array = Sieve.minerals(str(result.get("site_id", "")), "dig") if _layer() == "dig" \
+			else Sieve.surface_row(result).keys()
+	_shown = Economy.RESOURCES.filter(func(r: String) -> bool: return _yields[r] > 0 or r in here)
 	if result.get("reason", "returned") == "returned":
 		sequence = BankedSequence.new(_yields)
 		_build_banked()
@@ -178,20 +182,21 @@ func _build_banked() -> void:
 	var bins := HBoxContainer.new()
 	bins.alignment = BoxContainer.ALIGNMENT_CENTER
 	bins.add_theme_constant_override("separation", 64)
-	for r: String in Economy.RESOURCES:
+	for r: String in _shown:
 		var bin := HBoxContainer.new()
 		bin.add_theme_constant_override("separation", 12)
 		bin.add_child(ResourceIcon.make(r, 48))
 		var words := VBoxContainer.new()
 		words.add_theme_constant_override("separation", 0)
-		words.add_child(HudStyle.text(Globe.RESOURCE_NAMES[r], 13, ResourceIcon.color(r), "caps_bold"))
+		words.add_child(HudStyle.text(Economy.NAMES[r], 13, ResourceIcon.color(r), "caps_bold"))
 		_counts[r] = HudStyle.text("+0", 34, HudStyle.TEXT, "mono")
 		_counts[r].custom_minimum_size.x = 90.0
 		words.add_child(_counts[r])
 		# The sieve's breakdown: what this site's regolith gives.
-		var rate: float = Sieve.yields(str(result.get("site_id", ""))).get(r, 0.0) \
+		var rate: float = Sieve.surface_row(result).get(r, 0.0) \
 				* Tuning.REFINERY_MULT[clampi(refinery_tier, 0, Tuning.REFINERY_MULT.size() - 1)]
-		words.add_child(HudStyle.text("%s per 10 sieved" % String.num(rate, 1), HudStyle.SMALL, HudStyle.TEXT_DIM))
+		var how := "mined in the dig" if _layer() == "dig" else "%s per 10 sieved" % String.num(rate, 1)
+		words.add_child(HudStyle.text(how, HudStyle.SMALL, HudStyle.TEXT_DIM))
 		bin.add_child(words)
 		bins.add_child(bin)
 	foot.add_child(bins)
@@ -199,6 +204,11 @@ func _build_banked() -> void:
 	_stage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	foot.add_child(_stage_label)
 	foot.add_child(_continue_button())
+
+
+## Which of the site's two tables this result was paid from.
+func _layer() -> String:
+	return "dig" if result.get("kind", "") == "dig" else "surface"
 
 
 func _where() -> String:
@@ -260,7 +270,7 @@ func _build_lost() -> void:
 	if banked > 0:
 		var store := HBoxContainer.new()
 		store.add_theme_constant_override("separation", 10)
-		for r: String in Economy.RESOURCES:
+		for r: String in _shown:
 			store.add_child(ResourceIcon.make(r, 28))
 			var count := HudStyle.text("+%d" % _yields[r], 22, HudStyle.TEXT, "mono")
 			count.custom_minimum_size.x = 56.0

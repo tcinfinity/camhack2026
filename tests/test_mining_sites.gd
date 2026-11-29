@@ -1,7 +1,7 @@
 extends "res://tests/TestCase.gd"
 ## Mining sites (CB-001 §5.2, CONTRACTS §10): levels/sites/<id>.json via MiningSites.
 
-const KEYS: Array[String] = ["id", "name", "danger", "resources", "hazards", "unlock",
+const KEYS: Array[String] = ["id", "name", "danger", "hazards", "unlock",
 	"camera_tier", "levels", "playable", "start_state", "globe"]
 
 

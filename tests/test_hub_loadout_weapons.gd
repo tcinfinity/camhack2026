@@ -14,7 +14,7 @@ func before() -> void:
 	_demo = GameState.demo_mode
 	GameState.demo_mode = false
 	SaveGame.new_game()
-	Economy.from_dict({"iron": 200, "lumenite": 50, "rare": 5})
+	Economy.from_dict({"iron": 200, "lumenite": 50, "areite": 5})
 
 
 func after() -> void:

@@ -40,13 +40,14 @@ func test_banked_regolith_is_sieved_and_earned_once() -> void:
 	_screen.advance(60.0)
 	_screen.proceed()
 	_screen.proceed()
-	check_eq(Economy.inventory(), {"iron": 12, "ice": 4, "lumenite": 3, "rare": 0}, "deep canyon yields")
+	check_eq(Economy.inventory(), 
+			{"iron": 20, "ice": 0, "lumenite": 0, "vantrium": 0, "areite": 0, "solite": 0}, "deep canyon yields")
 	check_eq(_dones[0], 1, "done once")
 
 
 func test_the_refinery_tier_raises_the_yield() -> void:
 	_open(20, "returned", 0, 1)
-	check_eq(Economy.amount("iron"), 15, "12 x 1.25")
+	check_eq(Economy.amount("iron"), 25, "20 x 1.25")
 
 
 func test_a_skipped_mission_has_an_empty_result() -> void:

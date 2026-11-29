@@ -27,7 +27,7 @@ func test_economy_spend_is_all_or_nothing() -> void:
 	check(not Economy.spend({"iron": 10, "ice": 6}), "cannot afford")
 	check_eq(Economy.amount("iron"), 20, "nothing taken")
 	check(Economy.spend({"iron": 10, "ice": 5}), "can afford")
-	check_eq(Economy.inventory(), {"iron": 10, "ice": 0, "lumenite": 0, "rare": 0}, "spent")
+	check_eq(Economy.inventory(), {"iron": 10, "ice": 0, "lumenite": 0, "vantrium": 0, "areite": 0, "solite": 0}, "spent")
 
 
 func test_scrap_bot_is_free_and_loss_falls_back_to_it() -> void:

@@ -89,7 +89,7 @@ func test_the_upgrades_tab_ignores_building_selection() -> void:
 
 # 5: the loadout and the UPGRADES tab agree
 func test_the_loadout_locks_what_has_no_building() -> void:
-	Economy.from_dict({"iron": 500, "ice": 200, "lumenite": 50, "rare": 9})
+	Economy.from_dict({"iron": 500, "ice": 200, "lumenite": 50, "areite": 9})
 	Loadout.set_chassis("prospector")  # picked, not paid for
 	await _go("loadout")
 	var screen: LoadoutScreen = _main._screen

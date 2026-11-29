@@ -2,9 +2,6 @@
 	"id": "polar_rim",
 	"name": "Polar Rim",
 	"danger": 2,
-	"resources": [
-		"ice"
-	],
 	"hazards": [
 		"blizzard",
 		"cold"

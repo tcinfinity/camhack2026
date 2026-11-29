@@ -23,6 +23,7 @@
 	"launch_e_abort": {"text": "Engines are off. We'll run the count again.", "audio": ""},
 	"dig_start": {"text": "We'll lose you below eighty metres. So the bot only knows what you upload now.", "audio": ""},
 	"dig_echo_rare": {"text": "The probe's back, and that echo isn't rock. That's the good stuff.", "audio": ""},
+	"dig_lumenite_found": {"text": "That's something new, and it holds on to the light. We're calling it lumenite, so bring every bit of it up.", "audio": ""},
 	"dig_home": {"text": "The bot's at the shaft, so we're hauling it up.", "audio": ""},
 	"dig_lost": {"text": "We've lost the bot, I'm afraid. Whatever it was carrying stays down there.", "audio": ""},
 	"run_return": {"text": "Okay, we're bringing you home. Extraction's just ahead, so keep it in one piece until then.", "audio": ""},

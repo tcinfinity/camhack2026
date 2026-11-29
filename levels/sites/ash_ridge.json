@@ -2,9 +2,6 @@
 	"id": "ash_ridge",
 	"name": "Ash Ridge",
 	"danger": 3,
-	"resources": [
-		"Lumenite"
-	],
 	"hazards": [
 		"eruption",
 		"lava_flow"

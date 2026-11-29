@@ -3,14 +3,16 @@ extends RefCounted
 ## map generated from a seed of the site id (the same every visit). Owner: C.
 
 const LEVEL_PATH := "res://missions/dig/dig_%s.json"
-const YIELDS_PATH := "res://data/yields.json"
+const Sieve := preload("res://data/Sieve.gd")
 const SHAFT_X := 3
 
 
 static func level(site_id: String) -> Dictionary:
-	if FileAccess.file_exists(LEVEL_PATH % site_id):
-		return JSON.parse_string(FileAccess.get_file_as_string(LEVEL_PATH % site_id))
-	return _generate(site_id)
+	var out: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(LEVEL_PATH % site_id)) \
+			if FileAccess.file_exists(LEVEL_PATH % site_id) else _generate(site_id)
+	if Sieve.rarest(site_id) != "":
+		out["world"]["echo_res"] = Sieve.rarest(site_id)
+	return out
 
 
 ## A shaft, a drift to the east where the bot waits, ore straight ahead of it, and
@@ -18,7 +20,7 @@ static func level(site_id: String) -> Dictionary:
 static func _generate(site_id: String) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(site_id)
-	var yields: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(YIELDS_PATH)).get(site_id, {"iron": 1})
+	var yields := Sieve.yields(site_id, "dig")
 	var depth := rng.randi_range(3, 7)
 	var end_x := rng.randi_range(8, 13)
 	var open: Array = []
@@ -28,6 +30,8 @@ static func _generate(site_id: String) -> Dictionary:
 		open.append([x, depth])
 	var used := {}  # Vector2i -> true
 	var deposits: Array = [_deposit(Vector2i(end_x + 2, depth), yields, rng, used)]
+	if Sieve.rarest(site_id) != "":
+		deposits[0]["res"] = Sieve.rarest(site_id)  # the site's prize is the first in reach
 	while deposits.size() < 6:
 		var p := _free_tile(depth, rng, used)
 		deposits.append(_deposit(p, yields, rng, used))

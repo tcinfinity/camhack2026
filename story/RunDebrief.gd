@@ -8,7 +8,6 @@ const RUNS := 3                     # how many runs get one
 const COUNT := "debriefs"           # GameState.story: how many have had one
 ## The buildings a new base wants, in the order it wants them.
 const WANTED: Array[String] = ["workshop", "refinery", "optics_lab"]
-const NAMES := {"iron": "iron", "ice": "ice", "lumenite": "lumenite", "rare": "rare ore"}
 const WIDTH := 760.0
 
 var _line_id := ""
@@ -22,12 +21,11 @@ static func take(result: Dictionary) -> Dictionary:
 	if n > RUNS:
 		return {}
 	GameState.story[COUNT] = n
-	var gained := Sieve.process(int(result.get("banked", 0)), str(result.get("site_id", "")),
-			Buildings.tier("refinery"))
+	var gained := Sieve.earnings(result, Buildings.tier("refinery"))
 	var parts := PackedStringArray()
 	for r: String in gained:
 		if gained[r] > 0:
-			parts.append("+%d %s" % [gained[r], NAMES.get(r, r)])
+			parts.append("+%d %s" % [gained[r], str(Economy.NAMES[r]).to_lower()])
 	var ready := ""
 	var short := ""
 	for id in WANTED:
@@ -70,7 +68,7 @@ static func _shortfall(id: String) -> String:
 	for r: String in cost:
 		var more := int(cost[r]) - Economy.amount(r)
 		if more > 0:
-			missing.append("%d more %s" % [more, NAMES.get(r, r)])
+			missing.append("%d more %s" % [more, str(Economy.NAMES.get(r, r)).to_lower()])
 	return " and ".join(missing)
 
 

@@ -74,8 +74,8 @@ func test_a_destroyed_rover_says_what_was_lost_and_what_was_kept() -> void:
 	_open(_lost())
 	_check_wreck_page()
 	_check_says(["ROVER LOST", "LOST", "7 unbanked units", "chassis and paid modules",
-			"KEPT", "20 units banked", "+12", "+4", "+3"])
-	check_eq(Economy.amount("iron"), 12, "what was banked is still earned")
+			"KEPT", "20 units banked", "+20"])
+	check_eq(Economy.amount("iron"), 20, "what was banked is still earned")
 
 
 func test_nothing_banked_is_said() -> void:

@@ -2,10 +2,6 @@
 	"id": "deep_canyon",
 	"name": "Deep Canyon",
 	"danger": 4,
-	"resources": [
-		"rare ore",
-		"Lumenite"
-	],
 	"hazards": [
 		"rockfall",
 		"quake",

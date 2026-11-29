@@ -4,13 +4,15 @@ extends RefCounted
 ##
 ## Reads Worker C's site files through MiningSites (levels/sites/<id>.json;
 ## format documented in missions/mining/MiningSites.gd) and normalises them for
-## the globe: name, danger (1-5), resources, resource_tier (1-3), hazards
+## the globe: name, danger (1-5), surface and dig resources (data/yields.json),
+## resource_tier (1-3, from the rarest), hazards
 ## (readable text), unlock (String shown on a locked pin; the file's
 ## {"type", "value", "text"} object is kept as unlock_data), camera_tier,
 ## upgrades, levels, playable, lat / lon (from the file's "globe").
-## resource_tier and upgrades are derived when a file does not give them.
+## upgrades are derived when a file does not give them.
 ## Site state and explored fraction live in GameState.sites.
 
+const Sieve := preload("res://data/Sieve.gd")
 ## Hazard ids in the site files -> briefing text.
 const HAZARD_TEXT := {
 	"rockfall": "rockfalls", "quake": "quakes", "echo": "Echo sightings", "eruption": "eruptions",
@@ -29,8 +31,9 @@ static func all() -> Array[Dictionary]:
 
 
 static func site(id: String) -> Dictionary:
-	var d := normalize(MiningSites.load_site(id))
-	d["id"] = id
+	var raw := MiningSites.load_site(id)
+	raw["id"] = id
+	var d := normalize(raw)
 	return d
 
 
@@ -40,11 +43,12 @@ static func normalize(raw: Dictionary) -> Dictionary:
 	d["name"] = str(d.get("name", d.get("id", "?")))
 	d["danger"] = clampi(int(d.get("danger", 1)), 1, 5)
 	d["camera_tier"] = clampi(int(d.get("camera_tier", 1)), 1, 4)
-	var resources: Array = d.get("resources", [])
-	d["resources"] = resources
+	for layer: String in ["surface", "dig"]:
+		d[layer] = Sieve.minerals(str(d.get("id", "")), layer)
 	if not d.has("resource_tier"):
-		d["resource_tier"] = 3 if resources.any(func(r: Variant) -> bool: return "rare" in str(r)) \
-				else (2 if resources.any(func(r: Variant) -> bool: return "lumenite" in str(r).to_lower()) else 1)
+		var rarest := Economy.RESOURCES.find(Sieve.rarest(str(d.get("id", ""))))
+		d["resource_tier"] = 3 if rarest >= Economy.RESOURCES.find("areite") \
+				else (2 if rarest >= Economy.RESOURCES.find("vantrium") else 1)
 	d["resource_tier"] = clampi(int(d["resource_tier"]), 1, 3)
 	var unlock: Variant = d.get("unlock", "")
 	if unlock is Dictionary:
