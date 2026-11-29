@@ -4,11 +4,25 @@ CamHack 2026 · theme: **Out of Sync**.
 
 You are mission control on Earth, driving a rover on Mars. Every order takes time to arrive, so you steer for where things will be. Launch from Earth, cross an asteroid field, land in a dust storm, then work from a base: endless prospecting runs for ore and deep digs that you program with blocks.
 
+[![Watch the trailer](docs/media/trailer-preview.webp)](docs/media/trailer.mp4)
+
+**[▶ Watch the trailer](docs/media/trailer.mp4)** (70 s, with sound) · **[⬇ Download the game](../../releases/latest)** (macOS, Windows, Linux)
+
+## Gameplay
+
+| Surface run: steer ahead of the delay | Deep dig: program the drill |
+|---|---|
+| ![Surface run](docs/media/surface-run.webp) | ![Deep dig](docs/media/mining.webp) |
+| **The chase: lead it into the strike** | **Final boss: The Silence** |
+| ![Chase](docs/media/chase.webp) | ![Final boss](docs/media/final-boss.webp) |
+
+## Building from source
+
 The video is live by default and only commands are delayed (`Tuning.FEED_DELAY = 0`; F9 changes it in play).
 
 Godot 4.7.2, GDScript only.
 
-## Run
+### Run
 
 ```sh
 tools/godot.sh --path .                                    # the game, from the splash
@@ -22,7 +36,7 @@ tools/check.sh                                             # import + tests + he
 
 ### `--demo`
 
-Shorter missions, cards continue by themselves, New Game is selected on the splash, and the surface run banks and returns by itself if you do not. The flow is splash → launch → card → landing → globe → loadout → run → results → globe → loadout → dig → results → end card. CB-004 replaces the dig in the demo with a chase and a cliffhanger; that is **not on `main` yet**.
+Shorter missions, cards continue by themselves, New Game is selected on the splash, and the surface run banks and returns by itself if you do not. The flow is splash → launch → card → landing → globe → loadout → run → results → globe → loadout → dig → results → end card.
 
 ### Flags (after `--`)
 
@@ -71,12 +85,14 @@ The arrow keys work as well as W A S D.
 ## Where things are
 
 - `docs/pitch/`: the [3-minute demo script](docs/pitch/demo-script.md) and the [pitch](docs/pitch/pitch.md).
-- `agent-build-prompt.md`: the product brief. `docs/change-briefs/`: approved changes, CB-001 to CB-004; the newest wins.
+- `agent-build-prompt.md`: the product brief. `docs/change-briefs/`: approved changes, CB-001 to CB-005; the newest wins.
 - `docs/CONTRACTS.md`: the shared APIs. `autoload/Link.gd` is the delay engine; `autoload/Tuning.gd` holds every number.
 - `docs/STATUS.md`: milestones and what is left. `DECISIONS.md`: decisions and assumptions.
 - `docs/design/`: look and HUD references.
 - `AGENTS.md`: rules for the agents working on this repo.
 
-## State
+## Releasing
 
-The demo path above works by tests and the autoplay run. The base, upgrades and logistics pages open from the globe's tabs; the combat, boss, Echo and ice work is partly built and mostly reached only through the scenes listed above. See `docs/STATUS.md`.
+`tools/release.sh v0.2.0` tags `origin/main`; GitHub Actions builds the three downloads and publishes the release. Or on GitHub: **Actions → release → Run workflow**. Release notes come from `docs/release-notes.md`.
+
+`tools/media.sh` re-records the trailer and clips above (needs ffmpeg).
