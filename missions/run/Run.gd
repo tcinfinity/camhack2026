@@ -39,6 +39,8 @@ const POWERUP_TEXT := {
 const ROAD_BEHIND_M := 45.0
 const ROAD_BEYOND_M := 60.0
 const MINE_SETBACK_M := 4.0   # the rover stops this far inside the entrance
+const CAVE := preload("res://art/cave_entrance.tscn")
+const CAVE_AHEAD_M := 19.0    # the tutorial's rover stops this far short of the cave mouth
 
 var _level: RunLevel
 var _rover: RunRover
@@ -315,10 +317,14 @@ func _build_world() -> void:
 	_camera = world.get_node("Camera")
 	_camera.fov = Tuning.RUN_CAM_FOV
 	var mine: Node3D = world.get_node("MineEntrance")
-	if _endless == null:
+	if _endless == null and _tutorial == null:
 		mine.position = Vector3(0.0, _level.height_at(_end), -(_end - MINE_SETBACK_M))
 	else:
 		mine.visible = false
+	if _tutorial != null:   # nothing built yet: a cave in a cliff (CB-005 §2)
+		var cave: Node3D = CAVE.instantiate()
+		cave.position = Vector3(0.0, _level.height_at(_end), -(_end + CAVE_AHEAD_M))
+		world.add_child(cave)
 	_guides = RunLaneGuides.new()
 	_guides.level = _level
 	world.add_child(_guides)
