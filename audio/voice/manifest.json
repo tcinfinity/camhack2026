@@ -595,11 +595,11 @@
 	},
 	{
 		"file": "radio_chase_teach.mp3",
-		"hash": "bfb3429d244a",
+		"hash": "35070aa60fd2",
 		"id": "radio:chase_teach",
 		"role": "control",
-		"speak": "Press 1, 2 or 3: missile on that lane. Nine seconds.",
-		"text": "Press 1, 2 or 3: missile on that lane. Nine seconds.",
+		"speak": "Press 1, 2 or 3 to call a missile on that lane. Nine seconds.",
+		"text": "Press 1, 2 or 3 to call a missile on that lane. Nine seconds.",
 		"voiced_by": "kokoro:am_michael|0.95"
 	},
 	{
