@@ -10,6 +10,7 @@ var results: Array[Dictionary] = []
 var _touch := Vector3.ZERO
 var _off := 0.0
 var _fuel := 0.0
+var _held: Array[Key] = []
 
 
 func before() -> void:
@@ -21,6 +22,8 @@ func before() -> void:
 
 func after() -> void:
 	tree.paused = false
+	for code: Key in _held.duplicate():
+		_hold(code, false)
 	if landing != null:
 		landing.free()
 		landing = null
@@ -107,6 +110,29 @@ func test_gusts_change_direction_and_are_announced_first() -> void:
 	check(first.length() > 0.2 and second.length() > 0.2, "both push")
 	check(first.normalized().dot(second.normalized()) < 0.0, "from a new side")
 	check((warned["push"] as Vector2).is_equal_approx(first), "the warning told the truth")
+
+
+## CB-003: a hazard leads by at least d + f + 1.5 s, the first one too (#215 6).
+func test_every_gust_warning_leaves_time_to_choose_on_a_late_feed() -> void:
+	for f: float in [0.0, Tuning.LANDING_DELAY]:
+		Tuning.FEED_DELAY = f
+		for period: float in [Tuning.LANDING_GUST_PERIOD_S, Tuning.LANDING_GUST_PERIOD_DEMO_S]:
+			var sim := LandingSim.new(500.0, 100.0, period)
+			var announced := {}   # gust's arrival time -> seconds of warning
+			var t := 0.0
+			while t < 14.0:
+				var next := sim.next_gust(t)
+				if not next.is_empty():
+					var at := snappedf(t + float(next["in"]), 0.1)
+					if not announced.has(at):
+						announced[at] = float(next["in"])
+						check(sim.wind(at - 0.2).is_equal_approx(sim.wind(at - 0.1)), "blows early, %.1f" % at)
+				t += DT
+			check(announced.size() >= 2, "gusts announced")
+			for at: float in announced:
+				check(announced[at] >= Tuning.LANDING_DELAY + f + 1.5 - 2.0 * DT,
+					"f %.1f: the gust at %.1f s warned %.2f s ahead" % [f, at, announced[at]])
+	Tuning.FEED_DELAY = 0.0
 
 
 func test_hands_off_a_gust_tips_the_dot_out_of_the_ring_and_off_the_pad() -> void:
@@ -270,13 +296,43 @@ func test_commands_reach_the_lander_only_after_the_delay() -> void:
 
 func test_keys_send_throttle_and_cutoff_commands() -> void:
 	_start()
-	_key(KEY_SHIFT, true)
+	_hold(KEY_SHIFT, true)
+	_tick(DT)
 	_key(KEY_E, true)
 	var sent := Link.in_flight_commands().map(func(e: Dictionary) -> Dictionary: return e["cmd"])
 	check_eq(sent.size(), 2, "two commands")
 	if sent.size() == 2:
 		check(sent[0]["type"] == "throttle" and sent[0]["down"] and not sent[0]["on"], "Shift: throttle down")
 		check_eq(sent[1]["type"], "cutoff", "E: cut the engines")
+
+
+## #215 7: the throttle and tilt follow the keys as they are, whatever events
+## the paused or restarting lander missed.
+func test_a_key_let_go_while_paused_does_not_stick() -> void:
+	_start()
+	_hold(KEY_SPACE, true)
+	_hold(KEY_A, true)
+	_tick(Tuning.LANDING_DELAY + 0.2)
+	check_eq(landing._sim.throttle_input, 1, "thrusting")
+	check_eq(landing._sim.tilt_input.x, -1.0, "leaning")
+	tree.paused = true   # the Esc menu
+	_hold(KEY_SPACE, false)
+	_hold(KEY_A, false)
+	tree.paused = false
+	_tick(Tuning.LANDING_DELAY + 0.2)
+	check_eq(landing._sim.throttle_input, 0, "throttle stuck")
+	check_eq(landing._sim.tilt_input, Vector2.ZERO, "tilt stuck")
+
+
+func test_keys_held_through_a_crash_retry_still_work() -> void:
+	_start()
+	_hold(KEY_SPACE, true)
+	_hold(KEY_D, true)
+	_tick(0.2)
+	landing._begin()   # the retry
+	_tick(Tuning.LANDING_DELAY + 0.2)
+	check_eq(landing._sim.throttle_input, 1, "held SPACE gone dead")
+	check_eq(landing._sim.tilt_input.x, 1.0, "held D gone dead")
 
 
 func test_a_crash_restarts_the_descent() -> void:
@@ -386,6 +442,19 @@ func _start() -> void:
 	landing.finished.connect(func(r: Dictionary) -> void: results.append(r))
 	tree.root.add_child(landing)
 	landing.autopilot = false
+
+
+## Presses or lets go of a key as the keyboard would, so Input knows its state.
+func _hold(code: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	_held.erase(code)
+	if pressed:
+		_held.append(code)
 
 
 func _key(code: Key, pressed: bool) -> void:

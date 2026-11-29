@@ -47,7 +47,6 @@ var _cut_hinted := false
 var _cut_said := false
 var _axis := Vector2.ZERO
 var _throttle := 0
-var _shift := false
 var _pilot_wait := 0.0
 var _pilot_sent := {"tilt": Vector2.ZERO, "throttle": 0, "cut": false}
 var _feed: FeedView
@@ -73,7 +72,6 @@ func _ready() -> void:
 	_rumble = EarthRumble.new()
 	add_child(_rumble)
 	Link.command_arrived.connect(_on_command_arrived)
-	HUD.teach_done.connect(_on_lesson_done)
 	Audio.music("launch")
 	_begin()
 	if intro:
@@ -162,17 +160,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("use_powerup"):
 		Link.send({"type": "cutoff", "label": "Engine cutoff"})
-		return
-	var key := event as InputEventKey
-	if key != null and key.physical_keycode == KEY_SHIFT:
-		_shift = key.pressed
-		_send_throttle()
-	elif event.is_action("primary"):
-		_send_throttle()
-	elif event.is_action("move_left") or event.is_action("move_right") \
-			or event.is_action("move_up") or event.is_action("move_down"):
-		_send_tilt(Vector2(Input.get_axis("move_left", "move_right"),
-			Input.get_axis("move_down", "move_up")))
+
+
+## Throttle and tilt are read from the keys as they are, not from their events:
+## a key let go while paused, or held through a crash retry, sends none.
+func _read_keys() -> void:
+	_send_tilt(Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_down", "move_up")))
+	var want := int(Input.is_action_pressed("primary")) - int(Input.is_physical_key_pressed(KEY_SHIFT))
+	if want != _throttle:
+		_command_throttle(want)
 
 
 func _send_tilt(axis: Vector2) -> void:
@@ -188,12 +184,6 @@ func _send_tilt(axis: Vector2) -> void:
 		"label": "Tilt " + " ".join(names) if not names.is_empty() else "Tilt hold"})
 
 
-func _send_throttle() -> void:
-	var want := int(Input.is_action_pressed("primary")) - int(_shift)
-	if want != _throttle:
-		_command_throttle(want)
-
-
 func _command_throttle(dir: int) -> void:
 	_throttle = dir
 	Link.send({"type": "throttle", "on": dir > 0, "down": dir < 0,
@@ -206,8 +196,11 @@ func _physics_process(delta: float) -> void:
 	if _finished or _intro != null:
 		return
 	_elapsed += delta
-	if autopilot and _seen == "":
-		_fly(delta)
+	if _seen == "":
+		if autopilot:
+			_fly(delta)
+		else:
+			_read_keys()
 	_sim.step(delta)
 	if _after >= 0.0:
 		_after -= delta
@@ -240,15 +233,6 @@ func _pause_to_teach(id: String) -> void:
 	if not autopilot:   # nobody to read to, and it would run into the next lines
 		Audio.voice(text, "control", "radio:" + id)
 	HUD.teach("", text)
-
-
-## Keys let go while the game stood still never reached us.
-func _on_lesson_done(_element: String) -> void:
-	if autopilot or _seen != "":
-		return
-	_shift = Input.is_physical_key_pressed(KEY_SHIFT)
-	_send_tilt(Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_down", "move_up")))
-	_send_throttle()
 
 
 func _draw(delta: float) -> void:

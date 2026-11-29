@@ -55,7 +55,7 @@ func apply(cmd: Dictionary) -> void:
 
 ## Sideways push of the wind (m/s^2) at time t: calm, then gust after gust.
 func wind(t: float) -> Vector2:
-	var since := t - Tuning.LANDING_GUST_FIRST_S
+	var since := t - first_gust_s()
 	if not gusts or since < 0.0:
 		return Vector2.ZERO
 	var i := int(since / gust_period)
@@ -65,7 +65,7 @@ func wind(t: float) -> Vector2:
 
 ## How a gust rolls the lander as it hits (rad/s) at time t.
 func gust_roll(t: float) -> Vector2:
-	var since := t - Tuning.LANDING_GUST_FIRST_S
+	var since := t - first_gust_s()
 	if not gusts or since < 0.0 or fmod(since, gust_period) > Tuning.LANDING_GUST_KICK_S:
 		return Vector2.ZERO
 	return _gust(int(since / gust_period)) / Tuning.LANDING_WIND * Tuning.LANDING_GUST_KICK
@@ -76,9 +76,21 @@ func gust_roll(t: float) -> Vector2:
 func next_gust(t: float) -> Dictionary:
 	if not gusts:
 		return {}
-	var i := maxi(ceili((t - Tuning.LANDING_GUST_FIRST_S) / gust_period), 0)
-	var wait := Tuning.LANDING_GUST_FIRST_S + i * gust_period - t
-	return {"push": _gust(i), "in": wait} if wait <= Tuning.LANDING_GUST_WARN_S else {}
+	var i := maxi(ceili((t - first_gust_s()) / gust_period), 0)
+	var wait := first_gust_s() + i * gust_period - t
+	return {"push": _gust(i), "in": wait} if wait <= warn_s() else {}
+
+
+## Seconds ahead a gust is announced: after the feed's delay and the command's,
+## LANDING_GUST_REACT_S is left to choose (CB-003).
+static func warn_s() -> float:
+	return maxf(Tuning.LANDING_GUST_WARN_S,
+		Tuning.LANDING_DELAY + Tuning.FEED_DELAY + Tuning.LANDING_GUST_REACT_S)
+
+
+## The first gust waits for its whole warning.
+static func first_gust_s() -> float:
+	return maxf(Tuning.LANDING_GUST_FIRST_S, warn_s())
 
 
 func _gust(i: int) -> Vector2:
