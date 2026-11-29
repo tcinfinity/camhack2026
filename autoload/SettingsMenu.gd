@@ -51,6 +51,7 @@ var menu_quit_button: Button
 var stay_quit_button: Button
 var quit_button: Button
 var _mute_note: Label
+var _mute_row: Control  # [M] and the note, top right
 var _mute_note_left := 0.0
 var _quit_layer: CanvasLayer
 var _quit_ask: Label
@@ -59,7 +60,7 @@ var _quitting := false
 var _glitch: Transition
 const MUTE_NOTE_S := 1.6      # SOUND ON shows this long; MUTED stays
 const QUIT_FLASH_S := 0.25
-const QUIT_FLASH_PEAK := 0.45  # how far the strips brush in (1 = black)
+const QUIT_FLASH_PEAK := 0.35  # how far the strips brush in (1 = black)
 const UNATTENDED_ARGS: Array[String] = ["--autoplay", "--soak", "--capture", "--write-movie"]
 
 
@@ -153,7 +154,8 @@ func toggle_mute() -> void:
 	# A slider at zero is the player's own silence: unmuting keeps it.
 	AudioServer.set_bus_mute(master, AudioSettings.muted or AudioServer.get_bus_volume_db(master) <= -79.9)
 	_mute_note.text = "MUTED" if AudioSettings.muted else "SOUND ON"
-	_mute_note.visible = true
+	HudStyle.recolor(_mute_note, HudStyle.AMBER if AudioSettings.muted else HudStyle.TEXT_DIM)
+	_mute_row.visible = true
 	_mute_note_left = MUTE_NOTE_S
 
 
@@ -261,9 +263,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if _mute_note_left > 0.0:
 		_mute_note_left -= delta
-		_mute_note.visible = AudioSettings.muted or _mute_note_left > 0.0
+	_mute_row.visible = AudioSettings.muted or _mute_note_left > 0.0
 	# Not on the judged demo's frames; Esc still opens the menu.
-	hint.visible = not is_open() and not GameState.demo_mode
+	hint.visible = not is_open() and not quit_prompt_open() and not GameState.demo_mode
 	if _fps.visible:
 		_fps.text = "%d FPS" % Engine.get_frames_per_second()
 
@@ -449,14 +451,7 @@ func _build() -> void:
 	_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_fps)
 	_build_hint()
-	_mute_note = HudStyle.text("", HINT_SIZE, HudStyle.TEXT, "caps_bold")
-	_mute_note.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_mute_note.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_mute_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_mute_note.offset_right = -HudStyle.INSET
-	_mute_note.offset_top = HINT_POS.y
-	_mute_note.visible = false
-	add_child(_mute_note)
+	_build_mute_note()
 
 
 func _build_ask(parent: Control) -> void:
@@ -479,6 +474,39 @@ func _build_ask(parent: Control) -> void:
 	for b: Button in [stay_button, leave_button]:
 		_style_button(b)
 		row.add_child(b)
+
+
+## [M] MUTED at the top right, as the Esc hint is drawn at the top left.
+func _build_mute_note() -> void:
+	var row := HBoxContainer.new()
+	row.name = "MuteNote"
+	row.add_theme_constant_override("separation", 7)
+	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	row.offset_right = -HudStyle.INSET
+	row.offset_left = -HudStyle.INSET
+	row.offset_top = HINT_POS.y
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(_key_box("M"))
+	_mute_note = HudStyle.text("", HINT_SIZE + 2, HudStyle.AMBER, "caps_bold")
+	row.add_child(_mute_note)
+	row.visible = false
+	add_child(row)
+	_mute_row = row
+
+
+func _key_box(text: String) -> PanelContainer:
+	var key := PanelContainer.new()
+	key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := StyleBoxFlat.new()
+	box.draw_center = false
+	box.border_color = Color(HudStyle.CYAN, 0.8)
+	box.set_border_width_all(1)
+	box.content_margin_left = 6.0
+	box.content_margin_right = 4.0
+	key.add_theme_stylebox_override("panel", box)
+	key.add_child(HudStyle.text(text, HINT_SIZE, HudStyle.CYAN, "caps_bold"))
+	return key
 
 
 ## The quit prompt: over everything, the Esc menu included, with its own glitch.
