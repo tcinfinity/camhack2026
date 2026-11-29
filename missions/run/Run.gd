@@ -80,6 +80,8 @@ var _stats := {}              # Loadout.stats() on prospecting runs
 var _cargo: RunCargo          # null on the authored story run
 var _ice: IceTrack            # null off icy sites
 var _ice_view: IceView
+var _volcanic: VolcanicRun     # null off volcanic sites
+var _clear_fog := Vector2(Tuning.MARS_FOG_BEGIN, Tuning.MARS_FOG_END)  # outside storms
 var _bank_sent := false
 var _return_sent := false
 var _battery_warned := false
@@ -327,6 +329,16 @@ func _build_world() -> void:
 		_ice_view = IceView.new()
 		world.add_child(_ice_view)
 		_ice_view.build(_level, _ice)
+	if _endless != null and VolcanicSite.uses(_endless.gen.site_id):
+		_volcanic = VolcanicRun.new()
+		world.add_child(_volcanic)
+		_volcanic.setup(_level, _env, road)
+		_volcano.visible = false
+		_horizon.visible = false
+		_dust.visible = false
+		var fog: Dictionary = VolcanicLook.preset("cinder")["fog"]
+		_clear_fog = Vector2(float(fog["begin"]), float(fog["end"]))
+		_storm_fog = _clear_fog
 	_storms.clear()
 	_add_storms(_level.events)
 	Debug.spawn_falling_rock.connect(func() -> void: _sky.spawn_rock(_rover))
@@ -402,6 +414,8 @@ func _physics_process(delta: float) -> void:
 	_rover.step(delta)
 	_course.collide(_rover, from)
 	_sky.tick(_rover)
+	if _volcanic != null:
+		_volcanic.tick(_rover)
 	if _cargo != null and RunState.active:
 		_cargo.collide(_rover, from)
 		RunState.add_distance(_rover.distance - from)
@@ -438,6 +452,8 @@ func _process(delta: float) -> void:
 		_ice_view.prune(shown_d - Tuning.RUN_BEHIND_M)
 	_watch_hull(int(shown["hull"]))
 	_sky.update_view()
+	if _volcanic != null:
+		_volcanic.update(_camera, shown_d)
 	_update_volcano(shown)
 	_update_storm(shown_d, delta)
 	_maybe_upgrade_camera(shown_d)
@@ -452,7 +468,7 @@ func _process(delta: float) -> void:
 	if ore > 0:
 		GameState.ore += ore
 		Audio.sfx("pickup")
-	var eta := minf(_course.next_hazard_eta(shown_d, float(shown["speed"])), _sky.next_impact_in())
+	var eta := minf(_course.next_hazard_eta(shown_d, float(shown["speed"])), _next_impact_in())
 	if eta <= Tuning.GLITCH_HAZARD_GUARD:
 		_feed.suppress_glitch(Tuning.GLITCH_HAZARD_GUARD)
 	if _restart_in >= 0.0:
@@ -498,7 +514,7 @@ func _update_storm(shown_d: float, delta: float) -> void:
 		HUD.notify("DUST STORM", "hazard", 3.0, "visibility down · trust the markers")
 	_in_storm = inside
 	var target := Tuning.RUN_STORM_FOG if inside \
-			else Vector2(Tuning.MARS_FOG_BEGIN, Tuning.MARS_FOG_END)
+			else _clear_fog
 	var step := Tuning.RUN_STORM_FADE_MPS * delta
 	_storm_fog = Vector2(move_toward(_storm_fog.x, target.x, step),
 		move_toward(_storm_fog.y, target.y, step))
@@ -512,8 +528,14 @@ func _shock_is_fair(shown: Dictionary) -> bool:
 	if not GameState.flag("glitches") or Link.is_blackout():
 		return false
 	var eta := minf(_course.next_hazard_eta(float(shown["distance"]), float(shown.get("speed", 0.0))),
-		_sky.next_impact_in())
+		_next_impact_in())
 	return eta > Tuning.GLITCH_HAZARD_GUARD
+
+
+## Seconds until the next thing from above (or the side) strikes.
+func _next_impact_in() -> float:
+	var eta := _sky.next_impact_in()
+	return eta if _volcanic == null else minf(eta, _volcanic.next_impact_in())
 
 
 ## [0, 1] -> "LANES 1–2", [2] -> "LANE 3".
@@ -581,6 +603,17 @@ func hazards() -> Array[Dictionary]:
 	for item: Dictionary in _course.items + _sky.items:
 		if item["kind"] == "hazard":
 			out.append(item)
+	if _volcanic != null:
+		# copies, in RunSky's terms: warned or active lava counts as FALLING
+		for item: Dictionary in _volcanic.hazards.items:
+			if item["type"] != "ash_cloud":
+				var state := RunSky.FALLING
+				if item["state"] == LavaHazards.WAIT:
+					state = RunSky.WAIT
+				elif item["state"] == LavaHazards.DONE:
+					state = RunSky.DONE
+				out.append({"type": item["type"], "kind": "hazard", "lanes": item["lanes"],
+					"at": item["at"], "state": state})
 	return out
 
 

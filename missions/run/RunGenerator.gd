@@ -13,6 +13,9 @@ extends RefCounted
 ## From run 2 (`difficulty` > 0, see RunDifficulty) the pool also draws from
 ## "unlocks" [{level, chunks}], chunks gain rocks and the tiers come sooner.
 ##
+## Volcanic sites (VolcanicSite) use their own pool; its lava flows and ash
+## clouds only appear from the levels in Tuning.RUN_DIFF_LAVA.
+##
 ## next_chunk() returns that chunk placed on the road: {id, start, length,
 ## slope, hazards, events, patches, pads} with absolute distances.
 
@@ -40,6 +43,9 @@ func _init(site: String, run_seed: int, level_n := 0) -> void:
 	site_id = site if data.get("sites", {}).has(site) else DEFAULT_SITE
 	_tiers = data.get("sites", {}).get(site_id, [])
 	_pool = PolarSite.chunks() if site_id == "polar_rim" else data
+	if VolcanicSite.uses(site):
+		site_id = site
+		_pool = VolcanicSite.chunks()
 	_tiers = _pool.get("tiers", _tiers)
 	difficulty = level_n
 	_rng.seed = run_seed
@@ -109,7 +115,7 @@ func _pick() -> String:
 	if distance + float(pad_def["pad"]) - _last_pad >= _pad_gap:
 		return "pad"
 	var tier := tier_at(distance + difficulty * Tuning.RUN_DIFF_TIER_HEAD_M)
-	var pool: Array = _tiers[mini(tier, _tiers.size() - 1)] + _unlocked()
+	var pool: Array = (_tiers[mini(tier, _tiers.size() - 1)] + _unlocked()).filter(_open)
 	var id := str(pool[_rng.randi() % pool.size()])
 	if id == _last_id and pool.size() > 1:
 		id = str(pool[(pool.find(id) + 1) % pool.size()])
@@ -129,9 +135,18 @@ func _unlocked() -> Array:
 	return out
 
 
-## One more one-lane rock where there is room. Never on the start, a pad or ice.
+## Not a chunk with a lava kind this level has not unlocked.
+func _open(id: String) -> bool:
+	return _def(id).get("events", []).all(func(e: Dictionary) -> bool:
+		return difficulty >= int(Tuning.RUN_DIFF_LAVA.get(e["type"], 0)))
+
+
+## One more one-lane rock where there is room. Never on the start, a pad, ice or
+## in an ash cloud.
 func _add_rock(chunk: Dictionary, def: Dictionary) -> void:
 	if difficulty <= 0 or chunk["start"] <= 0.0 or def.has("pad") or def.has("surfaces"):
+		return
+	if def.get("events", []).any(func(e: Dictionary) -> bool: return e["type"] == "ash_cloud"):
 		return
 	if _extra.randf() >= minf(Tuning.RUN_DIFF_EXTRA_ROCK * difficulty, Tuning.RUN_DIFF_EXTRA_ROCK_MAX):
 		return

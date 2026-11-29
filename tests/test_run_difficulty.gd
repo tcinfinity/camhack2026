@@ -105,8 +105,8 @@ func _check_spacing(site: String, run_seed: int, level_n: int, v: float) -> void
 		for h: Dictionary in chunk["hazards"]:
 			rows.append([h["at"], h["lanes"] if h["type"] == "rock" else []])
 		for e: Dictionary in chunk["events"]:
-			if e["type"] in ["falling_rock", "eruption"]:
-				rows.append([e["at"], e.get("lanes", [e.get("lane", -1)])])
+			if e["type"] in ["falling_rock", "eruption", "lava_bomb", "lava_flow"]:
+				rows.append([e["at"], LavaRules.lanes(e) if e["type"] in LavaRules.TYPES else e.get("lanes", [e.get("lane", -1)])])
 	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var need := maxf(Tuning.RUN_JUMP_S, 2.0 * Tuning.RUN_LANE_CHANGE_S)
 	for i in rows.size():

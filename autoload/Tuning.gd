@@ -415,6 +415,7 @@ const RUN_DIFF_ROW_GAP_M := 30.0       # an added rock keeps this clear of every
 const RUN_DIFF_TIER_HEAD_M := 80.0     # per level: the harder chunk tiers come this much sooner
 const RUN_DIFF_SPEED := 0.02           # per level, on the speed multiplier (same cap)
 const RUN_DIFF_DELAY_S := 0.04         # per level, on the one-way delay (same cap)
+const RUN_DIFF_LAVA := {"lava_flow": 3, "ash_cloud": 4}   # volcanic sites: first level with each
 const RUN_WARN_S := 1.5                # hazards are warned d + FEED_DELAY + this ahead
 const RUN_SHAKE_S := 0.4               # camera shake when Earth sees a hit
 const RUN_SHAKE_M := 0.25
