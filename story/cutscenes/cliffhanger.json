@@ -2,7 +2,7 @@
 	"duration": 13.8,
 	"set": "ridge",
 	"skippable": true,
-	"card": {"t": 11.4, "title": "TO BE CONTINUED"},
+	"card": {"t": 11.4, "title": "TO BE CONTINUED", "demo_only": true},
 	"camera": [
 		{"t": 0.0, "pos": [1.8, 1.5, -1.4], "look": [-1.6, 0.7, -6.4], "fov": 52},
 		{"t": 3.2, "pos": [2.4, 2.0, 0.2], "look": [-1.8, 0.9, -6.8], "fov": 52},

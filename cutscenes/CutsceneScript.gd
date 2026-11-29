@@ -8,6 +8,7 @@ extends RefCounted
 ##   "set": "roadside" | "ridge" | "base" | "cave" | "hell",  // cutscenes/sets/
 ##   "skippable": true,                     // also on the first viewing
 ##   "card": {"t", "title", "lines", "dim"}, // fades to a title card at t
+##            "demo_only": true: only --demo has it; in play the scene ends there
 ##   "camera":    [{"t", "pos", "look", "fov"}],        // smooth between keys
 ##   "actors":    [{"id", "kind": "solkin"|"echo"|"martian"|"wreck"|"rover"|"rock", "spawn": t,
 ##                  "model": glb or scene for martian / wreck (placeholder until it exists),
@@ -26,6 +27,8 @@ extends RefCounted
 
 const DIR := "res://story/cutscenes/"
 const Recap := preload("res://story/Recap.gd")
+## Held after a dropped card's time, so the last line is heard out.
+const NO_CARD_TAIL_S := 0.6
 
 var data := {}
 var duration := 0.0
@@ -48,7 +51,23 @@ static func load_id(id: String) -> CutsceneScript:
 		return null
 	if parsed.get("recap", false):
 		Recap.fill(parsed)  # the words depend on the save
+	if parsed.get("card", {}).get("demo_only", false) and not GameState.demo_mode:
+		_drop_card(parsed)
 	return CutsceneScript.new(parsed)
+
+
+## The story goes on: no card, none of its sounds, and no time held for it.
+static func _drop_card(d: Dictionary) -> void:
+	var at := float(d["card"].get("t", 0.0))
+	d.erase("card")
+	d["duration"] = minf(float(d.get("duration", 0.0)), at + NO_CARD_TAIL_S)
+	# The camera moves on to its last framing by the new end.
+	var camera: Array = d.get("camera", [])
+	if not camera.is_empty() and float(camera.back().get("t", 0.0)) > d["duration"]:
+		var last: Dictionary = camera.back()
+		last["t"] = d["duration"]
+		d["camera"] = camera.filter(func(k: Dictionary) -> bool: return float(k["t"]) < d["duration"]) + [last]
+	d["audio"] = d.get("audio", []).filter(func(c: Dictionary) -> bool: return float(c.get("t", 0.0)) < at)
 
 
 ## {"pos": Vector3, "look": Vector3, "fov": float}.
