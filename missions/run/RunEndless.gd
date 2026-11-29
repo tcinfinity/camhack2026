@@ -19,11 +19,15 @@ var _sky: RunSky
 var _dressing: RunDressing
 var _road_to := 0.0
 var _delay_in := 0.0
+var _scout: RunGenerator             # same seed, run ahead only to find pads
+var _pads: Array[float] = []
 
 
 ## Generates the road far enough ahead of `start` to build the world.
 func setup(site: String, run_seed: int, start: float) -> RunLevel:
 	gen = RunGenerator.new(site, run_seed)
+	_scout = RunGenerator.new(site, run_seed)
+	_pads.clear()
 	level = RunLevel.endless(gen.site_id)
 	_generate_to(start + Tuning.RUN_AHEAD_M)
 	return level
@@ -67,6 +71,17 @@ func update(delta: float, true_distance: float, shown: float) -> void:
 	if _delay_in <= 0.0:
 		_delay_in = Tuning.RUN_DELAY_UPDATE_S
 		Link.ramp_delay(RunGenerator.delay_at(true_distance, relay_factor), Tuning.RUN_DELAY_UPDATE_S)
+
+
+## Distance along the road of the first uplink pad at or past `d`, however far
+## beyond the road built so far.
+func next_pad(d: float) -> float:
+	while _pads.is_empty() or _pads[-1] < d:
+		_pads.append_array(_scout.next_chunk()["pads"])
+	for pad in _pads:
+		if pad >= d:
+			return pad
+	return _pads[-1]
 
 
 ## Appends chunks until the road reaches `distance`; returns the new ones.

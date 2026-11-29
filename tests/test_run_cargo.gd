@@ -113,7 +113,7 @@ func test_the_story_run_has_no_cargo() -> void:
 	check_eq(Link.in_flight_commands().size(), 0, "no bank or return on the story run")
 
 
-func test_return_drives_to_extraction_and_keeps_the_cargo() -> void:
+func test_return_drives_to_extraction_and_salvages_half_the_hold() -> void:
 	Loadout.set_chassis("prospector")
 	_start("plains_of_dust", 11)
 	_tick(1.0)
@@ -126,7 +126,12 @@ func test_return_drives_to_extraction_and_keeps_the_cargo() -> void:
 	_tick(30.0, true)
 	check(done, "run over")
 	check_eq(result.get("reason", ""), "returned", "reason")
-	check(result.get("banked", 0) >= 4 and result.get("lost", -1) == 0, "cargo safe: %s" % result)
+	var salvaged: int = result.get("salvaged", -1)
+	var hold: int = salvaged + int(result.get("lost", 0))
+	check(hold >= 4, "the hold came back: %s" % result)
+	check_eq(salvaged, roundi(hold * 0.5), "half of it is saved")
+	check_eq(result.get("banked", 0), salvaged, "and banked")
+	check(not result.get("craft_lost", true), "craft kept")
 	check_eq(Loadout.chassis, "prospector", "the rover comes home")
 
 
@@ -140,8 +145,9 @@ func test_recall_booster_brings_extraction_closer() -> void:
 	check_near(rover.end_distance - rover.distance, Tuning.RUN_RETURN_RECALL_M, 3.0, "closer")
 
 
-func test_an_empty_battery_loses_the_rover_and_unbanked_cargo() -> void:
+func test_an_empty_battery_loses_unbanked_cargo_but_the_rover_is_recovered() -> void:
 	Loadout.set_chassis("prospector")
+	Loadout.modules.assign(["cargo_bay"])
 	_start("plains_of_dust", 11)
 	RunState.scoop(5)
 	run.true_rover().battery = 0.5
@@ -149,7 +155,9 @@ func test_an_empty_battery_loses_the_rover_and_unbanked_cargo() -> void:
 	check(done, "run over")
 	check_eq(result.get("reason", ""), "battery", "reason")
 	check(result.get("lost", 0) >= 5, "unbanked lost: %s" % result)
-	check_eq(Loadout.chassis, Loadout.FREE_CHASSIS, "chassis lost")
+	check_eq(Loadout.chassis, "prospector", "chassis recovered")
+	check_eq(Loadout.modules, ["cargo_bay"] as Array[String], "modules recovered")
+	check(not result.get("craft_lost", true), "not a lost craft")
 
 
 func test_demo_run_lasts_about_forty_seconds_with_one_bank() -> void:

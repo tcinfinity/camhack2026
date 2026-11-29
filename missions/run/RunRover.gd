@@ -133,6 +133,14 @@ func flat() -> bool:
 	return battery_max > 0.0 and battery <= 0.0
 
 
+## Metres the HUD promises on the battery in `state` (a telemetry snapshot) at
+## its speed step. Slopes and the endless speed-up are left to the safety margin.
+static func reach_m(state: Dictionary, capacity: float) -> float:
+	var seconds := float(state.get("battery", 0.0)) * capacity / Tuning.RUN_BATTERY_PER_S
+	return seconds * Tuning.RUN_SPEEDS[int(state.get("speed_step", Tuning.RUN_START_STEP))] \
+		* Tuning.RUN_REACH_SAFETY
+
+
 ## Lost: no hull or no battery. It rolls to a stop and does no more work.
 func dead() -> bool:
 	return wrecked or flat()

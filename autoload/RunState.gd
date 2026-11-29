@@ -1,6 +1,6 @@
 extends Node
 ## Cargo and distance of the run or dig in progress (CB-002 §2). See docs/CONTRACTS.md §11.
-## Owner: B. Unbanked cargo is lost if the craft is lost; banked cargo is safe.
+## Owner: B. Unbanked cargo is at risk until the run ends (see finish()); banked is safe.
 
 signal changed
 signal banked_cargo(amount: int)
@@ -55,14 +55,21 @@ func add_distance(metres: float) -> void:
 	distance += maxf(metres, 0.0)
 
 
-## reason: "returned" | "destroyed" | "battery". Anything unbanked is lost unless
-## the craft returned. Returns {reason, site_id, kind, distance, banked, lost}.
-func finish(reason: String) -> Dictionary:
+## reason: "returned" | "destroyed" | "battery". A craft that returned banks
+## `salvage_share` of its hold (1.0 = all, a dig; a surface run that called
+## RETURN passes Tuning.RUN_RETURN_SALVAGE_SHARE); anything else unbanked is lost.
+## Returns {reason, site_id, kind, distance, banked, lost, salvaged}.
+func finish(reason: String, salvage_share := 1.0) -> Dictionary:
+	var salvaged := 0
 	if reason == "returned":
-		bank()
+		salvaged = clampi(roundi(unbanked * salvage_share), 0, unbanked)
+		if salvaged > 0:
+			banked += salvaged
+			unbanked -= salvaged
+			banked_cargo.emit(salvaged)
 	var result := {
 		"reason": reason, "site_id": site_id, "kind": kind,
-		"distance": distance, "banked": banked, "lost": unbanked,
+		"distance": distance, "banked": banked, "lost": unbanked, "salvaged": salvaged,
 	}
 	unbanked = 0
 	active = false
