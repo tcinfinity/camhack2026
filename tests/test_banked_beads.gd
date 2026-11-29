@@ -38,7 +38,14 @@ func test_the_pieces_are_lit_to_cast_shadows_and_occlude() -> void:
 	check(key.directional_shadow_max_distance <= 25.0, "sharp enough for small pieces")
 	var env: Environment = _scene.find_children("WorldEnvironment", "WorldEnvironment",
 			true, false)[0].environment
+	# Ambient occlusion is off on Low graphics (the test runner's level): look at High.
+	var g := GraphicsSettings.current
+	var was := g.quality
+	g.quality = GraphicsSettings.HIGH
+	g.apply(tree)
 	check(env.ssao_enabled and env.ssao_radius <= 0.5, "occlusion at the pieces' scale")
+	g.quality = was
+	g.apply(tree)
 	for r: String in Economy.RESOURCES:
 		check(_scene.bead_node(r).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, r)
 	check(_scene.find_children("Contact*", "MeshInstance3D", true, false).size() >= 2,

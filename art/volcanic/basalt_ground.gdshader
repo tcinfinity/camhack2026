@@ -1,7 +1,9 @@
 shader_type spatial;
 // Volcanic ground (CB-005): drawn over RunRoad's mesh, which keeps its shape.
 // Black basalt with an ash-grey track. Glowing cracks flow on the open ground
-// only: a glow on a lane must always mean a hazard.
+// only: a glow on a lane must always mean a hazard. The banks of the lava
+// rivers (VolcanicScenery.river_x) glow with their light, and so does the rock
+// round an open crack.
 
 uniform vec3 road : source_color;
 uniform vec3 ground_dark : source_color;
@@ -11,6 +13,13 @@ uniform vec3 warm : source_color;
 uniform float crack_amount = 0.5;
 uniform float road_half = 4.9;
 uniform float crack_from = 7.5;     // no glow closer to the road centre than this
+uniform float energy = 2.9;         // LavaFX, per graphics quality
+uniform float core = 1.0;
+uniform int detail = 2;
+uniform float river_base = 13.0;    // VolcanicScenery.river_x, for the glow on the banks
+uniform float river_width = 3.4;
+uniform float river_reach = 1.5;    // metres the banks' glow falls off over
+uniform float river_glow = 0.0;     // 0: no rivers beside this ground
 
 varying vec3 world;
 
@@ -60,6 +69,7 @@ void fragment() {
 	p += vec2(sin(world.z * 0.31), sin(world.x * 0.27)) * 0.18;   // crooked edges
 	float edge = cell_edge(p);
 	float line = 1.0 - smoothstep(0.015, 0.075, edge);
+	float halo = 1.0 - smoothstep(0.02, 0.26, edge);
 	// patches: only some stretches are cracked open
 	float patch_noise = 0.5 + 0.5 * sin(world.x * 0.09 + 1.7) * sin(world.z * 0.047 + sin(world.x * 0.05));
 	float open = smoothstep(1.0 - crack_amount, 1.15 - crack_amount, patch_noise);
@@ -68,6 +78,32 @@ void fragment() {
 		* (1.0 - smoothstep(36.0, 50.0, abs(world.x)));
 	float flow = 0.5 + 0.5 * sin(world.z * 1.3 + world.x * 0.7 + TIME * 1.6);
 	float crack = line * open * off;
-	EMISSION = mix(warm, hot, flow * flow) * crack * (1.6 + 1.2 * flow);
+	float gain = energy / 2.9;
+	vec3 fire = mix(warm, hot, flow * flow) * (1.7 + 1.4 * flow) * gain;
+	// the hottest middle of a crack runs white (not on Mk I: it would clip flat)
+	float centre = 1.0 - smoothstep(0.0, 0.03, edge);
+	fire = mix(fire, mix(hot, vec3(1.0, 0.96, 0.85), 0.5) * energy * 1.3, centre * min(core, 1.0) * flow);
+	vec3 glow = fire * crack;
+	// the rock round an open crack is red hot
+	glow += vec3(warm.r, warm.g * 0.4, warm.b * 0.2) * halo * open * off * 0.35 * gain;
+	if (detail >= 3) {
+		// fine hairline cracks between the big ones
+		float fine = 1.0 - smoothstep(0.01, 0.05, cell_edge(p * 3.3 + 2.7));
+		glow += warm * fine * open * off * (1.0 - line) * 0.8 * gain * (0.6 + 0.4 * flow);
+	}
+	// the banks of the lava rivers are lit by them, never the road
+	float d = -world.z;
+	float river = 0.0;
+	for (int s = 0; s < 2; s++) {
+		float side = s == 0 ? -1.0 : 1.0;
+		float phase = s == 0 ? 0.0 : 2.4;
+		float rx = side * (river_base + 1.5 * sin(d * 0.043 + phase) + 0.8 * sin(d * 0.11 + phase * 2.0));
+		float out_m = max(abs(world.x - rx) - river_width * 0.5, 0.0);
+		river += exp(-out_m / river_reach);
+	}
+	river *= smoothstep(road_half + 0.8, crack_from, abs(world.x)) * river_glow;
+	glow += vec3(warm.r, warm.g * 0.55, warm.b * 0.3) * river * 0.4 * gain;
+	EMISSION = glow;
 	ALBEDO = mix(ALBEDO, warm * 0.4, crack);
+	ALBEDO = mix(ALBEDO, ALBEDO * 0.6 + warm * 0.08, clamp(river, 0.0, 1.0));
 }

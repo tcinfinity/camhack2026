@@ -35,6 +35,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build()
+	add_child(GraphicsQuality.new())   # the quality in every scene
 	_root.visible = false
 	GraphicsSettings.current.apply(get_tree())
 	get_tree().node_added.connect(_on_node_added)

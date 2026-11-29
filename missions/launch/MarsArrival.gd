@@ -14,6 +14,10 @@ extends Node
 ## periapsis; the figures are drawn from Link.displayed_state(). It cannot
 ## fail: outside the corridor when the window closes, the computer finishes the
 ## correction. Under --autoplay it trims by itself.
+##
+## Graphics quality: the picture is drawn at least at the quality's camera floor
+## (SceneLook.feed_quality); the glow follows SceneLook.space_glow (none on Low,
+## a wide halo round the flames, jets and the sun on Ultra).
 
 signal done
 
@@ -58,6 +62,7 @@ var _feed: FeedView
 var _dissolve: ShotDissolve
 var _overlay: MarsArrivalOverlay
 var _overlay_layer := CanvasLayer.new()
+var _env := Environment.new()
 var _taught := false
 var _camera := Camera3D.new()
 var _mars := MarsPlanet.new()
@@ -291,7 +296,8 @@ func render() -> void:
 	_camera.position = pos.lerp(MAP_CAM, back)
 	_camera.look_at(look.lerp(MAP_LOOK, back))
 	_draw_orbit(com, orbit_closed())
-	_feed.set_quality(lerpf(Tuning.FIELD_QUALITY.y, Tuning.MARS_QUALITY, maxf(near * 0.5, c)))
+	_feed.set_quality(SceneLook.feed_quality(
+		lerpf(Tuning.FIELD_QUALITY.y, Tuning.MARS_QUALITY, maxf(near * 0.5, c))))
 	_feed.suppress_glitch(1.0)
 	_draw_overlay()
 
@@ -340,12 +346,14 @@ func _draw_overlay() -> void:
 func _build_world() -> void:
 	var world := Node3D.new()
 	_feed.world.add_child(world)
-	var env := Environment.new()
+	var env := _env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("05060d")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("c8d0e0")
 	env.ambient_light_energy = 0.35
+	SceneLook.space_glow(env)
+	GameState.camera_tier_changed.connect(_on_look_changed)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)
@@ -388,3 +396,7 @@ func _build_world() -> void:
 	_camera.far = 2000.0
 	_camera.current = true
 	world.add_child(_camera)
+
+
+func _on_look_changed(_tier: int) -> void:
+	SceneLook.space_glow(_env)

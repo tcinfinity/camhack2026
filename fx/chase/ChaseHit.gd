@@ -3,10 +3,15 @@ extends ChaseEffect
 ## The pursuer struck (CB-004 §2): sparks and a burst at its body. `destroyed`
 ## adds the kill: chained fireballs, wreckage, smoke and a screen flash.
 ## `ChaseHit.spawn(feed.world, pursuer_ground_pos, destroyed, feed.glitch)`.
+##
+## Graphics quality: from Medium up the fire lights the body and the ground
+## round it; Ultra throws more sparks (bright enough to bloom).
 
 const HEIGHT := 1.4             # where on the body it hits
 const BURSTS: Array[Vector3] = [Vector3.ZERO, Vector3(0.9, 0.5, 0.2), Vector3(-0.8, -0.3, 0.4)]
 const BURST_GAP_S := 0.28
+const SPARKS_BY_QUALITY: Array[int] = [12, 16, 16, 24]   # a hit; the kill has 10 more
+const LIGHT := Color("ffb347")
 
 var destroyed := false
 var _fires: Array[MeshInstance3D] = []
@@ -32,7 +37,9 @@ func _ready() -> void:
 		var fire := glow(puff(), Color("ffb347") * 1.8)
 		_fires.append(fire)
 		add_child(fire)
-	_sparks = _throw(26 if destroyed else 16, Vector3(0.07, 0.07, 0.38), Color("ffe680"), 8.0, 5)
+	var sparks := int(by_quality(SPARKS_BY_QUALITY)) + (10 if destroyed else 0)
+	_sparks = _throw(sparks, Vector3(0.07, 0.07, 0.38), Color(2.2, 1.9, 0.9), 8.0, 5)
+	_add_light(LIGHT, 14.0 if destroyed else 8.0, Vector3.UP * HEIGHT)
 	if destroyed:
 		_wreck = _throw(18, Vector3(0.42, 0.18, 0.3), Color("57140f"), 5.5, 23)
 		for i in 7:
@@ -49,6 +56,12 @@ func _pose(t: float) -> void:
 		_fires[i].position = Vector3.UP * HEIGHT + BURSTS[i]
 		_fires[i].scale = Vector3.ONE * size * lerpf(0.25, 1.0, clampf(local / 0.15, 0.0, 1.0))
 		set_alpha(_fires[i], (1.0 - local / 0.6) * 1.3 * _density() if local >= 0.0 else 0.0)
+	var burning := 0.0
+	for i in _fires.size():
+		var local := t - i * BURST_GAP_S
+		if local >= 0.0:
+			burning = maxf(burning, 1.0 - local / 0.6)
+	_set_light((7.0 if destroyed else 4.0) * burning * _density())
 	fly(_sparks, Vector3.UP * HEIGHT, t, 9.0, 1.0 - t / 0.8)
 	fly(_wreck, Vector3.UP * HEIGHT, t, ChaseBlast.MARS_G, (duration - t) * 1.5)
 	for i in _smoke.size():
