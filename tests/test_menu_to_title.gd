@@ -19,11 +19,14 @@ func before() -> void:
 	SaveGame.current_slot = 3
 
 
+## Not a coroutine: the runner does not wait for after(), so anything put back
+## behind an await lands in the next test (#329 left the shield fitted and
+## --demo on for the run tests).
 func after() -> void:
 	Controls.settings_menu.close()
-	if _main != null:
-		_main.queue_free()
-		await tree.process_frame
+	if is_instance_valid(_main):
+		_main.free()  # its _exit_tree runs now, before the restore below
+	_main = null
 	tree.paused = false
 	if RunState.active:
 		RunState.finish("returned")
@@ -216,6 +219,19 @@ func test_the_pitch_goes_back_to_its_own_title() -> void:
 	check_eq(pitch.section(), "splash", "the pitch's title")
 	check(pitch.mission() == null and not tree.paused, "clean")
 	check(not SaveGame.has_slot(3), "nothing written")
+
+
+## The runner calls after() without waiting: what a test changed is back at once.
+func test_after_puts_everything_back_before_it_returns() -> void:
+	var fitted := Loadout.modules.duplicate()
+	await _start("globe")
+	GameState.demo_mode = true
+	Loadout.modules.append("shield")
+	after()
+	check_eq(GameState.demo_mode, _demo, "--demo as it was")
+	check_eq(Loadout.modules, fitted, "nothing left fitted")
+	check(_main == null, "Main gone")
+	before()  # the runner's own after() follows
 
 
 ## Every mission is torn down part-way through, then the game is played again.
