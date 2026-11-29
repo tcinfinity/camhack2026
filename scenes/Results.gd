@@ -135,18 +135,55 @@ static func _total(amounts: Dictionary) -> int:
 	return n
 
 
-## A 3D scene full screen at native resolution, for words to go over.
+## A 3D scene full screen, for words to go over: drawn at the window's real
+## pixels (the canvas is stretched, so a container's own size would be soft on a
+## dense screen), with a soft shade behind the words at the top and the foot.
 func _add_view(content: Node3D) -> void:
-	var holder := SubViewportContainer.new()
-	holder.stretch = true
-	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(holder)
 	var view := SubViewport.new()
 	view.own_world_3d = true
 	view.msaa_3d = Viewport.MSAA_4X
-	holder.add_child(view)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(view)
+	var picture := TextureRect.new()
+	picture.texture = view.get_texture()
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(picture)
+	resized.connect(_fit_view.bind(view))
+	_fit_view(view)
+	GraphicsSettings.current.scale_viewport(view, true)
 	view.add_child(content)
+	_add_shade(Control.PRESET_TOP_WIDE, 0.0, 0.25, 0.4)
+	_add_shade(Control.PRESET_BOTTOM_WIDE, 1.0, -0.32, 0.55)
+
+
+func _fit_view(view: SubViewport) -> void:
+	var pixels := size
+	var window := get_tree().root
+	if DisplayServer.get_name() != "headless":
+		pixels *= Vector2(window.size) / window.get_visible_rect().size
+	view.size = Vector2i(pixels.round()).max(Vector2i(16, 9))
+
+
+## A band along one edge, darkest (`alpha`) at that edge and gone `reach` of the
+## screen's height away from it.
+func _add_shade(preset: LayoutPreset, edge: float, reach: float, alpha: float) -> void:
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.06, 0.02, 0.02, alpha))
+	fade.set_color(1, Color(0.06, 0.02, 0.02, 0.0))
+	var texture := GradientTexture2D.new()
+	texture.gradient = fade
+	texture.fill_from = Vector2(0.0, edge)
+	texture.fill_to = Vector2(0.0, 1.0 - edge)
+	var shade := TextureRect.new()
+	shade.texture = texture
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.set_anchors_preset(preset)
+	shade.anchor_top = edge + minf(reach, 0.0)
+	shade.anchor_bottom = edge + maxf(reach, 0.0)
+	add_child(shade)
 
 
 func _add_head(title: String, color: Color) -> VBoxContainer:
