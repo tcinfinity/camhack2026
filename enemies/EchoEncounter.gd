@@ -217,6 +217,10 @@ func _on_ended(driven_off: bool) -> void:
 	Combat.remove_target(hurler.damageable)
 	Combat.turret_on = false
 	if driven_off:
+		# Set straight, not via on_event("boss_defeated"): chapter 6 waits on this
+		# whenever the win comes, and the final chapter listens for that event too.
+		StoryDirector.set_flag("boss_defeated")
+		StoryDirector.set_flag("mirror_defeated")
 		HUD.notify("HURLER DRIVEN OFF", "pickup", 5.0, "Echo shards ×%d · iron +%d · lumenite +%d"
 			% [Tuning.ECHO_SHARDS_DROPPED, Tuning.ECHO_REWARD["iron"], Tuning.ECHO_REWARD["lumenite"]])
 		Audio.sfx("powerup")

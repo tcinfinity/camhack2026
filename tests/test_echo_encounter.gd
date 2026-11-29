@@ -146,3 +146,19 @@ func _tick(seconds: float) -> void:
 		Combat.advance(DT)
 		run._physics_process(DT)
 		run._process(DT)
+
+
+## Chapter 6 (Earth missiles) waits on this, whichever chapter the win comes in;
+## it must not count as the final boss, which also listens for "boss_defeated".
+func test_driving_it_off_opens_the_way_to_earth_missiles() -> void:
+	var chapter := GameState.chapter
+	GameState.chapter = 7
+	StoryDirector.set_flag("chase_finished")
+	_start()
+	run._echo._on_ended(false)
+	check(not StoryDirector.flag("mirror_defeated"), "a retreat is not a win")
+	run._echo._on_ended(true)
+	check(StoryDirector.flag("mirror_defeated"), "what chapter 6 needs")
+	check(StoryDirector.flag("boss_defeated"), "a miniboss is down")
+	check(not StoryDirector.flag("silence_defeated"), "not The Silence")
+	GameState.chapter = chapter
