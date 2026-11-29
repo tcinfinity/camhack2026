@@ -407,6 +407,56 @@ func test_asteroid_shapes_match_their_hit_radius() -> void:
 		check(far < 0.7, "no long spikes (%.2f)" % far)
 
 
+# Timothy: a gentle first stretch, then a clear ramp in rate and count.
+func test_asteroids_start_gently_then_ramp_in_rate_and_count() -> void:
+	for demo: bool in [false, true]:
+		GameState.demo_mode = demo
+		var ramp: Vector2 = Tuning.pick(Tuning.LAUNCH_RAMP_S, Tuning.LAUNCH_RAMP_DEMO_S)
+		var waves := _field_waves(0.0 if demo else LaunchTeach.new(false).calm_s())
+		var gentle := waves.filter(func(w: Array) -> bool: return w[0] < ramp.x)
+		var rush := waves.filter(func(w: Array) -> bool: return w[0] >= ramp.y)
+		check(gentle.size() >= 3 and rush.size() >= 3, "demo=%s: both stretches (%d, %d waves)"
+			% [demo, gentle.size(), rush.size()])
+		check(gentle.all(func(w: Array) -> bool: return w[1].size() == 1), "one rock at a time at first")
+		check(rush.all(func(w: Array) -> bool: return w[1].size() == 2), "two at a time at the end")
+		var slow: float = gentle[1][0] - gentle[0][0]
+		var fast: float = rush[1][0] - rush[0][0]
+		check(fast < slow * 0.65, "demo=%s: %.1f s apart at first, %.1f s at the end" % [demo, slow, fast])
+		for wave: Array in rush:
+			var apart: float = (wave[1][0] as Vector2).distance_to(wave[1][1])
+			check(apart >= Tuning.LAUNCH_PAIR_GAP_M - 0.01, "pair leaves room (%.1f m)" % apart)
+
+
+## Fair under the command delay: a rock is seen in time to answer it.
+func test_every_rock_is_warned_of_in_time() -> void:
+	var warning := Tuning.LAUNCH_SPAWN_Z / Tuning.LAUNCH_ROCK_SPEED
+	check(warning >= Tuning.LAUNCH_DELAY_FIELD + 2.0, "%.1f s of warning" % warning)
+
+
+## The whole field as [[seconds, [Vector2 aim of each new rock]]].
+func _field_waves(hold: float) -> Array:
+	var field := LaunchField.new()
+	tree.root.add_child(field)
+	var rocket := LaunchRocket.new()
+	rocket.launched = true
+	field.mode = "asteroids"
+	field.hold_s = hold
+	var seen := {}
+	var out := []
+	for i in roundi(Tuning.pick(Tuning.LAUNCH_FIELD_S, Tuning.LAUNCH_FIELD_DEMO_S) / DT):
+		rocket.hull = Tuning.HULL_MAX
+		field.step(DT, rocket)
+		var new := []
+		for rock in field.rocks:
+			if not seen.has(rock["node"].get_instance_id()):
+				seen[rock["node"].get_instance_id()] = true
+				new.append(Vector2(rock["pos"].x, rock["pos"].y))
+		if not new.is_empty():
+			out.append([i * DT, new])
+	field.free()
+	return out
+
+
 func _step_field(field: LaunchField, rocket: LaunchRocket, seconds: float) -> void:
 	for i in roundi(seconds / DT):
 		rocket.hull = Tuning.HULL_MAX
