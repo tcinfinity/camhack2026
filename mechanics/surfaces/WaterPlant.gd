@@ -13,7 +13,7 @@ static func recipes() -> Dictionary:
 
 ## `batches` of a recipe on a stock {resource: int}, with the Water Plant at
 ## `tier`. Returns {ok, reason, stock}; the given stock is not changed.
-static func convert(stock: Dictionary, recipe_id: String, tier: int, batches := 1) -> Dictionary:
+static func exchange(stock: Dictionary, recipe_id: String, tier: int, batches := 1) -> Dictionary:
 	var recipe: Dictionary = recipes().get(recipe_id, {})
 	var out := stock.duplicate()
 	if recipe.is_empty() or batches < 1:
@@ -28,3 +28,17 @@ static func convert(stock: Dictionary, recipe_id: String, tier: int, batches := 
 	for res: String in recipe["out"]:
 		out[res] = int(out.get(res, 0)) + int(recipe["out"][res]) * batches
 	return {"ok": true, "reason": "", "stock": out}
+
+
+## The base's Water Plant does `batches`: ice from the Economy, water and
+## propellant in GameState. Returns {ok, reason}.
+static func run(recipe_id: String, batches := 1) -> Dictionary:
+	var stock := {"ice": Economy.amount("ice"), "water": GameState.water,
+		"propellant": GameState.propellant}
+	var made := exchange(stock, recipe_id, Buildings.tier("water_plant"), batches)
+	if made["ok"]:
+		var out: Dictionary = made["stock"]
+		Economy.spend({"ice": int(stock["ice"]) - int(out["ice"])})
+		GameState.water = int(out["water"])
+		GameState.propellant = int(out["propellant"])
+	return {"ok": made["ok"], "reason": made["reason"]}

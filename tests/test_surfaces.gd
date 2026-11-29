@@ -17,6 +17,12 @@ func _drive(r: IceRover, to: float) -> void:
 		r.step(1.0 / 120.0)
 
 
+func after() -> void:
+	Tuning.FEED_DELAY = 0.0
+	Loadout.modules.clear()
+	SaveGame.new_game()
+
+
 func _patch(at := 20.0, length := 18.0, lane := 1) -> Dictionary:
 	return {"lane": lane, "at": at, "length": length, "surface": "ice"}
 
@@ -121,23 +127,24 @@ func test_cold_drains_the_battery_faster() -> void:
 	var r := _rover([])
 	r.battery_max = 60.0
 	r.battery = 60.0
-	r.drain_mult = 1.5
+	r.drain_mult = Tuning.POLAR_BATTERY_DRAIN_MULT
+	check(r.drain_mult > 1.0, "cold")
 	r.step(2.0)
-	check_near(r.battery, 60.0 - Tuning.RUN_BATTERY_PER_S * 2.0 * 1.5, 0.001, "cold")
+	check_near(r.battery, 60.0 - Tuning.RUN_BATTERY_PER_S * 2.0 * r.drain_mult, 0.001, "drain")
 
 
 func test_notice_lead_covers_delay_plus_feed_delay() -> void:
 	for d: float in [0.5, 1.6, 2.5]:
 		for f: float in [0.0, d]:
 			var lead := IceRules.notice_lead(d, f)
-			check(lead >= d + f + IceRules.NOTICE_MARGIN_S - 0.001, "d=%.1f f=%.1f" % [d, f])
-			check(lead >= IceRules.NOTICE_S, "never under the floor")
-	check_near(IceRules.notice_lead(0.5, 0.0), IceRules.NOTICE_S, 0.001, "about 2 s")
+			check(lead >= d + f + Tuning.ICE_NOTICE_MARGIN_S - 0.001, "d=%.1f f=%.1f" % [d, f])
+			check(lead >= Tuning.ICE_NOTICE_S, "never under the floor")
+	check_near(IceRules.notice_lead(0.5, 0.0), Tuning.ICE_NOTICE_S, 0.001, "about 2 s")
 
 
 func test_fairness_check_finds_a_hazard_close_to_an_exit() -> void:
 	var patches := [_patch(20.0, 18.0)]
-	var clear_m := IceRules.EXIT_CLEAR_S * IceRules.top_speed()
+	var clear_m := Tuning.ICE_EXIT_CLEAR_SECONDS * IceRules.top_speed()
 	for at: float in [25.0, 38.0 + clear_m - 0.5]:
 		check_eq(IceRules.unfair(patches, [{"at": at}]).size(), 1, "hazard at %.0f" % at)
 	for at: float in [10.0, 38.0 + clear_m + 0.5]:
@@ -152,7 +159,7 @@ func test_polar_rim_road_is_fair_at_every_chunk_joint() -> void:
 	for a: String in ids:
 		iced += 1 if not pool["chunks"][a].get("surfaces", []).is_empty() else 0
 		for p: Dictionary in pool["chunks"][a].get("surfaces", []):
-			check(float(p["length"]) <= IceRules.PATCH_MAX_S * Tuning.RUN_SPEEDS[Tuning.RUN_START_STEP],
+			check(float(p["length"]) <= Tuning.ICE_PATCH_MAX_SECONDS * Tuning.RUN_SPEEDS[Tuning.RUN_START_STEP],
 				a + ": short patch")
 		for b: String in ids:
 			var joined := PolarSite.join([a, b])
@@ -166,17 +173,33 @@ func test_polar_rim_tiers_name_real_chunks() -> void:
 		for id: String in tier:
 			check(pool["chunks"].has(id), id)
 	check(pool["chunks"].has("start") and pool["chunks"].has("pad"), "start and pad")
-	check(float(PolarSite.data()["battery_drain_mult"]) > 1.0, "cold")
 
 
 func test_ice_melts_to_water_and_water_to_propellant() -> void:
 	var stock := {"ice": 9, "water": 0, "propellant": 0}
-	var locked := WaterPlant.convert(stock, "melt", 0)
+	var locked := WaterPlant.exchange(stock, "melt", 0)
 	check_eq(locked["ok"], false, "needs a Water Plant")
 	check_eq(locked["reason"], "Needs Water Plant tier 1", "says why")
-	stock = WaterPlant.convert(stock, "melt", 1, 2)["stock"]
+	stock = WaterPlant.exchange(stock, "melt", 1, 2)["stock"]
 	check_eq(stock, {"ice": 1, "water": 4, "propellant": 0}, "melted")
-	check_eq(WaterPlant.convert(stock, "electrolysis", 1)["ok"], false, "electrolysis is tier 2")
-	check_eq(WaterPlant.convert(stock, "melt", 1)["reason"], "Not enough ice", "short")
-	stock = WaterPlant.convert(stock, "electrolysis", 2)["stock"]
+	check_eq(WaterPlant.exchange(stock, "electrolysis", 1)["ok"], false, "electrolysis is tier 2")
+	check_eq(WaterPlant.exchange(stock, "melt", 1)["reason"], "Not enough ice", "short")
+	stock = WaterPlant.exchange(stock, "electrolysis", 2)["stock"]
 	check_eq(stock, {"ice": 1, "water": 1, "propellant": 1}, "propellant")
+
+
+func test_surfaces_follow_the_loadout_s_ice_tyres() -> void:
+	check_eq(Surfaces.get_modifiers("dirt")["defer_until_exit"], [], "dirt")
+	check_eq(Surfaces.get_modifiers("ice"), IceRules.modifiers("ice", false), "no tyres fitted")
+
+
+func test_the_water_plant_works_in_the_economy() -> void:
+	SaveGame.new_game()
+	Economy.earn({"ice": 10})
+	check_eq(WaterPlant.run("melt")["ok"], false, "no plant yet")
+	check_eq(Economy.amount("ice"), 10, "nothing taken")
+	GameState.buildings = {"water_plant": 2}
+	check_eq(WaterPlant.run("melt", 2)["ok"], true, "melted")
+	check_eq([Economy.amount("ice"), GameState.water], [2, 4], "ice became water")
+	check_eq(WaterPlant.run("electrolysis")["ok"], true, "electrolysis")
+	check_eq([GameState.water, GameState.propellant], [1, 1], "water became propellant")

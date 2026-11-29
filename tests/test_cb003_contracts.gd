@@ -111,9 +111,9 @@ func test_surfaces_combat_bosses_and_enemies() -> void:
 	var bosses := _node("Bosses")
 	if combat == null or bosses == null:
 		return
-	var m := Surfaces.get_modifiers("ice")
+	var m := Surfaces.get_modifiers("dirt")
 	check_eq(m, {"defer_until_exit": [], "lane_change_mult": 1.0, "allows_lane_change_on_surface": true},
-		"stub: no surface changes anything")
+		"plain road changes nothing")
 	_pin(combat, ["fire(weapon_id: String, target: Vector3) -> int",
 		"target_marker(weapon_id: String, target: Vector3) -> Dictionary"])
 	check_eq(combat.fire("rover_cannon", Vector3.ZERO), -1, "nothing sent")

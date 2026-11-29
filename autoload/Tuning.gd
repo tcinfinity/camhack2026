@@ -240,6 +240,11 @@ const LANDING_RETRY_S := 3.0          # banner after a crash, then from the desc
 # --- Combat (WS-2) ----------------------------------------------------------
 const RELAY_DELAY_MULT := 0.6    # CB-003 §4.2: orbital laser, times Link.delay
 
+# --- Ice and Polar Rim (CB-003 §2; WS-4) ------------------------------------
+const ICE_NOTICE_S := 2.0              # ICE · LOW GRIP about this long ahead ...
+const ICE_NOTICE_MARGIN_S := 0.5       # ... and always this much more than d + FEED_DELAY
+const POLAR_BATTERY_DRAIN_MULT := 1.5  # cold drains the battery faster
+
 # --- Run (B) ----------------------------------------------------------------
 const RUN_DELAY_START := 1.0          # playtest (Timothy): 1.5 -> 2.5 s was too hard
 const RUN_DELAY_END := 1.6
