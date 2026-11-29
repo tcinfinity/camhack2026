@@ -259,6 +259,16 @@ class FakeRun:
 		return rover
 
 
+## A player calls RETURN when Houston warns of the battery, and does not travel
+## somewhere for a trace that sieves to nothing.
+func test_the_player_returns_on_a_low_battery_and_ignores_traces() -> void:
+	check(not Driver.time_to_return(10.0, 0.8), "plenty left")
+	check(Driver.time_to_return(10.0, Tuning.RUN_BATTERY_LOW), "battery low")
+	check(Driver.time_to_return(Driver.RUN_S, 0.8), "a full outing")
+	check_eq(Driver._share({"ice": 8, "lumenite": 0.2}, {"lumenite": true}), 0.0, "a trace")
+	check(Driver._share({"iron": 7, "lumenite": 1}, {"lumenite": true}) > 0.0, "a real share")
+
+
 ## The child stops at its first missing step (exit 2) or, once the arc is whole,
 ## finishes it (exit 0). Either way the opening plays and nothing errors.
 func test_full_soak_plays_the_real_flow_and_names_where_it_stops() -> void:
