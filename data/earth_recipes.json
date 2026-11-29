@@ -5,8 +5,14 @@
 	"propellant": 2,
 	"batches": 1,
 	"big_batches": 2,
+	"ladder": ["earth_missiles", "orbital_interceptor", "laser_array"],
 	"recipes": {
-		"earth_missiles": {"name": "Earth missiles", "cost": {"lumenite": 8, "areite": 2}, "items": {"earth_missiles": 4}, "requires_flag": "unlocked_earth_missiles", "locked": "Needs Chapter 6"},
+		"earth_missiles": {"name": "Earth missiles", "cost": {"lumenite": 8, "vantrium": 2}, "items": {"earth_missiles": 4}, "requires_flag": "unlocked_earth_missiles", "locked": "Needs Chapter 6",
+			"about": "4 heavy missiles from Earth. Slow to arrive, wide blast."},
+		"orbital_interceptor": {"name": "Orbital interceptor", "cost": {"vantrium": 12, "areite": 4}, "items": {"orbital_interceptor": 1}, "once": true, "requires_flag": "earth_missiles_delivered", "locked": "Needs Earth missiles delivered first",
+			"about": "A platform over Mars. 3 quick strikes, one back each orbit."},
+		"laser_array": {"name": "Laser array", "cost": {"areite": 8, "solite": 4}, "items": {"laser_array": 1}, "once": true, "requires_flag": "orbital_interceptor", "locked": "Needs the orbital interceptor in orbit",
+			"about": "Charges, then sweeps a long stretch of lane. Long cooldown."},
 		"precision_optics": {"name": "Precision optics", "cost": {"iron": 20, "lumenite": 10}, "items": {"precision_optics": 1}, "once": true},
 		"relay_satellite": {"name": "Relay satellite", "cost": {"iron": 60, "lumenite": 16, "areite": 2}, "items": {"relay_satellite": 1}, "once": true},
 		"funding": {"name": "Funding", "cost": {"lumenite": 6}, "items": {"iron": 50, "ice": 20}}
