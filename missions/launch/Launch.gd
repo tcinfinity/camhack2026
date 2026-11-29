@@ -304,6 +304,8 @@ func _on_radio_arrived(line_id: String, _lateness: float) -> void:
 func _process(delta: float) -> void:
 	_elapsed += delta
 	if _earth != null:
+		# The HUD's camera tag reads this feed (hidden): keep it with the one on screen.
+		_feed.set_quality(_earth._feed.quality)
 		return
 	_phase_t += delta
 	var shown := Link.displayed_state()
@@ -334,6 +336,9 @@ func _process(delta: float) -> void:
 		if _restart_in < 0.0:
 			_restart()
 	_field.update_view()
+	# The camera link weakens as the ship gets further from Earth.
+	var gone := clampf(_phase_t / _field_s, 0.0, 1.0) if _phase == "field" else float(_phase == "done")
+	_feed.set_quality(lerpf(Tuning.FIELD_QUALITY.x, Tuning.FIELD_QUALITY.y, gone))
 	var shown_pos: Vector3 = shown.get("position", Vector3.ZERO)
 	if _field.next_arrival_in(Vector2(shown_pos.x, shown_pos.y)) <= Tuning.GLITCH_HAZARD_GUARD:
 		_feed.suppress_glitch(Tuning.GLITCH_HAZARD_GUARD)
