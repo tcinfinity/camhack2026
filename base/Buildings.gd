@@ -12,12 +12,22 @@ extends Node
 ##   flag, flag_text   a story or Earth-shipment gate (a StoryDirector flag)
 ##   plots      (Command Hab) how many other buildings may stand
 
+## CB-005: the base can be built on once lumenite has been found. Set by the
+## first dig; holding any lumenite sets it too (open()).
+const OPEN_FLAG := "lumenite_found"
+## Plots whose buildings can trade places. A plot is named after the building
+## that stands on it by default (BaseArt.PLOTS). A district has as many plots as
+## buildings, so no choice leaves a building without ground.
+const DISTRICTS := [["workshop", "refinery", "greenhouse", "armoury"],
+		["water_plant", "return_launcher", "defence_grid"], ["optics_lab", "sensor_mast"]]
+
 ## Construction started (`tier` is still the old one) or finished.
 signal building_changed(id: String, tier: int)
 
 const HAB := "command_hab"
 const PATH := "res://data/buildings.json"
 const PENDING := "building_pending"    # GameState.story: id -> {tier, runs_left}
+const PLACED := "building_plots"      # GameState.story: id -> plot, if not its own
 const FINISHED := "buildings_finished" # GameState.story: ids Houston has not announced
 
 ## The table, loaded on first use. Tests assign their own; {} reloads.
@@ -41,6 +51,41 @@ func tier(id: String) -> int:
 	return int(GameState.buildings.get(id, info(id).get("start_tier", 0)))
 
 
+## True once the base can be built on (CB-005). Old saves with something
+## built count too.
+func open() -> bool:
+	if StoryDirector.flag(OPEN_FLAG):
+		return true
+	if Economy.amount("lumenite") <= 0 and GameState.buildings.is_empty():
+		return false
+	StoryDirector.set_flag(OPEN_FLAG)
+	return true
+
+
+## The plot `id` stands on, or would by default.
+func plot_of(id: String) -> String:
+	return str(GameState.story.get(PLACED, {}).get(id, id))
+
+
+## The building standing or rising on `plot`; "" if it is free.
+func on_plot(plot: String) -> String:
+	for id: String in data:
+		if plot_of(id) == plot and _placed(id):
+			return id
+	return ""
+
+
+## What can be put on a free `plot`, its own building first.
+func options(plot: String) -> Array[String]:
+	var out: Array[String] = []
+	if on_plot(plot) != "":
+		return out
+	for id: String in _district(plot):
+		if data.has(id) and not _placed(id):
+			out.insert(0 if id == plot else out.size(), id)
+	return out
+
+
 ## {"ok": bool, "reason": the first thing in the way, "" if nothing is}.
 func can_build(id: String) -> Dictionary:
 	var reason := _refusal(id)
@@ -48,10 +93,21 @@ func can_build(id: String) -> Dictionary:
 
 
 ## Pays for the next tier and starts it; does nothing if can_build() says no.
+## A new building takes its own plot, or the next free one in its district.
 ## Demo mode builds at once.
 func build(id: String) -> void:
+	build_on(id, "")
+
+
+## build() on a chosen plot: one of options(plot), else nothing happens.
+func build_on(id: String, plot: String) -> void:
 	if not can_build(id)["ok"]:
 		return
+	var at := ""
+	if not _placed(id):
+		at = plot if plot != "" else _free_plot(id)
+		if plot != "" and id not in options(plot):
+			return
 	var next := tier(id) + 1
 	var cost: Dictionary = info(id)["tiers"][next - 1].get("cost", {}).duplicate()
 	var shards := int(cost.get("echo_shards", 0))
@@ -59,6 +115,10 @@ func build(id: String) -> void:
 	if not Economy.spend(cost):
 		return
 	GameState.echo_shards -= shards
+	if at != "" and at != id:
+		var placed: Dictionary = GameState.story.get(PLACED, {})
+		placed[id] = at
+		GameState.story[PLACED] = placed
 	var runs: int = Tuning.pick(Tuning.BUILD_COMPLETES_AFTER_RUNS, 0)
 	if runs <= 0:
 		_finish(id, next)
@@ -134,6 +194,27 @@ func _finish(id: String, built: int) -> void:
 	StoryDirector.on_event("building_built")
 
 
+## Built or under construction.
+func _placed(id: String) -> bool:
+	return tier(id) > 0 or GameState.story.get(PENDING, {}).has(id)
+
+
+func _district(plot: String) -> Array:
+	for district: Array in DISTRICTS:
+		if plot in district:
+			return district
+	return [plot]
+
+
+func _free_plot(id: String) -> String:
+	if on_plot(id) == "":
+		return id
+	for plot: String in _district(id):
+		if on_plot(plot) == "":
+			return plot
+	return id
+
+
 func _refusal(id: String) -> String:
 	if not data.has(id):
 		return "Unknown building"
@@ -168,6 +249,6 @@ func _plots() -> int:
 func _plots_used() -> int:
 	var used := 0
 	for id: String in data:
-		if id != HAB and (tier(id) > 0 or GameState.story.get(PENDING, {}).has(id)):
+		if id != HAB and _placed(id):
 			used += 1
 	return used
