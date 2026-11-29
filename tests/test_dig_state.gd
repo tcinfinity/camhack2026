@@ -231,12 +231,45 @@ func test_conditions_read_the_rover() -> void:
 	check(not d.check("signal_lost"))
 	check(d.check({"cond": "on_layer", "n": 1}))
 	check(not d.check({"cond": "on_layer", "n": 2}))
-	d.heading = DigState.EAST
-	check(not d.check("wall_unmapped_ahead"), "open cave ahead")
-	d.heading = DigState.WEST
-	check(d.check("wall_unmapped_ahead"), "rock ahead")
 	d.battery = Tuning.MINING_BATTERY_LOW - 0.01
 	check(d.check("battery_low"))
+
+
+func test_only_ground_sonar_has_not_seen_is_unmapped_ahead() -> void:
+	var d := _dig()
+	d.heading = DigState.WEST
+	check(not d.check("wall_unmapped_ahead"), "a mapped rock wall is not unmapped")
+	d.rover_cell = Vector2i(4, 3)
+	d.heading = DigState.EAST
+	check(d.check("wall_unmapped_ahead"), "not pinged yet")
+	d.sonar.ping(d.rover_cell, 1)
+	check(not d.check("wall_unmapped_ahead"), "pinged")
+	d.rover_cell = Vector2i(0, 1)
+	d.heading = DigState.WEST
+	check(not d.check("wall_unmapped_ahead"), "the layer's edge is no tile at all")
+
+
+func test_a_program_goes_down_the_shaft_and_comes_home() -> void:
+	var d := _dig()
+	var interp := Interpreter.new()
+	interp.load_program([
+		{"op": "lift_to", "n": 2},
+		{"op": "if", "cond": {"cond": "on_layer", "n": 2}, "then": [{"op": "forward", "n": 2}], "else": []},
+		{"op": "go_to_shaft"},
+		{"op": "lift_to", "n": 0},
+	], d)
+	var deepest := 0
+	var furthest := 0
+	for i in 40:
+		if not d.busy():
+			interp.step()
+		_finish(d)
+		deepest = maxi(deepest, d.layer)
+		furthest = maxi(furthest, d.rover_cell.x)
+	check_eq(interp.state, "done")
+	check_eq([deepest, furthest], [2, 3], "two tiles east on L2")
+	check_eq(d.layer, 0, "and up to the surface")
+	check(d.at_shaft())
 
 
 func test_below_the_radio_shadow_the_signal_is_lost() -> void:

@@ -18,7 +18,7 @@ signal interrupt_requested(type: String)
 signal simulate_requested
 signal consumable_requested(item: String)
 
-## "" (mining) or "dig".
+## "" (mining), "dig" (side-on) or "dig_layers" (CB-005).
 var kind := ""
 var program: Array = []
 var palette: BlockPalette
@@ -60,7 +60,10 @@ func _init(editor_kind := "") -> void:
 	clear.pressed.connect(func() -> void: set_program([]))
 	head.add_child(clear)
 
-	palette = BlockPalette.new(self, BlockPalette.DIG_OPS if kind == "dig" else BlockPalette.OPS)
+	var ops: Array[String] = BlockPalette.OPS
+	if is_dig():
+		ops = BlockPalette.LAYER_OPS if kind == "dig_layers" else BlockPalette.DIG_OPS
+	palette = BlockPalette.new(self, ops)
 	col.add_child(palette)
 	col.add_child(HudStyle.label("drag blocks below · drag back to the palette to delete", 11,
 		HudStyle.TEXT_DIM, "label"))
@@ -85,7 +88,7 @@ func _init(editor_kind := "") -> void:
 		b.pressed.connect(func() -> void: interrupt_requested.emit(type))
 		stop_row.add_child(b)
 		_interrupts[type] = b
-	if kind == "dig":
+	if is_dig():
 		# Below the shadow nothing reaches the bot, so no interrupts: a dry run and,
 		# while the link is up, consumables by hand.
 		stop_row.visible = false
@@ -163,9 +166,13 @@ func delete_block(path: Array) -> void:
 	_changed()
 
 
+func is_dig() -> bool:
+	return kind == "dig" or kind == "dig_layers"
+
+
 func _new_block(op: String) -> Dictionary:
 	var block := ProgramModel.new_block(op)
-	if kind != "dig":
+	if not is_dig():
 		return block
 	match op:
 		"drill":
@@ -174,6 +181,9 @@ func _new_block(op: String) -> Dictionary:
 			block["cond"] = "gas_ahead"
 		"repeat_until":
 			block["cond"] = "cargo_full"
+		"use":
+			if kind == "dig_layers":
+				block["item"] = "deep_sonar"
 	return block
 
 
@@ -197,7 +207,7 @@ func set_arrival(seconds: float) -> void:
 
 
 func version_name(upload_number: int) -> String:
-	return "DIG_DEEP v%d" % upload_number if kind == "dig" else "PRG-%02d" % upload_number
+	return "DIG_DEEP v%d" % upload_number if is_dig() else "PRG-%02d" % upload_number
 
 
 ## Rows call this after editing a value in place (n, condition).
@@ -226,7 +236,7 @@ func interrupt_button(type: String) -> Button:
 ## program_name from telemetry: "RETREAT" and "ABORTED" are named on the state line.
 func show_telemetry(active_path: Array, state: String, program_name := "") -> void:
 	var key := ProgramModel.path_key(active_path)
-	var craft := "BOT" if kind == "dig" else "ROVER"
+	var craft := "BOT" if is_dig() else "ROVER"
 	var mode := ""
 	if _matches_upload and not active_path.is_empty():
 		mode = "crash" if state == "crashed" else ("run" if state == "running" else "")

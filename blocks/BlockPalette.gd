@@ -14,6 +14,12 @@ const DIG_OPS: Array[String] = [
 	"drill", "extract", "use", "repeat", "repeat_until", "if", "wait",
 ]
 
+## Layered digs (CB-005): flat moves, and the shaft is the only way up or down.
+const LAYER_OPS: Array[String] = [
+	"forward", "turn_left", "turn_right", "go_to_shaft", "lift_to", "drill", "extract",
+	"use", "repeat", "repeat_until", "if", "wait",
+]
+
 var editor: Node  # BlockEditor
 var ops: Array[String] = OPS
 
@@ -23,7 +29,7 @@ var _hover := false
 func _init(owner_editor: Node, block_ops: Array[String] = OPS) -> void:
 	editor = owner_editor
 	ops = block_ops
-	columns = 5 if ops == DIG_OPS else 3  # the dig editor is wider (HUD_DIG_EDITOR_WIDTH)
+	columns = 5 if ops == DIG_OPS or ops == LAYER_OPS else 3  # the dig editor is wider (HUD_DIG_EDITOR_WIDTH)
 	add_theme_constant_override("h_separation", 6)
 	add_theme_constant_override("v_separation", 6)
 	mouse_filter = Control.MOUSE_FILTER_STOP
