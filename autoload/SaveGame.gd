@@ -20,7 +20,7 @@ signal saved(slot: int)
 
 const VERSION := 4
 ## Command-line flags under which the player's saves are left alone.
-const SCRATCH_ARGS: Array[String] = ["--demo", "--autoplay", "--capture", "--mission", "--step"]
+const SCRATCH_ARGS: Array[String] = ["--demo", "--autoplay", "--capture", "--mission", "--step", "--present"]
 const DIR := "user://saves"
 const SCRATCH_PREFIX := "user://saves_test_"
 const SLOTS := 5  # numbered 1..SLOTS
