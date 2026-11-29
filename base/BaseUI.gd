@@ -138,7 +138,7 @@ func _fill_stores() -> void:
 func _build_tabs() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 28)
-	row.position = Vector2(HudStyle.INSET, 24.0)
+	row.position = Vector2(HudStyle.INSET, 64.0)  # below the settings hint
 	add_child(row)
 	for which in TABS:
 		var b := Button.new()

@@ -9,6 +9,7 @@ func before() -> void:
 	_saved = SaveGame.snapshot()
 	SaveGame.new_game()
 	Economy.from_dict({"iron": 500, "lumenite": 50, "ice": 50})
+	StoryDirector.set_flag("unlocked_armoury")
 	base = (load("res://base/Base.tscn") as PackedScene).instantiate()
 	tree.root.add_child(base)
 
@@ -59,6 +60,15 @@ func test_a_click_on_a_building_opens_its_card() -> void:
 		var at: Vector2 = BaseArt.PLOTS[id][0]
 		check_eq(base.pick(base.feed.project(BaseKit.at(at.x, at.y, BaseArt.PLOTS[id][3] * 0.7))), id)
 	check_eq(base.pick(Vector2(5, 5)), "", "sky")
+
+
+func test_the_story_gate_is_named_and_the_next_goal_shown() -> void:
+	GameState.story.erase("unlocked_armoury")
+	StoryDirector.on_event("landed")
+	base.select("armoury")
+	check(base.ui.build_button.disabled)
+	check("Needs the story: chapter 3" in _text())
+	check("NEXT: drive the story run" in _text())
 
 
 func test_the_stores_and_shards_are_listed() -> void:

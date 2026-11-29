@@ -32,11 +32,11 @@
 	"sensor_mast": {"name": "Sensor Mast", "about": "Sees what the camera cannot.",
 		"tiers": [
 			{"cost": {"iron": 35, "lumenite": 3}, "unlocks": "Lidar: the obstacle-ahead block", "unlock_ids": ["lidar"]},
-			{"cost": {"iron": 60, "lumenite": 10}, "unlocks": "Ground radar and auto-targeting", "unlock_ids": ["ground_radar", "auto_targeting"]},
+			{"cost": {"iron": 60, "lumenite": 10}, "unlocks": "Ground radar and auto-targeting", "flag": "unlocked_sensor_mast_t2", "flag_text": "the story: chapter 4", "unlock_ids": ["ground_radar", "auto_targeting"]},
 			{"cost": {"iron": 100, "lumenite": 18, "rare": 2}, "unlocks": "Dead-zone triangulation: earlier boss telegraphs", "unlock_ids": ["triangulation"]}]},
 	"armoury": {"name": "Armoury", "about": "Weapons. Expensive, and worth it when the Echoes come.",
 		"tiers": [
-			{"cost": {"iron": 90, "lumenite": 12}, "unlocks": "Rover cannon", "unlock_ids": ["rover_cannon"]},
+			{"cost": {"iron": 90, "lumenite": 12}, "unlocks": "Rover cannon", "flag": "unlocked_armoury", "flag_text": "the story: chapter 3", "unlock_ids": ["rover_cannon"]},
 			{"cost": {"iron": 120, "lumenite": 18}, "unlocks": "Auto-turret", "unlock_ids": ["auto_turret"], "requires": {"sensor_mast": 2}},
 			{"cost": {"iron": 180, "lumenite": 40, "echo_shards": 3}, "unlocks": "Tachyon lance; orbital laser with Comms Array tier 3", "unlock_ids": ["tachyon_lance"], "requires": {"water_plant": 3}}]},
 	"return_launcher": {"name": "Return Launcher", "about": "Sends canisters home to Earth. Each launch burns propellant.",
@@ -51,5 +51,5 @@
 			{"cost": {"iron": 130, "lumenite": 12}, "unlocks": "Six base turrets"}]},
 	"greenhouse": {"name": "Greenhouse", "about": "A Solkin gift.",
 		"tiers": [
-			{"cost": {"ice": 20}, "unlocks": "Something green on Mars", "flag": "greenhouse_gift", "flag_text": "the Solkin's gift (Chapter 4)"}]}
+			{"cost": {"ice": 20}, "unlocks": "Something green on Mars", "flag": "unlocked_greenhouse", "flag_text": "the Solkin's gift (chapter 4)"}]}
 }

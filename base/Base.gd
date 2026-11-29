@@ -105,6 +105,8 @@ func _standalone() -> void:
 	if not GameState.has_arg("--camera-tier"):
 		GameState.camera_tier = 4
 	Economy.earn({"iron": 140, "ice": 45, "lumenite": 22, "rare": 2})
+	StoryDirector.on_event("landed")
+	StoryDirector.set_flag("unlocked_armoury")
 	var sample := GameState.arg_value("--base-state", "reference")
 	if sample == "all3":
 		for id: String in Buildings.ids():
