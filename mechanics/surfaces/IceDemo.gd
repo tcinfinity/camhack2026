@@ -41,7 +41,7 @@ func _ready() -> void:
 	_rover.speed = Tuning.RUN_SPEEDS[_rover.speed_step]
 	_rover.battery_max = 60.0
 	_rover.battery = 60.0
-	_rover.drain_mult = float(PolarSite.data()["battery_drain_mult"])
+	_rover.drain_mult = Tuning.POLAR_BATTERY_DRAIN_MULT
 
 	var feed := FeedView.new()
 	add_child(feed)
@@ -77,7 +77,7 @@ func _ready() -> void:
 	HUD.set_telemetry_anchor(_rover_view)
 	HUD.set_objective("POLAR RIM", "Set lane and speed before the ice")
 	Link.reset(DELAY)
-	Link.downlink_scale = 0.0   # live feed, delayed controls (CB-003 §0)
+	Link.downlink_scale = Tuning.FEED_DELAY / DELAY   # 0: live feed (CB-003 §0)
 	_markers = IceMarkers.new()
 	_markers.level = _level
 	_markers.ice = track
@@ -115,7 +115,7 @@ func _process(_delta: float) -> void:
 	_guides.update(d)
 	_markers.update(shown)
 	_course.update_view(d)
-	_view.update(d, float(shown["speed"]), Link.delay, Link.delay * Link.downlink_scale)
+	_view.update(d, float(shown["speed"]))
 	HUD.set_status({"speed": float(shown["speed"]) * Tuning.RUN_KMH_PER_MPS,
 		"speed_step": int(shown["speed_step"]) + 1, "speed_steps": Tuning.RUN_SPEEDS.size(),
 		"hull": int(shown["hull"]), "hull_max": Tuning.HULL_MAX,

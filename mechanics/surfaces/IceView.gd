@@ -22,14 +22,14 @@ func prune(before: float) -> void:
 			sheet.queue_free()
 
 
-## Every frame, from the DISPLAYED rover: d is the command delay, f the feed delay.
-func update(shown: float, speed: float, d: float, f: float) -> void:
+## Every frame, from the DISPLAYED rover.
+func update(shown: float, speed: float) -> void:
 	if speed <= 0.1 or shown + _track.next_ahead(shown) <= _warned_to:
 		return
 	var ahead := _track.next_ahead(shown)
-	if ahead / speed > IceRules.notice_lead(d, f):
+	if ahead / speed > IceRules.notice_lead(Link.delay, Tuning.FEED_DELAY):
 		return
 	# patches that start close together are one warning
-	_warned_to = shown + ahead + speed * IceRules.NOTICE_S
+	_warned_to = shown + ahead + speed * Tuning.ICE_NOTICE_S
 	HUD.notify("ICE · LOW GRIP", "hazard", 3.0, "commands wait for grip")
 	Audio.sfx("alarm")
