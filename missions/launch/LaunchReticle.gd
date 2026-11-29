@@ -95,7 +95,7 @@ static func _blocked(path: PackedVector2Array, rocks: Array[Dictionary]) -> bool
 		if rock["crossed"]:
 			continue
 		var pos: Vector3 = rock["pos"]
-		var t := -pos.z / Tuning.LAUNCH_ROCK_SPEED
+		var t := -pos.z / LaunchField.speed_of(rock)
 		if t < 0.0 or t > Tuning.LAUNCH_RETICLE_LOOK_S:
 			continue
 		var there := path[mini(roundi(t / STEP_S), path.size() - 1)]

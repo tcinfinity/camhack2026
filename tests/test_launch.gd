@@ -196,21 +196,22 @@ func test_hull_breach_restarts_the_field() -> void:
 	check(launch._hits >= Tuning.HULL_MAX, "hits counted")
 
 
-func test_demo_launch_is_under_45_s() -> void:
+func test_demo_launch_is_under_60_s() -> void:
 	GameState.demo_mode = true
 	bot = true
 	_start()
 	_liftoff()
 	_tick(60.0)
 	check(done, "finished")
-	check(result.get("time", 0.0) < 45.0, "time %.1f s" % result.get("time", 0.0))
+	check(result.get("time", 0.0) < 60.0, "time %.1f s" % result.get("time", 0.0))
 	check(result.get("hits", 99) < Tuning.HULL_MAX, "completable without a breach (%d hits)"
 		% result.get("hits", 99))
 	check_eq(result.get("next", ""), "Next stop: Mars. Delay: 2 seconds.", "end card line")
 
 
 ## Hits a person takes: the whole --demo and normal launch with the human model
-## and four seeds. It is the tutorial: no hit in the demo, at most one normally.
+## and four seeds. It is the tutorial: up to the blind stretch, no hit in the
+## demo and at most one normally (the stretch has its own sweep below).
 func test_field_is_dodgeable_by_a_person() -> void:
 	for demo: bool in [true, false]:
 		for seed_i in 4:
@@ -221,8 +222,12 @@ func test_field_is_dodgeable_by_a_person() -> void:
 			_start()
 			launch._field.rng.seed = 100 + seed_i
 			_liftoff()
-			_tick(120.0)
-			var hits: int = result.get("hits", 99)
+			var hits := 0
+			for i in roundi(240.0 / DT):
+				var hull: int = launch._rocket.hull
+				_tick(DT)
+				if launch._phase != "field" or launch._phase_t < _blind_at():
+					hits += maxi(hull - launch._rocket.hull, 0)
 			var allowed := 0 if demo else 1
 			check(done and hits <= allowed, "demo=%s seed=%d: %d hits, at most %d allowed"
 				% [demo, seed_i, hits, allowed])
@@ -344,9 +349,10 @@ func test_easy_rock_is_dodged_by_steering_when_it_appears() -> void:
 
 # --- Playtest amendments: longer field, Mars ahead --------------------------
 
-func test_field_is_75_s_and_30_s_in_demo() -> void:
-	check_eq(Tuning.LAUNCH_FIELD_S, 75.0, "full game")
-	check_eq(Tuning.LAUNCH_FIELD_DEMO_S, 30.0, "--demo")
+func test_field_is_90_s_and_45_s_in_demo_with_a_15_s_blind_end() -> void:
+	check_eq(Tuning.LAUNCH_FIELD_S, 90.0, "full game")
+	check_eq(Tuning.LAUNCH_FIELD_DEMO_S, 45.0, "--demo")
+	check_eq(Tuning.LAUNCH_BLIND_S, 15.0, "the last stretch")
 
 
 func test_teach_beats_are_spread_out_and_leave_room_for_rocks() -> void:
@@ -365,8 +371,8 @@ func test_mars_is_called_and_grows_at_the_end_of_the_field() -> void:
 		var rocket := LaunchRocket.new()
 		rocket.launched = true
 		field.mode = "asteroids"
-		var length := 30.0 if demo else 75.0
-		var approach := 8.0 if demo else 15.0
+		var length := 45.0 if demo else 90.0
+		var approach := 23.0 if demo else 30.0   # called before the blind stretch
 		_step_field(field, rocket, length - approach - 0.5)
 		check(not field.mars_called, "demo=%s: not yet" % demo)
 		var small: float = field.mars.scale.x
@@ -414,7 +420,7 @@ func test_asteroids_start_gently_then_ramp_in_rate_and_count() -> void:
 		var ramp: Vector2 = Tuning.pick(Tuning.LAUNCH_RAMP_S, Tuning.LAUNCH_RAMP_DEMO_S)
 		var waves := _field_waves(0.0 if demo else LaunchTeach.new(false).calm_s())
 		var gentle := waves.filter(func(w: Array) -> bool: return w[0] < ramp.x)
-		var rush := waves.filter(func(w: Array) -> bool: return w[0] >= ramp.y)
+		var rush := waves.filter(func(w: Array) -> bool: return w[0] >= ramp.y and w[0] < _blind_at())
 		check(gentle.size() >= 3 and rush.size() >= 3, "demo=%s: both stretches (%d, %d waves)"
 			% [demo, gentle.size(), rush.size()])
 		check(gentle.all(func(w: Array) -> bool: return w[1].size() == 1), "one rock at a time at first")
@@ -429,11 +435,218 @@ func test_asteroids_start_gently_then_ramp_in_rate_and_count() -> void:
 
 ## Fair under the command delay: a rock is seen in time to answer it.
 func test_every_rock_is_warned_of_in_time() -> void:
-	var warning := Tuning.LAUNCH_SPAWN_Z / Tuning.LAUNCH_ROCK_SPEED
+	var warning := Tuning.LAUNCH_SPAWN_Z / Tuning.LAUNCH_ROCK_SPEED_BLIND
 	check(warning >= Tuning.LAUNCH_DELAY_FIELD + 2.0, "%.1f s of warning" % warning)
 
 
-## The whole field as [[seconds, [Vector2 aim of each new rock]]].
+# Timothy: ~15 s more at the end, telemetry off, harder and faster still.
+func test_the_last_stretch_rises_past_the_rush_in_rate_count_and_speed() -> void:
+	for demo: bool in [false, true]:
+		GameState.demo_mode = demo
+		var ramp: Vector2 = Tuning.pick(Tuning.LAUNCH_RAMP_S, Tuning.LAUNCH_RAMP_DEMO_S)
+		var waves := _field_waves(0.0 if demo else LaunchTeach.new(false).calm_s())
+		var rush := waves.filter(func(w: Array) -> bool: return w[0] >= ramp.y and w[0] < _blind_at())
+		var blind := waves.filter(func(w: Array) -> bool: return w[0] >= _blind_at())
+		check(blind.size() >= 6, "demo=%s: %d waves in the stretch" % [demo, blind.size()])
+		if blind.size() < 3:
+			continue
+		var rush_gap: float = rush[1][0] - rush[0][0]
+		var last_gap: float = blind[-1][0] - blind[-2][0]
+		check(last_gap < rush_gap - 0.15, "demo=%s: %.2f s apart, then %.2f s" % [demo, rush_gap, last_gap])
+		check_eq(blind[-1][1].size(), 3, "demo=%s: three at a time by the end" % demo)
+		check(blind[-1][2] > Tuning.LAUNCH_ROCK_SPEED + 1.5, "demo=%s: faster (%.1f m/s)" % [demo, blind[-1][2]])
+		check(rush[-1][2] == Tuning.LAUNCH_ROCK_SPEED, "demo=%s: speed unchanged before" % demo)
+		for i in range(1, blind.size()):
+			check(blind[i][2] >= blind[i - 1][2], "never slows")
+		for wave: Array in blind:
+			var at: Array = wave[1]
+			for i in at.size():
+				for j in i:
+					check((at[i] as Vector2).distance_to(at[j]) >= Tuning.LAUNCH_PAIR_GAP_M - 0.01,
+						"room between the rocks of a wave")
+
+
+func test_houston_warns_then_the_crosshair_flickers_off() -> void:
+	for demo: bool in [false, true]:
+		GameState.demo_mode = demo
+		_start()
+		var heard: Array[String] = []
+		var note := func(id: String, _late: float) -> void: heard.append(id)
+		Link.radio_arrived.connect(note)
+		launch.start_tutorial()
+		_jump_to(_blind_at() - 0.5)
+		_tick(0.3)
+		check(launch._reticle.visible, "demo=%s: crosshair still on" % demo)
+		check(not heard.has("launch_targeting_off"), "not warned yet")
+		_tick(0.3)
+		check(heard.has("launch_targeting_off"), "demo=%s: Houston warns" % demo)
+		var on := 0
+		var off := 0
+		for i in roundi(Tuning.LAUNCH_RETICLE_FLICKER_S / DT) - 8:
+			_tick(DT)
+			if launch._reticle.visible:
+				on += 1
+			else:
+				off += 1
+		check(on > 5 and off > 5, "demo=%s: flickers (%d on, %d off)" % [demo, on, off])
+		_tick(0.5)
+		for i in 120:
+			_keep_hull()
+			_tick(DT)
+			check(not launch._reticle.visible, "demo=%s: off for good" % demo)
+		check_eq(heard.count("launch_targeting_off"), 1, "said once")
+		launch.start_tutorial()   # the checkpoint
+		_tick(0.2)
+		check(launch._reticle.visible, "demo=%s: back after a restart" % demo)
+		Link.radio_arrived.disconnect(note)
+		launch.free()
+		launch = null
+		Link.reset(0.0)
+	check(RadioLines.text("launch_targeting_off") != "launch_targeting_off", "the line is written")
+
+
+func test_crosshair_and_glitch_guard_use_a_rocks_own_speed() -> void:
+	var rock := {"pos": Vector3(0.0, 0.0, -32.0), "radius": 0.6, "crossed": false, "speed": 16.0}
+	var field := LaunchField.new()
+	field.rocks.append(rock)
+	check_near(field.next_arrival_in(Vector2.ZERO), 2.0, 0.001, "2 s away")
+	var path := PackedVector2Array()
+	for i in 130:   # the ship sits at the rock's line for a little over 2 s, then leaves
+		path.append(Vector2.ZERO)
+	for i in 120:
+		path.append(Vector2(5.0, 0.0))
+	check(LaunchReticle._blocked(path, [rock] as Array[Dictionary]), "met at 2.0 s, not at 2.46 s")
+	field.rocks.clear()
+	field.free()
+
+
+func test_the_delay_is_already_full_when_the_crosshair_goes() -> void:
+	_start()
+	launch.start_tutorial()
+	launch._field.hold_s = 999.0
+	_tick(_blind_at() - 1.0)
+	check_near(Link.delay, Tuning.LAUNCH_DELAY_FIELD, 0.01, "no new delay to learn while blind")
+
+
+## Every rock can be dodged, wherever the ship is: each wave of the stretch has
+## a clear spot close enough to reach before the next wave, and is seen in time.
+func test_every_wave_of_the_last_stretch_can_be_dodged_from_anywhere() -> void:
+	const REACH_M := 4.5   # under 0.75 s of steering; waves are over 1.3 s apart
+	var box := Tuning.LAUNCH_BOX
+	var spots: Array[Vector2] = []
+	for ix in 25:
+		for iy in 15:
+			spots.append(Vector2(lerpf(-box.x, box.x, ix / 24.0), lerpf(-box.y, box.y, iy / 14.0)))
+	for seed_i in 40:
+		var field := _stretch_field(500 + seed_i)
+		var rocket := LaunchRocket.new()
+		rocket.launched = true
+		var seen := {}
+		while field._t < Tuning.LAUNCH_FIELD_S:
+			rocket.hull = Tuning.HULL_MAX
+			rocket.pos = spots[(seed_i * 37 + int(field._t)) % spots.size()]   # aim moves about
+			field.step(DT, rocket)
+			var wave: Array = field.rocks.filter(func(r: Dictionary) -> bool:
+				return not seen.has(r["node"].get_instance_id()))
+			if wave.is_empty():
+				continue
+			for r: Dictionary in wave:
+				seen[r["node"].get_instance_id()] = true
+			var clear := spots.filter(func(c: Vector2) -> bool:
+				return wave.all(func(r: Dictionary) -> bool:
+					return c.distance_to(Vector2(r["pos"].x, r["pos"].y)) \
+						> float(r["radius"]) + Tuning.LAUNCH_ROCKET_RADIUS + 0.3))
+			for from in spots:
+				if not clear.any(func(c: Vector2) -> bool: return c.distance_to(from) <= REACH_M):
+					check(false, "seed %d at %.1f s: no way out from %s" % [seed_i, field._t, from])
+					field.free()
+					return
+		field.free()
+
+
+## The stretch swept by the autoplay pilot, and by a person with no crosshair
+## (late, slow-fingered, under the delay). Neither pilot plans past the next
+## spot, so a few hits are theirs; no run may lose the whole hull.
+func test_the_last_stretch_is_fair_to_both_pilots() -> void:
+	const SEEDS := 24
+	for demo: bool in [false, true]:
+		for who: String in ["autoplay", "no crosshair"]:
+			var total := 0
+			for seed_i in SEEDS:
+				var hits := _fly_stretch(demo, who, 300 + seed_i)
+				total += hits
+				check(hits < Tuning.HULL_MAX, "demo=%s %s seed %d: no restart" % [demo, who, seed_i])
+			var allowed := 1 if who == "autoplay" else 10
+			check(total <= allowed, "demo=%s %s: %d hits over %d seeds, at most %d"
+				% [demo, who, total, SEEDS, allowed])
+
+
+## A field just before its blind stretch, rocks still to come.
+func _stretch_field(seed_value: int) -> LaunchField:
+	var field := LaunchField.new()
+	tree.root.add_child(field)
+	field.mode = "asteroids"
+	field.rng.seed = seed_value
+	field._t = _blind_at()
+	return field
+
+
+## Hits taken from the start of the blind stretch to Mars.
+func _fly_stretch(demo: bool, who: String, seed_value: int) -> int:
+	GameState.demo_mode = demo
+	_start()
+	launch._field.rng.seed = seed_value
+	launch.start_tutorial()
+	_jump_to(_blind_at() - 6.0)   # the rush's last rocks are already on the way
+	var pilot: Node = null
+	if who == "autoplay":
+		pilot = preload("res://scenes/DemoPilot.gd").new()
+		pilot.mission = launch
+		pilot.kind = "launch"
+	_human_seen.clear()
+	_human_next_key = 0.0
+	var hits := 0
+	for i in roundi(30.0 / DT):
+		if done:
+			break
+		if pilot != null:
+			pilot._physics_process(DT)
+		else:
+			_human_step()
+		var hull: int = launch._rocket.hull
+		_tick(DT)
+		if launch._phase_t >= _blind_at():
+			hits += maxi(hull - launch._rocket.hull, 0)
+		_keep_hull()   # count every hit; a breach would restart the field
+	check(done, "%s reached Mars" % who)
+	if pilot != null:
+		pilot.free()
+	launch.free()
+	launch = null
+	Link.reset(0.0)
+	return hits
+
+
+## Puts the started field `field_t` seconds in, the delay as it is by then.
+func _jump_to(field_t: float) -> void:
+	while not launch._teach.finished():
+		launch._teach.update(999.0, launch._field, launch._rocket)
+		HUD.clear()
+	launch._field.clear()
+	launch._field._t = field_t
+	launch._phase_t = field_t
+	Link.ramp_delay(Tuning.LAUNCH_DELAY_FIELD, 0.0)
+
+
+func _keep_hull() -> void:
+	launch._rocket.hull = Tuning.HULL_MAX
+
+
+func _blind_at() -> float:
+	return Tuning.pick(Tuning.LAUNCH_FIELD_S, Tuning.LAUNCH_FIELD_DEMO_S) - Tuning.LAUNCH_BLIND_S
+
+
+## The whole field as [[seconds, [Vector2 aim of each new rock], their speed]].
 func _field_waves(hold: float) -> Array:
 	var field := LaunchField.new()
 	tree.root.add_child(field)
@@ -447,12 +660,14 @@ func _field_waves(hold: float) -> Array:
 		rocket.hull = Tuning.HULL_MAX
 		field.step(DT, rocket)
 		var new := []
+		var speed := 0.0
 		for rock in field.rocks:
 			if not seen.has(rock["node"].get_instance_id()):
 				seen[rock["node"].get_instance_id()] = true
 				new.append(Vector2(rock["pos"].x, rock["pos"].y))
+				speed = LaunchField.speed_of(rock)
 		if not new.is_empty():
-			out.append([i * DT, new])
+			out.append([i * DT, new, speed])
 	field.free()
 	return out
 
@@ -518,7 +733,7 @@ func _bot_step() -> void:
 			var c := Vector2(lerpf(-box.x, box.x, ix / 6.0), lerpf(-box.y, box.y, iy / 4.0))
 			var score := 0.08 * c.distance_to(rocket.pos)
 			for rock: Dictionary in launch._field.rocks:
-				var t: float = -rock["pos"].z / Tuning.LAUNCH_ROCK_SPEED
+				var t: float = -rock["pos"].z / LaunchField.speed_of(rock)
 				if rock["crossed"] or t > 3.0:
 					continue
 				var clear: float = rock["radius"] + Tuning.LAUNCH_ROCKET_RADIUS + 1.2
@@ -544,7 +759,7 @@ func _human_step() -> void:
 	var rocks: Array = []
 	for rock: Dictionary in launch._field.rocks:
 		if not rock["crossed"]:
-			rocks.append([rock["pos"], rock["radius"]])
+			rocks.append([rock["pos"], rock["radius"], LaunchField.speed_of(rock)])
 	_human_seen.append([_now, Vector2(shown.x, shown.y), rocks])
 	while _human_seen.size() > 1 and _human_seen[1][0] <= _now - HUMAN_REACTION_S:
 		_human_seen.pop_front()
@@ -563,7 +778,7 @@ func _human_step() -> void:
 			var travel := c.distance_to(me) / Tuning.LAUNCH_STEER_SPEED + Link.delay
 			for r: Array in seen[2]:
 				var pos: Vector3 = r[0]
-				var t := -pos.z / Tuning.LAUNCH_ROCK_SPEED - HUMAN_REACTION_S
+				var t: float = -pos.z / float(r[2]) - HUMAN_REACTION_S
 				if t > 3.0 or t < 0.0:
 					continue
 				var rock := Vector2(pos.x, pos.y)

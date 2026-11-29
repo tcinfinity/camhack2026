@@ -5,10 +5,10 @@ extends "res://tests/TestCase.gd"
 ## each frame is exactly 1/60 s of game time but runs as fast as the CPU can;
 ## Main prints DEMO timing lines and quits at the end card (--soak).
 
-const BUDGET_S := 240.0  # CB-004 §4
+const BUDGET_S := 260.0  # CB-004 §4, raised by the lead for the blind field stretch
 
 
-func test_demo_flow_plays_itself_within_240_s() -> void:
+func test_demo_flow_plays_itself_within_260_s() -> void:
 	var out: Array = []
 	var args := PackedStringArray([
 		"--headless", "--fixed-fps", "60", "--path", ProjectSettings.globalize_path("res://"),
