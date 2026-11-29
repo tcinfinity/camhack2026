@@ -9,7 +9,8 @@ extends Node
 ## endless prospecting run. Finishing a dig marks its site explored. Owner: A.
 ## After each of the first runs the hub says what it can now build (RunDebrief).
 ## A hard landing costs hull in Landing itself; a crash retries there. The
-## authored story run (--mission=run) keeps its card.
+## authored story run (--mission=run) keeps its card. CB-005: every change goes
+## through fx/Transition (_change), which swaps under black; _go is the swap.
 ##
 ## Flags (after `--`):
 ##   --demo          shorter missions; cards continue by themselves
@@ -50,6 +51,7 @@ const LOADOUT := "res://scenes/Loadout.tscn"
 const RESULTS := "res://scenes/Results.tscn"
 const MISSIONS: Array[String] = ["launch", "landing", "run", "chase"]  # the demo's
 const AUTOSAVE_AFTER: Array[String] = ["run", "mining", "dig"]
+const SKIP_FRAMES := 3  # a skipped screen's signal arrives within these
 const SOAK_LIMIT_S := 420.0  # safety cap so a stuck soak run cannot hang CI
 
 var step := ""
@@ -57,6 +59,9 @@ var _kind := "run"  # "run" | "dig": what the hub sent to the loadout
 var _to_debrief := {}  # the result of the run or dig the hub has yet to talk about
 var _mission_t := 0.0  # game seconds in the current mission
 var _mission: Mission = null
+var _done_mission: Mission = null  # finished, still on screen until the swap
+var transition: Transition
+var _skipped_at := -10  # process frame of the last dev skip
 var _screen: Control = null
 var _screens: CanvasLayer
 var _started_at := 0.0  # wall clock of the first mission, for the end card
@@ -82,6 +87,8 @@ func _ready() -> void:
 	_screens = CanvasLayer.new()
 	_screens.layer = 20  # above the HUD (10) and any mission UI
 	add_child(_screens)
+	transition = Transition.new()
+	add_child(transition)
 	Debug.skip_mission.connect(_on_debug_skip)
 	Cutscene.cutscene_finished.connect(_on_cutscene_finished)
 	_autoplay = GameState.has_arg("--autoplay")
@@ -108,12 +115,19 @@ func _exit_tree() -> void:
 
 ## F1. Over a cutscene it is the cutscene's alone (it skips itself).
 func _on_debug_skip() -> void:
+	_skipped_at = Engine.get_process_frames()
 	if not Cutscene.is_playing():
 		skip()
 
 
-## Finish the mission or continue past the screen, any cutscene over it included.
+## Finish the mission or continue past the screen, any cutscene over it included,
+## with no wipe. A wipe still on its way in is only brought to its end.
 func skip() -> void:
+	_skipped_at = Engine.get_process_frames()
+	var arriving := transition.is_covering()
+	transition.finish()
+	if arriving:
+		return
 	Cutscene.skip_all()
 	if _mission != null:
 		_mission.finish({"skipped": true})
@@ -137,10 +151,26 @@ func _process(delta: float) -> void:
 		get_tree().quit(1)
 
 
+## Leaves this screen for step `to` through the wipe. The old screen is held
+## still (it takes no input) until the swap under black.
+func _change(to: String, still: Texture2D = null) -> void:
+	if Engine.get_process_frames() - _skipped_at <= SKIP_FRAMES:
+		transition.finish()
+		_go(to)
+		return
+	if _screen != null:
+		_screen.process_mode = Node.PROCESS_MODE_DISABLED
+	transition.play(_go.bind(to), still)
+
+
+## The swap itself, at once (start-up, and under the wipe's black).
 func _go(to: String) -> void:
 	_record_step()
 	Audio.stop_voice()  # nothing is said over into the next screen
 	_clear_screen()
+	if _done_mission != null:
+		_done_mission.queue_free()
+		_done_mission = null
 	step = to
 	step_changed.emit(step)
 	if step in SCENES:
@@ -215,7 +245,7 @@ func _after(from: String) -> String:
 
 
 func _next() -> void:
-	_go(_after(step))
+	_change(_after(step))
 
 
 func _show(screen: Control, done_signal: String) -> void:
@@ -278,7 +308,9 @@ func _on_finished(result: Dictionary, id: String) -> void:
 		_advance_one_run()
 		if not GameState.demo_mode:
 			_to_debrief = result
-	_mission.queue_free()
+	# Frozen, not freed: the wipe brushes in over its last picture.
+	_done_mission = _mission
+	_done_mission.process_mode = Node.PROCESS_MODE_DISABLED
 	_mission = null
 	_next()
 
@@ -411,7 +443,7 @@ func _show_splash() -> void:
 	splash.new_game.connect(_next, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	splash.continue_game.connect(func() -> void:
 		GameState.results = {}
-		_go("globe"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+		_change("globe"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 
 
 ## The hub: a site's surface run or deep dig goes to the loadout. Under
@@ -424,7 +456,7 @@ func _show_globe() -> void:
 	var globe: Globe = load("res://scenes/Globe.tscn").instantiate()
 	_screen = globe
 	_screens.add_child(globe)
-	globe.chase.connect(func() -> void: _go("chase"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	globe.chase.connect(func() -> void: _change("chase"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	globe.launch.connect(func(site_id: String, kind: String) -> void:
 		_site = site_id
 		_kind = kind
@@ -454,10 +486,21 @@ func _play_chapter_cutscenes() -> void:
 ## A cutscene step moves the flow on; at the hub, keep "seen" (and a reply given
 ## in a cutscene) across a quit.
 func _on_cutscene_finished(id: String) -> void:
+	# The player is about to free itself: keep its last frame for the wipe.
+	var still := _last_frame()
 	if id == CUTSCENE_STEPS.get(step, ""):
-		_next.call_deferred()
+		_change.call_deferred(_after(step), still)
 	elif step == "globe":
 		SaveGame.autosave()
+		if still != null and Engine.get_process_frames() - _skipped_at > SKIP_FRAMES:
+			transition.play(func() -> void: pass, still)  # back to the hub
+
+
+## What is on screen now; null when no wipe will be drawn.
+func _last_frame() -> Texture2D:
+	if transition.instant or DisplayServer.get_name() == "headless":
+		return null
+	return ImageTexture.create_from_image(get_viewport().get_texture().get_image())
 
 
 ## Fitting out. LAUNCH (the screen pays) starts the run or dig; Back returns to
@@ -472,7 +515,7 @@ func _show_loadout() -> void:
 		var run_kind := "dig" if _kind == "dig" else "prospect"
 		RunState.begin(run_kind, _site, int(Loadout.stats().get("cargo", 8)))
 		_next(), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
-	screen.back.connect(func() -> void: _go("globe"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	screen.back.connect(func() -> void: _change("globe"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 
 
 ## The sieve: the screen earns the yields as it opens, so save once it has.
