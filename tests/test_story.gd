@@ -53,15 +53,15 @@ func test_flags_are_kept_in_the_save() -> void:
 	check(GameState.story.get("x", false), "in GameState.story, which SaveGame stores")
 
 
-func test_landing_and_the_story_run_open_chapters_1_and_2() -> void:
+func test_landing_and_a_surface_run_open_chapters_1_and_2() -> void:
 	_d.on_event("landed")
 	check_eq(GameState.chapter, 1)
 	check(_d.flag("unlocked_workshop") and _d.flag("unlocked_refinery"))
-	check_eq(_d.next_goal(), "NEXT: drive the story run")
+	check_eq(_d.next_goal(), "NEXT: drive a surface run")
 	_run = {"kind": "dig", "distance": 0.0}
 	_d.on_event("run_finished")
-	check_eq(GameState.chapter, 1, "a dig is not the story run")
-	_run = {"kind": "story", "distance": 900.0}
+	check_eq(GameState.chapter, 1, "a dig is not a surface run")
+	_run = {"kind": "prospect", "distance": 900.0}  # what the hub flow drives
 	_d.on_event("run_finished")
 	check_eq(GameState.chapter, 2)
 	check_eq(_started, [1, 2] as Array[int], "each announced once")
@@ -132,10 +132,73 @@ func test_the_autoload_answers_for_a_new_game() -> void:
 	check_eq(story.next_goal(), "NEXT: land on Mars")
 
 
+func test_every_chapter_has_its_next_goal() -> void:
+	var goals: Array[String] = [_d.next_goal()]
+	_d.chapter_started.connect(func(_n: int) -> void: goals.append(_d.next_goal()))
+	_to_chapter(3)
+	_d.on_event("shipment_sent")
+	_tiers["armoury"] = 1
+	_d.on_event("building_built")
+	_d.on_event("boss_defeated")
+	_tiers["command_hab"] = 3
+	_ready_for = true
+	_d.on_event("building_built")
+	_d.on_event("boss_defeated")
+	goals.append(_d.next_goal())
+	check_eq(goals, [
+		"NEXT: land on Mars",
+		"NEXT: drive a surface run",
+		"NEXT: drive 5 km in total",
+		"NEXT: build the Return Launcher and send a canister home",
+		"NEXT: build the Armoury",
+		"NEXT: defeat The Mirror",
+		"NEXT: raise the Command Hab to tier 3 and finish the readiness list",
+		"NEXT: face The Silence",
+		"",
+	] as Array[String])
+
+
+func test_every_building_gate_can_be_met() -> void:
+	var from_earth := ["relay_satellite", "precision_optics"]  # shipments set these (WS-6)
+	var given := {}
+	for c: Dictionary in _d.chapters():
+		for f: String in c.get("sets", []):
+			given[f] = int(c["n"])
+	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/buildings.json"))
+	for id: String in table:
+		for tier: Dictionary in table[id]["tiers"]:
+			if tier.has("flag"):
+				check(tier["flag"] in from_earth or given.has(tier["flag"]), "%s waits for %s" % [id, tier["flag"]])
+	_to_chapter(3)
+	check(not _d.flag("greenhouse_gift"))
+	_d.on_event("shipment_sent")
+	check(_d.flag("greenhouse_gift"), "the Solkin's gift comes with chapter 4")
+
+
+func test_the_label_shows_the_goal_and_hides_when_there_is_none() -> void:
+	var label: Label = load("res://story/NextGoal.tscn").instantiate()
+	tree.root.add_child(label)
+	var before_chapter := GameState.chapter
+	check_eq(label.text, "NEXT: land on Mars", "from the StoryDirector autoload")
+	check(label.visible)
+	GameState.story["landed"] = true
+	await tree.process_frame
+	await tree.process_frame
+	check_eq(label.text, "NEXT: drive a surface run", "it follows the story")
+	GameState.chapter = 7
+	GameState.story["silence_defeated"] = true
+	await tree.process_frame
+	await tree.process_frame
+	check(not label.visible, "hidden once the story is over")
+	check_eq(GameState.chapter, 7, "it only reads")
+	GameState.chapter = before_chapter
+	label.queue_free()
+
+
 func _to_chapter(n: int) -> void:
 	_d.on_event("landed")
 	if n >= 2:
-		_run = {"kind": "story", "distance": 0.0}
+		_run = {"kind": "prospect", "distance": 0.0}
 		_d.on_event("run_finished")
 	if n >= 3:
 		_run = {"kind": "prospect", "distance": 6000.0}

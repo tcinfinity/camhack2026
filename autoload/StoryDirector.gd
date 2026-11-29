@@ -6,7 +6,7 @@ extends Node
 ## Chapter 1 starts on "landed". A later one starts when all of its "needs" hold: "flag", "distance_m" (driven in
 ## total), "building" + "tier", "readiness" (a boss checklist). Its "on" map turns
 ## an event into a flag while it is the current chapter. Starting it sets
-## "unlocked_<id>" for each of its "unlocks".
+## "unlocked_<id>" for each of its "unlocks", and each flag in its "sets".
 ##
 ## Events: "landed", "run_finished" (once per run or dig), "building_built",
 ## "shipment_sent", "shipment_arrived", "boss_defeated". Each also sets the flag
@@ -46,8 +46,8 @@ func on_event(event_name: String) -> void:
 	if event_name == "run_finished":
 		var run: Dictionary = last_run.call()
 		GameState.story["distance_m"] = float(GameState.story.get("distance_m", 0.0)) + float(run["distance"])
-		if run["kind"] == "story":
-			set_flag("story_run_done")
+		if run["kind"] != "dig":  # the hub flow drives "prospect"; "story" counts too
+			set_flag("surface_run_done")
 	var current := _entry(GameState.chapter)
 	if current.get("on", {}).has(event_name):
 		set_flag(current["on"][event_name])
@@ -79,6 +79,8 @@ func _start(entry: Dictionary) -> void:
 	GameState.chapter = n
 	for id: String in entry.get("unlocks", []):
 		set_flag("unlocked_" + id)
+	for gift: String in entry.get("sets", []):
+		set_flag(gift)
 	chapter_started.emit(n)
 
 
