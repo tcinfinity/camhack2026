@@ -130,7 +130,7 @@ func test_surfaces_combat_bosses_and_enemies() -> void:
 	for p: String in ["id", "arena_chunk", "phases", "patterns", "weak_point_cadence"]:
 		check(p in boss, "BossDef." + p)
 	_pin(bosses, ["readiness(boss_id: String) -> Array[Dictionary]"])
-	check(bosses.readiness("silence").is_empty(), "no checklist yet")
+	check(not bosses.readiness("silence").is_empty(), "the final checklist")
 	check(EnemyDefs.hazard_defs().all(func(d: Dictionary) -> bool: return d.has("type") and d.has("lead")),
 		"HazardDirector hazard defs")
 
