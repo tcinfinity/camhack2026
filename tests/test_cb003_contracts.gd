@@ -131,7 +131,8 @@ func test_surfaces_combat_bosses_and_enemies() -> void:
 		check(p in boss, "BossDef." + p)
 	_pin(bosses, ["readiness(boss_id: String) -> Array[Dictionary]"])
 	check(bosses.readiness("silence").is_empty(), "no checklist yet")
-	check(EnemyDefs.hazard_defs().is_empty(), "no enemy hazards yet")
+	check(EnemyDefs.hazard_defs().all(func(d: Dictionary) -> bool: return d.has("type") and d.has("lead")),
+		"HazardDirector hazard defs")
 
 
 func test_site_telemetry_and_boss() -> void:
