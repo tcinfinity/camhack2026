@@ -1,7 +1,7 @@
 class_name LandingWorld
 extends Node3D
 ## The 3D side of the landing: Mars ground under a camera that looks straight
-## down from the lander's nose, the engine flames at the edges of the picture,
+## down from the lander's nose, its engines (LanderEngines) at the corners,
 ## the lander's shadow, dust thrown up near the ground and the storm closing in.
 ## update() takes the DISPLAYED state. Light and sky come from MarsEnvironment
 ## (CONTRACTS §9). Owner: E.
@@ -11,15 +11,11 @@ extends Node3D
 const GROUND_SHADER := preload("res://missions/landing/mars_ground.gdshader")
 const NOSE_M := 1.8             # camera height above the footpads
 const DUST_FROM_M := 28.0       # engines start throwing dust below this
-# Just inside the corners of the picture (camera 74 deg tall, 16:9).
-const NOZZLES: Array[Vector3] = [Vector3(-1.75, -1.4, -0.88), Vector3(1.75, -1.4, -0.88),
-	Vector3(-1.75, -1.4, 0.88), Vector3(1.75, -1.4, 0.88)]
 
 var camera := Camera3D.new()
 
 var _env := MarsEnvironment.new()
-var _engines := Node3D.new()
-var _plumes: Array[MeshInstance3D] = []
+var _engines := LanderEngines.new()
 var _dust: GPUParticles3D
 var _shadow := Node3D.new()
 var _noise := FastNoiseLite.new()
@@ -65,16 +61,11 @@ func update(state: Dictionary, dt: float) -> void:
 	_engines.position = camera.position
 	_engines.basis = basis * Basis(Vector3.RIGHT, PI * 0.5)
 
-	var flicker := 1.0 + 0.22 * _noise.get_noise_1d(_time * 31.0)
-	for p in _plumes:
-		p.visible = burning
-		p.scale = Vector3(1.0, (0.45 + 0.8 * level) * flicker, 1.0)
-		(p.material_override as ShaderMaterial).set_shader_parameter("power", 0.4 + 0.35 * level)
-
 	var near := clampf(1.0 - alt / DUST_FROM_M, 0.0, 1.0)
 	_dust.emitting = burning and near > 0.02
 	_dust.amount_ratio = clampf(near * (0.5 + level), 0.05, 1.0)
 	_dust.position = Vector3(down.x, 0.3, down.z)
+	_engines.update(level, burning, near, dt)
 	# The shadow slides under the lander as it comes down.
 	_shadow.position = Vector3(down.x + alt * 0.22 + 1.4, 0.05, down.z - alt * 0.12 - 0.6)
 
@@ -136,28 +127,9 @@ func _build_pad() -> void:
 			Vector3(cos(a), 0.0, sin(a)) * radius + Vector3(0.0, 0.6, 0.0)))
 
 
-## What the nose camera sees of its own craft: four engines and their flames,
-## and the lander's shadow on the ground.
+## The engines round the picture and the lander's shadow on the ground.
 func _build_lander() -> void:
 	add_child(_engines)
-	var metal := ArtKit.material(Color("6c6a70"), 0.4, 0.85)
-	var bell := EarthFx.lathe(PackedVector2Array([Vector2(0.17, -0.18), Vector2(0.12, 0.0),
-		Vector2(0.07, 0.18)]), 18)
-	for at in NOZZLES:
-		_engines.add_child(ArtKit.part(bell, metal, at))
-		var strut := ArtKit.part(ArtKit.cylinder(0.04, 1.0, 8), metal, at * Vector3(1.12, 1.0, 1.12))
-		strut.rotation = Vector3(at.z * 0.4, 0.0, -at.x * 0.3)
-		_engines.add_child(strut)
-		var plume := EarthFx.plume(0.065, 1.4)
-		plume.position = at + Vector3(0.0, -0.18, 0.0)
-		# Thin blue-white descent engines: they show against the orange ground
-		# and frame the view without washing it out.
-		var mat := plume.material_override as ShaderMaterial
-		mat.set_shader_parameter("core", Color(0.85, 0.92, 1.0))
-		mat.set_shader_parameter("edge", Color(0.25, 0.4, 1.0))
-		_engines.add_child(plume)
-		_plumes.append(plume)
-
 	var shade := StandardMaterial3D.new()
 	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
