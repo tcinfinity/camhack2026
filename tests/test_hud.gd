@@ -139,7 +139,8 @@ func test_queue_header_names_the_craft_and_mining_notes_wrap() -> void:
 
 
 func test_radio_lines_resolve_from_json() -> void:
-	check_eq(RadioLines.text("launch_predictor_off"), "Telemetry predictor offline. You're on your own.", "text")
+	var written: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RadioLines.PATH))
+	check_eq(RadioLines.text("launch_predictor_off"), written["launch_predictor_off"]["text"], "text")
 	check_eq(RadioLines.text("no_such_line"), "no_such_line", "unknown id falls back to the id")
 	check_eq(RadioLines.audio("run_start"), "", "no recorded audio yet")
 

@@ -1,9 +1,8 @@
 {
-	"delay": {"text": "That number is how long our signals take to reach you. It grows the further you go."},
-	"packet_line": {"text": "This is the link. Your commands go out to the ship, its telemetry comes back."},
-	"status_light": {"text": "Every command shows here. Red: on its way. Yellow: the ship has it. Green: you can see it happen."},
-	"queue": {"text": "Your view is live, but your commands arrive late. Each one waits here until the ship has it."},
-	"rock_ahead": {"text": "Rock ahead. Steer early with W A S D: your command takes a moment to arrive.",
-		"speak": "Rock ahead. Steer early with W, A, S, D: your command takes a moment to arrive."},
-	"demo": {"text": "Your commands arrive late. This is how late. Steer early."}
+	"delay": {"text": "See that number? It's how long our signals take to reach you. The further out you go, the bigger it gets."},
+	"packet_line": {"text": "This is your link. Your commands go out to the ship along it, and its telemetry comes back."},
+	"status_light": {"text": "Watch this strip. Each command you send turns red while it's on its way, yellow once the ship has it, and green when you can see it happen."},
+	"queue": {"text": "Your view is live, but your commands aren't. So each one waits here until the ship has it."},
+	"rock_ahead": {"text": "There's a rock ahead. Steer early with W A S D, because your command takes a moment to arrive.", "speak": "There's a rock ahead. Steer early with W, A, S, and D, because your command takes a moment to arrive."},
+	"demo": {"text": "That's how late your commands arrive. So steer early."}
 }
