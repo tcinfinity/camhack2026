@@ -12,7 +12,7 @@ extends Node
 
 signal done
 
-const ROCKET_ART := preload("res://art/rocket.tscn")
+const ROCKET_ART := preload("res://art/rocket_detailed.gd")
 const SKY := preload("res://art/space_sky.gdshader")
 ## Mars from the low orbit at the end: a horizon under the ship.
 const ORBIT_MARS_POS := Vector3(40.0, -240.0, -150.0)
@@ -227,7 +227,7 @@ func _build_world() -> void:
 	_mars.approach(1.0)
 	world.add_child(_mars)
 	world.add_child(_ship)
-	_rocket = ROCKET_ART.instantiate()
+	_rocket = ROCKET_ART.new()
 	_rocket.position.y = -SHIP_CENTRE
 	var hull := Node3D.new()   # nose-down-range: the art's origin is the tail
 	hull.add_child(_rocket)

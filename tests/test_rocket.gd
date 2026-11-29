@@ -1,31 +1,21 @@
 extends "res://tests/TestCase.gd"
-## The two models of the field rocket: high-detail (default) and the old
-## flat-shaded one for low graphics. Looks only: the hit box lives in LaunchField.
+## The field rocket's model. Looks only: the hit box lives in LaunchField.
 
-const DETAILED := preload("res://art/rocket_detailed.gd")
-const FLAT := preload("res://art/rocket.gd")
-
-
-func test_detailed_is_the_default_and_flat_is_one_switch_away() -> void:
-	check_eq(Tuning.LAUNCH_ROCKET_STYLE, "detailed", "default")
-	for case: Array in [["detailed", DETAILED], ["flat", FLAT], ["nonsense", DETAILED]]:
-		var rocket: Node3D = DETAILED.make(case[0])
-		check_eq(rocket.get_script(), case[1], "style '%s'" % case[0])
-		rocket.free()
+const ROCKET := preload("res://art/rocket_detailed.gd")
+const MAX_REACH_M := 1.05   # sideways from the axis, so it reads no wider than it hits
+const LENGTH_M := 5.0
 
 
-func test_detailed_rocket_is_no_bigger_than_the_flat_one() -> void:
-	var flat := _bounds(DETAILED.make("flat"))
-	var detailed := _bounds(DETAILED.make("detailed"))
-	var reach := maxf(maxf(-flat.position.x, flat.end.x), maxf(-flat.position.z, flat.end.z))
-	for side: float in [-detailed.position.x, detailed.end.x, -detailed.position.z, detailed.end.z]:
-		check(side <= reach + 0.01, "silhouette from behind within %.2f m (%.2f)" % [reach, side])
+func test_rocket_silhouette_fits_its_hit_radius() -> void:
+	var box := _bounds(ROCKET.new())
+	for side: float in [-box.position.x, box.end.x, -box.position.z, box.end.z]:
+		check(side <= MAX_REACH_M, "within %.2f m seen from behind (%.2f)" % [MAX_REACH_M, side])
 		check(side >= Tuning.LAUNCH_ROCKET_RADIUS, "covers the hit radius (%.2f)" % side)
-	check_near(detailed.end.y, flat.end.y, 0.2, "same length to the nose")
+	check_near(box.end.y, LENGTH_M, 0.2, "length to the nose")
 
 
-func test_detailed_rocket_has_the_livery_five_engines_and_a_flame() -> void:
-	var rocket: Node3D = DETAILED.make("detailed")
+func test_rocket_has_the_livery_five_engines_and_a_flame() -> void:
+	var rocket: Node3D = ROCKET.new()
 	tree.root.add_child(rocket)
 	var labels := rocket.find_children("*", "Label3D", true, false)
 	check(labels.size() >= 1 and (labels[0] as Label3D).text == "LAST SIGNAL", "livery")
@@ -40,8 +30,7 @@ func test_detailed_rocket_has_the_livery_five_engines_and_a_flame() -> void:
 ## Bounds of the solid parts (not the flame), in the rocket's own space; frees it.
 func _bounds(rocket: Node3D) -> AABB:
 	tree.root.add_child(rocket)
-	if "flame" in rocket:
-		rocket.flame = 0.0
+	rocket.flame = 0.0
 	var box := AABB()
 	for node in rocket.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D

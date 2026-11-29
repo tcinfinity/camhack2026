@@ -146,7 +146,6 @@ const LAUNCH_RESTART_S := 2.0          # banner time before a checkpoint restart
 const LAUNCH_SHAKE_S := 0.35
 const LAUNCH_GLITCH_NEAR_M := 2.0      # rocks passing this close to the displayed rocket block glitches
 const LAUNCH_SHAKE_M := 0.3
-const LAUNCH_ROCKET_STYLE := "detailed"   # or "flat" (low graphics); --rocket=flat|detailed overrides
 
 # --- Earth launch and landing (E) ------------------------------------------
 const EARTH_COUNT_S := 20.0          # the countdown starts at T-minus this

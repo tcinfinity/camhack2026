@@ -1,13 +1,12 @@
 extends Node3D
 ## The asteroid field's high-detail rocket: the pad rocket (EarthRocket: white
 ## body, black thrust section and interstage, orange stripe, grid fins, strakes,
-## five engines, LAST SIGNAL) at the field's size. Same frame as art/rocket.gd:
+## five engines, LAST SIGNAL) at the field's size, at every graphics level:
 ## nose up (+Y), engine plane at y = 0, about 5 m long; in flight local +Z is up.
 ## Looks only: the hit box is Tuning.LAUNCH_ROCKET_RADIUS around the origin.
 ##
-## `flame` (0..1) is the throttle shown. make() picks this or the flat model.
+## `flame` (0..1) is the throttle shown.
 
-const FLAT := preload("res://art/rocket.tscn")
 const HULL := preload("res://art/rocket_hull.gdshader")
 const RADIUS := 0.46
 const FAIRING_RADIUS := 0.54
@@ -26,13 +25,6 @@ var _halo: MeshInstance3D
 var _bell_mat: ShaderMaterial
 var _aft_mat: ShaderMaterial
 var _t := 0.0
-
-
-## The rocket of `style`: "flat" (low graphics) or anything else for this one.
-static func make(style: String) -> Node3D:
-	if style == "flat":
-		return FLAT.instantiate()
-	return (load("res://art/rocket_detailed.gd") as GDScript).new()
 
 
 func _init() -> void:

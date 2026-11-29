@@ -205,7 +205,7 @@ func _build_world() -> void:
 	_pad = PAD_ART.instantiate()
 	_pad.position.y = -0.3
 	world.add_child(_pad)
-	_rocket_view = ROCKET_ART.make(GameState.arg_value("--rocket", Tuning.LAUNCH_ROCKET_STYLE))
+	_rocket_view = ROCKET_ART.new()
 	world.add_child(_rocket_view)
 	_tag_anchor = Node3D.new()   # the telemetry tag hangs below the rocket, not on its engine
 	_tag_anchor.name = "TelemetryAnchor"
