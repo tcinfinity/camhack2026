@@ -15,9 +15,10 @@ coordinates; it does not load meshes from these scripts.
 
 # Martian boss (`art/enemies/martian_boss_game.glb`)
 
-`build_boss.py` sculpts the boss from code (no input files). It writes into the
-current directory, so run it from a scratch folder. The game LOD uses a 0.007
-voxel (about 82k triangles, 2.2 MB); keep only `martian_boss_game.glb`.
+`build_boss.py` sculpts the boss from code (no input files), with a skeleton and
+skin weights. It writes into the current directory, so run it from a scratch
+folder. The game LOD uses a 0.007 voxel (about 82k triangles, 2.6 MB); keep only
+`martian_boss_game.glb`.
 
 ```sh
 mkdir -p out/boss && cd out/boss
@@ -26,16 +27,9 @@ uv run --no-project --with numpy --with scikit-image --with scipy \
 cp martian_boss_game.glb ../../art/enemies/
 ```
 
-# Martian boss (`art/enemies/martian_boss_game.glb`)
-
-`build_boss.py` sculpts the boss from code (no input files). It writes into the
-current directory, so run it from a scratch folder. The game LOD uses a 0.007
-voxel (about 82k triangles, 2.2 MB); keep only `martian_boss_game.glb`.
-In game, use `art/enemies/pursuer.tscn` (`Pursuer`) for the 2.4 m running boss.
-
-```sh
-mkdir -p out/boss && cd out/boss
-uv run --no-project --with numpy --with scikit-image --with scipy \
-  python ../../tools/blender/build_boss.py 0.007
-cp martian_boss_game.glb ../../art/enemies/
-```
+In game, use `art/enemies/pursuer.tscn` (`Pursuer`), the 2.4 m boss:
+`play("walk" | "run" | "idle")` and `set_speed(m_per_s)` (the speed you move the
+node at; walk suits 0.5-3 m/s, run 6-20 m/s). The cycles are not in the `.glb`:
+`pursuer.gd` poses the bones by name, solving the legs so planted feet do not
+slide. The bones are listed in `joints()` in `build_boss.py`; their rest
+rotations are identity. Look demo: `art/enemies/PursuerDemo.tscn`.
