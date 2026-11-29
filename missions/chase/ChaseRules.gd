@@ -17,6 +17,7 @@ var pursuer_hits := 0          # real missile hits taken
 var rover_hits := 0
 ## "" while it runs, then "destroyed" (the Echo) | "escaped" | "caught".
 var outcome := ""
+var limit := Tuning.CHASE_SECONDS   # seconds of chase before it has escaped
 ## {type: "rock"|"crack", lane, at}, sorted by distance. A crack can be jumped.
 var hazards: Array[Dictionary] = []
 
@@ -58,7 +59,7 @@ func step(dt: float) -> Array[Dictionary]:
 			_end("caught", events)
 		else:
 			gap = Tuning.CHASE_GAP_M
-	if outcome == "" and time >= Tuning.CHASE_SECONDS and not _in_air and not _charging:
+	if outcome == "" and time >= limit and not _in_air and not _charging:
 		_end("escaped", events)
 	return events
 
