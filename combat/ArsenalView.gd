@@ -177,7 +177,7 @@ func _build_mark(s: Dictionary, color: Color) -> Node3D:
 	mark.position = _road(s, s["at"]) + Vector3.UP * LIFT
 	var width := Tuning.RUN_LANE_WIDTH * WIDTH
 	var length: float = s["half_m"] * 2.0
-	mark.add_child(TargetMarkers.part(TargetMarkers.box(Vector3(width, 0.04, length)), 0.2, color))
+	mark.add_child(TargetMarkers.part(TargetMarkers.box(Vector3(width, 0.04, length)), 0.08, color))
 	for side: float in [-0.5, 0.5]:
 		var edge := TargetMarkers.part(TargetMarkers.box(Vector3(0.05, 0.08, length)), 0.95, color)
 		edge.position.x = side * width

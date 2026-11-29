@@ -20,6 +20,7 @@ const LossOfSignalScript := preload("res://hud/LossOfSignal.gd")
 const ObjectiveScript := preload("res://hud/Objective.gd")
 const TeachScript := preload("res://hud/TeachOverlay.gd")
 const WeaponBarScript := preload("res://hud/WeaponBar.gd")
+const BossBarScript := preload("res://hud/BossBar.gd")
 const TOP := 40.0       # screen top to the link block
 const BOTTOM := 48.0    # screen bottom to the lowest text line
 const STACK_GAP := 28.0 # mining: between the uplink queue and the status panel
@@ -27,6 +28,7 @@ const STACK_GAP := 28.0 # mining: between the uplink queue and the status panel
 const CRAFT_NAMES := {"launch": "ROCKET", "landing": "LANDER", "dig": "DRILL BOT",
 		"dig_layers": "ROVER"}
 const BANNER_TOP := 34.0
+const BANNER_TOP_BOSS := 64.0   # under the boss bar
 const BANNER_TOP_TITLED := 112.0  # dig_layers: under DigHud's layer title
 const DIG_MAP_LEFT := 340.0  # dig_layers: right of the layer stack
 const DIG_MAP_CENTRE := 740.0
@@ -52,6 +54,7 @@ var _objective: Control
 var _teach: CanvasLayer
 var _glitch_tag: Label
 var _weapons: Control
+var _boss: Control
 
 
 
@@ -125,6 +128,7 @@ func clear() -> void:
 	_status_panel.clear()
 	_queue.set_hints("")
 	_weapons.set_slots([])
+	_boss.set_boss("", 1, 0, 1.0)
 
 
 ## Called by FeedView. The HUD projects tracked nodes through feed.project().
@@ -325,6 +329,8 @@ func _build() -> void:
 	# "PACKET LOSS · FRAME ####### REBUILT", under the link block.
 	_weapons = WeaponBarScript.new()
 	_frame.add_child(_weapons)
+	_boss = BossBarScript.new()
+	_frame.add_child(_boss)
 
 	_glitch_tag = HudStyle.text("", HudStyle.LABEL, HudStyle.CYAN, "caps_bold")
 	_glitch_tag.position = Vector2(HudStyle.INSET, TOP + _link_panel.get_combined_minimum_size().y + 12.0)
@@ -361,7 +367,8 @@ func _place_banner() -> void:
 		_radio.centre = (queue_end + _editor_left()) * 0.5
 		radio_width = minf(radio_width, _editor_left() - queue_end - BANNER_CLEAR)
 	_radio.width = radio_width
-	_banner.position = Vector2(left, BANNER_TOP_TITLED if _mode == "dig_layers" else BANNER_TOP)
+	_banner.position = Vector2(left, BANNER_TOP_TITLED if _mode == "dig_layers" \
+			else (BANNER_TOP_BOSS if _boss.visible else BANNER_TOP))
 	_banner.size = Vector2(maxf(right - left, 200.0), _banner.HEIGHT)
 	_radio.place()
 
@@ -411,6 +418,15 @@ func _place_panels() -> void:
 		_queue.position = Vector2(HudStyle.INSET, h - BOTTOM - _queue.size.y)
 
 
+## A boss's health, top centre (BossBar.gd): `title` (empty hides it), one thin
+## segment per phase, `left` 0..1 of the current one.
+func set_boss(title: String, phases: int, phase: int, left: float) -> void:
+	var was: bool = _boss.visible
+	_boss.set_boss(title, phases, phase, left)
+	if _boss.visible != was:
+		_place_panels()
+
+
 ## The weapons bar (WeaponBar.gd): one slot per weapon, bottom centre; an
 ## empty array hides it. Slot keys: id, name, key, ready (0..1), count (-1 = no
 ## limit), available, lands_in (-1 = nothing in the air). The radio line moves
@@ -426,6 +442,7 @@ func set_weapons(slots: Array) -> void:
 
 func _place_weapons() -> void:
 	_weapons.place(_frame.size)
+	_boss.place(_frame.size)
 	if _mode == "dig_layers":
 		_radio.bottom = 16.0
 	elif _weapons.visible:

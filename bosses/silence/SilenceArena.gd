@@ -330,8 +330,6 @@ func _draw_markers(d: float) -> void:
 
 func _update_hud() -> void:
 	var phase: int = _shown["phase"]
-	var wall: Dictionary = fight.arsenal.info(Fight.INTERCEPTOR)
-	var spare := "Interceptors %d" % wall["ammo"]
 	var detail: String
 	var progress: float
 	var sub: String
@@ -339,23 +337,22 @@ func _update_hud() -> void:
 		Fight.BOMBARDMENT:
 			detail = "Missile where the front node WILL be"
 			progress = 1.0 - float(_shown["nodes"]) / Tuning.SILENCE_NODES
-			sub = "Nodes %d · missiles %d · %s" % [_shown["nodes"], fight.missiles, spare]
+			sub = _left(int(_shown["nodes"]), "node")
 		Fight.STATIC:
-			var laser: String = fight.arsenal.can_fire(Fight.LASER)["reason"]
-			if laser == "COOLING":
-				laser = "%.0f s" % fight.arsenal.info(Fight.LASER)["cooldown_left"]
 			detail = "Laser the one the Solkin mark"
-			progress = 0.25
-			sub = "Shield %d · laser %s · %s" % [_shown["shield_hits"], laser if laser != "" else "READY", spare]
+			progress = 1.0 - float(_shown["shield_hits"]) / Tuning.SILENCE_SHIELD_HITS
+			sub = "Shield: " + _left(int(_shown["shield_hits"]), "hit")
 		Fight.SURGE:
 			detail = "Stay alive"
 			progress = 0.5
-			sub = spare
+			sub = ""
 		_:
 			detail = "Drive into the core's lane. Press E"
 			progress = 1.0 - float(_shown["core_hits"]) / Tuning.SILENCE_CORE_HITS
-			sub = "Core %d · IN SYNC %.0f s" % [_shown["core_hits"], fight.sync_left()]
-	HUD.set_objective("THE SILENCE · %s" % Fight.NAMES[phase], detail, progress, sub)
+			sub = "IN SYNC %.0f s more" % fight.sync_left()
+	HUD.set_objective("OBJECTIVE", detail, -1.0, sub)
+	HUD.set_boss("THE SILENCE · %s" % Fight.NAMES[phase], Fight.NAMES.size(), phase,
+			0.0 if _shown["over"] and fight.outcome.get("won", false) else 1.0 - progress)
 	HUD.set_weapons(weapon_slots())
 	HUD.set_status({"hull": _shown["hull"], "hull_max": maxi(fight.rover.hull, int(_shown["hull"])),
 		"shield_armed": _shown["shield"], "speed": float(_shown["speed"]) * 3.6})
@@ -394,6 +391,11 @@ func weapon_slots() -> Array:
 				slot["lands_in"] = _orbit.countdown(id)
 		out.append(slot)
 	return out
+
+
+## "1 node left", "3 nodes left".
+static func _left(n: int, noun: String) -> String:
+	return "%d %s%s left" % [n, noun, "" if n == 1 else "s"]
 
 
 func _stream(d: float) -> void:

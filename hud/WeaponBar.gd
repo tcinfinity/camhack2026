@@ -39,10 +39,9 @@ func place(parent_size: Vector2, centre_x := -1.0) -> void:
 	position = Vector2(roundf(cx - size.x * 0.5), parent_size.y - BOTTOM - HEIGHT)
 
 
-## The text a slot shows under its ring: name, then count.
+## The name under the ring (the count sits at the ring's lower right).
 static func caption(slot: Dictionary) -> String:
-	var n := int(slot.get("count", -1))
-	return str(slot.get("name", "")).to_upper() + ("" if n < 0 else " · %d" % n)
+	return str(slot.get("name", "")).to_upper()
 
 
 ## Amber line over the ring while something is in the air, else "".
@@ -74,6 +73,10 @@ func _draw_slot(slot: Dictionary, top: Vector2) -> void:
 		draw_arc(centre, RING_R, -PI * 0.5, -PI * 0.5 + TAU * ready, 48,
 				HudStyle.CYAN if full else HudStyle.TEXT, 2.0, true)
 	_icon(ICONS.get(slot.get("id", ""), ""), centre, HudStyle.CYAN if full else ink)
+	var n := int(slot.get("count", -1))
+	if n >= 0:
+		HudStyle.draw_text(self, HudStyle.font("mono_bold"), centre + Vector2(RING_R + 5.0, RING_R - 2.0),
+				"×%d" % n, 14, ink if n > 0 else HudStyle.RED)
 	_text(top + Vector2(0.0, 80.0), caption(slot), 13, ink if on else GREY, "caps")
 
 
