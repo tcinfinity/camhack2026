@@ -7,6 +7,7 @@ extends Node
 ## card, with no dig; in normal play the hub offers the chase from chapter 3 (the
 ## first Echo) until it is won. A surface run is an
 ## endless prospecting run. Finishing a dig marks its site explored. Owner: A.
+## After each of the first runs the hub says what it can now build (RunDebrief).
 ## A hard landing costs hull in Landing itself; a crash retries there. The
 ## authored story run (--mission=run) keeps its card.
 ##
@@ -44,6 +45,7 @@ const SCENES := {
 	"dig": "res://missions/dig/Dig.tscn",
 	"mining": "res://missions/mining/Mining.tscn",
 }
+const RunDebrief := preload("res://story/RunDebrief.gd")
 const LOADOUT := "res://scenes/Loadout.tscn"
 const RESULTS := "res://scenes/Results.tscn"
 const MISSIONS: Array[String] = ["launch", "landing", "run", "chase"]  # the demo's
@@ -52,6 +54,7 @@ const SOAK_LIMIT_S := 420.0  # safety cap so a stuck soak run cannot hang CI
 
 var step := ""
 var _kind := "run"  # "run" | "dig": what the hub sent to the loadout
+var _to_debrief := {}  # the result of the run or dig the hub has yet to talk about
 var _mission_t := 0.0  # game seconds in the current mission
 var _mission: Mission = null
 var _screen: Control = null
@@ -150,6 +153,7 @@ func _go(to: String) -> void:
 	match step:
 		"splash":
 			GameState.reset()  # before any choice: Load restores on top of this
+			_to_debrief = {}
 			_started_at = 0.0
 			_show_splash()
 		"globe":
@@ -272,6 +276,8 @@ func _on_finished(result: Dictionary, id: String) -> void:
 		SaveGame.autosave.call_deferred()
 	if id in ["run", "dig"] and not result.get("skipped", false):
 		_advance_one_run()
+		if not GameState.demo_mode:
+			_to_debrief = result
 	_mission.queue_free()
 	_mission = null
 	_next()
@@ -412,6 +418,8 @@ func _show_splash() -> void:
 ## --autoplay it is a short shot that picks the demo site by itself.
 func _show_globe() -> void:
 	StoryDirector.on_event("landed")  # safe to repeat: covers a skipped landing and old saves
+	var debrief := {} if _to_debrief.is_empty() else RunDebrief.take(_to_debrief)
+	_to_debrief = {}
 	SaveGame.autosave()  # the hub (CB-002 §1.1)
 	var globe: Globe = load("res://scenes/Globe.tscn").instantiate()
 	_screen = globe
@@ -422,6 +430,8 @@ func _show_globe() -> void:
 		_kind = kind
 		_next(), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	_play_chapter_cutscenes()
+	if not debrief.is_empty():
+		globe.add_child(RunDebrief.new(debrief))
 	if _autoplay:
 		var kind := _kind
 		var tree := get_tree()
