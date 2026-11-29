@@ -15,10 +15,19 @@ signal continue_game
 
 const SHADER := preload("res://fx/earth_night.gdshader")
 const MONTHS: Array[String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+const CLOUDS := preload("res://fx/earth_clouds.gdshader")
+const AIR := preload("res://fx/earth_atmosphere.gdshader")
+## NASA Blue Marble (day) and Black Marble (city lights, with a water mask).
+const DAY_MAP := preload("res://art/earth/earth_day.jpg")
+const LIGHTS_WATER := preload("res://art/earth/earth_lights_water.png")
+const CLOUD_RADIUS := 1.006
+const AIR_RADIUS := 1.03
 
 var _view: SubViewport
 var _cam: Camera3D
 var _earth: MeshInstance3D
+var _clouds: MeshInstance3D
+var _air: MeshInstance3D
 var _menu: VBoxContainer
 var _settings: VBoxContainer
 var _list: VBoxContainer
@@ -50,7 +59,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	_earth.rotation.y = 1.9 + _t * 0.018
+	_earth.rotation.y = -0.75 + _t * 0.018  # Europe and Africa by night, dawn over Asia
 	_cam.position = Vector3(sin(_t * 0.03) * 0.12, 0.55 + sin(_t * 0.05) * 0.03, 2.75)
 	_cam.look_at(Vector3(-0.25, 0.62, 0.0))
 	if not _chosen and GameState.has_arg("--autoplay") and _t >= Tuning.SPLASH_AUTO_S:
@@ -290,19 +299,24 @@ func _build_space() -> void:
 	root.add_child(_cam)
 	_cam.current = true
 
-	var sphere := SphereMesh.new()
-	sphere.radius = 1.0
-	sphere.height = 2.0
-	sphere.radial_segments = 192
-	sphere.rings = 96
-	var mat := ShaderMaterial.new()
-	mat.shader = SHADER
-	_earth = MeshInstance3D.new()
-	_earth.mesh = sphere
-	_earth.material_override = mat
-	_earth.position = Vector3(0.68, -0.08, 0.0)
-	_earth.rotation.z = deg_to_rad(-18.0)
-	root.add_child(_earth)
+	# The tilt sits on a pivot so the planet turns about its own axis. The ground,
+	# then the cloud deck and the air as shells around it, turning with it.
+	var pivot := Node3D.new()
+	pivot.position = Vector3(0.68, -0.08, 0.0)
+	pivot.rotation.z = deg_to_rad(-18.0)
+	root.add_child(pivot)
+	_earth = _sphere(1.0, 192, SHADER, 0)
+	var ground := _earth.material_override as ShaderMaterial
+	ground.set_shader_parameter("day_map", DAY_MAP)
+	ground.set_shader_parameter("lights_water", LIGHTS_WATER)
+	pivot.add_child(_earth)
+	_clouds = _sphere(CLOUD_RADIUS, 192, CLOUDS, 1)
+	_earth.add_child(_clouds)
+	_air = _sphere(AIR_RADIUS, 128, AIR, 2)
+	(_air.material_override as ShaderMaterial).set_shader_parameter("air_radius", AIR_RADIUS)
+	pivot.add_child(_air)
+	_apply_quality()
+	GameState.camera_tier_changed.connect(_on_quality_changed)
 
 	# Stars: a shell of small bright points behind the planet.
 	var star := QuadMesh.new()
@@ -327,6 +341,36 @@ func _build_space() -> void:
 	var stars := MultiMeshInstance3D.new()
 	stars.multimesh = mm
 	root.add_child(stars)
+
+
+func _sphere(radius: float, segments: int, shader: Shader, priority: int) -> MeshInstance3D:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	mesh.radial_segments = segments
+	mesh.rings = segments >> 1
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.render_priority = priority  # ground, then clouds, then the air over both
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+## The Earth's detail follows the graphics quality: fewer noise octaves and
+## air samples on Low and Medium, more on Ultra.
+func _apply_quality() -> void:
+	var q := clampi(GraphicsSettings.level(), 0, 3)
+	var octaves: int = [4, 5, 7, 8][q]
+	for mi: MeshInstance3D in [_earth, _clouds]:
+		(mi.material_override as ShaderMaterial).set_shader_parameter("terrain_octaves", octaves)
+	(_air.material_override as ShaderMaterial).set_shader_parameter("steps", [8, 12, 16, 24][q])
+
+
+func _on_quality_changed(_tier: int) -> void:
+	_apply_quality()
 
 
 func _build_menu() -> void:

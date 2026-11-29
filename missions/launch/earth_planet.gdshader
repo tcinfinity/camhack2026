@@ -1,92 +1,130 @@
 shader_type spatial;
-// The Earth seen from the second stage (CB-002 §1.2): continents from EarthMap
-// with coasts roughened by noise, oceans with a sun glint, cloud in latitude
-// bands, a dawn terminator and haze towards the limb. Noise is sampled in object
-// space (so no pinched poles). Unshaded: it carries its own sun so the look
-// does not depend on the scene's lights.
+// The Earth seen from the second stage (CB-002 §1.2): NASA's Blue Marble (the
+// ground by day) and Black Marble (the city lights) wrapped on the globe, from
+// art/earth/. Up close, where one texel spans many pixels, fine fbm breaks the
+// ground into fields and the water mask into fractal coasts. On top: shelves
+// and deep ocean from the blurred water mask, Arctic pack ice, the shadows of
+// the cloud shell (earth_clouds.gdshader), a soft terminator with a warm dawn
+// band, a sun glint on the water only, city lights on the night side (dimmed
+// under cloud), and haze thickening to the limb. Unshaded: it carries its own
+// sun so the look does not depend on the scene's lights. EarthOrbitWorld sets
+// the maps, the octaves and the switches from the graphics quality. Owner: E.
 render_mode unshaded, fog_disabled, shadows_disabled;
 
-uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
-// Equirectangular: r land, g desert, b ice.
-uniform sampler2D world_map : repeat_enable, filter_linear;
+#include "res://missions/launch/earth_look.gdshaderinc"
+
+// Equirectangular, longitude 0 at +Z, east towards +X, north up (EarthMap's).
+uniform sampler2D day_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+// r: city lights (stored with gamma), g: water.
+uniform sampler2D lights_water : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 sun_dir = vec3(0.8, 0.12, -0.59);
 uniform float radius = 2000.0;
+// Most octaves of ground detail, near the camera (fewer far away).
+uniform int octaves = 9;
+// Low quality: no cloud shell, the cloud is drawn on the ground instead.
+uniform bool inline_clouds = false;
+uniform bool cloud_shadow = true;
+uniform int cloud_octaves = 7;
+// The cloud shell's height over the ground, as a share of the radius.
+uniform float cloud_height = 0.0015;
+// Blue Marble is brightened for print; this brings it to the ground's albedo.
+uniform float albedo_scale = 0.5;
+uniform float exposure = 1.5;
+
+const float TEXEL = 0.00077;   // one texel of the 8192-wide map on the unit globe
 
 varying vec3 object_pos;
-varying vec3 world_normal;
-varying vec3 to_camera;
 
 void vertex() {
 	object_pos = VERTEX;
-	world_normal = normalize(mat3(MODEL_MATRIX) * NORMAL);
-	to_camera = CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-
-float tri(vec3 p, vec3 w) {
-	return texture(noise, p.yz).r * w.x + texture(noise, p.zx).r * w.y + texture(noise, p.xy).r * w.z;
-}
-
-// The same, blurred by `soft` mip levels: cloud without the grain.
-float soft_tri(vec3 p, vec3 w, float soft) {
-	return texture(noise, p.yz, soft).r * w.x + texture(noise, p.zx, soft).r * w.y
-			+ texture(noise, p.xy, soft).r * w.z;
 }
 
 void fragment() {
-	vec3 w = pow(abs(normalize(object_pos)), vec3(6.0));
-	w /= w.x + w.y + w.z;
-	vec3 p = object_pos / radius;
-	vec3 n = normalize(world_normal);
-	vec3 v = normalize(to_camera);
-	vec3 sun = normalize(sun_dir);
-
 	vec3 g = normalize(object_pos);
-	vec2 uv = vec2(atan(g.x, g.z) / (2.0 * PI) + 0.5, 0.5 - asin(g.y) / PI);
-	vec2 warp = vec2(tri(p * 6.0 + 0.31, w), tri(p * 6.0 + 0.77, w)) - 0.5;
-	warp += 0.4 * (vec2(tri(p * 23.0, w), tri(p * 23.0 + 0.5, w)) - 0.5);
-	vec3 geo = textureLod(world_map, uv + warp * vec2(0.012, 0.024), 0.0).rgb;
-	float land = smoothstep(0.4, 0.6, geo.r);
-	float relief = soft_tri(p * 5.0 + 0.7, w, 0.5);
-	float patches = soft_tri(p * 5.0 + 0.2, w, 1.0);
-	float latitude = abs(asin(g.y)) * 180.0 / PI + (relief - 0.5) * 14.0;
-	vec3 ground = mix(vec3(0.030, 0.095, 0.028), vec3(0.14, 0.13, 0.055),
-			smoothstep(0.34, 0.74, relief * 0.7 + patches * 0.3));
-	ground = mix(ground, vec3(0.055, 0.10, 0.06), smoothstep(42.0, 56.0, latitude));   // taiga
-	vec3 sand = mix(vec3(0.52, 0.33, 0.15), vec3(0.34, 0.18, 0.08), smoothstep(0.4, 0.7, patches));
-	ground = mix(ground, sand, smoothstep(0.25, 0.75, geo.g));
-	float ice = max(smoothstep(0.4, 0.6, geo.b) * land, smoothstep(68.0, 76.0, latitude));
-	ground = mix(ground, vec3(0.72, 0.76, 0.80), ice);
-	land = max(land, ice * smoothstep(74.0, 80.0, latitude));   // sea ice
-	// Blue water, paler over the shelves along the coasts.
-	vec3 ocean = mix(vec3(0.008, 0.050, 0.170), vec3(0.015, 0.14, 0.28), smoothstep(0.05, 0.45, geo.r));
-	vec3 surface = mix(ocean, ground, land);
+	mat3 turn = mat3(MODEL_MATRIX);
+	vec3 n = normalize(turn * g);
+	vec3 v = normalize(CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(object_pos, 1.0)).xyz);
+	vec3 sun = normalize(sun_dir);
+	vec3 sun_o = normalize(transpose(turn) * sun);   // the globe only turns
+	float day = dot(g, sun_o);
+	// One pixel on the unit globe.
+	float fw = max(length(fwidth(object_pos)) / radius, 1e-6);
 
-	// Cloud: streaks drawn out along the latitudes, thick on the equator and the
-	// storm tracks, thin over the desert belts.
-	vec2 eddy = vec2(tri(p * 2.4 + 0.11, w), tri(p * 2.4 + 0.63, w)) - 0.5;
-	vec3 q = (p + vec3(eddy.x, eddy.y * 0.3, eddy.y) * 0.45) * vec3(1.0, 2.4, 1.0);
-	float c = soft_tri(q * 0.75 + 0.57, w, 1.5) * 0.62 + soft_tri(q * 1.9 + 0.13, w, 1.0) * 0.28
-			+ tri(p * 7.0, w) * 0.10;
-	float belt = exp(-pow(latitude / 8.0, 2.0)) * 0.45 + exp(-pow((latitude - 52.0) / 15.0, 2.0))
-			- exp(-pow((latitude - 25.0) / 10.0, 2.0)) * 0.8;
-	float cloud = smoothstep(0.47, 0.74, c + belt * 0.13);
+	// --- The maps, with gradients that do not jump at the date line ----------
+	vec2 uv = vec2(atan(g.x, g.z) / TAU + 0.5, 0.5 - asin(clamp(g.y, -1.0, 1.0)) / PI);
+	vec2 dx = dFdx(uv);
+	vec2 dy = dFdy(uv);
+	dx.x -= round(dx.x);
+	dy.x -= round(dy.x);
+	vec3 photo = textureGrad(day_map, uv, dx, dy).rgb;
+	vec2 lw = textureGrad(lights_water, uv, dx, dy).rg;
+	float open_sea = textureLod(lights_water, uv, 6.0).g;   // blurred: low near coasts
 
-	float day = dot(n, sun);
-	float lit = smoothstep(-0.08, 0.35, day);
-	// Low sun: the light on the surface and cloud tops turns orange.
-	vec3 sunlight = mix(vec3(1.25, 0.55, 0.28), vec3(1.15, 1.1, 1.02), smoothstep(0.02, 0.45, day));
-	float glint = pow(max(dot(reflect(-sun, n), v), 0.0), 90.0) * (1.0 - land) * (1.0 - cloud);
+	// --- Below a texel: fields, forest and fractal coasts -----------------------
+	float close = 1.0 - smoothstep(0.4, 1.2, fw / TEXEL);
+	float detail = 0.0;
+	if (close > 0.0) {
+		detail = earth_fbm(g * 2600.0, max(octaves - 3, 2), fw * 2600.0) * close;
+	}
+	float sea = smoothstep(0.30, 0.70, lw.y + detail * 1.1);
+	float vary = earth_fbm(g * 8.0 + 3.3, 4, fw * 8.0);
+	// Pack ice round the North Pole (the map has none).
+	float pack = smoothstep(0.955, 0.975, g.y + vary * 0.03) * sea;
 
-	// Night is dark; only the twilight keeps some skylight.
-	float skylight = mix(0.006, 0.12, smoothstep(-0.18, 0.04, day));
-	vec3 col = surface * (skylight + sunlight * lit);
-	col += sunlight * glint * 1.8 * lit;
-	col = mix(col, vec3(0.80, 0.82, 0.86) * (skylight * 0.4 + sunlight * lit * 0.85), cloud * 0.92);
-	// Towns on the night side.
-	col += vec3(1.0, 0.68, 0.3) * land * (1.0 - smoothstep(-0.16, -0.04, day)) * (1.0 - cloud)
-			* smoothstep(0.72, 0.8, tri(p * 97.0, w)) * 1.4;
-	// Air thickens towards the limb.
-	float grazing = 1.0 - max(dot(n, v), 0.0);
-	col = mix(col, vec3(0.20, 0.45, 0.95) * (skylight * 0.5 + lit), pow(grazing, 3.0) * 0.85);
+	vec3 ground = photo * albedo_scale * (1.0 + detail * 0.9);
+	vec3 ocean = mix(vec3(0.012, 0.062, 0.095), vec3(0.003, 0.016, 0.050), smoothstep(0.55, 0.95, open_sea + vary * 0.2));
+	ocean = mix(ocean, ocean * vec3(0.85, 0.95, 1.05), smoothstep(0.6, 0.9, abs(g.y)));
+	vec3 surface = mix(ground, ocean, sea);
+	surface = mix(surface, vec3(0.75, 0.79, 0.84), pack);
+	float water = sea * (1.0 - pack);
+
+	// --- Cloud: its shadow, or (Low) the cloud itself -------------------------
+	float cloud = 0.0;
+	float shade = 1.0;
+	if (inline_clouds) {
+		cloud = earth_cloud_crisp(g, TIME, cloud_octaves, fw);
+	} else if (cloud_shadow && day > -0.1) {
+		// Where the sunbeam to this point passes through the cloud deck.
+		vec3 gs = normalize(g + sun_o * cloud_height / max(day, 0.12));
+		shade = 1.0 - 0.6 * earth_cloud_crisp(gs, TIME, max(cloud_octaves - 2, 2), fw);
+	}
+
+	// --- Light ----------------------------------------------------------------
+	// Soft wrap round the terminator, with some true falloff.
+	float diffuse = mix(smoothstep(-0.08, 0.36, day), clamp(day * 1.6, 0.0, 1.0), 0.3);
+	vec3 sunlight = earth_sunlight(day);
+	float skylight = mix(0.003, 0.05, smoothstep(-0.2, 0.05, day));
+	vec3 col = surface * (skylight * vec3(0.6, 0.75, 1.0) + sunlight * diffuse * shade * exposure);
+	// The dawn band: the ground in the twilight glows faintly warm.
+	col += surface * vec3(0.55, 0.22, 0.08) * earth_bell(day / 0.07) * 0.35;
+
+	// Sun on the water: a sharp glint in a wider sheen, broken up by the swell.
+	vec3 half_way = normalize(sun + v);
+	float nh = max(dot(n, half_way), 0.0);
+	float swell = earth_fbm(g * 260.0, 3, fw * 260.0);
+	float glint = (pow(nh, 500.0) * 7.0 + pow(nh, 70.0) * 0.45) * clamp(0.75 + swell * 2.5, 0.2, 1.6);
+	float mu_v = max(dot(n, v), 0.0);
+	float fresnel = 0.02 + 0.98 * pow(1.0 - mu_v, 5.0);
+	col += sunlight * glint * water * smoothstep(-0.02, 0.10, day) * shade * (1.0 - cloud);
+	col += earth_air(day, 0.3) * fresnel * water * 0.2;
+
+	// City lights on the night side, from Black Marble; under cloud they blur
+	// and dim.
+	float night = 1.0 - smoothstep(-0.10, 0.02, day);
+	if (night > 0.0 && lw.x > 0.0) {
+		float overcast = inline_clouds ? cloud : earth_cloud_crisp(g, TIME, max(cloud_octaves - 2, 2), fw);
+		float city = pow(lw.x, 2.2) * (1.0 - sea);
+		vec3 lamp = mix(vec3(1.0, 0.50, 0.18), vec3(1.0, 0.82, 0.58), smoothstep(0.4, 0.9, lw.x));
+		col += lamp * city * night * (1.0 - overcast * 0.8) * 2.4;
+	}
+
+	if (inline_clouds) {
+		vec3 cloud_col = vec3(0.80, 0.82, 0.85) * (skylight * 0.5 + sunlight * smoothstep(-0.10, 0.32, day));
+		col = mix(col, cloud_col, cloud * 0.92);
+	}
+
+	// Air thickens towards the limb: blue by day, orange over the terminator.
+	float haze = 1.0 - exp(-0.035 / (mu_v + 0.05));
+	col = col * (1.0 - haze * 0.7) + earth_air(day, 0.0) * haze * 0.8;
 	ALBEDO = col;
 }
