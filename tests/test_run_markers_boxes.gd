@@ -34,7 +34,20 @@ func test_a_crack_across_the_whole_road_is_one_box_over_all_of_it() -> void:
 	check_eq(boxes.size(), 1, "one object, one box")
 	check_near((boxes[0]["node"] as Node3D).global_position.x, 0.0, 0.01, "centred on the road")
 	check(boxes[0]["size"].x > 2.0 * Tuning.RUN_LANE_WIDTH, "spans the outer lanes")
-	check_eq(boxes[0]["label"], "LAVA CRACK · JUMP", "says to jump")
+	check_eq(boxes[0]["label"], "RIDGE · JUMP", "says to jump")
+
+
+func test_the_jump_hazard_is_a_rock_ridge_except_on_volcanic_ground() -> void:
+	for molten: bool in [false, true]:
+		course.prune(INF)
+		course.molten = molten
+		course.build(RunLevel.endless("ridge"), INF)
+		course.add_entries([{"type": "lava", "lanes": [0, 1, 2], "at": 30.0}])
+		var item: Dictionary = course.items[-1]
+		var piece: Node3D = item["view"].get_child(0)
+		check_eq(piece.scene_file_path,
+			"res://art/lava_crack.tscn" if molten else "res://art/rock_ridge.tscn")
+		check_eq(RunCourse.label(item), "LAVA CRACK · JUMP" if molten else "RIDGE · JUMP")
 
 
 func test_every_box_is_tracked_and_released() -> void:
