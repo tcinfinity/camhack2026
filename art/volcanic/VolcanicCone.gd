@@ -7,6 +7,8 @@ extends Node3D
 const ROCK := Color("140d0d")
 const SIDES := 18
 const RINGS := 6
+## Smoke and sparks draw before the ash veil (-1) and the command markers (0).
+const UNDER_VEIL := -2
 
 var radius := 15.0
 var height := 20.0
@@ -163,6 +165,7 @@ static func puff_material() -> StandardMaterial3D:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.render_priority = UNDER_VEIL
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_texture = _soft_texture()
 	return mat
@@ -174,6 +177,7 @@ static func glow_material(tint: Color, energy: float) -> StandardMaterial3D:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.render_priority = UNDER_VEIL
 	mat.albedo_color = Color(tint.r * energy, tint.g * energy, tint.b * energy)
 	mat.albedo_texture = _soft_texture()
 	return mat
