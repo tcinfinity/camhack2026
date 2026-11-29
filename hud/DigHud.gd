@@ -109,6 +109,15 @@ func stats() -> Array:
 	return out
 
 
+## The largest caps size, up to `size_at_most`, at which `content` fits `width`.
+static func _fit(content: String, size_at_most: int, width: float) -> int:
+	var font_size := size_at_most
+	while font_size > 11 and HudStyle.font("caps_bold", font_size).get_string_size(content.to_upper(),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > width:
+		font_size -= 1
+	return font_size
+
+
 ## A number as it is; the data file's [top, bottom] as a range.
 static func _depth(depth: Variant) -> String:
 	if depth is Array:
@@ -187,7 +196,8 @@ func _draw_column() -> void:
 	for i in 2:
 		var x := left + half * i
 		var active: bool = header[i]["active"]
-		_text(Vector2(x, TABS_Y - 10.0), header[i]["text"], HudStyle.LABEL,
+		var label_size := _fit(header[i]["text"], HudStyle.LABEL, half - 6.0)
+		_text(Vector2(x, TABS_Y - 10.0), header[i]["text"], label_size,
 				HudStyle.TEXT if active else LOCKED, "caps_bold", HORIZONTAL_ALIGNMENT_CENTER, half - 4.0)
 		HudStyle.draw_rule(self, Vector2(x, TABS_Y + 6.0), Vector2(x + half - 4.0, TABS_Y + 6.0),
 				Palette.SHAFT if active else HudStyle.SEGMENT_OFF, 2.0)

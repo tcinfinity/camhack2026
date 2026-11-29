@@ -91,6 +91,7 @@ func set_mode(mode: String) -> void:
 		_teach.cancel()
 	_status_panel.set_mode(mode)
 	_status_panel.visible = mode != "dig_layers"
+	_queue.visible = mode != "dig_layers"  # the dig lists its commands in its own column
 	_status_panel.set_align_left(_editor_mode())
 	_objective.set_align_left(_editor_mode())
 	_queue.set_craft(CRAFT_NAMES.get(mode, "ROVER"))
