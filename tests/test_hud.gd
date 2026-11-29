@@ -38,12 +38,17 @@ func test_banner_priority() -> void:
 
 
 func test_banner_countdown_removes_itself() -> void:
+	Link.auto_step = false
+	Link.reset(0.0)
 	HUD.banner("SOLAR CONJUNCTION IN 10", "warning", 2.0)
+	Link.advance(1.5)
 	HUD._banner.advance(1.5)
 	check(HUD._banner.is_active(), "active during countdown")
 	check_near(HUD._banner.remaining, 0.5, 0.001, "counts down")
+	Link.advance(0.6)
 	HUD._banner.advance(0.6)
 	check(not HUD._banner.is_active(), "gone at zero")
+	Link.auto_step = true
 	HUD.banner("LOW", "warning")
 	check_eq(HUD._banner.text, "LOW", "a fading banner does not block a new one")
 
@@ -66,10 +71,26 @@ func test_banner_countdown_follows_the_link_clock() -> void:
 	Link.advance(2.0)  # a mission stepping Link by itself, or a long frame
 	HUD._banner.advance(0.016)
 	check_near(HUD._banner.remaining, 3.0, 0.001, "link time, not frame time")
-	HUD._banner.advance(0.5)  # link clock still: falls back to the frame delta
-	check_near(HUD._banner.remaining, 2.5, 0.001, "frame delta while the link clock is still")
+	HUD._banner.advance(0.5)  # a frame between physics ticks
+	check_near(HUD._banner.remaining, 3.0, 0.001, "still while the link clock is still")
 	Link.auto_step = true
 
+
+## The link steps 60 times a second; a fast screen draws frames in between.
+func test_banner_countdown_keeps_link_time_on_fast_screens() -> void:
+	Link.auto_step = false
+	for fps: int in [120, 240]:
+		Link.reset(0.0)
+		HUD.clear()
+		HUD.banner("SOLAR CONJUNCTION IN", "critical", 5.0)
+		var per_tick := fps / 60
+		for frame in fps * 3:   # three seconds of frames
+			if frame % per_tick == 0:
+				Link.advance(1.0 / 60.0)
+			HUD._banner.advance(1.0 / fps)
+		check_near(HUD._banner.remaining, 2.0, 0.02, "%d fps" % fps)
+		check(HUD._banner.is_active(), "%d fps: still up" % fps)
+	Link.auto_step = true
 
 func test_banner_clears_the_link_block_and_the_mining_editor() -> void:
 	HUD.banner("VOLCANO ERUPTION · LANES 2–3", "danger")
