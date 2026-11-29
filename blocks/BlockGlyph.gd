@@ -65,7 +65,14 @@ func _draw() -> void:
 			for x: float in [0.18, 0.82]:
 				draw_line(Vector2(s * x, s * 0.1), Vector2(s * x, s * 0.9), color, WIDTH, true)
 			draw_line(Vector2(s * 0.18, s * 0.25), Vector2(s * 0.82, s * 0.75), color, WIDTH, true)
-		"return_to_shaft":
+		"lift_to":
+			# The lift: a shaft with an arrowhead at each end.
+			for end: float in [0.08, 0.92]:
+				var back := 0.22 if end < 0.5 else -0.22
+				draw_polyline(PackedVector2Array([Vector2(s * 0.28, s * (end + back)), Vector2(c.x, s * end),
+					Vector2(s * 0.72, s * (end + back))]), color, WIDTH, true)
+			draw_line(Vector2(c.x, s * 0.08), Vector2(c.x, s * 0.92), color, WIDTH, true)
+		"return_to_shaft", "go_to_shaft":
 			draw_polyline(PackedVector2Array([Vector2(s * 0.85, s * 0.85), Vector2(s * 0.85, s * 0.3),
 				Vector2(s * 0.2, s * 0.3)]), color, WIDTH, true)
 			draw_polyline(PackedVector2Array([Vector2(s * 0.4, s * 0.12), Vector2(s * 0.2, s * 0.3),

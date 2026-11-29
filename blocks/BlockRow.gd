@@ -27,16 +27,33 @@ const DIG_COND_ITEMS := [
 	["signal lost", "signal_lost", false], ["signal ok", "signal_lost", true],
 	["at shaft", "at_base", false], ["not at shaft", "at_base", true],
 ]
+## Layered dig conditions (CONTRACTS §15).
+const LAYER_COND_ITEMS := [
+	["gas ahead", "gas_ahead", false], ["no gas ahead", "gas_ahead", true],
+	["hard rock ahead", "hard_rock_ahead", false], ["no hard rock ahead", "hard_rock_ahead", true],
+	["unmapped ahead", "wall_unmapped_ahead", false], ["mapped ahead", "wall_unmapped_ahead", true],
+	["ore here", "ore_here", false], ["no ore here", "ore_here", true],
+	["cargo full", "cargo_full", false], ["cargo not full", "cargo_full", true],
+	["signal lost", "signal_lost", false], ["signal ok", "signal_lost", true],
+	["at shaft", "at_base", false], ["not at shaft", "at_base", true],
+	["on layer 1", {"cond": "on_layer", "n": 1}, false], ["on layer 2", {"cond": "on_layer", "n": 2}, false],
+	["on layer 3", {"cond": "on_layer", "n": 3}, false], ["on layer 4", {"cond": "on_layer", "n": 4}, false],
+	["on layer 5", {"cond": "on_layer", "n": 5}, false],
+]
+## The deepest layer "lift to" offers.
+const DEEPEST_LAYER := 5
 const ITEM_NAMES := {"echo_probe": "echo probe", "deep_sonar": "deep sonar",
 	"brace_kit": "brace kit", "cooling_pack": "cooling pack", "signal_buoy": "signal buoy"}
 const NAMES := {
 	"turn_up": "TURN UP", "turn_down": "TURN DOWN", "extract": "EXTRACT", "brace": "BRACE TUNNEL",
 	"return_to_shaft": "RETURN TO SHAFT", "use": "USE",
+	"go_to_shaft": "GO TO SHAFT", "lift_to": "LIFT TO",
 	"forward": "FORWARD", "turn_left": "TURN LEFT", "turn_right": "TURN RIGHT",
 	"drill": "DRILL", "wait": "WAIT", "move_to_safe_tile": "MOVE TO SAFE TILE", "repeat": "REPEAT", "repeat_until": "REPEAT UNTIL",
 	"if": "IF",
 }
-const UNITS := {"forward": "tiles", "drill": "tiles", "wait": "steps", "repeat": "times"}
+const UNITS := {"forward": "tiles", "drill": "tiles", "wait": "steps", "repeat": "times",
+	"lift_to": "layer"}
 
 var editor: Node  # BlockEditor
 var path: Array = []
@@ -68,8 +85,10 @@ func _init(owner_editor: Node, block_path: Array, data: Dictionary) -> void:
 	if block.has("item"):
 		row.add_child(_pill(ITEM_NAMES.get(block["item"], str(block["item"]))))
 	if block.has("cond"):
-		var items: Array = DIG_COND_ITEMS if editor.kind == "dig" else COND_ITEMS
-		if block["cond"] is String and items.any(func(i: Array) -> bool: return i[1] == block["cond"]):
+		var items: Array = COND_ITEMS
+		if editor.is_dig():
+			items = LAYER_COND_ITEMS if editor.kind == "dig_layers" else DIG_COND_ITEMS
+		if items.any(func(i: Array) -> bool: return _same_cond(i[1], block["cond"])):
 			_add_condition(row, items)
 		else:
 			# Numbered and "any" conditions show as written; change them by replacing the block.
@@ -101,9 +120,19 @@ static func cond_text(cond: Variant) -> String:
 			text = "depth > %d m" % int(cond.get("n", 0))
 		"battery_lt":
 			text = "battery < %d%%" % int(cond.get("n", 0))
+		"on_layer":
+			text = "on layer %d" % int(cond.get("n", 0))
 		var cond_name:
 			text = cond_name.replace("_", " ")
 	return "not " + text if cond.get("not", false) else text
+
+
+## Whether a dropdown entry is the block's condition. A numbered one must say the
+## same in words (JSON gives back floats) and carry no "not" of its own.
+static func _same_cond(entry: Variant, cond: Variant) -> bool:
+	if entry is String:
+		return cond is String and cond == entry
+	return cond is Dictionary and not cond.has("not") and cond_text(cond) == cond_text(entry)
 
 
 func _pill(text: String) -> Control:
@@ -123,12 +152,14 @@ func _pill(text: String) -> Control:
 
 func _add_stepper(row: HBoxContainer) -> void:
 	var minus := BlockEditor.flat_button("−", HudStyle.TEXT_DIM, 14)
+	# Lifting goes from the surface (0) to the deepest layer; the rest count from 1.
+	var lift: bool = block["op"] == "lift_to"
 	var value := HudStyle.label(str(int(block["n"])), 14, HudStyle.TEXT, "mono")
 	value.custom_minimum_size.x = 20
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var plus := BlockEditor.flat_button("+", HudStyle.TEXT_DIM, 14)
 	var step := func(d: int) -> void:
-		block["n"] = clampi(int(block["n"]) + d, 1, N_MAX)
+		block["n"] = clampi(int(block["n"]) + d, 0 if lift else 1, DEEPEST_LAYER if lift else N_MAX)
 		value.text = str(block["n"])
 		editor.edited()
 	minus.pressed.connect(step.bind(-1))
@@ -148,11 +179,11 @@ func _add_condition(row: HBoxContainer, items: Array) -> void:
 	var selected := 0
 	for i in items.size():
 		pick.add_item(items[i][0], i)
-		if items[i][1] == block["cond"] and items[i][2] == bool(block.get("not", false)):
+		if _same_cond(items[i][1], block["cond"]) and items[i][2] == bool(block.get("not", false)):
 			selected = i
 	pick.select(selected)
 	pick.item_selected.connect(func(i: int) -> void:
-		block["cond"] = items[i][1]
+		block["cond"] = items[i][1].duplicate() if items[i][1] is Dictionary else items[i][1]
 		if items[i][2]:
 			block["not"] = true
 		else:

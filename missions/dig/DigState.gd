@@ -142,8 +142,8 @@ func check(cond: Variant) -> bool:
 			return next.get("kind") == "gas"
 		"hard_rock_ahead":
 			return next.get("kind") == HARD
-		"wall_unmapped_ahead":  # anything but open ground the sonar has seen
-			return tile(layer, ahead()).get("kind") not in ["open", "shaft"]
+		"wall_unmapped_ahead":  # not pinged yet; the layer's edge is no tile at all
+			return _inside(layer, ahead()) and not mapped(layer).get_bitv(ahead())
 		"on_layer":
 			return cond is Dictionary and layer == int(cond.get("n", -1))
 		"cargo_full":

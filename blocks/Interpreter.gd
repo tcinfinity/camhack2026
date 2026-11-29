@@ -23,6 +23,9 @@ extends RefCounted
 ##   at_shaft() -> bool            return_to_shaft repeats until it is true (or the world
 ##                                 sets last_blocked), no time if already there
 ##   use(item: String) -> bool     {"op": "use", "item": id}; false = not used
+## Layered digs (CONTRACTS §15) add "go_to_shaft" (repeats like return_to_shaft, which
+## stays as an alias), act({"op": "lift_to", "n": layer}) and check() of
+## {"cond": "on_layer", "n": layer}.
 ## A block's "cond" may be a string, such a dictionary, or {"any": [cond, ...]}.
 ##
 ## `forward n` and `wait n` take n steps. Control blocks (repeat, repeat_until, if) take
@@ -35,9 +38,12 @@ extends RefCounted
 const MAX_CONTROL_OPS_PER_STEP := 256
 
 const ACTIONS: Array[String] = ["forward", "turn_left", "turn_right", "drill", "wait",
-	"move_to_safe_tile", "turn_up", "turn_down", "return_to_shaft", "extract", "brace", "use"]
+	"move_to_safe_tile", "turn_up", "turn_down", "return_to_shaft", "go_to_shaft", "lift_to",
+	"extract", "brace", "use"]
 ## Ops repeated "n" times (n defaults to 1).
 const COUNTED: Array[String] = ["forward", "drill", "wait"]
+## Ops repeated until the world says the bot is at the shaft.
+const HOMING: Array[String] = ["return_to_shaft", "go_to_shaft"]
 ## return_to_shaft gives up after this many steps (no route can be longer).
 const RETURN_MAX_STEPS := 200
 ## move_to_safe_tile repeats (one step per tile or turn) while check("in_danger_zone")
@@ -54,7 +60,7 @@ var active_path: Array = []
 
 var _world: Object
 var _frames: Array[Dictionary] = []  # {list, i, path, block, left}; block is the owning loop or {}
-var _pending := {}  # {op, left, path}: an action with steps still to run
+var _pending := {}  # {op, left, path, item?, n?}: an action with steps still to run
 
 
 func load_program(program: Array, world: Object) -> void:
@@ -120,6 +126,7 @@ func _finish(new_state: String, reason: String) -> void:
 func _act() -> String:
 	var op: String = _pending["op"]
 	var item: String = _pending.get("item", "")
+	var n: int = _pending.get("n", 0)
 	active_path = _pending["path"]
 	_pending["left"] -= 1
 	if _pending["left"] <= 0:
@@ -127,11 +134,11 @@ func _act() -> String:
 	if op == "use":
 		if _world.has_method("use"):
 			_world.use(item)
-	elif not _world.act(op):
+	elif not _world.act({"op": op, "n": n} if op == "lift_to" else op):
 		_finish("crashed", "crash")
 	elif op == "move_to_safe_tile" and _safe_done():
 		_pending = {}
-	elif op == "return_to_shaft" and (_world.at_shaft() or _world.get("last_blocked") == true):
+	elif op in HOMING and (_world.at_shaft() or _world.get("last_blocked") == true):
 		_pending = {}
 	return op
 
@@ -172,11 +179,13 @@ func _advance(frame: Dictionary) -> void:
 		"move_to_safe_tile":
 			if _world.check("in_danger_zone"):
 				_pending = {"op": op, "left": SAFE_MAX_STEPS, "path": path}
-		"return_to_shaft":
+		"return_to_shaft", "go_to_shaft":
 			if _world.has_method("at_shaft") and not _world.at_shaft():
 				_pending = {"op": op, "left": RETURN_MAX_STEPS, "path": path}
 		"use":
 			_pending = {"op": op, "left": 1, "path": path, "item": str(block.get("item", ""))}
+		"lift_to":
+			_pending = {"op": op, "left": 1, "path": path, "n": int(block.get("n", 0))}
 		"repeat":
 			var n := int(block.get("n", 1))
 			if n >= 1:
@@ -221,6 +230,8 @@ func _eval(cond: Variant) -> bool:
 				value = _world.has_method("depth_m") and _world.depth_m() > n
 			"battery_lt":
 				value = _battery() * 100.0 < n
+			"on_layer":
+				value = _world.check(cond)  # the world reads "n"
 			var name:
 				value = _world.check(name)
 	return value != bool(cond.get("not", false))
