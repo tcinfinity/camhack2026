@@ -116,7 +116,7 @@ func _run_step() -> void:
 		if item["at"] < rover.distance:
 			_handled[item] = true
 			continue
-		if item["type"] == "lava":
+		if item["type"] in ["lava", "crater"]:
 			if ghost.distance + ghost.speed * Tuning.RUN_JUMP_S * 0.5 >= item["at"]:
 				Link.send({"type": "jump"})
 				_handled[item] = true

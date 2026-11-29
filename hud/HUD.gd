@@ -95,6 +95,7 @@ func set_mode(mode: String) -> void:
 ## Removes all tracks, notifications, banners and radio text. Call when a mission starts.
 func clear() -> void:
 	_teach.cancel()
+	teach_focus = Callable()
 	_tracker.clear()
 	_notes.clear()
 	_banner.clear()
@@ -170,10 +171,13 @@ func set_telemetry_anchor(node: Node3D) -> void:
 ## player presses Space; under --autoplay it continues after
 ## Tuning.TEACH_AUTOPLAY_S. Await `teach_done`.
 ## element_id: "delay" | "packet_line" | "status_light" | "queue" | "telemetry_tag"
-## | "objective" | "speed" | "cargo" | "" (no ring). A hidden element gets no
+## | "objective" | "speed" | "cargo" | "world" (the rect teach_focus returns: a
+## thing in the feed) | "" (no ring). A hidden element gets no
 ## ring. A second call while one is up waits its turn. HUD.clear(),
 ## set_mode("") and skipping the mission drop a beat without teach_done.
 signal teach_done(element_id: String)
+## CB-005: the mission's Rect2 for the "world" element. Dropped by clear().
+var teach_focus := Callable()
 
 
 func teach(element_id: String, text: String) -> void:
@@ -195,6 +199,8 @@ func teach_rect(element_id: String) -> Rect2:
 		return Rect2()
 	var c: Control = null
 	match element_id:
+		"world":
+			return teach_focus.call() if teach_focus.is_valid() else Rect2()
 		"delay":
 			c = _link_panel.delay_row
 		"packet_line":
