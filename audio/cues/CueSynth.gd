@@ -56,7 +56,8 @@ static func stream(id: String) -> AudioStreamWAV:
 		var length: float = CUES[id][0]
 		var loops: bool = CUES[id][2]
 		var n := int(length * MIX_RATE)
-		var extra := int(FADE_S * MIX_RATE) if loops else 0
+		# low_fuel already loops on silence: a fade would swallow its first beep.
+		var extra := int(FADE_S * MIX_RATE) if loops and id != "low_fuel" else 0
 		var samples := _render(id, n + extra, length)
 		for i in extra:
 			samples[i] = lerpf(samples[n + i], samples[i], float(i) / extra)

@@ -130,3 +130,11 @@ func test_prewarming_builds_every_cue_off_the_main_thread() -> void:
 	Audio.cues.finish_prewarm()
 	for id: String in CueSynth.CUES:
 		check(CueSynth.is_ready(id), id + " ready")
+
+
+func test_both_low_fuel_beeps_are_equally_loud() -> void:
+	var wav := CueSynth.stream("low_fuel")
+	var r := CueSynth.MIX_RATE
+	var first: float = _levels(wav, int(0.005 * r), int(0.1 * r))[1]
+	var second: float = _levels(wav, int(0.205 * r), int(0.3 * r))[1]
+	check_near(first, second, second * 0.15, "first beep swallowed")
