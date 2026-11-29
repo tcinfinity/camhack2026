@@ -63,7 +63,12 @@ func update(shot: String, t: float, look: Dictionary, dt: float) -> void:
 	var dark: float = look["sky"]
 	_attitude.rotation.z = -pitch
 	_planet.position.y = -(RADIUS + float(look["height"]))
-	_globe.rotate_z(dt * 0.006)
+	# The ground slides by below; leaving, the map is turned to its best side
+	# however long the orbit lasted (the shots dissolve over the change).
+	if shot == "coast":
+		_globe.basis = EarthMap.globe_basis(SUN_DIR.normalized())
+	else:
+		_globe.rotate_z(dt * 0.006)
 	environment.background_color = SKY_LOW.lerp(SKY_HIGH, dark)
 	_star_mat.albedo_color = Color(1, 1, 1, smoothstep(0.35, 1.0, dark))
 
@@ -138,7 +143,13 @@ func _frame(shot: String, t: float, pitch: float, shake: Vector3) -> void:
 			pos = axis * (-46.0 - t * t * 4.0) + Vector3(0.0, 10.0 + t * 9.0, 26.0 + t * 6.0)
 			target = axis * (8.0 - t * 2.0) + Vector3(0.0, -t * t * 22.0, 0.0)
 	camera.position = pos + shake
-	camera.basis = Basis.looking_at(target + shake * 0.4 - camera.position)
+	var aim := (target + shake * 0.4 - camera.position).normalized()
+	var up := Vector3.UP
+	if shot == "coast":   # turn round to watch the whole Earth fall away
+		var round := smoothstep(0.4, 2.8, t)
+		aim = aim.slerp((_planet.position - camera.position).normalized(), round)
+		up = Vector3.UP.slerp(Vector3.RIGHT, round)
+	camera.basis = Basis.looking_at(aim, up)
 	# Turn a little right: the rocket sits left of the clock column.
 	# Staging is long: turn further so both halves stay clear of the clock.
 	camera.rotate_y(-(FRAME_LEFT + (0.13 if shot == "staging" else 0.0)))
@@ -213,11 +224,11 @@ func _build_planet() -> void:
 	var ground := ShaderMaterial.new()
 	ground.shader = PLANET_SHADER
 	ground.set_shader_parameter("noise", EarthFx.noise_texture(41, 0.022))
+	ground.set_shader_parameter("world_map", EarthMap.texture())
 	ground.set_shader_parameter("sun_dir", SUN_DIR.normalized())
 	ground.set_shader_parameter("radius", RADIUS)
 	_globe = _ball(RADIUS, 384, 192, ground)
-	# The cap under the rocket looks along the poles' axis, not at a pole.
-	_globe.rotation = Vector3(0.0, 0.7, 0.4)
+	_globe.basis = EarthMap.globe_basis(SUN_DIR.normalized())
 	_planet.add_child(_globe)
 	var air := ShaderMaterial.new()
 	air.shader = AIR_SHADER

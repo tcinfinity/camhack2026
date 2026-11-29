@@ -406,9 +406,10 @@ func _shot_time() -> float:
 		"burn":
 			return _burn_t
 		"coast":
-			return _phase_t
+			# The same pull-back however short the cut (the demo's is half).
+			return _phase_t * Tuning.EARTH_TMI_COAST_S / _coast_s
 		"transit", "done":
-			return _coast_s + _phase_t
+			return Tuning.EARTH_TMI_COAST_S + _phase_t
 	return count - float(beats["seco"])
 
 
@@ -420,7 +421,7 @@ func _look() -> Dictionary:
 	var pitch := _curve([[high, 0.3], [meco, 0.95], [seco, 1.52]])
 	var height := _curve([[high, 45.0], [meco, 75.0], [seco, 115.0]]) + burn * 110.0
 	if phase in ["coast", "transit", "done"]:
-		height += pow(_shot_time(), 2.0) * 230.0
+		height += pow(_shot_time(), 2.0) * 340.0
 	var upper := engine if count >= float(beats["ses"]) else 0.0
 	return {
 		"pitch": pitch, "height": height,
