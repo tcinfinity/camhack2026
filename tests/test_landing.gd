@@ -172,6 +172,7 @@ func test_a_hard_landing_costs_hull_and_finishes() -> void:
 
 func test_earth_sees_nothing_before_the_first_snapshot_arrives() -> void:
 	_start()
+	Link.downlink_scale = 1.0  # the mission sets 0 (live video); this covers delayed telemetry
 	landing._sim.alt = 0.5
 	landing._sim.vy = -4.5
 	_tick(Tuning.LANDING_DELAY * 0.5)
