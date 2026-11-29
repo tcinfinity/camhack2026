@@ -31,8 +31,14 @@ func spend(cost: Dictionary) -> bool:
 		return false
 	for r: String in cost:
 		_stock[r] = amount(r) - int(cost[r])
+		GameState.story["spent"] = spent() + int(cost[r])
 	changed.emit()
 	return true
+
+
+## Units of any resource ever spent in this game (saved with the story flags).
+func spent() -> int:
+	return int(GameState.story.get("spent", 0))
 
 
 ## Adds `amounts`. Unknown resource ids and negative amounts are ignored.

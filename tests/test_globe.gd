@@ -74,6 +74,7 @@ func test_one_pin_per_site_and_only_open_playable_sites_brief() -> void:
 	GameState.set_site_state("polar_rim", "available")
 	check_eq(_globe.select("polar_rim"), bool(SiteCatalog.site("polar_rim")["playable"]),
 			"an available site briefs only if its file says playable")
+	check(_globe.select("polar_rim"), "every shipped site is playable once open")
 
 
 func test_confirm_launches_the_selected_site() -> void:

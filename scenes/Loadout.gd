@@ -94,6 +94,11 @@ static func price(cost: Dictionary) -> String:
 	return "Free" if parts.is_empty() else " · ".join(parts)
 
 
+## A card's price, or "Owned" once paid for (it is not charged again).
+static func _tag(id: String, cost: Dictionary) -> String:
+	return "Owned" if Loadout.owns(id) and not cost.is_empty() else price(cost)
+
+
 ## The dark mission-control backdrop, as behind the hub. Results uses it too.
 static func backdrop() -> Control:
 	var grad := Gradient.new()
@@ -159,7 +164,7 @@ func _chassis_column() -> Control:
 		col.add_child(_card("chassis/" + id, table[id]["name"], [
 			"hull %d · cargo %d · battery %d · camera Mk %s"
 					% [s["hull"], s["cargo"], s["battery"], _mk(s["camera_tier"])],
-			price(table[id]["cost"]),
+			_tag(id, table[id]["cost"]),
 		], Loadout.set_chassis.bind(id)))
 	return col
 
@@ -174,7 +179,7 @@ func _module_column() -> Control:
 			var line: String = BONUS_TEXT.get(key, key)
 			bonus.append(line % int(add[key]) if "%d" in line else line)
 		col.add_child(_card("module/" + id, table[id]["name"],
-				["%s  —  %s" % [", ".join(bonus), price(table[id]["cost"])]],
+				["%s  —  %s" % [", ".join(bonus), _tag(id, table[id]["cost"])]],
 				Loadout.toggle_module.bind(id)))
 	return col
 
