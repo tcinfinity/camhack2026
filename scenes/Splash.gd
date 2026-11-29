@@ -200,6 +200,7 @@ func _build_menu() -> void:
 	volume.custom_minimum_size.x = 320.0
 	volume.value_changed.connect(func(v: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.0001))))
 	_settings.add_child(volume)
+	_settings.add_child(_make_button("Graphics & FPS", func() -> void: Controls.settings_menu.open()))
 	_settings.add_child(HudStyle.text("Dev panel: the key left of 1 · delay: - and =", 14, HudStyle.TEXT_DIM, "label"))
 	var back := _make_button("Back", func() -> void: show_settings(false))
 	back.name = "Back"

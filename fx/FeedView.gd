@@ -11,6 +11,8 @@ extends Control
 const POST_SHADER := preload("res://fx/ps1_post.gdshader")
 ## Bars around the feed on windows that are not 16:9 (the HUD panel colour, opaque).
 const BAR_COLOR := Color(6 / 255.0, 10 / 255.0, 18 / 255.0, 1.0)
+## Every feed is in this group (GraphicsSettings re-applies the resolution scale).
+const GROUP := "feed_view"
 
 ## Add the mission's 3D scene (with its Camera3D) under this viewport.
 var world: SubViewport
@@ -101,7 +103,7 @@ func _apply_pending_size() -> void:
 
 
 func _enter_tree() -> void:
-	add_to_group("feed_view")
+	add_to_group(GROUP)
 	HUD.set_feed(self)
 	Link.blackout_started.connect(_on_blackout_started)
 	Link.blackout_ended.connect(_on_blackout_ended)
@@ -184,6 +186,14 @@ func apply_tier(new_tier: int) -> void:
 	world.msaa_3d = Viewport.MSAA_2X if aa == "msaa2" else Viewport.MSAA_DISABLED
 	world.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == "fxaa" else Viewport.SCREEN_SPACE_AA_DISABLED
 	glitch.rate = float(t.get("glitch_rate", 1.0))
+	apply_render_scale()
+
+
+## The player's resolution scale (GraphicsSettings), on native-size tiers only:
+## the low-resolution tiers are the look, not a cost to cut.
+func apply_render_scale() -> void:
+	var native: bool = Tuning.CAMERA_TIERS[tier - 1].get("size", Tuning.FEED_SIZE) == Vector2i.ZERO
+	GraphicsSettings.current.scale_viewport(world, native)
 
 
 ## The tier's render size; (0,0) means native: the feed rect in real window
