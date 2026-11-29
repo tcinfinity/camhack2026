@@ -89,6 +89,12 @@ const LOADOUT_AUTO_S := 2.5               # --autoplay: the screen presses Launc
 const RESULTS_SIEVE_S := 1.8
 const RESULTS_SEPARATE_S := 2.0
 const RESULTS_AUTO_CONTINUE_S := 2.5      # --autoplay: on the breakdown this long
+const BANKED_TIP_S := 0.7                 # "Back safe": the rear box tips...
+const BANKED_POUR_S := 2.6                # ...pours...
+const BANKED_SETTLE_S := 0.7              # ...and settles; then the rover turns
+const BANKED_AUTO_CONTINUE_S := 2.2       # --autoplay: on the turntable this long
+const BANKED_BEADS_MAX := 320
+const BANKED_DING_GAP_S := 0.07           # the closest two counter dings come
 
 # --- Flow / story (A) --------------------------------------------------------
 const CARD_LINE_REVEAL_S := 0.7       # story card lines appear one by one
