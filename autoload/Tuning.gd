@@ -7,7 +7,7 @@ const SNAPSHOT_HZ := 10.0
 const BANDWIDTH_BYTES_PER_S := 400.0  # program upload: transit = delay + size / this
 ## Link.downlink_scale per mission (set by Mission on entering the tree).
 ## 1.0 = telemetry as late as commands; 0.0 = live video, only commands late.
-const DOWNLINK_SCALE := {"launch": 1.0, "run": 1.0, "mining": 1.0}
+const DOWNLINK_SCALE := {"launch": 0.0, "landing": 0.0, "run": 0.0, "mining": 0.0, "dig": 0.0}
 
 # --- Camera tiers (CB-001 §1; owner A) ----------------------------------------
 ## Index = tier - 1. size (0,0) means the window size. Worker A owns the numbers.

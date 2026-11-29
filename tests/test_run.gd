@@ -128,8 +128,8 @@ func test_visible_rover_is_drawn_from_delayed_telemetry() -> void:
 	_tick(10.0)
 	var shown: float = Link.displayed_state()["distance"]
 	var lag: float = run._rover.distance - shown
-	var expected := Tuning.RUN_SPEEDS[Tuning.RUN_START_STEP] * Link.delay
-	check_near(lag, expected, 2.5, "displayed rover is about v * delay behind")
+	var expected := Tuning.RUN_SPEEDS[Tuning.RUN_START_STEP] * Link.delay * Link.downlink_scale
+	check_near(lag, expected, 2.5, "displayed rover is about v * downlink delay behind")
 	check_near(run._rover_view.position.z, -shown, 0.001, "view follows displayed_state")
 
 
@@ -143,7 +143,8 @@ func test_fresh_marker_lands_at_landing_distance() -> void:
 	var got := _marker_distances()
 	check_eq(got.size(), 1, "one marker per command")
 	if got.size() == 1:
-		check_near(got[0] - float(shown["distance"]), Link.landing_distance(v), 2.0,
+		# The picture is delay * downlink_scale old; the command takes delay to land.
+		check_near(got[0] - float(shown["distance"]), v * Link.delay * (1.0 + Link.downlink_scale), 2.0,
 			"marker ahead of the displayed rover")
 
 
@@ -527,10 +528,10 @@ func test_collected_ore_is_credited_when_earth_sees_it() -> void:
 func test_supply_crate_opens_when_passed_close() -> void:
 	_start()
 	_press("move_right")   # run_01: crate on the right at 130 m
+	var before := GameState.ore
 	while run._rover.distance < 135.0:
 		_tick(DT)
-	var before := GameState.ore
-	_tick(Link.delay + 0.5)
+	_tick(Link.delay * Link.downlink_scale + 0.5)
 	check_eq(GameState.ore - before, Tuning.RUN_CRATE_ORE, "crate ore credited when Earth sees it")
 
 
@@ -539,7 +540,7 @@ func test_hull_breach_restarts_at_the_checkpoint() -> void:
 	run._rover.distance = 300.0          # past the 250 m checkpoint
 	run._rover.hull = 1
 	run._rover.damage()
-	_tick(Link.delay + 0.3)
+	_tick(Link.delay * Link.downlink_scale + 0.3)
 	check(run._restart_in >= 0.0, "restart scheduled once Earth sees the breach")
 	_tick(Tuning.RUN_RESTART_S + 0.1)
 	check_near(run._rover.distance, 250.0, 6.0, "back at the checkpoint")
@@ -809,7 +810,7 @@ func test_level_has_each_power_up_in_a_lane_tracked_as_powerup() -> void:
 	check_eq(kinds, ["booster", "predictor", "shield", "signal_boost"] as Array[String], "all four")
 
 
-func test_driving_through_a_crystal_fills_the_slot_and_earth_sees_it_late() -> void:
+func test_driving_through_a_crystal_fills_the_slot_and_earth_sees_it() -> void:
 	_start()
 	var crystal: Dictionary = {}
 	for item: Dictionary in run._course.items:
@@ -819,8 +820,7 @@ func test_driving_through_a_crystal_fills_the_slot_and_earth_sees_it_late() -> v
 	run._rover.distance = crystal["at"] - 1.0
 	_tick(0.2)
 	check_eq(run._rover.powerup, crystal["power"], "slot filled on Mars")
-	check_eq(str(Link.displayed_state().get("powerup", "")), "", "Earth doesn't know yet")
-	_tick(Link.delay + 0.3)
+	_tick(Link.delay * Link.downlink_scale + 0.3)   # live video: at once
 	check_eq(str(Link.displayed_state().get("powerup", "")), crystal["power"], "Earth sees it")
 
 

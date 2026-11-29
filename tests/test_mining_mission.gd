@@ -258,9 +258,8 @@ func test_quake_strikes_on_mars_at_strike_time_and_earth_sees_it_late() -> void:
 	_run(0.4)
 	check_eq(mission.world().tile(rock), MiningWorld.ROCK, "struck on Mars")
 	check(not mission.view().is_area_marked(rock), "the warning marker goes at the strike")
-	check(not mission.view().is_rock_shown(rock), "Earth has not seen it yet")
-	_run(Tuning.MINING_DELAY + 0.5)
-	check(mission.view().is_rock_shown(rock), "Earth sees the new rock one delay later")
+	_run(Tuning.MINING_DELAY * Link.downlink_scale + 0.5)
+	check(mission.view().is_rock_shown(rock), "Earth sees the new rock one downlink delay later")
 
 
 func test_quake_stuns_a_rover_in_the_area_then_the_program_carries_on() -> void:
