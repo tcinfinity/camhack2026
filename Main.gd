@@ -58,7 +58,8 @@ const RESULTS := "res://scenes/Results.tscn"
 const MISSIONS: Array[String] = ["launch", "landing", "run", "chase"]  # the demo's
 const AUTOSAVE_AFTER: Array[String] = ["run", "mining", "dig"]
 const SKIP_FRAMES := 3  # a skipped screen's signal arrives within these
-const SOAK_LIMIT_S := 420.0  # safety cap so a stuck soak run cannot hang CI
+const SOAK_LIMIT_S := 600.0  # safety cap so a stuck soak run cannot hang CI
+const FULL_SOAK_LIMIT_S := 14400.0  # the same for --full: four hours of game
 
 var step := ""
 var _kind := "run"  # "run" | "dig": what the hub sent to the loadout
@@ -175,8 +176,9 @@ func _process(delta: float) -> void:
 	_game_t += delta
 	_track_frame()
 	_end_long_demo_run(delta)
-	if _autoplay and not _full and GameState.has_arg("--soak") and _game_t > SOAK_LIMIT_S:
-		push_error("Main: soak run passed %.0f s of game time at step %s" % [SOAK_LIMIT_S, step])
+	var limit := FULL_SOAK_LIMIT_S if _full else SOAK_LIMIT_S
+	if _autoplay and GameState.has_arg("--soak") and _game_t > limit:
+		push_error("Main: soak run passed %.0f s of game time at step %s" % [limit, step])
 		get_tree().quit(1)
 
 

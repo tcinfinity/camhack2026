@@ -6,7 +6,8 @@ extends Node
 ##
 ## Run:  tools/godot.sh --headless --fixed-fps 60 --path . -- --full --autoplay --soak
 ##       add --keep-going to report every missing step instead of the first.
-## Prints `FULL step <id> game <s> runs <n>` as each step of the arc is reached
+## Prints `FULL run <n>` after each run, dig or chase, `FULL milestone <id>` the
+## first time the game does something that pacing is judged by, `FULL step <id> game <s> runs <n>` as each step of the arc is reached
 ## and `FULL MISSING <id>: <why>` for one that does not exist or cannot be
 ## reached. Exit code 0: the whole arc played; 2: something is missing.
 ## Nothing is ever granted: a step counts only when the game itself did it.
@@ -24,13 +25,11 @@ const ARC: Array[Array] = [
 ## Parts of the arc this soak cannot judge; printed so nobody reads them as passed.
 const NOT_CHECKED := "the cave-entrance art and line, how the first dig teaches, " \
 		+ "runs getting slowly harder, Houston advising weapons after the chase, the final area's look"
-## What the scripted player builds once that step is the next one (and keeps on
-## building until it stands): [building, tier].
-const SHOPPING := {
-	"first_upgrade": [["optics_lab", 1]],
-	"weapons": [["armoury", 1]],
-	"earth_shipment": [["water_plant", 1], ["water_plant", 2], ["return_launcher", 1]],
-}
+## What the arc needs built, in the order the scripted player buys it, as soon as
+## it can: [building, tier].
+const SHOPPING: Array[Array] = [
+	["optics_lab", 1], ["armoury", 1], ["water_plant", 1], ["water_plant", 2], ["return_launcher", 1],
+]
 const BASIC_RESOURCES: Array[String] = ["iron", "ice", "lumenite", "rare"]
 const WEAPON := "rover_cannon"
 const RUN_S := 90.0       # game seconds before the scripted player calls RETURN
@@ -49,6 +48,7 @@ var exit_code := -1       # set once the soak is over
 var _at := 0
 var _runs := 0            # runs, digs and chases since the step became current
 var _total_runs := 0
+var _noted := {}          # milestone id -> true
 var _lessons := 0         # teaching pauses in the current run
 var _first_site := ""
 var _step := ""
@@ -104,8 +104,10 @@ func on_step(from: String, to: String) -> void:
 	if from in ["run", "dig", "chase"]:
 		_runs += 1
 		_total_runs += 1
+		_say_run(from)
 	if from == "run" and _first_site == "":
 		_first_site = str(GameState.results.get("run", {}).get("site_id", ""))
+	_note_milestones()
 	while current() != "" and exit_code < 0:
 		var verdict := _judge(current(), from, to)
 		if verdict == "ok":
@@ -218,26 +220,56 @@ func plan_hub() -> Dictionary:
 	for item: Array in _shopping():
 		if Buildings.can_build(item[0])["ok"]:
 			return {"do": "build", "id": item[0]}
-	if current() == "echo_chase" and Globe._chase_open():
+	if Globe._chase_open():
 		return {"do": "chase"}
-	if current() in ["earth_shipment", "earth_arsenal"]:
-		var recipe := "earth_missiles" if current() == "earth_arsenal" else "funding"
-		if Shipments.can_send(Shipments.payload_for(recipe))["ok"] and Shipments.in_transit().is_empty():
-			return {"do": "ship", "id": recipe}
-	var site := _pick_site()
-	var dig := current() in ["first_dig", "lumenite"] and Globe.has_deposit(site)
-	return {"do": "launch", "site": site, "kind": "dig" if dig else "run"}
+	if Shipments.in_transit().is_empty():
+		# Missiles once Earth will make them; until a canister has made the trip, funding.
+		var recipes: Array[String] = ["earth_missiles"]
+		if not StoryDirector.flag("shipment_arrived"):
+			recipes.append("funding")
+		for recipe in recipes:
+			if Shipments.can_send(Shipments.payload_for(recipe))["ok"]:
+				return {"do": "ship", "id": recipe}
+	var trip := _pick_trip()
+	return {"do": "launch", "site": trip[0], "kind": trip[1]}
 
 
-## The buildings of this step and earlier ones that do not stand yet.
+func _say_run(kind: String) -> void:
+	var result: Dictionary = GameState.results.get(kind, {})
+	var stock := Economy.inventory()
+	var held := PackedStringArray()
+	for r: String in stock:
+		if int(stock[r]) > 0:
+			held.append("%s %d" % [r, stock[r]])
+	_say("FULL run %d %s %s at %s: %.0f m, chapter %d, stores before sieving: %s" % [_total_runs, kind,
+			result.get("reason", "-"), result.get("site_id", "-"), float(result.get("distance", 0.0)),
+			GameState.chapter, ", ".join(held)])
+
+
+## The first time each of these is true, in whatever order they happen.
+func _note_milestones() -> void:
+	var now := {
+		"first_building": Buildings.tier("optics_lab") >= 1,
+		"chase_open": GameState.chapter >= 3,
+		"echo_chase": StoryDirector.flag("chase_won"),
+		"armoury": Buildings.tier("armoury") >= 1,
+		"return_launcher": Buildings.tier("return_launcher") >= 1,
+		"shipment_sent": StoryDirector.flag("shipment_sent"),
+		"shipment_arrived": StoryDirector.flag("shipment_arrived"),
+		"miniboss": StoryDirector.flag("boss_defeated"),
+		"earth_missiles": Shipments.missiles() > 0,
+	}
+	for id: String in now:
+		if now[id] and not _noted.has(id):
+			_noted[id] = true
+			_say("FULL milestone %s game %.1f s runs %d" % [id, _game_t(), _total_runs])
+
+
+## The buildings the arc needs that neither stand nor are being built.
 func _shopping() -> Array:
-	var out := []
-	for i in mini(_at + 1, ARC.size()):
-		for item: Array in SHOPPING.get(ARC[i][0], []):
-			var queued: Dictionary = GameState.story.get(Buildings.PENDING, {})
-			if Buildings.tier(item[0]) < int(item[1]) and not queued.has(item[0]):
-				out.append(item)
-	return out
+	var queued: Dictionary = GameState.story.get(Buildings.PENDING, {})
+	return SHOPPING.filter(func(item: Array) -> bool:
+		return Buildings.tier(item[0]) < int(item[1]) and not queued.has(item[0]))
 
 
 func _open_sites() -> Array:
@@ -245,34 +277,47 @@ func _open_sites() -> Array:
 		return GameState.site_state(id) in ["available", "explored"])
 
 
-## A new site when the arc asks for one, else the open site that yields most of
-## what the next building is short of.
-func _pick_site() -> String:
+## [site, "run" | "dig"]: a new site or the first dig when the arc asks for one,
+## else wherever pays most of what the next building is short of.
+func _pick_trip() -> Array:
 	var open := _open_sites()
 	if open.is_empty():
-		return Tuning.GLOBE_DEMO_SITE
+		return [Tuning.GLOBE_DEMO_SITE, "run"]
 	var home := _first_site if _first_site in open else str(open[0])
+	if current() in ["first_dig", "lumenite"]:
+		return [home, "dig" if Globe.has_deposit(home) else "run"]
 	if current() in ["second_site", "new_ore"]:
 		for id: String in open:
 			if id != _first_site:
-				return id
+				return [id, "run"]
 	var short := {}
-	for item: Array in _shopping():
+	for item: Array in _shopping().slice(0, 1):
 		var cost: Dictionary = Buildings.info(item[0])["tiers"][int(item[1]) - 1].get("cost", {})
 		for r: String in cost:
 			if int(cost[r]) > Economy.amount(r):
 				short[r] = true
-	var best := home
+	var best := [home, "run"]
 	var best_score := 0.0
 	for id: String in open:
-		var row := Sieve.yields(id)
-		var score := 0.0
-		for r: String in short:
-			score += float(row.get(r, 0.0))
-		if score > best_score:
-			best = id
-			best_score = score
+		for kind: String in ["run", "dig"]:
+			if kind == "dig" and not Globe.has_deposit(id):
+				continue
+			var score := _share(Sieve.yields(id, "surface" if kind == "run" else "dig"), short)
+			if score > best_score:
+				best = [id, kind]
+				best_score = score
 	return best
+
+
+## How much of a yields row is something wanted, 0..1.
+static func _share(row: Dictionary, wanted: Dictionary) -> float:
+	var total := 0.0
+	var useful := 0.0
+	for r: String in row:
+		total += float(row[r])
+		if wanted.has(r):
+			useful += float(row[r])
+	return 0.0 if total <= 0.0 else useful / total
 
 
 func _process(delta: float) -> void:
