@@ -15,6 +15,11 @@ const CHANNELS := {
 }
 
 
+## M (SettingsMenu): every sound off for the session, on top of the sliders,
+## which keep their values.
+static var muted := false
+
+
 static func defaults() -> Dictionary:
 	var out := {}
 	for id: String in CHANNELS:
@@ -38,5 +43,5 @@ static func set_channel(id: String, v: float) -> void:
 		var i := AudioServer.get_bus_index(bus)
 		if i == -1:
 			continue
-		AudioServer.set_bus_mute(i, v <= 0.0)
+		AudioServer.set_bus_mute(i, v <= 0.0 or (muted and id == "master"))
 		AudioServer.set_bus_volume_db(i, linear_to_db(clampf(v, 0.0001, 1.0)))

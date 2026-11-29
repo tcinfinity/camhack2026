@@ -5,6 +5,12 @@ extends CanvasLayer
 ## saved. While Main runs a game (anywhere past the splash) it also offers to save
 ## and return to the main menu, asking first in a mission. Also draws the optional FPS counter and the "Press Esc for settings"
 ## hint at the top left. Created by Controls, so it exists in every scene.
+##
+## Also, anywhere: M mutes every sound and M again gives the sliders' levels back
+## (for the session; nothing saved), with a note at the top. And every way out of
+## the game (the menu's and the splash's Quit, the window's close and Cmd+Q) asks
+## "Are you sure?" over a short glitch flash, and QUIT plays the glitch out to
+## black. Unattended runs (headless, --autoplay, --soak, captures) quit at once.
 
 signal closed
 
@@ -35,6 +41,26 @@ var _was_paused := false
 var _focus_before: Control
 ## Where choose() saves (tests point it elsewhere).
 var save_path := GraphicsSettings.PATH
+## Ask before quitting (false when nobody is there to answer). Holds the window's
+## close request back while true.
+var ask_before_quit := false: set = _set_ask_before_quit
+## How the game quits in the end; tests put a stand-in here.
+var quit_now := Callable()
+var title_button_row: HBoxContainer
+var menu_quit_button: Button
+var stay_quit_button: Button
+var quit_button: Button
+var _mute_note: Label
+var _mute_note_left := 0.0
+var _quit_layer: CanvasLayer
+var _quit_ask: Label
+var _quit_was_paused := false
+var _quitting := false
+var _glitch: Transition
+const MUTE_NOTE_S := 1.6      # SOUND ON shows this long; MUTED stays
+const QUIT_FLASH_S := 0.25
+const QUIT_FLASH_PEAK := 0.45  # how far the strips brush in (1 = black)
+const UNATTENDED_ARGS: Array[String] = ["--autoplay", "--soak", "--capture", "--write-movie"]
 
 
 func _init() -> void:
@@ -49,6 +75,8 @@ func _ready() -> void:
 	_root.visible = false
 	GraphicsSettings.current.apply(get_tree())
 	get_tree().node_added.connect(_on_node_added)
+	_build_quit_prompt()
+	ask_before_quit = asks_before_quit(DisplayServer.get_name() == "headless", OS.get_cmdline_user_args())
 	_sync()
 
 
@@ -108,18 +136,132 @@ func _show_ask(on: bool) -> void:
 	_foot.visible = not on
 
 
+# --- mute ---------------------------------------------------------------------
+
+func is_muted() -> bool:
+	return AudioSettings.muted
+
+
+## What the note at the top says (or last said).
+func mute_note() -> String:
+	return _mute_note.text
+
+
+func toggle_mute() -> void:
+	AudioSettings.muted = not AudioSettings.muted
+	var master := AudioServer.get_bus_index("Master")
+	# A slider at zero is the player's own silence: unmuting keeps it.
+	AudioServer.set_bus_mute(master, AudioSettings.muted or AudioServer.get_bus_volume_db(master) <= -79.9)
+	_mute_note.text = "MUTED" if AudioSettings.muted else "SOUND ON"
+	_mute_note.visible = true
+	_mute_note_left = MUTE_NOTE_S
+
+
+## Before the GUI: M is for no button. A text field being typed in keeps it.
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or key.physical_keycode != KEY_M \
+			or key.ctrl_pressed or key.meta_pressed or key.alt_pressed:
+		return
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit:
+		return
+	get_viewport().set_input_as_handled()
+	toggle_mute()
+
+
+# --- quit ---------------------------------------------------------------------
+
+## False for tests, unattended runs and captures, which must quit at once.
+static func asks_before_quit(headless: bool, args: PackedStringArray) -> bool:
+	return not headless and not Array(args).any(func(a: String) -> bool:
+		return a.get_slice("=", 0) in UNATTENDED_ARGS)
+
+
+func _set_ask_before_quit(on: bool) -> void:
+	ask_before_quit = on
+	if is_inside_tree():
+		get_tree().auto_accept_quit = not on
+
+
+func quit_prompt_open() -> bool:
+	return _quit_layer.visible
+
+
+func quit_question() -> String:
+	return _quit_ask.text
+
+
+## Every Quit comes here.
+func request_quit() -> void:
+	if _quitting:
+		return
+	if not ask_before_quit:
+		_quit()
+		return
+	if quit_prompt_open():
+		return
+	_quit_was_paused = get_tree().paused
+	get_tree().paused = true
+	_quit_layer.visible = true
+	hint.visible = false
+	_glitch.flash(QUIT_FLASH_S, QUIT_FLASH_PEAK)
+	stay_quit_button.grab_focus.call_deferred()
+
+
+## STAY: back to whatever was there, the Esc menu included.
+func close_quit_prompt() -> void:
+	if not quit_prompt_open():
+		return
+	_quit_layer.visible = false
+	get_tree().paused = _quit_was_paused
+	if is_open():
+		menu_quit_button.grab_focus.call_deferred()
+
+
+## QUIT: the glitch to black, then out.
+func _confirm_quit() -> void:
+	_quitting = true
+	stay_quit_button.disabled = true
+	quit_button.disabled = true
+	_glitch.play(_quit)
+
+
+func _quit() -> void:
+	_quitting = true
+	if quit_now.is_valid():
+		quit_now.call()
+		_quitting = false
+		return
+	# What stops the sounds on a close request (a stream left playing leaks).
+	get_tree().auto_accept_quit = true
+	get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	get_tree().quit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree() and not get_tree().auto_accept_quit:
+		request_quit()
+
+
 ## Unhandled, so a scene that uses Esc itself (the globe closing a briefing) and
 ## an open dropdown (Esc closes just the list) win.
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and not event.is_echo():
 		get_viewport().set_input_as_handled()
-		if is_open():
+		if quit_prompt_open():
+			if not _quitting:
+				close_quit_prompt()
+		elif is_open():
 			close()
 		else:
 			open()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _mute_note_left > 0.0:
+		_mute_note_left -= delta
+		_mute_note.visible = AudioSettings.muted or _mute_note_left > 0.0
 	# Not on the judged demo's frames; Esc still opens the menu.
 	hint.visible = not is_open() and not GameState.demo_mode
 	if _fps.visible:
@@ -153,7 +295,9 @@ func _sync_slider(id: String) -> void:
 	var s: HSlider = _sliders[id]
 	var v := float(GraphicsSettings.current.volumes[id])
 	if bus != -1:
-		v = 0.0 if AudioServer.is_bus_mute(bus) else db_to_linear(AudioServer.get_bus_volume_db(bus))
+		# by level, not mute: M mutes without moving the slider
+		var db := AudioServer.get_bus_volume_db(bus)
+		v = 0.0 if db <= -79.9 else db_to_linear(db)
 	s.set_value_no_signal(v)
 	(s.get_meta("value_label") as Label).text = "%d%%" % roundi(s.value * 100.0)
 
@@ -283,7 +427,18 @@ func _build() -> void:
 	_style_button(title_button)
 	title_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	title_button.pressed.connect(_on_title_pressed)
-	_foot.add_child(title_button)
+	title_button_row = HBoxContainer.new()
+	_foot.add_child(title_button_row)
+	title_button_row.add_child(title_button)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_button_row.add_child(gap)
+	menu_quit_button = Button.new()
+	menu_quit_button.text = "QUIT"
+	_style_button(menu_quit_button)
+	menu_quit_button.custom_minimum_size.x = 0.0
+	menu_quit_button.pressed.connect(request_quit)
+	title_button_row.add_child(menu_quit_button)
 	_build_ask(bottom)
 
 	_fps = HudStyle.text("", 13, HudStyle.TEXT_DIM, "mono")
@@ -294,6 +449,14 @@ func _build() -> void:
 	_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_fps)
 	_build_hint()
+	_mute_note = HudStyle.text("", HINT_SIZE, HudStyle.TEXT, "caps_bold")
+	_mute_note.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_mute_note.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_mute_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_mute_note.offset_right = -HudStyle.INSET
+	_mute_note.offset_top = HINT_POS.y
+	_mute_note.visible = false
+	add_child(_mute_note)
 
 
 func _build_ask(parent: Control) -> void:
@@ -316,6 +479,47 @@ func _build_ask(parent: Control) -> void:
 	for b: Button in [stay_button, leave_button]:
 		_style_button(b)
 		row.add_child(b)
+
+
+## The quit prompt: over everything, the Esc menu included, with its own glitch.
+func _build_quit_prompt() -> void:
+	_quit_layer = CanvasLayer.new()
+	_quit_layer.layer = layer + 1
+	_quit_layer.visible = false
+	add_child(_quit_layer)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_quit_layer.add_child(root)
+	var dim := ColorRect.new()
+	dim.color = Color(0.01, 0.02, 0.04, 0.7)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	var centre := CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(centre)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", HudStyle.panel(HudStyle.BORDER, Color(HudStyle.PANEL_BG, 0.96), 26.0))
+	centre.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 18)
+	panel.add_child(box)
+	_quit_ask = HudStyle.text("Are you sure you want to quit?", 24, HudStyle.TEXT, "bold")
+	box.add_child(_quit_ask)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 24)
+	box.add_child(row)
+	stay_quit_button = Button.new()
+	stay_quit_button.text = "STAY"
+	stay_quit_button.pressed.connect(close_quit_prompt)
+	quit_button = Button.new()
+	quit_button.text = "QUIT"
+	quit_button.pressed.connect(_confirm_quit)
+	for b: Button in [stay_quit_button, quit_button]:
+		_style_button(b)
+		row.add_child(b)
+	_glitch = Transition.new()
+	_glitch.layer = layer + 2
+	add_child(_glitch)
 
 
 ## PRESS [ESC] FOR SETTINGS: small spaced caps like the HUD's labels, the key in

@@ -392,7 +392,7 @@ func _build_menu() -> void:
 	_add_item("new", "New game", ask_new_game)
 	_add_item("load", "Load game", func() -> void: show_list("load"))
 	_add_item("settings", "Settings", func() -> void: show_settings(true))
-	_add_item("quit", "Quit", func() -> void: get_tree().quit())
+	_add_item("quit", "Quit", func() -> void: Controls.settings_menu.request_quit())
 	var slot := MarginContainer.new()  # indented to the menu items' text
 	slot.add_theme_constant_override("margin_left", 16)
 	_note = HudStyle.text("", 12, HudStyle.TEXT_DIM, "caps")

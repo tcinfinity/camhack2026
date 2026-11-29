@@ -638,7 +638,7 @@ func _music_loop(root: float) -> AudioStreamWAV:
 ## stopping in _exit_tree is too late, so stop on the window close request.
 ## Debug's --capture stops the music itself before it quits.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and get_tree().auto_accept_quit:  # not while asking
 		_stop_all()
 
 

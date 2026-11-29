@@ -51,7 +51,7 @@ func _apply(p: AudioStreamPlayer, level: float, full_db: float) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and get_tree().auto_accept_quit:  # not while asking
 		_rumble.stop()
 		_crackle.stop()
 
