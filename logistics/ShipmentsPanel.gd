@@ -6,13 +6,14 @@ extends Control
 ## Run alone (N = next run): tools/godot.sh --path . res://logistics/ShipmentsPanel.tscn
 ## Capture:   ... -- --capture=out/shipments.png --capture-after=2
 
-const WIDTH := 640.0
+const WIDTH := 860.0
 const ICON := 18
 const LEG_TEXT := {"out": "TO EARTH", "processing": "ON EARTH", "back": "TO MARS"}
 
 var _transit: VBoxContainer
 var _offers: VBoxContainer
 var _stores: HBoxContainer
+var _ladder: HBoxContainer
 
 
 func _ready() -> void:
@@ -28,6 +29,9 @@ func _ready() -> void:
 	column.add_child(HudStyle.label("EARTH LOGISTICS", 24, HudStyle.TEXT, "caps"))
 	_stores = _box(HBoxContainer.new(), 20)
 	column.add_child(_stores)
+	column.add_child(HudStyle.label("EARTH ARSENAL", HudStyle.LABEL, HudStyle.CYAN, "caps"))
+	_ladder = _box(HBoxContainer.new(), 10)
+	column.add_child(_ladder)
 	column.add_child(HudStyle.label("IN TRANSIT", HudStyle.LABEL, HudStyle.AMBER, "caps"))
 	_transit = _box(VBoxContainer.new(), 14)
 	_transit.name = "InTransit"
@@ -44,7 +48,7 @@ func _ready() -> void:
 
 
 func refresh() -> void:
-	for box: Node in [_stores, _transit, _offers]:
+	for box: Node in [_stores, _ladder, _transit, _offers]:
 		for child in box.get_children():
 			box.remove_child(child)
 			child.queue_free()
@@ -52,8 +56,9 @@ func refresh() -> void:
 	stock["propellant"] = GameState.propellant
 	for id: String in stock:
 		_stores.add_child(_amount(id, stock[id]))
-	if Shipments.missiles() > 0:
-		_stores.add_child(HudStyle.label("Earth missiles %d" % Shipments.missiles(), HudStyle.SMALL, HudStyle.GREEN, "mono"))
+	var ladder: Array = Shipments.data()["ladder"]
+	for i in ladder.size():
+		_ladder.add_child(_rung(ladder[i], i + 1))
 	var flying := Shipments.in_transit()
 	if flying.is_empty():
 		_transit.add_child(HudStyle.label("Nothing in flight.", HudStyle.SMALL, HudStyle.TEXT_DIM))
@@ -61,6 +66,8 @@ func refresh() -> void:
 		_transit.add_child(_shipment(s))
 	var batches := int(Shipments.data()["big_batches" if Buildings.unlocked("big_canisters") else "batches"])
 	for id: String in Shipments.data()["recipes"]:
+		if id in ladder:
+			continue
 		var once: bool = Shipments.data()["recipes"][id].get("once", false)
 		for n in range(1, (1 if once else batches) + 1):
 			_offers.add_child(_offer(id, n))
@@ -70,6 +77,52 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if get_tree().current_scene == self and event.is_pressed() and (event as InputEventKey).physical_keycode == KEY_N:
 		Shipments.advance()
 		refresh()
+
+
+## One step of the ladder: what Earth builds, where it stands, what it costs.
+func _rung(id: String, step: int) -> PanelContainer:
+	var recipe: Dictionary = Shipments.data()["recipes"][id]
+	var state := rung_state(id)
+	var color: Color = {"ready": HudStyle.GREEN, "flying": HudStyle.AMBER, "open": HudStyle.CYAN,
+			"locked": HudStyle.TEXT_DIM}[state["kind"]]
+	var card := PanelContainer.new()
+	card.name = "rung_" + id
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", HudStyle.panel(Color(color, 0.7), HudStyle.PANEL_BG, 10.0))
+	var column := _box(VBoxContainer.new(), 6)
+	card.add_child(column)
+	column.add_child(HudStyle.label("%d · %s" % [step, recipe["name"]], HudStyle.SMALL + 2, HudStyle.TEXT, "medium"))
+	column.add_child(_wrapped(recipe["about"], HudStyle.TEXT_DIM))
+	column.add_child(_wrapped(state["text"], color))
+	if recipe.get("once", false) and state["kind"] in ["ready", "flying"]:
+		return card
+	var cost := _box(HBoxContainer.new(), 10)
+	var cargo := Shipments.payload_for(id)
+	for r: String in cargo:
+		cost.add_child(_amount(r, cargo[r]))
+	cost.add_child(_amount("propellant", int(Shipments.data()["propellant"])))
+	column.add_child(cost)
+	var buttons := _box(HBoxContainer.new(), 8)
+	var batches := 1 if recipe.get("once", false) or not Buildings.unlocked("big_canisters") \
+			else int(Shipments.data()["big_batches"])
+	for n in range(1, batches + 1):
+		buttons.add_child(_launch_button(id, n))
+	column.add_child(buttons)
+	return card
+
+
+## Where a rung stands: {kind: "ready" | "flying" | "open" | "locked", text}.
+static func rung_state(id: String) -> Dictionary:
+	if id == Shipments.MISSILES and Shipments.missiles() > 0:
+		return {"kind": "ready", "text": "%d IN STOCK" % Shipments.missiles()}
+	if EarthArsenal.owned(id) > 0 and id in EarthArsenal.IDS:
+		return {"kind": "ready", "text": "IN ORBIT"}
+	for s in Shipments.in_transit():
+		if s["recipe"] == id:
+			var left := int(s["total_left"])
+			return {"kind": "flying", "text": "IN TRANSIT · %d RUN%s" % [left, "" if left == 1 else "S"]}
+	var check := Shipments.can_send(Shipments.payload_for(id))
+	return {"kind": "open", "text": "CAN SEND"} if check["ok"] else {"kind": "locked", "text": check["reason"]}
 
 
 ## One canister: name, payload, leg and runs left, and its packet on the way.
@@ -121,16 +174,27 @@ func _offer(id: String, n: int) -> HBoxContainer:
 	var why := HudStyle.label(check["reason"], HudStyle.SMALL, HudStyle.TEXT_DIM)
 	why.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
 	line.add_child(why)
+	line.add_child(_launch_button(id, n))
+	return line
+
+
+func _launch_button(id: String, n: int) -> Button:
+	var cargo := Shipments.payload_for(id, n)
 	var button := Button.new()
 	button.name = "launch_%s_%d" % [id, n]
-	button.text = "LAUNCH"
-	button.disabled = not check["ok"]
+	button.text = "LAUNCH" if n == 1 else "LAUNCH ×%d" % n
+	button.disabled = not Shipments.can_send(cargo)["ok"]
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(func() -> void:
 		Shipments.send(cargo)
 		refresh())
-	line.add_child(button)
-	return line
+	return button
+
+
+func _wrapped(text: String, color: Color) -> Label:
+	var l := HudStyle.label(text, HudStyle.SMALL, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
 
 
 func _name_label(text: String) -> Label:
@@ -156,7 +220,7 @@ func _sample() -> void:
 	SaveGame.new_game()
 	GameState.buildings = {"return_launcher": 2}
 	GameState.propellant = 12
-	Economy.from_dict({"iron": 80, "ice": 20, "lumenite": 60, "areite": 6})
+	Economy.from_dict({"iron": 80, "ice": 20, "lumenite": 60, "vantrium": 16, "areite": 6, "solite": 2})
 	StoryDirector.set_flag("unlocked_earth_missiles")
 	StoryDirector.set_flag("shipment_sent")
 	var backdrop := ColorRect.new()
