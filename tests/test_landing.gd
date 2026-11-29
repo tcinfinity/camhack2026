@@ -8,6 +8,8 @@ const SCENE := "res://missions/landing/Landing.tscn"
 var landing: Node = null
 var results: Array[Dictionary] = []
 var _touch := Vector3.ZERO
+var _off := 0.0
+var _fuel := 0.0
 
 
 func before() -> void:
@@ -40,25 +42,82 @@ func test_touchdown_rules() -> void:
 	check_eq(LandingSim.judge(9.0, 0.0, 0.0, false), "crash", "far too fast")
 	check_eq(LandingSim.judge(1.0, 5.0, 0.0, false), "crash", "far too much drift")
 	check_eq(LandingSim.judge(1.0, 0.0, 0.4, false), "crash", "tips over")
+	check_eq(LandingSim.judge(1.0, 0.0, 0.0, false, Tuning.LANDING_PAD_M + 1.0), "hard", "off the pad")
+	check_eq(LandingSim.judge(1.0, 0.0, 0.0, false, Tuning.LANDING_PAD_CRASH_M + 1.0), "crash", "in the rocks")
 
 
-func test_throttle_sets_the_descent_rate_and_cutoff_drops_it() -> void:
-	var sim := _calm(100.0)
-	var start := sim.vy
-	check(start < -5.0 and start > -7.0, "starts at about 6 m/s down (%.1f)" % start)
-	sim.apply({"type": "throttle", "on": true})
-	_fly(sim, 1.5)
-	sim.apply({"type": "throttle", "on": false})
-	_fly(sim, 2.0)
-	check(sim.vy > start + 3.0, "slower after throttling up (%.1f)" % sim.vy)
+func test_throttle_is_thrust_against_mars_gravity() -> void:
+	var sim := _calm(500.0)
+	var hover: float = Tuning.LANDING_GRAVITY / Tuning.LANDING_THRUST
+	sim.level = hover
 	var held := sim.vy
-	sim.apply({"type": "throttle", "on": false, "down": true})
 	_fly(sim, 1.0)
-	check(sim.vy < held - 1.0, "faster after throttling down")
+	check_near(sim.vy, held, 0.05, "the hover setting holds the descent rate")
+	sim.apply({"type": "throttle", "on": true})
+	_fly(sim, 2.0)
+	check(sim.level > 0.99 and sim.vy > held + 4.0, "full thrust brakes hard (%.1f)" % sim.vy)
 	sim.apply({"type": "cutoff"})
 	var before_cut := sim.vy
 	_fly(sim, 1.0)
 	check_near(sim.vy, before_cut - Tuning.LANDING_GRAVITY, 0.1, "free fall")
+
+
+func test_full_thrust_all_the_way_runs_dry_and_crashes() -> void:
+	var sim := LandingSim.new()
+	sim.apply({"type": "throttle", "on": true})
+	_fly(sim, 90.0)
+	check(sim.flameout and sim.fuel <= 0.0, "out of fuel")
+	check_eq(sim.outcome, "crash", "and then it falls")
+
+
+func test_creeping_down_runs_dry_but_falling_then_braking_does_not() -> void:
+	var creep := _calm(Tuning.LANDING_START_ALT_M)
+	creep.vel = Vector2.ZERO
+	creep.vy = -3.0
+	creep.level = Tuning.LANDING_GRAVITY / Tuning.LANDING_THRUST
+	_fly(creep, 90.0)
+	check(creep.flameout, "a slow, steady descent burns too long")
+	var burn := _calm(Tuning.LANDING_START_ALT_M)
+	burn.vel = Vector2.ZERO
+	burn.level = 0.0
+	while burn.outcome == "" and not LandingSim.brake_now(burn.alt, -burn.vy, 0.0):
+		burn.step(DT)
+	while burn.outcome == "" and burn.vy < -2.0:
+		burn.apply({"type": "throttle", "on": true})
+		burn.step(DT)
+	burn.apply({"type": "throttle", "on": false})
+	burn.level = Tuning.LANDING_GRAVITY / Tuning.LANDING_THRUST
+	while burn.outcome == "" and burn.alt > 0.8:
+		burn.step(DT)
+	burn.apply({"type": "cutoff"})
+	_fly(burn, 5.0)
+	check_eq(burn.outcome, "soft", "suicide burn (%s)" % burn.touchdown)
+	check(burn.fuel > 0.0 and not burn.flameout, "with fuel to spare (%.1f)" % burn.fuel)
+
+
+func test_gusts_change_direction_and_are_announced_first() -> void:
+	var sim := LandingSim.new()
+	check_eq(sim.next_gust(0.0), {}, "calm, nothing announced yet")
+	var warned := sim.next_gust(Tuning.LANDING_GUST_FIRST_S - 1.0)
+	check_near(warned.get("in", -1.0), 1.0, 0.001, "seconds until it hits")
+	check(Tuning.LANDING_GUST_WARN_S > Tuning.LANDING_DELAY + 0.5, "time to react through the delay")
+	check_eq(sim.wind(Tuning.LANDING_GUST_FIRST_S - 0.1), Vector2.ZERO, "not before it is due")
+	var first := sim.wind(Tuning.LANDING_GUST_FIRST_S + 1.0)
+	var second := sim.wind(Tuning.LANDING_GUST_FIRST_S + sim.gust_period + 1.0)
+	check(first.length() > 0.2 and second.length() > 0.2, "both push")
+	check(first.normalized().dot(second.normalized()) < 0.0, "from a new side")
+	check((warned["push"] as Vector2).is_equal_approx(first), "the warning told the truth")
+
+
+func test_hands_off_a_gust_tips_the_dot_out_of_the_ring_and_off_the_pad() -> void:
+	for start_alt: float in [Tuning.LANDING_START_ALT_M, Tuning.LANDING_START_ALT_DEMO_M]:
+		var sim := LandingSim.new(start_alt)
+		sim.level = Tuning.LANDING_GRAVITY / Tuning.LANDING_THRUST  # just hold the speed
+		_fly(sim, Tuning.LANDING_GUST_FIRST_S + 1.5)
+		check(sim.tilt.length() > Tuning.LANDING_SOFT.z, "tipped past safe (%.2f)" % sim.tilt.length())
+		check(sim.vel.length() > Tuning.LANDING_SOFT.y, "sliding (%.1f m/s)" % sim.vel.length())
+		_fly(sim, 4.0)
+		check(sim.pos.length() > Tuning.LANDING_PAD_M, "off the pad (%.1f m)" % sim.pos.length())
 
 
 func test_tilt_pushes_the_lander_that_way() -> void:
@@ -86,7 +145,16 @@ func test_cutting_high_crashes_and_cutting_low_is_soft() -> void:
 	check_eq(low.outcome, "soft", "cut just above the ground (%.1f m/s)" % low.touchdown.x)
 
 
-func test_hands_off_does_not_land_softly() -> void:
+func test_the_gauges_say_when_to_brake_and_which_key_fights_a_gust() -> void:
+	check(not LandingSim.brake_now(100.0, 6.0, 0.8), "plenty of height")
+	check(LandingSim.brake_now(30.0, 14.0, 0.8), "falling fast near the ground")
+	check(not LandingSim.brake_now(1.0, 1.5, 0.8), "already slow")
+	check_eq(LandingGauges.key_against(Vector2(0.5, 0.1)), "A", "pushed right, lean left")
+	check_eq(LandingGauges.key_against(Vector2(-0.5, 0.1)), "D", "pushed left")
+	check_eq(LandingGauges.key_against(Vector2(0.1, 0.5)), "S", "pushed up the screen")
+
+
+func test_doing_nothing_never_lands_softly() -> void:
 	var sim := LandingSim.new()
 	_fly(sim, 60.0)
 	check(sim.outcome != "soft" and sim.outcome != "", "no free landing: %s" % sim.outcome)
@@ -201,7 +269,7 @@ func test_the_verdict_shows_the_real_touchdown_numbers() -> void:
 
 func test_autopilot_lands_softly() -> void:
 	_autoland()
-	check_eq(results[0].get("outcome"), "soft", "normal descent")
+	check_eq(results[0].get("outcome"), "soft", "normal descent (%s, %.1f m off)" % [_touch, _off])
 
 
 func test_autopilot_lands_the_demo_cut_in_about_20_s() -> void:
@@ -212,9 +280,9 @@ func test_autopilot_lands_the_demo_cut_in_about_20_s() -> void:
 	var t := _autoland()
 	Link.command_sent.disconnect(count)
 	check(sent[0] < 80, "steers like a player, not every tick (%d commands)" % sent[0])
-	print("      autoland: %.1f s, %d commands, touchdown %s" % [t, sent[0], _touch])
+	print("      autoland: %.1f s, %d commands, touchdown %s, %.1f m off, fuel %.1f" % [t, sent[0], _touch, _off, _fuel])
 	check_eq(results[0].get("outcome"), "soft", "demo descent")
-	check(t >= 12.0 and t <= 25.0, "demo takes %.1f s" % t)
+	check(t >= 12.0 and t <= 22.0, "demo takes %.1f s" % t)
 
 
 func _autoland() -> float:
@@ -225,6 +293,8 @@ func _autoland() -> float:
 		_tick(0.5)
 		t += 0.5
 		_touch = landing._sim.touchdown
+		_off = landing._sim.pos.length()
+		_fuel = landing._sim.fuel
 	check_eq(results.size(), 1, "finished")
 	if results.is_empty():
 		results = [{}]

@@ -4,6 +4,7 @@ extends Mission
 ## through the orbiter relay (Tuning.LANDING_DELAY). Owner: E.
 ##
 ## WASD tilts, SPACE / SHIFT raise / lower the throttle, E cuts the engines.
+## Gusts from changing sides push it off the pad; fuel is short (LandingSim).
 ## Commands: tilt {x, y}, throttle {on, down}, cutoff {}. Only arriving commands
 ## change the TRUE lander (LandingSim); the picture and the gauges are drawn from
 ## Link.displayed_state().
@@ -18,10 +19,12 @@ extends Mission
 ## Under --autoplay it flies itself (autopilot): it steps a copy of the true
 ## lander ahead by the commands in flight and steers from there.
 
-const HINTS := "WASD tilt · SPACE / SHIFT throttle · E cut engines"
+const HINTS := "WASD lean · SPACE / SHIFT thrust · E cut"
 const CUT_HINT_ALT_M := 18.0   # Houston's cutoff reminder
 const AUTOPILOT_CUT_ALT_M := 0.6
-const AUTOPILOT_THINK_S := 0.3   # steers no more often than this, like a player
+const AUTOPILOT_THINK_S := 0.25  # steers no more often than this, like a player
+const AUTOPILOT_DECEL := 1.8     # m/s^2 it brakes at
+const AUTOPILOT_FALL := 7.0      # fastest it lets the lander fall, m/s
 
 var autopilot := GameState.has_arg("--autoplay")
 var intro := GameState.arg_value("--landing-phase") != "fly"
@@ -30,6 +33,8 @@ var crashes := 0
 var _sim: LandingSim
 var _start_state := {}      # shown until the first telemetry arrives
 var _start_alt: float = Tuning.pick(Tuning.LANDING_START_ALT_M, Tuning.LANDING_START_ALT_DEMO_M)
+var _fuel_s: float = Tuning.pick(Tuning.LANDING_FUEL_S, Tuning.LANDING_FUEL_DEMO_S)
+var _gust_period: float = Tuning.pick(Tuning.LANDING_GUST_PERIOD_S, Tuning.LANDING_GUST_PERIOD_DEMO_S)
 var _elapsed := 0.0
 var _seen := ""             # outcome Earth has seen
 var _after := -1.0          # seconds left before finishing / retrying
@@ -106,7 +111,7 @@ func _storm() -> void:
 
 ## From the descent start, with a clean link (also after a crash).
 func _begin() -> void:
-	_sim = LandingSim.new(_start_alt)
+	_sim = LandingSim.new(_start_alt, _fuel_s, _gust_period)
 	_seen = ""
 	_after = -1.0
 	_cut_hinted = false
@@ -125,11 +130,15 @@ func _begin() -> void:
 
 
 func get_true_state() -> Dictionary:
+	var gust := _sim.next_gust(_sim.time)
 	return {
 		"position": Vector3(_sim.pos.x, _sim.alt, _sim.pos.y),
 		"velocity": Vector3(_sim.vel.x, _sim.vy, _sim.vel.y),
 		"tilt": _sim.tilt, "level": _sim.level, "engines": _sim.engines,
-		"outcome": _sim.outcome,
+		"outcome": _sim.outcome, "flameout": _sim.flameout,
+		"fuel": _sim.fuel / _fuel_s,
+		# [push x, push y, seconds] of the announced gust, or [].
+		"gust": [] if gust.is_empty() else [gust["push"].x, gust["push"].y, gust["in"]],
 		# An Array, so Link takes the newest value instead of blending from zero.
 		"touchdown": [_sim.touchdown.x, _sim.touchdown.y, _sim.touchdown.z], "wind": _sim.wind(_sim.time),
 		"hull": GameState.hull,
@@ -217,7 +226,7 @@ func _draw(delta: float) -> void:
 	_rumble.set_level(0.35 + 0.45 * float(shown["level"]) if burning else 0.0)
 	if alt < 10.0:
 		_feed.suppress_glitch(0.5)
-	HUD.set_objective("LANDING", "Land softly" if burning else "Coming down", -1.0, "Dust storm · manual")
+	HUD.set_objective("LANDING", "Land on the pad" if burning else "Coming down", -1.0, "Dust storm · manual")
 	if _seen == "" and not burning and shown["outcome"] == "" and not _cut_said:
 		_cut_said = true
 		Link.radio("landing_cutoff")
@@ -233,7 +242,9 @@ func _draw(delta: float) -> void:
 func _saw(outcome: String, at: Array) -> void:
 	_seen = outcome
 	Link.radio("landing_" + outcome)
-	var detail := "%.1f m/s down · %.1f m/s drift · %.0f° tilt" % [at[0], at[1], rad_to_deg(at[2])]
+	var pad: Vector3 = Link.displayed_state().get("position", Vector3.ZERO)
+	var detail := "%.1f m/s down · %.1f m/s drift · %.0f° tilt · %.0f m from the pad" % [at[0], at[1],
+		rad_to_deg(at[2]), Vector2(pad.x, pad.z).length()]
 	_gauges.verdict = {"soft": "SOFT LANDING", "hard": "HARD LANDING", "crash": "LANDER LOST"}[outcome]
 	_gauges.verdict_detail = detail
 	_gauges.verdict_color = {"soft": HudStyle.GREEN, "hard": HudStyle.AMBER, "crash": HudStyle.RED}[outcome]
@@ -292,17 +303,30 @@ func _fly(dt: float) -> void:
 	if _pilot_wait > 0.0:
 		return
 	_pilot_wait = AUTOPILOT_THINK_S
-	# Lean against the drift and the wind, then hold.
-	var lean := (-ahead.vel * 0.12 - ahead.wind(ahead.time) / Tuning.LANDING_TILT_ACCEL).limit_length(0.14)
+	_fly_sideways(ahead)
+	_fly_down(ahead)
+
+
+## Lean back over the pad, against the drift and the wind.
+func _fly_sideways(ahead: LandingSim) -> void:
+	var want := (-ahead.pos * 0.3).limit_length(2.0)
+	var push := (want - ahead.vel) * 1.0 - ahead.wind(ahead.time + 0.3)
+	var lean := (push / Tuning.LANDING_TILT_ACCEL).limit_length(0.26 if ahead.alt > 7.0 else 0.1)
 	var error := lean - ahead.tilt
-	var axis := Vector2(_bang(error.x, 0.045), _bang(error.y, 0.045))
+	var axis := Vector2(_bang(error.x, 0.035), _bang(error.y, 0.035))
 	if axis != _pilot_sent["tilt"]:
 		_pilot_sent["tilt"] = axis
 		Link.send({"type": "tilt", "x": axis.x, "y": axis.y, "label": "Tilt"})
-	# Brake in stages towards the ground.
-	var descent := 7.0 if ahead.alt > 30.0 else (4.0 if ahead.alt > 9.0 else 1.5)
-	var level := inverse_lerp(Tuning.LANDING_VY_MIN, Tuning.LANDING_VY_MAX, -descent)
-	var dir := int(_bang(level - ahead.level, 0.045))
+
+
+## Fall fast up high, then brake along a curve down to a gentle last few metres.
+func _fly_down(ahead: LandingSim) -> void:
+	var curve := sqrt(1.6 * 1.6 + 2.0 * AUTOPILOT_DECEL * maxf(ahead.alt - 2.0, 0.0))
+	var target := minf(curve, AUTOPILOT_FALL)
+	var feed := AUTOPILOT_DECEL if curve < AUTOPILOT_FALL and ahead.alt > 2.0 else 0.0
+	var accel := Tuning.LANDING_GRAVITY + feed + 1.5 * (-target - ahead.vy)
+	var level := clampf(accel / Tuning.LANDING_THRUST, 0.0, 1.0)
+	var dir := int(_bang(level - ahead.level, 0.07))
 	if dir != _pilot_sent["throttle"]:
 		_pilot_sent["throttle"] = dir
 		_command_throttle(dir)
