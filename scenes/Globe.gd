@@ -80,6 +80,7 @@ func _ready() -> void:
 	tabs = HubTabs.new()
 	tabs.pressed.connect(show_page)
 	add_child(tabs)
+	add_child(preload("res://base/GoalCard.gd").new())  # top right on every hub page
 	SiteRegistry.check_unlocks()
 	GameState.site_changed.connect(func(_id: String) -> void: _refresh_states())
 	_refresh_states()
@@ -512,7 +513,8 @@ func _build_overlay() -> void:
 	title.add_theme_constant_override("separation", 2)
 	title.add_child(HudStyle.text("Mars · Base", 13, HudStyle.AMBER, "caps"))
 	title.add_child(HudStyle.text("Choose a site", 30, HudStyle.TEXT, "bold"))
-	title.add_child(preload("res://story/NextGoal.tscn").instantiate())  # CB-003 §7.2
+	if GameState.demo_mode:  # CB-003 §7.2; normal play has the goal card instead
+		title.add_child(preload("res://story/NextGoal.tscn").instantiate())
 	if _chase_open():
 		var hunt := _text_button("The Echo is out there · go after it", HudStyle.RED, chase.emit)
 		hunt.name = "Chase"

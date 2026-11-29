@@ -1,0 +1,25 @@
+{
+	"_comment": "Hand-written steps of the hub's goal card (story/GoalGuide.gd), by the flag a chapter waits for. Building, cost and shipment steps are generated from the data, not written here.",
+	"land": [
+		{"title": "Land on Mars", "where": "Fly the launch and the landing"}],
+	"surface_run_done": [
+		{"title": "Pick a site on the globe", "where": "GLOBE tab · click Deep Canyon · SURFACE RUN", "tab": "globe"},
+		{"title": "Fit out and launch", "where": "LOADOUT screen · LAUNCH"},
+		{"title": "Drive the run to its end", "where": "Bank your haul at the uplink pads, then you come home to the base"}],
+	"distance": [
+		{"title": "Drive surface runs", "where": "GLOBE tab · click a site · SURFACE RUN · LAUNCH", "tab": "globe"}],
+	"mirror_defeated": [
+		{"title": "Defeat The Mirror", "where": "Houston has no fix on it yet: this stage is not open in this build"}],
+	"finale": [
+		{"title": "Face The Silence", "where": "GLOBE tab · The Silence is waiting · face it", "tab": "globe"}],
+	"readiness": {
+		"Earth missiles": "LOGISTICS tab · send Earth missiles canisters until enough have arrived",
+		"Armoury tier 3": "BASE tab · point at the Armoury · UPGRADE",
+		"Comms Array tier 3": "LOGISTICS tab · send for the relay satellite, then BASE tab · Comms Array · UPGRADE",
+		"Laser array": "LOGISTICS tab · launch the Laser array (needs the interceptor first)",
+		"Orbital interceptor": "LOGISTICS tab · launch the Orbital interceptor (needs missiles delivered first)",
+		"Tachyon lance": "LOADOUT screen · fit the Tachyon lance",
+		"Shield": "LOADOUT screen · fit the Shield",
+		"Solkin": "Answer the Solkin kindly, and meet them again on surface runs"
+	}
+}

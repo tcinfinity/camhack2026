@@ -40,7 +40,7 @@ func _press(tab: String) -> void:
 func test_the_globe_page_shows_one_tab_row_and_the_next_goal() -> void:
 	for tab: String in ["GLOBE", "BASE", "UPGRADES", "LOGISTICS", "LOADOUT"]:
 		check_eq(_text().count(tab + "\n"), 1, tab)
-	check("NEXT: drive a surface run" in _text())
+	check("Drive a surface run" in _text())  # on the goal card
 
 
 func test_base_opens_over_the_globe_and_closes_again() -> void:
