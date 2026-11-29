@@ -159,8 +159,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		Link.send({"type": "throttle", "on": true, "label": "Burn" if phase == "tmi" else "Ignition"})
 	elif event.is_action_released("primary"):
 		Link.send({"type": "throttle", "on": false, "label": "Cutoff" if phase == "tmi" else "Release"})
-	elif event is InputEventKey and event.pressed and not event.echo \
-			and event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
+	elif SkipHint.pressed(event):
 		skip()
 
 
@@ -540,7 +539,7 @@ func _draw_overlay() -> void:
 		_overlay.state_text = "Terminal count" if count >= -10.0 else "Count running"
 	_draw_prompt()
 	_overlay.transit = clampf(_phase_t / 0.6, 0.0, 1.0) if phase == "transit" else 0.0
-	_overlay.hint = "ENTER  skip" if phase == "ascent" else ""
+	_overlay.skip_hint.can_skip = phase == "ascent"
 	_overlay.fade = _fade()
 	_overlay.queue_redraw()
 

@@ -67,8 +67,7 @@ func skip() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo \
-			and event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
+	if SkipHint.pressed(event):
 		skip()
 
 
@@ -83,6 +82,7 @@ func _process(_delta: float) -> void:
 func render() -> void:
 	var p := clampf(_t / _entry_s, 0.0, 1.0)
 	_overlay.phase = phase
+	_overlay.skip_hint.can_skip = phase == "entry"
 	if phase == "entry":
 		var heat := EntryPlasma.profile(p)
 		_plasma.set_heat(heat, get_process_delta_time())
@@ -160,9 +160,12 @@ class _Overlay extends Control:
 	var dust := 0.0
 	var fade := 0.0
 
+	var skip_hint := SkipHint.new()
+
 	func _init() -> void:
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(skip_hint)
 
 	func _draw() -> void:
 		if fade > 0.0:
@@ -176,8 +179,6 @@ class _Overlay extends Control:
 			_line(HudStyle.font("mono", 34), Vector2(x, size.y * 0.40 + 46.0), clock_text, 34, HudStyle.TEXT, 400.0)
 			_line(HudStyle.font("mono", HudStyle.LABEL), Vector2(x, size.y * 0.40 + 80.0),
 				"ALT %3.0f km   %.1f km/s" % [altitude, speed], HudStyle.LABEL, HudStyle.TEXT, 400.0)
-			_line(caps, Vector2(size.x - 448.0, size.y - 96.0), "ENTER  skip", HudStyle.LABEL,
-				HudStyle.TEXT_DIM, 400.0)
 		elif phase == "prepare":
 			var mid := size * 0.5
 			var w := 720.0
