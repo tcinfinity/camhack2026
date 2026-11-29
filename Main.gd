@@ -7,6 +7,8 @@ extends Node
 ## card, with no dig; in normal play the hub offers the chase from chapter 3 (the
 ## first Echo) until it is won. A surface run is an
 ## endless prospecting run. Finishing a dig marks its site explored. Owner: A.
+## The first surface run is the tutorial (CB-005 §2) and its results lead to the
+## loadout for the first dig.
 ## After each of the first runs the hub says what it can now build (RunDebrief).
 ## A hard landing costs hull in Landing itself; a crash retries there. The
 ## authored story run (--mission=run) keeps its card. CB-005: every change goes
@@ -227,7 +229,10 @@ func _after(from: String) -> String:
 		"loadout":
 			return _kind
 		"results:run":
-			return "chase" if GameState.demo_mode else "globe"
+			if GameState.demo_mode:
+				return "chase"
+			# the tutorial run ends at a cave: straight on to the first dig
+			return "loadout" if GameState.results.get("run", {}).get("tutorial", false) else "globe"
 		"card:after_run", "card:after_mining":
 			return "globe"
 		"chase":  # the demo always goes on; otherwise only a wreck has a cliffhanger
@@ -275,6 +280,8 @@ func _start_mission(id: String) -> void:
 	GameState.unlock(id)
 	_mission = _mission_scene(id).instantiate()
 	_mission.finished.connect(_on_finished.bind(id), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	if id == "run" and RunState.kind == "prospect" and RunTutorial.wanted(GameState.story):
+		_mission.set_meta("tutorial", true)
 	add_child(_mission)
 	if _autoplay and id in ["launch", "run"]:
 		var pilot := DemoPilot.new()
@@ -296,6 +303,8 @@ func _on_finished(result: Dictionary, id: String) -> void:
 		GameState.set_site_explored(_site, 1.0)
 	if id in ["dig", "mining"] and not result.get("skipped", false):
 		GameState.story["mining_complete"] = true
+	if id == "run" and result.get("tutorial", false):
+		_kind = "dig"
 	if id == "run" and RunState.kind == "prospect":
 		_add_deposit(_site)
 		_survey(float(result.get("distance", 0.0)))
@@ -362,6 +371,8 @@ func _hub_kind() -> String:
 func _end_long_demo_run(delta: float) -> void:
 	if _mission == null or step != "run" or not _autoplay:
 		return
+	if _mission.has_method("is_tutorial") and _mission.is_tutorial():
+		return  # it ends itself, at the cave
 	_mission_t += delta
 	if _mission_t < Tuning.PROSPECT_DEMO_END_S or not RunState.active or RunState.kind != "prospect":
 		return
