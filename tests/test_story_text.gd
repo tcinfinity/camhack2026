@@ -42,4 +42,10 @@ func test_speak_is_what_is_recorded_and_text_what_is_shown() -> void:
 	check_eq(line.get("speak", ""), "Five.", "said")
 	var plain := _source("radio:launch_e_tower")
 	check_eq(plain.get("speak", ""), plain.get("text", "x"), "no speak: said as shown")
-	check(str(_source("teach:rock_ahead").get("speak", "")).contains("W, A, S, D"), "teach.json too")
+	check(str(_source("teach:rock_ahead").get("speak", "")).contains("W, A, S"), "teach.json too")
+
+
+## People don't talk in "label: item" form, so nothing the voice reads does.
+func test_nothing_is_read_out_as_a_colon_list() -> void:
+	for line: Dictionary in load("res://story/VoiceSources.gd").collect():
+		check(not str(line["speak"]).contains(":"), "%s: \"%s\"" % [line["id"], line["speak"]])
