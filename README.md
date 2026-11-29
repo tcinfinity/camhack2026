@@ -2,7 +2,7 @@
 
 CamHack 2026 · theme: **Out of Sync**.
 
-You are mission control on Earth, driving a rover on Mars. Every order takes time to arrive, so you steer for where things will be. Launch from Earth, cross an asteroid field, land in a dust storm, then work from a base: endless prospecting runs for ore and deep digs that you program with blocks.
+You are mission control on Earth, driving a rover on Mars. Every order takes time to arrive, so you steer for where things will be. Launch from Earth, cross an asteroid field, land in a dust storm, then work from a base: endless prospecting runs for ore and layered deep digs by sonar, steered by hand at first and programmed with blocks later.
 
 [![Watch the trailer](docs/media/trailer-preview.webp)](docs/media/trailer.mp4)
 
@@ -10,7 +10,7 @@ You are mission control on Earth, driving a rover on Mars. Every order takes tim
 
 ## Gameplay
 
-| Surface run: steer ahead of the delay | Deep dig: program the drill |
+| Surface run: steer ahead of the delay | Deep dig: order the drill ahead, by sonar |
 |---|---|
 | ![Surface run](docs/media/surface-run.webp) | ![Deep dig](docs/media/mining.webp) |
 | **The chase: lead it into the strike** | **Final boss: The Silence** |

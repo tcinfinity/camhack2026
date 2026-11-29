@@ -15,7 +15,7 @@ record() { # name, frames at 30 fps, godot args...
 	shift 2
 	echo "recording $name"
 	tools/godot.sh --path . --resolution 1280x720 --write-movie "$rec/$name.avi" \
-		--fixed-fps 30 --quit-after "$frames" "$@" > "$rec/$name.log" 2>&1
+		--fixed-fps 30 --quit-after "$frames" "$@" --graphics=high > "$rec/$name.log" 2>&1
 	if grep -q "SCRIPT ERROR" "$rec/$name.log"; then
 		echo "script error, see $rec/$name.log" >&2
 		exit 1
@@ -28,7 +28,7 @@ if [ "$1" != "--cut" ]; then
 	record landing 1500 Main.tscn -- --mission=landing --autoplay
 	record base 300 res://base/Base.tscn -- --base-state=all3 --camera-tier=4
 	record run 1500 Main.tscn -- --step=run --autoplay
-	record dig 1500 Main.tscn -- --mission=dig --autoplay
+	record dig 2400 Main.tscn -- --mission=dig --autoplay
 	record chase 1500 res://missions/chase/Chase.tscn -- --autoplay
 	record silence 2700 res://bosses/silence/SilenceDemo.tscn -- --autoplay
 fi
@@ -38,10 +38,10 @@ clip() {
 	ffmpeg -v error -y -ss "$3" -t "$4" -i "$rec/$2.avi" -an \
 		-vf "fps=12,scale=640:-2:flags=lanczos" -c:v libwebp_anim -quality 55 -loop 0 "$out/$1.webp"
 }
-clip surface-run run 23 9
-clip mining dig 2 10
-clip chase chase 17 9
-clip final-boss silence 50 9
+clip surface-run run 40 9
+clip mining dig 19 10
+clip chase chase 28 9
+clip final-boss silence 52 9
 
 # The trailer: cuts with a caption, over the game's own music
 n=0
@@ -54,27 +54,27 @@ card() { # text, small line, length
 		$video "$rec/seg$n.mp4"
 	echo "file 'seg$n.mp4'" >> "$rec/list.txt"
 }
-seg() { # source, start, length, caption
+seg() { # source, start, length, caption, caption height where the HUD needs it
 	n=$((n + 1))
 	ffmpeg -v error -y -ss "$2" -t "$3" -i "$rec/$1.avi" -vf \
-		"scale=1280:720,drawtext=text='$4':fontcolor=white:fontsize=34:box=1:boxcolor=black@0.6:boxborderw=14:x=(w-tw)/2:y=96" \
+		"scale=1280:720,drawtext=text='$4':fontcolor=white:fontsize=34:box=1:boxcolor=black@0.6:boxborderw=14:x=(w-tw)/2:y=${5:-96}" \
 		$video "$rec/seg$n.mp4"
 	echo "file 'seg$n.mp4'" >> "$rec/list.txt"
 }
 card "LAST SIGNAL" "Every order arrives late" 3
 seg launch 16 6 "Launch from Earth"
 seg landing 0 4 "Cross to Mars"
-seg landing 29 4 "Land in a dust storm"
-seg landing 39 4 "Set up a base"
+seg landing 22 4 "Land in a dust storm"
+seg landing 40 4 "Set up a base"
 seg base 0 3 "And grow it"
-seg run 23 8 "Steer for where you will be"
-seg dig 3 6 "Program the dig"
+seg run 16 8 "Steer for where you will be"
+seg dig 22 6 "Dig by sonar, five seconds behind" 545
 card "Something out there" "has noticed you are always behind" 3
-seg chase 4 5 "You are not alone"
-seg chase 19 6 "Lead it into the strike"
+seg chase 4 5 "You are not alone" 270
+seg chase 30 6 "Lead it into the strike" 270
 seg silence 1 4 "The Silence"
-seg silence 13 4 "The Silence"
-seg silence 52 6 "The Silence"
+seg silence 20 4 ''
+seg silence 55 6 ''
 card "LAST SIGNAL" "CamHack 2026 · Out of Sync" 4
 
 length=$(for f in $(sed "s/file '\(.*\)'/\1/" "$rec/list.txt"); do
