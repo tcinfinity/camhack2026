@@ -13,7 +13,7 @@ extends Node
 ##   Solkin - the Martians: pitched down, with a long, wide echo
 ## Swap points for recorded audio: put a file path in SFX_FILES / MUSIC_FILES
 ## (or "audio" in story/radio.json) and it is used instead of the tone.
-## Voice-over clips are found by their text (VoiceLines); see voice().
+## Voice-over clips are found by line id, else by text (VoiceLines); see voice().
 
 const MIX_RATE := 22050
 const SFX_FILES := {}    # id -> "res://audio/....ogg"
@@ -35,11 +35,11 @@ const MUSIC_DB := -14.0        # the generated tones
 const MUSIC_FILE_DB := -11.0   # recorded tracks, under the voice-over
 const DROPOUT_S := 0.07        # how long a radio dropout lasts
 const DROPOUT_DB := -30.0
-## A sample of each voice channel's slider: [recorded line, role].
+## The line each voice slider plays as its sample.
 const PREVIEW_LINES := {
-	"narration": "Earth sends. Mars answers. Late.",
-	"radio": "Tower clear.",
-	"solkin": "",
+	"narration": "title:intro",
+	"radio": "radio:launch_e_tower",
+	"solkin": "solkin:run_to_the_mine:150",
 }
 
 var _sfx: Dictionary = {}   # id -> AudioStream
@@ -50,7 +50,7 @@ var _radio: AudioStreamPlayer
 var _music_track := ""
 var _music_delay: AudioEffectDelay
 var _voice: AudioStreamPlayer
-var _voice_queue: Array[String] = []
+var _voice_queue: Array[AudioStream] = []
 var _voice_role := ""
 var _static: AudioStreamPlayer
 var _radio_location := "menu"
@@ -164,21 +164,9 @@ func preview(channel: String) -> String:
 
 func preview_stream(channel: String) -> AudioStream:
 	var stream: AudioStream = null
-	if channel == "solkin":
-		stream = _voice_stream(_solkin_sample())
-	elif PREVIEW_LINES.has(channel):
-		stream = _voice_stream(PREVIEW_LINES[channel])
+	if PREVIEW_LINES.has(channel):
+		stream = _voice_stream("", PREVIEW_LINES[channel])
 	return stream if stream != null else _sfx_stream("pickup")
-
-
-## The first Solkin message of the story run.
-func _solkin_sample() -> String:
-	var level: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://levels/run_01.json"))
-	if level is Dictionary:
-		for e: Dictionary in level.get("events", []):
-			if e.get("type", "") == "solkin":
-				return str(e.get("message", ""))
-	return ""
 
 
 ## The track id music() was last given ("" = silence).
@@ -193,26 +181,29 @@ func _on_radio_arrived(line_id: String, _lateness: float) -> void:
 	if path != "" and ResourceLoader.exists(path):
 		_radio.stream = load(path)
 		_radio.play()
-	elif voice(RadioLines.text(line_id), "control") <= 0.0:
+	elif voice(RadioLines.text(line_id), "control", "radio:" + line_id) <= 0.0:
 		_squelch()  # not recorded yet: the link still clicks
 
 
 ## Speaks a line of dialogue with its recorded voice-over, cutting off whatever
 ## was being said. role: "control" (Houston, over the radio), "narrator" or
-## "solkin". Returns the clip's length in seconds (0 when there is no clip), also
-## in headless runs, where nothing is played.
-func voice(text: String, role := "control") -> float:
-	return voice_lines([text], role)
+## "solkin". id: the line's stable id (VoiceLines), so a changed line still
+## plays. Returns the clip's length in seconds (0 when there is no clip), also in
+## headless runs, where nothing is played.
+func voice(text: String, role := "control", id := "") -> float:
+	var texts: Array[String] = [text]
+	var ids: Array[String] = [id]
+	return voice_lines(texts, role, ids)
 
 
 ## Speaks several lines one after the other (a story card). Returns the total length.
-func voice_lines(texts: Array[String], role := "narrator") -> float:
+func voice_lines(texts: Array[String], role := "narrator", ids: Array[String] = []) -> float:
 	stop_voice()
 	var total := 0.0
-	for t in texts:
-		var stream := _voice_stream(t)
+	for i in texts.size():
+		var stream := _voice_stream(texts[i], ids[i] if i < ids.size() else "")
 		if stream != null:
-			_voice_queue.append(t)
+			_voice_queue.append(stream)
 			total += stream.get_length()
 	_voice_role = role
 	_next_voice()
@@ -268,7 +259,7 @@ func _next_voice() -> void:
 		_voice_queue.clear()
 		_static.stop()
 		return
-	_voice.stream = _voice_stream(_voice_queue.pop_front())
+	_voice.stream = _voice_queue.pop_front()
 	_voice.bus = voice_bus()
 	_voice.play()
 	if _voice_role == "control":
@@ -305,8 +296,9 @@ func _process(delta: float) -> void:
 		_voice.volume_db = DROPOUT_DB
 
 
-func _voice_stream(text: String) -> AudioStream:
-	return load(VoiceLines.path(text)) if VoiceLines.has(text) else null
+func _voice_stream(text: String, id := "") -> AudioStream:
+	var path := VoiceLines.clip(text, id)
+	return load(path) if path != "" else null
 
 
 ## Headless runs (tests, CI) have no listener, and a stream still playing at

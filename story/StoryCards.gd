@@ -25,6 +25,16 @@ static func spoken(card_id: String) -> Array[String]:
 	return [line]
 
 
+## The voice-over ids of spoken(card_id), in the same order.
+static func spoken_ids(card_id: String) -> Array[String]:
+	if str(_entry(card_id).get("spoken", "")) != "":
+		return ["card:%s:spoken" % card_id]
+	var out: Array[String] = []
+	for i in lines(card_id).size():
+		out.append("card:%s:%d" % [card_id, i])
+	return out
+
+
 ## res:// path of the card's image, or "" when there is none.
 static func image(card_id: String) -> String:
 	return str(_entry(card_id).get("image", ""))

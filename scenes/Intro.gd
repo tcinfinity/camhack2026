@@ -29,7 +29,7 @@ func _ready() -> void:
 		return
 	# long enough for the narrator to finish the line
 	_length = maxf(Tuning.pick(Tuning.INTRO_CARD_S, Tuning.INTRO_CARD_DEMO_S),
-			Audio.voice(VoiceLines.INTRO_LINE, "narrator") + 0.3)
+			Audio.voice(VoiceLines.INTRO_LINE, "narrator", "title:intro") + 0.3)
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER)
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH

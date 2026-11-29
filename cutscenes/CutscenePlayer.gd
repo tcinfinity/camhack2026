@@ -102,7 +102,7 @@ func advance(dt: float) -> void:
 	for cue in script_.cues_between(_cued, t):
 		if cue.has("line"):
 			_radio.show_line(RadioLines.text(cue["line"]), float(cue.get("late", Tuning.FEED_DELAY)))
-			if Audio.voice(RadioLines.text(cue["line"]), "control") <= 0.0:
+			if Audio.voice(RadioLines.text(cue["line"]), "control", "radio:" + str(cue["line"])) <= 0.0:
 				Audio.sfx("packet")  # not recorded yet
 		else:
 			Audio.sfx(cue["sfx"])

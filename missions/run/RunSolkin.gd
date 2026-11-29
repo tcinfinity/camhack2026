@@ -19,10 +19,12 @@ const FIGURE := preload("res://art/solkin.tscn")
 
 var encounters: Array[Dictionary] = []
 var panel: SolkinPanel
+var _level_name := ""   # names the voice-over clips
 var _pending: Array[Dictionary] = []   # outcomes on their way back: {good, show_at}
 
 
 func build(level: RunLevel, end: float, ui_parent: Node) -> void:
+	_level_name = level.name
 	for e: Dictionary in level.events:
 		if e.get("type") != "solkin" or float(e.get("at", 0.0)) >= end:
 			continue
@@ -49,7 +51,7 @@ func update(shown: float, delta: float) -> void:
 				if shown >= e["at"] - Tuning.RUN_SOLKIN_START_M:
 					e["state"] = TYPING
 					panel.open(e["replies"], Link.delay)
-					Audio.voice(e["message"], "solkin")
+					Audio.voice(e["message"], "solkin", VoiceLines.solkin_id(_level_name, e["at"]))
 					e["track"] = HUD.track(e["node"], "info", Strings.FRIENDLY_MARTIANS.to_upper(),
 						{"size": Vector3(1.6, 2.8, 1.0)})
 			TYPING:

@@ -5,21 +5,21 @@ extends RefCounted
 ## (and this clock) simply stands still while it is up. Each beat fires once per
 ## mission; a checkpoint restart does not repeat them. --demo shows one beat.
 
-## {at: seconds into the field, element: HUD element to ring, text, easy_rock}
+## {id: names the voice-over clip ("teach:<id>"), at: seconds into the field, element: HUD element to ring, text, easy_rock}
 const BEATS: Array[Dictionary] = [
-	{"at": 2.0, "element": "delay",
+	{"id": "delay", "at": 2.0, "element": "delay",
 		"text": "That number is how long our signals take to reach you. It grows the further you go."},
-	{"at": 6.5, "element": "packet_line",
+	{"id": "packet_line", "at": 6.5, "element": "packet_line",
 		"text": "This is the link. Your commands go out to the ship, its telemetry comes back."},
-	{"at": 11.0, "element": "status_light",
+	{"id": "status_light", "at": 11.0, "element": "status_light",
 		"text": "Every command shows here. Red: on its way. Yellow: the ship has it. Green: you can see it happen."},
-	{"at": 15.5, "element": "queue",
+	{"id": "queue", "at": 15.5, "element": "queue",
 		"text": "Your view is live, but your commands arrive late. Each one waits here until the ship has it."},
-	{"at": 20.0, "element": "", "easy_rock": true,
+	{"id": "rock_ahead", "at": 20.0, "element": "", "easy_rock": true,
 		"text": "Rock ahead. Steer early with W A S D: your command takes a moment to arrive."},
 ]
 const DEMO_BEATS: Array[Dictionary] = [
-	{"at": 2.0, "element": "delay",
+	{"id": "demo", "at": 2.0, "element": "delay",
 		"text": "Your commands arrive late. This is how late. Steer early."},
 ]
 
@@ -50,7 +50,7 @@ func update(field_t: float, field: LaunchField, rocket: LaunchRocket) -> void:
 		# on screen while the game is frozen, dead ahead of where the ship is now
 		field.spawn_at(rocket.pos, Tuning.LAUNCH_EASY_ROCK_M, Tuning.LAUNCH_EASY_ROCK_SIZE)
 	shown.append(str(beat["element"]))
-	Audio.voice(str(beat["text"]), "control")   # Houston reads the beat out
+	Audio.voice(str(beat["text"]), "control", "teach:" + str(beat["id"]))   # Houston reads it out
 	HUD.teach(str(beat["element"]), str(beat["text"]))
 
 
