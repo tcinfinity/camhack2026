@@ -66,7 +66,7 @@ func tick(rover: RunRover) -> void:
 			ACTIVE:
 				if Link.now >= item["end_at"]:
 					item["state"] = DONE
-					_clear_views(item)
+					_untrack(item)   # the view stays: it cools where it lies until pruned
 				elif type != "ash_cloud" and not rover.airborne() \
 						and rover.occupied_lane() in item["lanes"] \
 						and rover.distance >= item["at"] - LavaRules.half_m(type) \

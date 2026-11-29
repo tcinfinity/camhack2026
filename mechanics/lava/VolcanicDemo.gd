@@ -4,7 +4,9 @@ extends Node
 ## them by itself; W/S/A/D/Space work too.
 ## Flags after `--`: --preset=hell, --camera-tier=N, --manual (no scripted
 ## commands), --from=metres, --pool (the site's own road chunks, hardest last,
-## with rocks and cracks, run through VolcanicRun as a surface run would).
+## with rocks and cracks, run through VolcanicRun as a surface run would),
+## --still=lava_flow|lava_bomb (a parked rover and a near camera: one hazard,
+## warned at once, to watch it arrive and cool).
 
 const LENGTH_M := 700.0
 const POOL_ROAD: Array[String] = ["start", "bomb", "flow_left", "ash", "crack", "twin_bombs",
@@ -91,7 +93,11 @@ func _ready() -> void:
 	_markers = RunMarkers.new()
 	_markers.level = _level
 	feed.world.add_child(_markers)
-	if not GameState.has_arg("--pool"):
+	if GameState.arg_value("--still") != "":
+		set_physics_process(false)
+		var type := GameState.arg_value("--still")
+		_hazards.call_in({"type": type, "at": from + 16.0, "lane": 0, "side": "left", "reach": 2})
+	elif not GameState.has_arg("--pool"):
 		_hazards.add_events(EVENTS.filter(func(e: Dictionary) -> bool: return e["at"] > from))
 	_start = _rover.get_true_state()
 	Link.set_craft(_rover)
@@ -125,6 +131,11 @@ func _process(_delta: float) -> void:
 		Link.send({"type": SCRIPT_SENDS[_next_send][1]})
 		_next_send += 1
 	_draw(shown)
+	if GameState.arg_value("--still") != "":
+		var at := -_rover_view.position.z + 16.0
+		_camera.position = Vector3(3.5, _level.height_at(at) + 5.0, -(at - 10.0))
+		_camera.look_at(Vector3(-2.0, _level.height_at(at), -at))
+		_hazards.tick(_rover)
 	_guides.update(d)
 	_markers.update(shown)
 	_pool.update(_camera, d)
