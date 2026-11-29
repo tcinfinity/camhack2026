@@ -82,7 +82,7 @@ var _restart_in := -1.0
 var _endless: RunEndless      # null on the authored story run and the tutorial
 var _tutorial: RunTutorial    # null except on the first surface run
 var _end_held := 0.0          # tutorial: seconds stood at the end
-var _echo: EchoEncounter      # null unless the flag "echo_hurler" is on (CB-003 §5)
+var _echo: EchoEncounter      # the miniboss; null on runs without one
 var _stats := {}              # Loadout.stats() on prospecting runs
 var _cargo: RunCargo          # null on the authored story run only
 var _ice: IceTrack            # null off icy sites
@@ -193,15 +193,14 @@ func tutorial() -> RunTutorial:
 	return _tutorial
 
 
-## The Echo Hurler on prospecting runs (enemies/), behind a flag that is off:
-## --run-echo turns it on; the "echo_demo" meta (HurlerDemo) also equips the rover.
+## The miniboss on prospecting runs (enemies/), once EchoEncounter.wanted():
+## --run-echo forces it, and the "echo_demo" meta (HurlerDemo) also equips the rover.
 func _add_echo(world: Node3D) -> void:
-	if GameState.has_arg("--run-echo"):
-		GameState.flags["echo_hurler"] = true
-	if not (GameState.flag("echo_hurler") or has_meta("echo_demo")):
+	if not (EchoEncounter.wanted() or has_meta("echo_demo")):
 		return
 	_echo = EchoEncounter.new()
 	world.add_child(_echo)
+	_echo.hurler.hazards = hazards
 	_echo.setup(_level, _endless.gen.site_id)
 	if has_meta("echo_demo"):
 		_echo.demo()
