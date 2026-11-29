@@ -1,7 +1,12 @@
 {
-	"echo_probe": {"name": "Echo probe", "cost": {"iron": 6}, "text": "Reveals what a dense echo holds: rare ore, a void or gas."},
-	"deep_sonar": {"name": "Deep sonar charge", "cost": {"iron": 8, "ice": 2}, "text": "One large mapping pulse."},
-	"brace_kit": {"name": "Brace kit", "cost": {"iron": 5}, "text": "Stabilises unstable tiles."},
-	"cooling_pack": {"name": "Cooling pack", "cost": {"ice": 8}, "text": "More safe time below the heat limit."},
-	"signal_buoy": {"name": "Signal buoy", "cost": {"lumenite": 3}, "text": "Briefly pushes the radio shadow deeper."}
+	"echo_probe": {"name": "Echo probe", "cost": {"iron": 6}, "text": "Reveals what a dense echo holds: rare ore, a void or gas.",
+		"preview": {"parts": ["probe_rack"]}},
+	"deep_sonar": {"name": "Deep sonar charge", "cost": {"iron": 8, "ice": 2}, "text": "One large mapping pulse.",
+		"preview": {"parts": ["sonar_puck"]}},
+	"brace_kit": {"name": "Brace kit", "cost": {"iron": 5}, "text": "Stabilises unstable tiles.",
+		"preview": {"parts": ["brace_struts"]}},
+	"cooling_pack": {"name": "Cooling pack", "cost": {"ice": 8}, "text": "More safe time below the heat limit.",
+		"preview": {"parts": ["cooling_fins"]}},
+	"signal_buoy": {"name": "Signal buoy", "cost": {"lumenite": 3}, "text": "Briefly pushes the radio shadow deeper.",
+		"preview": {"parts": ["buoy"]}}
 }
