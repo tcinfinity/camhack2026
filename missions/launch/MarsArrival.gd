@@ -2,8 +2,10 @@ class_name MarsArrival
 extends Node
 ## After the asteroid field: Mars is ahead (the same planet and chase view the
 ## field ended on), the player trims the periapsis into the capture corridor
-## with W / S under the delay, then the ship turns, burns into orbit and
-## settles. Emits done; Launch then finishes. Owner: E.
+## with W / S under the delay. Then the ship flips end over end on its jets to
+## point the engine the way it is going, burns into orbit, trims itself on the
+## jets while the camera pulls back and the orbit line closes round Mars. Emits
+## done; Launch then finishes. Owner: E.
 ##
 ## A second into the approach the game pauses to say: hold S, lower the orbit
 ## into the green band (the gauge lights up).
@@ -21,8 +23,20 @@ const SKY := preload("res://art/space_sky.gdshader")
 const ORBIT_MARS_POS := Vector3(40.0, -240.0, -150.0)
 const ORBIT_MARS_RADIUS := 215.0
 const SHIP_CENTRE := 2.3     # metres up the rocket art; it turns about this
+## Attitude thruster pods on the ship: height, radius, first angle (pair 0 then
+## pitches it in the plane the side camera sees).
+const PODS := {"y": 3.1, "radius": 0.5, "angle": -PI * 0.5}
+const CUTOFF_KICK := Vector3(0.11, 0.05, 0.07)   # rad/s the engine leaves behind
+## The pulled-back view of the closed orbit.
+const MAP_MARS_RADIUS := 9.0
+const MAP_ORBIT_RADIUS := 12.5
+const LINE_WIDTH := 0.0045   # of its distance from the camera: about 4 px
+const SIDE_CAM := Vector3(11.0, 2.6, 6.5)
+const SIDE_LOOK := Vector3(0.0, -1.0, -2.0)
+const MAP_CAM := Vector3(37.0, 1.0, 9.0)
+const MAP_LOOK := Vector3(0.0, -9.5, -5.0)
 
-var phase := "approach"      # approach | burn | orbit | done
+var phase := "approach"      # approach | flip | burn | orbit | done
 var periapsis := Tuning.ARRIVAL_PERIAPSIS_KM   # TRUE, km
 var on_target := false       # inside the corridor when the window closed
 var autopilot := GameState.has_arg("--autoplay")
@@ -31,6 +45,13 @@ var _t := 0.0                # seconds in the phase
 var _trim := 0.0             # -1..1 as the ship has it
 var _axis := 0.0             # last input sent
 var _window_s: float = Tuning.pick(Tuning.ARRIVAL_TRIM_S, Tuning.ARRIVAL_TRIM_DEMO_S)
+var _flip_s: float = Tuning.pick(Tuning.ARRIVAL_FLIP_S, Tuning.ARRIVAL_FLIP_DEMO_S)
+var _call_s: float = Tuning.pick(Tuning.ARRIVAL_CALL_S, Tuning.ARRIVAL_CALL_DEMO_S)
+var _called := false         # "captured" has been said
+var _closed := false         # the orbit line has met itself
+var _heard := 0              # jet pulses sounded
+var _rcs: Rcs
+var _orbit_line := MeshInstance3D.new()
 var _burn_s: float = Tuning.pick(Tuning.ARRIVAL_BURN_S, Tuning.ARRIVAL_BURN_DEMO_S)
 var _orbit_s: float = Tuning.pick(Tuning.ARRIVAL_ORBIT_S, Tuning.ARRIVAL_ORBIT_DEMO_S)
 var _feed: FeedView
@@ -123,16 +144,49 @@ func step(dt: float) -> void:
 			periapsis += _trim * Tuning.ARRIVAL_TRIM_KM_S * dt
 			if _t >= _window_s:
 				_close_window()
+		"flip":
+			_correct(dt)
+			if _t >= _flip_s:
+				_rcs.mode = "gimbal"   # the engine steers while it burns
+				_enter("burn")
+				Audio.sfx("impact", 0.6)
 		"burn":
-			periapsis = move_toward(periapsis, Tuning.ARRIVAL_TARGET_KM, Tuning.ARRIVAL_TRIM_KM_S * dt * 2.0)
+			_correct(dt)
 			if _t >= _burn_s:
+				_rcs.mode = "hold"
+				_rcs.kick(CUTOFF_KICK)
 				_enter("orbit")
-				Link.radio("arrival_orbit")
-				Audio.sfx("powerup")
+				Audio.sfx("impact", 0.45)
+				if not GameState.demo_mode:
+					Link.radio("arrival_cutoff")
 		"orbit":
+			if not _called and _t >= _call_s:
+				_called = true
+				Link.radio("arrival_orbit")
+			if not _closed and orbit_closed() >= 1.0:
+				_closed = true
+				Audio.sfx("powerup")
 			if _t >= _orbit_s:
 				phase = "done"
 				done.emit()
+	_rcs.step(dt)
+	if _rcs.pulses > _heard:
+		_heard = _rcs.pulses
+		Audio.sfx("impact", 3.5)
+
+
+## The computer brings the periapsis the rest of the way while it turns and burns.
+func _correct(dt: float) -> void:
+	periapsis = move_toward(periapsis, Tuning.ARRIVAL_TARGET_KM, Tuning.ARRIVAL_TRIM_KM_S * dt * 2.0)
+
+
+## How much of the orbit line is drawn, 0..1.
+func orbit_closed() -> float:
+	if phase == "done":
+		return 1.0
+	if phase != "orbit":
+		return 0.0
+	return smoothstep(0.08, Tuning.ARRIVAL_CLOSED, _t / _orbit_s)
 
 
 ## Pause-and-teach, with the gauge lifted above the dim.
@@ -165,7 +219,13 @@ func _close_window() -> void:
 	_trim = 0.0
 	Link.radio("arrival_good" if on_target else "arrival_assist")
 	HUD.set_hints("")
-	_enter("burn")
+	_enter("flip")
+	Link.radio("arrival_flip")
+	# Pulse, coast, opposite pulse, and a moment to settle before the burn.
+	var seconds := _flip_s * 0.86
+	var pulse := _flip_s * 0.18
+	_rcs.accel = PI / ((seconds - pulse) * pulse)
+	_rcs.slew(_rcs.pair_axis(0), PI, seconds, pulse)
 
 
 ## Allows for what is still on its way: where the periapsis will be when a
@@ -184,40 +244,81 @@ func _fly() -> void:
 	_send(0.0 if absf(error) < Tuning.ARRIVAL_CORRIDOR_KM * 0.5 else signf(error))
 
 
-## How far through the turn-and-burn: 0 while approaching, 1 in orbit.
-func _capture() -> float:
+## How far from the approach view to the orbit view: 0 approaching, 1 burnt.
+func _arrived() -> float:
 	match phase:
 		"approach":
 			return 0.0
+		"flip":
+			return smoothstep(0.0, 1.0, _t / (_flip_s + _burn_s))
 		"burn":
-			return smoothstep(0.0, 1.0, _t / _burn_s)
+			return smoothstep(0.0, 1.0, (_flip_s + _t) / (_flip_s + _burn_s))
 	return 1.0
+
+
+## How far the camera has pulled back to see the whole orbit.
+func _pulled_back() -> float:
+	if phase == "done":
+		return 1.0
+	if phase != "orbit":
+		return 0.0
+	return smoothstep(0.0, 1.0, _t / (_orbit_s * 0.55))
 
 
 func render() -> void:
 	if _overlay.highlight and not HUD.is_teaching():
 		_end_teach()
 	var near := clampf(_t / _window_s, 0.0, 1.0) if phase == "approach" else 1.0
-	var c := _capture()
-	_mars.scale = Vector3.ONE * lerpf(MarsPlanet.END_RADIUS * lerpf(1.0, 1.35, near), ORBIT_MARS_RADIUS, c)
-	_mars.position = MarsPlanet.END_POS.lerp(ORBIT_MARS_POS, c)
+	var c := _arrived()
+	var back := _pulled_back()
+	var com := Vector3(0.0, 0.0, -SHIP_CENTRE)
+	var size := lerpf(MarsPlanet.END_RADIUS * lerpf(1.0, 1.35, near), ORBIT_MARS_RADIUS, c)
+	var centre := MarsPlanet.END_POS.lerp(ORBIT_MARS_POS, c)
+	_mars.scale = Vector3.ONE * lerpf(size, MAP_MARS_RADIUS, back)
+	_mars.position = centre.lerp(com + Vector3.DOWN * MAP_ORBIT_RADIUS, back)
 	if phase == "orbit" or phase == "done":
 		_mars.rotation.y = MarsPlanet.SPIN_Y + _t * 0.03
-	# Turn engine-first, burn, and stay that way in orbit.
-	var turn := smoothstep(0.0, 0.35, c)
-	_ship.rotation.x = lerpf(-PI * 0.5, PI * 0.5, turn)
-	_ship.rotation.y = 0.0
-	var burning := phase == "burn" and turn >= 1.0
+	_rcs.apply()
+	var burning := phase == "burn"
 	_rocket.flame = 1.0 if burning else (0.35 if phase == "approach" and _trim != 0.0 else 0.0)
-	# From the field's chase view round to the ship's side.
-	var swing := smoothstep(0.0, 0.6, c)
-	var pos := Vector3(0.0, Tuning.LAUNCH_CAM_UP, Tuning.LAUNCH_CAM_BACK).lerp(Vector3(11.0, 2.6, 6.5), swing)
-	var look := Vector3(0.0, 0.0, -20.0).lerp(Vector3(0.0, -1.0, -2.0), swing)
-	_camera.position = pos
-	_camera.look_at(look)
+	# From the field's chase view round to the ship's side while it flips, then
+	# back far enough to see the orbit.
+	var swing := 0.0 if phase == "approach" else 1.0
+	if phase == "flip":
+		swing = smoothstep(0.0, 1.0, _t / _flip_s)
+	var pos := Vector3(0.0, Tuning.LAUNCH_CAM_UP, Tuning.LAUNCH_CAM_BACK).lerp(SIDE_CAM, swing)
+	var look := Vector3(0.0, 0.0, -20.0).lerp(SIDE_LOOK, swing)
+	_camera.position = pos.lerp(MAP_CAM, back)
+	_camera.look_at(look.lerp(MAP_LOOK, back))
+	_draw_orbit(com, orbit_closed())
 	_feed.set_quality(lerpf(Tuning.FIELD_QUALITY.y, Tuning.MARS_QUALITY, maxf(near * 0.5, c)))
 	_feed.suppress_glitch(1.0)
 	_draw_overlay()
+
+
+## The path round Mars, from the ship forward, as far as `closed` (0..1).
+func _draw_orbit(com: Vector3, closed: float) -> void:
+	var mesh := _orbit_line.mesh as ImmediateMesh
+	mesh.clear_surfaces()
+	if closed <= 0.0:
+		return
+	var out := com - _mars.position
+	var radius := out.length()
+	out /= radius
+	var ahead := (Vector3.FORWARD - out * Vector3.FORWARD.dot(out)).normalized()
+	var side := out.cross(ahead)
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var steps := maxi(ceili(closed * 128.0), 1)
+	for i in steps + 1:
+		var a := TAU * closed * i / steps
+		var spoke := out * cos(a) + ahead * sin(a)
+		var at := _mars.position + spoke * radius
+		# A cross of two ribbons would be overkill: one, turned to the camera.
+		var across := (_camera.position - at).cross(side.cross(spoke)).normalized() \
+			* _camera.position.distance_to(at) * LINE_WIDTH * 0.5
+		mesh.surface_add_vertex(at - across)
+		mesh.surface_add_vertex(at + across)
+	mesh.surface_end()
 
 
 func _draw_overlay() -> void:
@@ -226,12 +327,13 @@ func _draw_overlay() -> void:
 	_overlay.periapsis = shown
 	_overlay.in_corridor = in_corridor(shown)
 	_overlay.countdown = maxf(_window_s - _t, 0.0)
+	_overlay.closed = orbit_closed()
 	_overlay.alpha = smoothstep(0.0, 1.0, _t) if phase == "approach" else 1.0
 	_overlay.clock_text = EarthLaunch.clock_string(Tuning.ARRIVAL_MET[phase if phase != "done" else "orbit"]
 		+ _t)
 	_overlay.queue_redraw()
-	var text: String = {"approach": "Lower the orbit into the green band", "burn": "Orbit insertion burn"}.get(phase,
-		"In Mars orbit")
+	var text: String = {"approach": "Lower the orbit into the green band", "flip": "Flipping engine first",
+		"burn": "Orbit insertion burn"}.get(phase, "In Mars orbit" if orbit_closed() >= 1.0 else "Settling into orbit")
 	HUD.set_objective("ARRIVAL", text, -1.0, "Mars")
 
 
@@ -255,16 +357,33 @@ func _build_world() -> void:
 	sky.height = SpaceScenery.SKY_RADIUS * 2.0
 	var mat := ShaderMaterial.new()
 	mat.shader = SKY
+	mat.render_priority = -100   # first, or it paints over the jets and flames
 	world.add_child(ArtKit.part(sky, mat))
 	_mars.approach(1.0)
 	world.add_child(_mars)
 	world.add_child(_ship)
-	_rocket = ROCKET_ART.new()
-	_rocket.position.y = -SHIP_CENTRE
-	var hull := Node3D.new()   # nose-down-range: the art's origin is the tail
-	hull.add_child(_rocket)
-	hull.position.y = SHIP_CENTRE
+	_ship.rotation.x = -PI * 0.5   # nose down-range; the art's origin is the tail
+	var hull := Node3D.new()       # turned about the centre of mass by the jets
 	_ship.add_child(hull)
+	_rocket = ROCKET_ART.new()
+	hull.add_child(_rocket)
+	var metal := ArtKit.material(Color("3a3c44"), 0.45, 0.7)
+	for k in 4:
+		var a: float = float(PODS["angle"]) + TAU * k / 4.0
+		var pod := ArtKit.part(ArtKit.rounded_box(Vector3(0.09, 0.2, 0.14), 0.03), metal,
+			Vector3(cos(a), 0.0, sin(a)) * (float(PODS["radius"]) - 0.02) + Vector3(0.0, float(PODS["y"]), 0.0))
+		pod.rotation.y = -a
+		hull.add_child(pod)
+	_rcs = Rcs.new(hull, Vector3(0.0, SHIP_CENTRE, 0.0), PODS, Vector2(2.4, 0.36), 1.0, 1.6)
+	var line := StandardMaterial3D.new()
+	line.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	line.albedo_color = HudStyle.GREEN
+	line.cull_mode = BaseMaterial3D.CULL_DISABLED
+	line.disable_fog = true
+	_orbit_line.mesh = ImmediateMesh.new()
+	_orbit_line.material_override = line
+	_orbit_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(_orbit_line)
 	_camera.fov = 60.0
 	_camera.far = 2000.0
 	_camera.current = true

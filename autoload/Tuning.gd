@@ -228,12 +228,17 @@ const ARRIVAL_CORRIDOR_KM := 60.0     # either side of the target
 const ARRIVAL_TRIM_KM_S := 100.0      # km of periapsis per second of thrust
 const ARRIVAL_TRIM_S := 14.0          # the window before the insertion burn
 const ARRIVAL_TRIM_DEMO_S := 8.0
+const ARRIVAL_FLIP_S := 6.0           # end over end on the jets, engine first
+const ARRIVAL_FLIP_DEMO_S := 2.6
 const ARRIVAL_BURN_S := 5.0
 const ARRIVAL_BURN_DEMO_S := 3.0
-const ARRIVAL_ORBIT_S := 4.0
-const ARRIVAL_ORBIT_DEMO_S := 3.0   # "Captured" is heard out
+const ARRIVAL_ORBIT_S := 6.0          # settle on the jets while the orbit closes
+const ARRIVAL_ORBIT_DEMO_S := 3.4
+const ARRIVAL_CALL_S := 3.0           # "Captured", this far into the orbit part
+const ARRIVAL_CALL_DEMO_S := 0.5      # ... early enough to be heard out
+const ARRIVAL_CLOSED := 0.62          # share of the orbit part at which the line closes
 ## Mission-elapsed seconds on the clock in each part (about 203 days out).
-const ARRIVAL_MET := {"approach": 17560800.0, "burn": 17568000.0, "orbit": 17571600.0}
+const ARRIVAL_MET := {"approach": 17560800.0, "flip": 17567400.0, "burn": 17568000.0, "orbit": 17571600.0}
 const MARS_QUALITY := 0.3             # camera quality at Mars
 # Entry cutscene and "prepare for landing", before the landing controls.
 const ENTRY_S := 8.0

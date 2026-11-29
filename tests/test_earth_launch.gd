@@ -228,7 +228,8 @@ func test_the_field_leads_to_mars_and_the_launch_ends_in_orbit() -> void:
 	check_eq(launch._phase, "arrival", "approaching Mars")
 	check(not launch.is_flying() and not launch._feed.visible, "the field is over")
 	check_near(Link.delay, Tuning.ARRIVAL_DELAY, 0.001, "arrival delay")
-	_arrival_tick(Tuning.ARRIVAL_TRIM_S + Tuning.ARRIVAL_BURN_S + Tuning.ARRIVAL_ORBIT_S + 0.5)
+	_arrival_tick(Tuning.ARRIVAL_TRIM_S + Tuning.ARRIVAL_FLIP_S + Tuning.ARRIVAL_BURN_S
+		+ Tuning.ARRIVAL_ORBIT_S + 0.5)
 	check_eq(results.size(), 1, "finished once, in orbit")
 	check(not launch._arrival.on_target, "nobody trimmed: the computer did")
 	check_near(launch._arrival.periapsis, Tuning.ARRIVAL_TARGET_KM, 1.0, "captured anyway")
