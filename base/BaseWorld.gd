@@ -2,6 +2,14 @@ extends Node3D
 ## The 3D base diorama (CB-003 §1.1, docs/design/11-base-hub-mk4.png): terrain,
 ## the buildings on their plots, the sunset rig, drifting dust and a slowly
 ## swaying camera. Goes inside a FeedView, so it renders at the camera tier.
+##
+## Graphics quality (on top of GraphicsQuality, which drops AO, fog and bloom on
+## Low): Low has short shadows, thin motes and no dust devil; Medium the
+## shadows a little longer; High is the tuned look, with a soft glow round the
+## marker lights; Ultra is the sunset of the reference: light shafts from the
+## low sun, a light warm haze that takes the sky's colour, a wide bloom, a soft
+## far blur on the mesas, a softer warmer grade, more dust in the air and the
+## marker lights throwing warm pools of light on the ground.
 ## Owner: WS-1.
 
 const SKY_SHADER := preload("res://art/base/base_sky.gdshader")
@@ -15,6 +23,10 @@ const ORBIT_PERIOD_S := 70.0
 const DAY_PERIOD_S := 360.0 # sunset -> night -> sunset; 0 = the reference sunset
 const DEVIL_AT := Vector3(-48, 0, -135)   # the dust devil on the horizon
 const SUN_DIR := Vector3(0.292, 0.03, -0.956)    # where the sky draws the sun
+## Light depth haze: far out, never a wall (the mesas stay in view).
+const FOG_BEGIN := 150.0
+const FOG_END := 1100.0
+const FOG_DENSITY := 0.4
 const LIGHT_DIR := Vector3(0.292, 0.2, -0.956)  # a little higher, so the ground is lit
 
 var camera: Camera3D
@@ -27,11 +39,17 @@ var _preview: Node3D
 var _sun: DirectionalLight3D
 var _sky := ShaderMaterial.new()
 var _plots := {}   # id -> Node3D holding the plot's current look
+var _terrain := BaseTerrain.new()
+var _motes: CPUParticles3D
+var _devil: CPUParticles3D
+var _halos := Node3D.new()   # glow round the marker lights: High and Ultra
+var _lamp_lights: Array[OmniLight3D] = []   # Ultra
+var _blur := SceneLook.far_blur(170.0, 300.0, 0.04)
 var _states := {}  # id -> "empty" | "scaffold" | "tierN"
 
 
 func _init() -> void:
-	add_child(BaseTerrain.new().build())
+	add_child(_terrain.build())
 	for id: String in BaseArt.PLOTS:
 		var holder := Node3D.new()
 		holder.name = "Plot_" + id
@@ -40,6 +58,7 @@ func _init() -> void:
 		set_building(id, 0, false)
 	_build_rig()
 	_build_dust()
+	_build_halos()
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_FRUSTUM
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
@@ -149,11 +168,51 @@ func set_night(night: float) -> void:
 
 ## The camera tier switches the costly features, as MarsEnvironment does.
 func apply_tier(tier: int) -> void:
-	var t: Dictionary = Tuning.CAMERA_TIERS[clampi(tier, 1, Tuning.CAMERA_TIERS.size()) - 1]
+	var t: Dictionary = Tuning.CAMERA_TIERS[clampi(GraphicsSettings.look_tier(tier), 1, Tuning.CAMERA_TIERS.size()) - 1]
 	_sun.shadow_enabled = bool(t.get("shadows", false))
 	environment.ssao_enabled = bool(t.get("ssao", false))
 	environment.volumetric_fog_enabled = bool(t.get("volumetric", false))
 	environment.glow_intensity = float(t.get("glow", 0.6))
+	# The graphics quality (GraphicsQuality) re-applies on top of these after this.
+	GraphicsQuality.authored(environment, ["ssao_enabled", "volumetric_fog_enabled"])
+	_apply_quality()
+
+
+## The graphics quality's share of the diorama (see the header); safe to repeat.
+func _apply_quality() -> void:
+	var q := GraphicsSettings.level()
+	var ultra := q == GraphicsSettings.ULTRA
+	_sun.directional_shadow_max_distance = SceneLook.pick([90.0, 150.0, 200.0, 260.0])
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS \
+		if q == GraphicsSettings.LOW else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	_sun.light_volumetric_fog_energy = 1.5 if ultra else 1.0
+	environment.volumetric_fog_density = 0.0009 if ultra else 0.0012
+	environment.fog_aerial_perspective = 0.25 if ultra else 0.0
+	environment.fog_sun_scatter = 0.12 if ultra else 0.04
+	environment.glow_bloom = 0.08 if ultra else 0.01
+	environment.glow_hdr_threshold = 0.9 if ultra else 1.1
+	SceneLook.grade(environment, 1.0, 0.9, 1.05)
+	GraphicsQuality.authored(environment, ["glow_bloom"])
+	camera.attributes = _blur if ultra else null
+	var share: float = SceneLook.pick([0.35, 0.7, 1.0, 1.6])
+	_motes.amount = maxi(1, roundi(220 * share))
+	_devil.visible = q >= GraphicsSettings.MEDIUM
+	_devil.emitting = _devil.visible
+	_halos.visible = q >= GraphicsSettings.HIGH
+	if ultra and _lamp_lights.is_empty():
+		for at in _terrain.lamps:
+			var lamp := OmniLight3D.new()
+			lamp.light_color = Color("ffb35c")
+			lamp.light_energy = 1.4
+			lamp.omni_range = 5.0
+			lamp.omni_attenuation = 1.6
+			lamp.position = at + Vector3(0, 0.3, 0)
+			add_child(lamp)
+			_lamp_lights.append(lamp)
+	elif not ultra and not _lamp_lights.is_empty():
+		for lamp in _lamp_lights:
+			lamp.queue_free()
+		_lamp_lights.clear()
 
 
 func _place_camera(t: float) -> void:
@@ -182,9 +241,9 @@ func _build_rig() -> void:
 	environment.glow_bloom = 0.01
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
-	environment.fog_depth_begin = 60.0
-	environment.fog_depth_end = 520.0
-	environment.fog_density = 0.55
+	environment.fog_depth_begin = FOG_BEGIN
+	environment.fog_depth_end = FOG_END
+	environment.fog_density = FOG_DENSITY
 	environment.fog_sky_affect = 0.0
 	environment.fog_sun_scatter = 0.04
 	environment.volumetric_fog_density = 0.0018
@@ -245,6 +304,8 @@ func _particles(amount: int, size: float, colour: Color) -> CPUParticles3D:
 
 func _build_dust() -> void:
 	var motes := _particles(220, 0.16, Color(1.0, 0.86, 0.72, 0.5))
+	motes.set_meta(GraphicsQuality.MANAGED, true)   # _apply_quality sets its amount
+	_motes = motes
 	motes.position = Vector3(0, 7, 0)
 	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	motes.emission_box_extents = Vector3(45, 7, 35)
@@ -253,6 +314,7 @@ func _build_dust() -> void:
 	motes.initial_velocity_min = 0.4
 	motes.initial_velocity_max = 1.6
 	var devil := _particles(160, 7.0, Color(0.82, 0.56, 0.43, 0.07))
+	_devil = devil
 	devil.position = DEVIL_AT
 	devil.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	devil.emission_sphere_radius = 2.5
@@ -263,3 +325,27 @@ func _build_dust() -> void:
 	devil.lifetime = 9.0
 	devil.preprocess = 9.0
 
+
+
+## A soft additive glow round each marker light, for the bloom to widen.
+func _build_halos() -> void:
+	_halos.name = "LampHalos"
+	add_child(_halos)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.albedo_texture = SceneLook.dot()
+	mat.albedo_color = Color(2.0, 1.2, 0.5, 0.4)
+	mat.disable_fog = true
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.8, 0.8)
+	quad.material = mat
+	for at in _terrain.lamps:
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = at
+		_halos.add_child(mi)

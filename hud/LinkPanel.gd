@@ -82,10 +82,14 @@ func _ready() -> void:
 	_show_tier(GameState.camera_tier)
 
 
+## The badge names the rover's camera; the label says what the feed is drawn
+## at, which the graphics quality may raise (GraphicsSettings.look_tier).
 func _show_tier(tier: int) -> void:
-	var t: Dictionary = Tuning.CAMERA_TIERS[clampi(tier, 1, Tuning.CAMERA_TIERS.size()) - 1]
+	var n := Tuning.CAMERA_TIERS.size()
+	var t: Dictionary = Tuning.CAMERA_TIERS[clampi(tier, 1, n) - 1]
+	var drawn: Dictionary = Tuning.CAMERA_TIERS[clampi(GraphicsSettings.look_tier(tier), 1, n) - 1]
 	_tier_name.text = "CAM " + str(t["name"])
-	_tier_label.text = str(t["label"])
+	_tier_label.text = str(drawn["label"])
 
 
 ## While the shown FeedView has a quality set, the badge names no tier.

@@ -75,7 +75,15 @@ static func material() -> ShaderMaterial:
 	mat.shader = SHADER
 	mat.set_shader_parameter("noise_tex", _noise_texture(false))
 	mat.set_shader_parameter("normal_tex", _noise_texture(true))
+	mat.set_shader_parameter("detail", GraphicsSettings.level())
 	return mat
+
+
+## Sets the shared ground material's detail to a graphics quality (0 Low .. 3
+## Ultra, see run_ground.gdshader). RunAtmosphere calls it when the look re-applies.
+static func set_detail(quality: int) -> void:
+	if _material != null:
+		_material.set_shader_parameter("detail", quality)
 
 
 static func _noise_texture(as_normal: bool) -> NoiseTexture2D:

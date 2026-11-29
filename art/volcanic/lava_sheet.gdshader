@@ -47,7 +47,10 @@ void fragment() {
 	}
 	float rim = 1.0 - smoothstep(0.0, 0.55, edge);
 	vec2 vel = radial ? vec2(0.12, 0.08) : vec2(speed * (0.45 + 0.55 * smoothstep(0.0, 1.2, edge)), 0.0);
-	float t = lava_flowing(UV, vel, TIME, max(max(rim * 0.85, 0.3), 1.0 - heat));
+	float t = lava_flowing(UV, vel, TIME, max(max(rim * 0.85, 0.15), 1.0 - heat));
+	if (detail >= 3) {
+		t += lava_glints(UV, TIME) * 0.2 * smoothstep(0.5, 0.75, t) * heat;
+	}
 	// the margins chill first; the advancing nose keeps breaking its crust
 	float nose = radial ? 0.0 : 1.0 - smoothstep(0.05, 0.5, front_m + 0.1 - UV.x);
 	t *= 1.0 - rim * 0.4;
@@ -58,5 +61,5 @@ void fragment() {
 	// a thin skin of glow at the very edge keeps the outline readable
 	t = max(t, (1.0 - smoothstep(0.0, 0.09, edge)) * 0.62);
 	// cold rock keeps its plates and folds, faintly
-	ALBEDO = lava_colour(t * pow(heat, 0.7)) + vec3(0.12, 0.085, 0.085) * t * (1.0 - heat);
+	ALBEDO = lava_colour(clamp(t, 0.0, 1.0) * pow(heat, 0.7)) + vec3(0.12, 0.085, 0.085) * t * (1.0 - heat);
 }
