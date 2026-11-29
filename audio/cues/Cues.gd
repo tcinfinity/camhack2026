@@ -37,7 +37,11 @@ func prewarm() -> void:
 		for id: String in CueSynth.CUES:
 			if _quitting:
 				return
-			CueSynth.stream(id), false, "scene cues")
+			CueSynth.stream(id)
+		for track: String in BossMusic.TRACKS:
+			if _quitting:
+				return
+			BossMusic.stream(track), false, "scene cues")
 
 
 func finish_prewarm() -> void:
