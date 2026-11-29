@@ -129,6 +129,17 @@ func test_a_missed_missile_raises_the_delay_and_running_out_loses() -> void:
 	check_eq(fight.outcome, {"won": false, "reason": "out_of_missiles"})
 
 
+## Timothy: the final level's one-way delay is 0.5 s, in every phase it is driven.
+func test_the_delay_is_half_a_second_in_every_driven_phase() -> void:
+	_open()
+	fight.rover.hull = 99
+	check_near(Link.delay, 0.5, 0.001, "at the start")
+	for phase: int in [Fight.STATIC, Fight.SURGE]:
+		fight.skip_to(phase)
+		_play(2.0, false)
+		check_near(Link.delay, 0.5, 0.05, Fight.NAMES[phase])
+
+
 func test_the_jammer_pulses_the_delay_after_warning() -> void:
 	_open()
 	fight.rover.hull = 99

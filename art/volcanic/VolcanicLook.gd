@@ -56,6 +56,7 @@ static func ground_material(name := "cinder", rivers := true) -> ShaderMaterial:
 	mat.set_shader_parameter("river_base", float(p["river_x_m"]))
 	mat.set_shader_parameter("river_width", float(p["river_width_m"]))
 	mat.set_shader_parameter("river_glow", 1.0 if rivers else 0.0)
+	mat.set_shader_parameter("natural", name == "hell")
 	return LavaFX.track(mat)
 
 
@@ -69,6 +70,7 @@ static func lava_material(name := "cinder", width_m := 3.4, speed := 1.1) -> Sha
 		mat.set_shader_parameter(key, colour(p["lava"][key]))
 	mat.set_shader_parameter("width_m", width_m)
 	mat.set_shader_parameter("speed", speed)
+	mat.set_shader_parameter("natural", name == "hell")
 	return LavaFX.track(mat)
 
 

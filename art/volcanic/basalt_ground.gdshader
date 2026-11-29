@@ -20,6 +20,7 @@ uniform float river_base = 13.0;    // VolcanicScenery.river_x, for the glow on 
 uniform float river_width = 3.4;
 uniform float river_reach = 1.5;    // metres the banks' glow falls off over
 uniform float river_glow = 0.0;     // 0: no rivers beside this ground
+uniform bool natural = false;       // thin, dim, uneven cracks (the last fight)
 
 varying vec3 world;
 
@@ -103,7 +104,14 @@ void fragment() {
 	}
 	river *= smoothstep(road_half + 0.8, crack_from, abs(world.x)) * river_glow;
 	glow += vec3(warm.r, warm.g * 0.55, warm.b * 0.3) * river * 0.4 * gain;
+	if (natural) {
+		float broken = smoothstep(0.35, 0.7, 0.5 + 0.5 * sin(p.x * 2.3 + sin(p.y * 1.9) * 2.0) * sin(p.y * 1.7 + p.x));
+		crack = (1.0 - smoothstep(0.004, 0.03, edge)) * broken * open * off;
+		float slow = 0.5 + 0.5 * sin(world.z * 0.4 + world.x * 0.3 + TIME * 0.35);
+		glow = mix(vec3(0.3, 0.03, 0.004), vec3(0.75, 0.17, 0.025), slow) * crack;
+		glow += vec3(0.09, 0.012, 0.0) * river;
+	}
 	EMISSION = glow;
-	ALBEDO = mix(ALBEDO, warm * 0.4, crack);
+	ALBEDO = mix(ALBEDO, natural ? vec3(0.06, 0.01, 0.0) : warm * 0.4, crack);
 	ALBEDO = mix(ALBEDO, ALBEDO * 0.6 + warm * 0.08, clamp(river, 0.0, 1.0));
 }
