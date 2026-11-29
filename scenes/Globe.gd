@@ -6,15 +6,20 @@ extends Control
 ## resource panel; a briefing card offering a surface run or, where a deposit
 ## is known, a deep dig, then `launch(site_id, kind)`. Drag to rotate, scroll
 ## to zoom a little. Text uses the HUD style (read only). Owner: A.
+## CB-003: the tab row opens BASE, UPGRADES and LOGISTICS over the globe;
+## LOADOUT launches the open (or first open) site's surface run.
 ##
 ## Run alone: tools/godot.sh --path . res://scenes/Globe.tscn
 ## Capture:   ... -- --capture=out/globe.png --capture-after=2 [--globe-select=deep_canyon]
 ##            [--globe-explored=deep_canyon] [--globe-deposit=deep_canyon] [--globe-prospect=ash_ridge]
+##            [--globe-page=base|upgrades|logistics]
 
 ## kind: "run" (surface run) or "dig" (deep dig).
 signal launch(site_id: String, kind: String)
 
 const SHADER := preload("res://fx/hologram_globe.gdshader")
+const BASE := "res://base/Base.tscn"
+const LOGISTICS := "res://logistics/ShipmentsPanel.tscn"
 const BG_TOP := Color("0a0f1a")
 const BG_BOTTOM := Color("03050a")
 const SPIN := 0.07            # idle rotation, rad/s
@@ -28,6 +33,9 @@ const STATE_TEXT := {"locked": "LOCKED", "available": "AVAILABLE", "explored": "
 
 var sites: Array[Dictionary] = []
 var selected := ""             # site id whose briefing is open
+var page := "globe"            # "globe" | "base" | "upgrades" | "logistics"
+var tabs: HubTabs
+var _page: Control             # what covers the globe on other pages
 var _resources: ResourceStrip
 var hovered := ""
 var _view: SubViewport
@@ -54,6 +62,9 @@ func _ready() -> void:
 	_build_world()
 	_build_overlay()
 	_build_briefing()
+	tabs = HubTabs.new()
+	tabs.pressed.connect(show_page)
+	add_child(tabs)
 	SiteRegistry.check_unlocks()
 	GameState.site_changed.connect(func(_id: String) -> void: _refresh_states())
 	_refresh_states()
@@ -79,6 +90,57 @@ func _ready() -> void:
 	var pre := GameState.arg_value("--globe-select")
 	if pre != "":
 		select(pre)
+	var start := GameState.arg_value("--globe-page")
+	if start != "":
+		show_page(start)
+
+
+## What covers the globe, or null on the globe page.
+func page_node() -> Control:
+	return _page
+
+
+## A tab: "loadout" leaves for the loadout screen, the rest change the page.
+func show_page(which: String) -> void:
+	if which == "loadout":
+		show_page("globe")
+		proceed()
+		return
+	if which == page:
+		return
+	var from_base := page in ["base", "upgrades"]
+	page = which
+	tabs.show_active(page)
+	close_briefing()
+	_overlay.visible = page == "globe"
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if page == "globe" else SubViewport.UPDATE_DISABLED
+	if _page != null and not (from_base and page in ["base", "upgrades"]):
+		remove_child(_page)
+		_page.queue_free()
+		_page = null
+	if page == "globe":
+		_refresh_states()
+		_refresh_resources()
+		return
+	if _page == null:
+		_open_page()
+	if page != "logistics":
+		_page.show_tab(page)
+
+
+func _open_page() -> void:
+	if page == "logistics":
+		_page = LoadoutScreen.backdrop()
+		_page.mouse_filter = Control.MOUSE_FILTER_STOP
+		var panel: Control = (load(LOGISTICS) as PackedScene).instantiate()
+		panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_page.add_child(panel)
+	else:
+		_page = (load(BASE) as PackedScene).instantiate()
+	add_child(_page)
+	if page != "logistics":
+		_page.ui.tabs.visible = false
+	move_child(tabs, -1)
 
 
 ## Opens the briefing for an available or explored site and turns it to face
@@ -177,6 +239,8 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if page != "globe":
+		return
 	if selected != "" and (event.is_action_pressed("primary") or event.is_action_pressed("ui_accept")):
 		get_viewport().set_input_as_handled()
 		confirm()
@@ -368,10 +432,11 @@ func _build_overlay() -> void:
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
 	var title := VBoxContainer.new()
-	title.position = Vector2(HudStyle.INSET, HudStyle.INSET - 8.0)
+	title.position = Vector2(HudStyle.INSET, 112.0)  # below the tabs
 	title.add_theme_constant_override("separation", 2)
 	title.add_child(HudStyle.text("Mars · Base", 13, HudStyle.AMBER, "caps"))
 	title.add_child(HudStyle.text("Choose a site", 30, HudStyle.TEXT, "bold"))
+	title.add_child(preload("res://story/NextGoal.tscn").instantiate())  # CB-003 §7.2
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 14.0
 	title.add_child(gap)
@@ -379,12 +444,12 @@ func _build_overlay() -> void:
 	_resources = ResourceStrip.new()
 	title.add_child(_resources)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(title)
+	_overlay.add_child(title)
 	var hint := HudStyle.text("Drag to rotate · scroll to zoom · click a site", 12, HudStyle.TEXT_DIM, "caps")
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	hint.position = Vector2(HudStyle.INSET, -HudStyle.INSET)
 	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	add_child(hint)
+	_overlay.add_child(hint)
 
 
 func _build_briefing() -> void:

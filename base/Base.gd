@@ -1,7 +1,7 @@
 extends Control
 ## The hub's BASE view (CB-003 §1.1): the diorama through the camera feed at the
 ## player's current camera tier, with the building card. Click a building or use
-## left/right. GLOBE and LOADOUT emit tab_pressed for the hub. Owner: WS-1.
+## left/right. Tabs that leave the base emit tab_pressed for the hub. Owner: WS-1.
 ##
 ## Run alone: tools/godot.sh --path . res://base/Base.tscn
 ## Capture:   ... -- --capture=out/base.png --capture-after=3 [--camera-tier=4]
@@ -84,11 +84,15 @@ func pick(at: Vector2) -> String:
 	return best
 
 
-func _unhandled_input(event: InputEvent) -> void:
+## Clicks on the feed: the root control takes them, so not _unhandled_input.
+func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var id := pick(event.position)
 		if id != "":
 			select(id)
+
+
+func _unhandled_input(event: InputEvent) -> void:
 	var step := int(event.is_action_pressed("move_right")) - int(event.is_action_pressed("move_left"))
 	if step != 0:
 		var all := Buildings.ids()
