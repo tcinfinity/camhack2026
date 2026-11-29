@@ -57,8 +57,8 @@ func step(dt: float) -> Array[Dictionary]:
 				_enter("charge", events)
 		"charge":
 			_brake(dt)
-			ahead = maxf(ahead - Tuning.CHASE_ENC_RUN_MPS * dt, Tuning.CHASE_GAP_M)
-			if ahead <= Tuning.CHASE_GAP_M:
+			ahead = maxf(ahead - Tuning.CHASE_ENC_RUN_MPS * dt, Tuning.CHASE_ENC_CLOSE_M)
+			if ahead <= Tuning.CHASE_ENC_CLOSE_M:
 				_turn_round(events)
 	return events
 

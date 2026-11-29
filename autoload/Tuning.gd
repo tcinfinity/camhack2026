@@ -297,12 +297,13 @@ const CHASE_BLAST_HALF_M := 16.0       # half the marked stretch of lane; longer
 const CHASE_END_HOLD_S := 3.0          # the outcome on screen before finished()
 const CHASE_TRACK_LOOPS := 4           # of levels/chase/chase_loop.json: more than a run can drive
 # The "encounter" variant: it walks up from ahead, the rover stops, it charges, the rover flees.
-const CHASE_ENC_APPEAR_M := 100.0      # it appears this far ahead
+const CHASE_ENC_APPEAR_M := 81.0       # it appears this far ahead
 const CHASE_ENC_WALK_MPS := 2.0
-const CHASE_ENC_RUN_MPS := 11.0        # its charge
+const CHASE_ENC_RUN_MPS := 6.0         # its charge: slow enough to read the run cycle
 const CHASE_ENC_APPROACH_S := 3.0      # driving on before Earth stops the rover
 const CHASE_ENC_STOP_S := 2.0          # from cruising speed to a stop
 const CHASE_ENC_LOOK_S := 2.8          # stopped, the camera up for a better look
+const CHASE_ENC_CLOSE_M := 3.0         # it charges to this far ahead, then the turn
 const CHASE_ENC_SECONDS := 28.0        # of chase once reversing, then it has "escaped"
 const CHASE_ENC_GAP_M := 15.0          # behind the rover after the turn (low on screen) ...
 const CHASE_ENC_END_GAP_M := 7.0       # ... creeping in to this by the end

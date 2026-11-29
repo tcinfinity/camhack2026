@@ -51,6 +51,7 @@ func test_the_encounter_autoplay_plays_every_beat_and_destroys_the_echo() -> voi
 		var seen: Array[String] = []
 		var lift := 0.0
 		var darkest := 0.0
+		var biggest := 0.0            # the Echo's height on screen, of the frame
 		var lowest := 0.0             # the Echo on screen after the turn, 0 top .. 1 bottom
 		for i in roundi(45.0 / DT):
 			if not results.is_empty():
@@ -75,6 +76,17 @@ func test_the_encounter_autoplay_plays_every_beat_and_destroys_the_echo() -> voi
 			if chase._phase == "charge":
 				lift = maxf(lift, chase._view.camera_shot().x)
 			darkest = maxf(darkest, chase._view.fade())
+			if chase._phase == "charge" and chase._view.fade() < 0.5:
+				var lens: Camera3D = chase._view._camera
+				var screen := lens.get_viewport().get_visible_rect().size.y
+				var feet: Vector3 = chase._view.pursuer.position
+				var head := lens.unproject_position(feet + Vector3.UP * Pursuer.HEIGHT).y / screen
+				var tall := lens.unproject_position(feet).y / screen - head
+				if tall > biggest:
+					biggest = tall
+					check(head > 0.05, "the Echo's head left the frame, %.2f" % head)
+				var roof := lens.unproject_position(chase._view.rover.position + Vector3.UP).y / screen
+				check(roof > 0.4 and roof < SUBTITLE_TOP, "the rover stays in the shot, %.2f" % roof)
 			if chase._phase == "chase" and chase.seen_outcome == "" and chase.rules.time > 2.0:
 				check(chase._view.fade() < 0.01, "still faded")
 				check(chase._view.pursuer.position.z > chase._view.rover.position.z, "the Echo is behind")
@@ -83,6 +95,7 @@ func test_the_encounter_autoplay_plays_every_beat_and_destroys_the_echo() -> voi
 					/ camera.get_viewport().get_visible_rect().size.y)
 		check_eq(seen, ["approach", "stop", "look", "charge", "chase"] as Array[String])
 		check(lift > Tuning.RUN_CAM_HEIGHT + 3.0, "camera lifted, %.1f" % lift)
+		check(biggest > 0.28, "the Echo fills only %.2f of the frame" % biggest)
 		check(darkest > 0.9, "no fade through black, %.2f" % darkest)
 		check(lowest > 0.65 and lowest < SUBTITLE_TOP, "the Echo low on screen, %.2f" % lowest)
 		check_eq(results.size(), 1, "finished once, f %.1f" % f)

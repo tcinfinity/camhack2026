@@ -34,12 +34,12 @@ func test_it_stops_looks_charges_and_reverses_in_that_order() -> void:
 func test_it_walks_up_from_ahead_and_the_rover_comes_to_a_stop_short_of_it() -> void:
 	var rules := Rules.new()
 	_run(rules, DT)
-	check(rules.ahead > 80.0, "appears far ahead, %.0f" % rules.ahead)
+	check(rules.ahead > 75.0, "appears far ahead, %.0f" % rules.ahead)
 	_until(rules, "look")
 	var at := rules.rover.distance
 	check_eq(rules.rover.speed, 0.0, "stopped")
 	var ahead := rules.ahead
-	check(ahead > Tuning.CHASE_GAP_M * 2.0, "room left to charge, %.0f" % ahead)
+	check(ahead > 18.0 and ahead < 30.0, "near, with room left to charge: %.0f" % ahead)
 	_run(rules, 1.0)
 	check_eq(rules.rover.distance, at, "stays stopped")
 	check(rules.ahead < ahead, "it keeps walking")
