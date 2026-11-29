@@ -2,7 +2,8 @@ class_name SettingsMenu
 extends CanvasLayer
 ## Esc anywhere: pauses the game and opens graphics, frame-rate and volume
 ## settings (GraphicsSettings). Esc or Resume closes it. Changes apply at once and are
-## saved. Also draws the optional FPS counter and the "Press Esc for settings"
+## saved. While Main runs a game (anywhere past the splash) it also offers to save
+## and return to the main menu, asking first in a mission. Also draws the optional FPS counter and the "Press Esc for settings"
 ## hint at the top left. Created by Controls, so it exists in every scene.
 
 signal closed
@@ -17,6 +18,15 @@ var _root: Control
 var _rows: Dictionary = {}   # setting id -> OptionButton
 var _sliders: Dictionary = {}  # audio channel -> HSlider
 var _resume: Button
+## The running game (Main), or null: can_return_to_title(), mission_running(),
+## return_to_title().
+var host: Node
+var title_button: Button
+var stay_button: Button
+var leave_button: Button
+var _foot: Control
+var _ask_box: VBoxContainer  # the confirm, in the foot's place
+var _ask: Label
 var _fps: Label
 ## "Press Esc for settings", top left in every scene; hidden while the menu is open.
 var hint: Control
@@ -54,6 +64,8 @@ func open() -> void:
 	_focus_before = owner_now if owner_now != null and not _root.is_ancestor_of(owner_now) else null
 	get_tree().paused = true
 	_sync()
+	_show_ask(false)
+	title_button.visible = is_instance_valid(host) and host.can_return_to_title()
 	_root.visible = true
 	hint.visible = false
 	_resume.grab_focus.call_deferred()
@@ -69,6 +81,31 @@ func close() -> void:
 		_focus_before.grab_focus.call_deferred()
 	_focus_before = null
 	closed.emit()
+
+
+## The confirm's line, or "" when it is not up.
+func confirm_text() -> String:
+	return _ask.text if _ask_box.visible else ""
+
+
+func _on_title_pressed() -> void:
+	if host.mission_running():
+		_show_ask(true)
+		stay_button.grab_focus.call_deferred()
+	else:
+		_return_to_title()
+
+
+func _return_to_title() -> void:
+	_focus_before = null  # the screen it was on is going
+	close()
+	if is_instance_valid(host):
+		host.return_to_title()
+
+
+func _show_ask(on: bool) -> void:
+	_ask_box.visible = on
+	_foot.visible = not on
 
 
 ## Unhandled, so a scene that uses Esc itself (the globe closing a briefing) and
@@ -223,8 +260,13 @@ func _build() -> void:
 	_add_sliders(box, "Voices", ["narration", "radio", "solkin"])
 	box.add_child(_rule())
 
+	var bottom := VBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 8)
+	box.add_child(bottom)
+	_foot = VBoxContainer.new()
+	bottom.add_child(_foot)
 	var foot := HBoxContainer.new()
-	box.add_child(foot)
+	_foot.add_child(foot)
 	_resume = Button.new()
 	_resume.text = "RESUME"
 	_style_button(_resume)
@@ -236,6 +278,13 @@ func _build() -> void:
 	var hint := HudStyle.text("Esc · resume", 13, HudStyle.TEXT_DIM, "caps")
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	foot.add_child(hint)
+	title_button = Button.new()
+	title_button.text = "SAVE AND RETURN TO MAIN MENU"
+	_style_button(title_button)
+	title_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title_button.pressed.connect(_on_title_pressed)
+	_foot.add_child(title_button)
+	_build_ask(bottom)
 
 	_fps = HudStyle.text("", 13, HudStyle.TEXT_DIM, "mono")
 	_fps.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -245,6 +294,28 @@ func _build() -> void:
 	_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_fps)
 	_build_hint()
+
+
+func _build_ask(parent: Control) -> void:
+	_ask_box = VBoxContainer.new()
+	_ask_box.visible = false
+	parent.add_child(_ask_box)
+	_ask = HudStyle.text("Leave the mission? Unbanked cargo is lost.", 17, HudStyle.AMBER, "label")
+	_ask_box.add_child(_ask)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 24)
+	_ask_box.add_child(row)
+	stay_button = Button.new()
+	stay_button.text = "STAY"
+	stay_button.pressed.connect(func() -> void:
+		_show_ask(false)
+		title_button.grab_focus.call_deferred())
+	leave_button = Button.new()
+	leave_button.text = "LEAVE"
+	leave_button.pressed.connect(_return_to_title)
+	for b: Button in [stay_button, leave_button]:
+		_style_button(b)
+		row.add_child(b)
 
 
 ## PRESS [ESC] FOR SETTINGS: small spaced caps like the HUD's labels, the key in

@@ -245,6 +245,13 @@ func watch(on: bool) -> void:
 		autosave()
 
 
+## Stops saving changes, without the save that watch(false) makes: for leaving the
+## game part-way, when the caller has saved what is to be kept.
+func stop_watching() -> void:
+	_watching = false
+	_dirty = false
+
+
 ## Several changes in one frame (build: pay, then queue) are one save, made once
 ## they are all done.
 func _on_changed() -> void:
