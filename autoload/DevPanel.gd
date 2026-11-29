@@ -127,7 +127,7 @@ func _build_resources(box: VBoxContainer) -> void:
 	_res_picker.add_theme_font_size_override("font_size", 12)
 	for id: String in Economy.RESOURCES + STATE_STORES:
 		_res_picker.add_item(str(Economy.NAMES.get(id, id.capitalize())))
-		_res_picker.set_item_metadata(-1 + _res_picker.item_count, id)
+		_res_picker.set_item_metadata(_res_picker.item_count - 1, id)
 	row.add_child(_res_picker)
 	_res_amount = LineEdit.new()
 	_res_amount.text = str(QUICK_AMOUNTS[2])
