@@ -1107,6 +1107,15 @@
 		"voiced_by": "kokoro:am_michael|0.95"
 	},
 	{
+		"file": "radio_landing_assist.mp3",
+		"hash": "f7e4cc6ed28b",
+		"id": "radio:landing_assist",
+		"role": "control",
+		"speak": "All right, we'll fly the last of it from orbit. It'll be rough, but you'll be down.",
+		"text": "All right, we'll fly the last of it from orbit. It'll be rough, but you'll be down.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
 		"file": "radio_arrival_flip.mp3",
 		"hash": "5551d3a2ff5c",
 		"id": "radio:arrival_flip",

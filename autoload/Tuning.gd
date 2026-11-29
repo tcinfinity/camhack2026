@@ -259,41 +259,40 @@ const EARTH_SHAKE_M := 0.5           # camera shake at full thrust on the pad
 const EARTH_FADE_IN_S := 0.6         # the tutorial fades in after the Earth part
 
 # Mars dust-storm landing (CB-002 §1.4). Metres, seconds, radians.
-const LANDING_START_ALT_M := 110.0
-const LANDING_START_ALT_DEMO_M := 65.0
-const LANDING_START_DRIFT := Vector2(0.9, -0.5)  # m/s: right, screen-up
-const LANDING_START_DESCENT := 6.0    # m/s down at the start
-const LANDING_GRAVITY := 3.71         # Mars
-const LANDING_THRUST := 8.0           # m/s^2 up at full throttle (hover is 46 %)
-const LANDING_START_LEVEL := 0.3
-const LANDING_LEVEL_RATE := 0.6       # throttle share per second held
-const LANDING_FUEL_S := 12.0          # seconds of full throttle in the tank ...
-const LANDING_FUEL_DEMO_S := 9.0      # ... on the shorter --demo descent
-const LANDING_TILT_RATE := 0.3        # rad/s while a WASD key is held (17 deg/s)
+# The flight itself, in two sets: normal play, with time to react through the
+# delay, and the shorter --demo descent (Landing picks one). Both hover at ~46 %.
+#   start_alt m, start_descent m/s down, start_level throttle, start_drift m/s
+#   gravity / thrust m/s^2, level_rate throttle share per second held
+#   fuel_s seconds of full throttle, tilt_rate rad/s while WASD is held
+#   self_level 1/s the tilt bleeds off, tilt_accel sideways m/s^2 per sin(tilt)
+#   drag 1/s on the drift, wind m/s^2 of the strongest gust
+#   gust_kick rad/s it rolls the lander as it hits (for LANDING_GUST_KICK_S)
+#   gust_first_s, gust_period, gust_react_s: seconds left to choose after both delays
+const LANDING_FLIGHT := {"start_alt": 110.0, "start_descent": 3.0, "start_level": 0.4,
+	"start_drift": Vector2(0.5, -0.3), "gravity": 2.6, "thrust": 5.6, "level_rate": 0.5,
+	"fuel_s": 22.0, "tilt_rate": 0.3, "self_level": 0.35, "tilt_accel": 3.0, "drag": 0.12,
+	"wind": 0.45, "gust_kick": 0.17, "gust_first_s": 4.0, "gust_period": 7.0, "gust_react_s": 2.5}
+const LANDING_FLIGHT_DEMO := {"start_alt": 65.0, "start_descent": 6.0, "start_level": 0.3,
+	"start_drift": Vector2(0.9, -0.5), "gravity": 3.71, "thrust": 8.0, "level_rate": 0.6,
+	"fuel_s": 9.0, "tilt_rate": 0.3, "self_level": 0.12, "tilt_accel": 3.7, "drag": 0.03,
+	"wind": 0.55, "gust_kick": 0.22, "gust_first_s": 2.5, "gust_period": 4.0, "gust_react_s": 1.5}
 const LANDING_TILT_MAX := 0.42        # 24 deg
-const LANDING_SELF_LEVEL := 0.12      # 1/s the tilt bleeds off by itself
-const LANDING_TILT_ACCEL := 3.7       # sideways m/s^2 per sin(tilt)
-const LANDING_DRAG := 0.03            # 1/s on the drift
 # Gusts: one every period, each from a new side, announced WARN seconds ahead.
 # Each shoves the lander sideways and rolls it over for the first KICK seconds.
-const LANDING_GUST_FIRST_S := 2.5
-const LANDING_GUST_PERIOD_S := 4.5
-const LANDING_GUST_PERIOD_DEMO_S := 4.0
-const LANDING_GUST_WARN_S := 1.8     # at least this, and never less than ...
-const LANDING_GUST_REACT_S := 1.5    # ... this to choose, after both delays
+const LANDING_GUST_WARN_S := 1.8     # at least this ahead
 const LANDING_GUST_RAMP_S := 0.4
-const LANDING_WIND := 0.55            # m/s^2 of the strongest gust
-const LANDING_GUST_KICK := 0.22       # rad/s it rolls the lander ...
-const LANDING_GUST_KICK_S := 1.1      # ... for this long
-const LANDING_PAD_M := 8.0            # touch down this close to the pad's centre for "soft"
-const LANDING_PAD_CRASH_M := 30.0     # past this it is rocks
+const LANDING_GUST_KICK_S := 1.1
+const LANDING_PAD_M := 14.0           # touch down this close to the pad's centre for "soft"
+const LANDING_PAD_CRASH_M := 45.0     # past this it is rocks
 # Touchdown limits: [descent m/s, drift m/s, tilt rad]. Beyond "hard" is a crash.
-const LANDING_SOFT := Vector3(3.8, 1.5, 0.17)
-const LANDING_HARD := Vector3(6.5, 4.0, 0.36)
+const LANDING_SOFT := Vector3(4.5, 2.4, 0.23)
+const LANDING_HARD := Vector3(8.0, 5.5, 0.41)
 const LANDING_HARD_DAMAGE := 1        # hull lost in a hard landing
 const LANDING_OUTCOME_S := 5.5        # the result on screen (and heard) before moving on
 const LANDING_OUTCOME_DEMO_S := 5.5
 const LANDING_RETRY_S := 3.0          # banner after a crash, then from the descent start
+const LANDING_SKIP_AFTER := 2         # failed landings in a game before the crash screen offers a skip
+const LANDING_SKIP_GUARD_S := 1.0     # keys pressed this soon after the crash were meant for the lander
 
 # Chase finale (CB-004, missions/chase/). Distances are metres of road.
 const CHASE_VARIANT := "encounter"     # "encounter" (it comes from ahead) | "pursuit" (from behind)
