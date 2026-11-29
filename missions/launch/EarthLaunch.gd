@@ -9,6 +9,10 @@ extends Node
 ## on Earth) and only apply() changes the engines. The rest is a cutscene, so it
 ## is drawn straight from this node's state.
 ##
+## Shots cross-dissolve (ShotDissolve). The clock is mission time: it jumps to
+## believable values at each cut (Tuning.EARTH_MET) instead of counting the
+## cutscene's seconds, and after the burn a transit card rolls it on by days.
+##
 ## The count: from T-EARTH_COUNT_S. It holds at ignition (T-3) until SPACE is
 ## held; letting go before liftoff shuts the engines down and recycles to
 ## T-EARTH_RECYCLE_S. After liftoff the cut plays by itself (Tuning.EARTH_BEATS;
@@ -39,12 +43,14 @@ const FLIGHT: Array[Array] = [
 ]
 const TMI_SPEED := 3.6             # km/s added by the planned burn
 const AUTOPILOT_RELEASE_S := 1.5   # after liftoff
-const AUTOPILOT_TMI_WAIT_S := 0.8  # looking at the orbit before burning
+const AUTOPILOT_TMI_WAIT_S := 1.5  # looking at the orbit before burning
 const FADE_S := 0.7
-const CUT_DIP_S := 0.3             # dip to black around the cut off the pad
+## Distance from Earth in each shot, as camera quality.
+const QUALITY := {"climb": 0.95, "staging": 0.95, "upper": 0.9, "orbit": 0.9, "burn": 0.9,
+	"coast": 0.85}
 
 var count := 0.0          # seconds; negative before liftoff
-var phase := "count"      # count | ascent | tmi | coast | done
+var phase := "count"      # count | ascent | tmi | coast | transit | done
 var holding := false      # SPACE, as the rocket has it
 var engine := 0.0         # thrust 0..1
 var altitude := 0.0       # metres above the mount (pad shot)
@@ -61,7 +67,16 @@ var _pilot_holding := false
 var _accel: float = Tuning.pick(Tuning.EARTH_ACCEL, Tuning.EARTH_ACCEL_DEMO)
 var _burn_s: float = Tuning.pick(Tuning.EARTH_TMI_BURN_S, Tuning.EARTH_TMI_BURN_DEMO_S)
 var _coast_s: float = Tuning.pick(Tuning.EARTH_TMI_COAST_S, Tuning.EARTH_TMI_COAST_DEMO_S)
-var _phase_t := 0.0       # seconds in tmi / coast
+var _transit_s: float = Tuning.pick(Tuning.EARTH_TRANSIT_S, Tuning.EARTH_TRANSIT_DEMO_S)
+var _dissolve_s: float = Tuning.pick(Tuning.EARTH_DISSOLVE_S, Tuning.EARTH_DISSOLVE_DEMO_S)
+var _phase_t := 0.0       # seconds in tmi / coast / transit
+var _shown_shot := ""     # last shot drawn ("" = the pad)
+var _met_cut := ""        # the cut the mission clock last jumped to
+var _met_from := 0.0      # what it showed then
+var _met_since := 0.0     # seconds since that jump
+var _met_at := 0.0        # count (or phase time) at the jump
+var _met := 0.0           # mission seconds on screen
+var _dissolve: ShotDissolve
 var _burn_t := -1.0       # seconds since the first press of the burn; < 0 before
 var _feed: FeedView
 var _world: EarthPadWorld     # freed at the cut off the pad
@@ -94,6 +109,8 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)
+	_dissolve = ShotDissolve.new()
+	layer.add_child(_dissolve)
 	_overlay = EarthOverlay.new()
 	_overlay.gauge_max = Tuning.EARTH_TMI_MAX
 	_overlay.gauge_green = Tuning.EARTH_TMI_GREEN
@@ -191,6 +208,11 @@ func step(dt: float) -> void:
 			_phase_t += dt
 			engine = 0.0
 			if _phase_t >= _coast_s:
+				phase = "transit"
+				_phase_t = 0.0
+		"transit":
+			_phase_t += dt
+			if _phase_t >= _transit_s:
 				_finish()
 				return
 	while _next_call < _calls.size() and count >= float(_calls[_next_call][0]):
@@ -306,15 +328,22 @@ func on_pad() -> bool:
 
 
 func render(dt: float) -> void:
+	_step_clock(dt)
 	if on_pad():
 		_world.update(engine, altitude, count, dt)
 		# Roll programme: the stack turns onto its heading.
 		var roll: float = beats["roll"]
 		_world.rocket.rotation.y = smoothstep(roll - 0.5, roll + 2.5, count) * 1.3
 		_rumble.set_level(engine, clampf(1.0 - altitude / 260.0, 0.25, 1.0))
+		ShotDissolve.set_quality(_feed, 1.0)
 	else:
+		var shot := _shot()
+		if shot != _shown_shot:
+			_dissolve.grab(_feed, _dissolve_s)   # still the old shot's last frame
+			_shown_shot = shot
 		_leave_pad()
-		_orbit.update(_shot(), _shot_time(), _look(), dt)
+		ShotDissolve.set_quality(_feed, QUALITY[shot])
+		_orbit.update(shot, _shot_time(), _look(), dt)
 		_rumble.set_level(engine, 0.3)
 	# Earth footage: no stream glitches (CB-002: the camera is full quality here).
 	_feed.suppress_glitch(1.0)
@@ -337,7 +366,7 @@ func _shot() -> String:
 	match phase:
 		"tmi":
 			return "orbit" if _burn_t < 0.0 else "burn"
-		"coast", "done":
+		"coast", "transit", "done":
 			return "coast"
 	if count < beats["meco"]:
 		return "climb"
@@ -358,6 +387,8 @@ func _shot_time() -> float:
 			return _burn_t
 		"coast":
 			return _phase_t
+		"transit", "done":
+			return _coast_s + _phase_t
 	return count - float(beats["seco"])
 
 
@@ -368,8 +399,8 @@ func _look() -> Dictionary:
 	var seco: float = beats["seco"]
 	var pitch := _curve([[high, 0.3], [meco, 0.95], [seco, 1.52]])
 	var height := _curve([[high, 45.0], [meco, 75.0], [seco, 115.0]]) + burn * 110.0
-	if phase == "coast":
-		height += _phase_t * _phase_t * 230.0
+	if phase in ["coast", "transit", "done"]:
+		height += pow(_shot_time(), 2.0) * 230.0
 	var upper := engine if count >= float(beats["ses"]) else 0.0
 	return {
 		"pitch": pitch, "height": height,
@@ -410,7 +441,7 @@ func flight_data() -> Vector2:
 func _event_name() -> String:
 	if phase == "tmi":
 		return "Trans-Mars injection" if _burn_t >= 0.0 else "Earth orbit"
-	if phase == "coast" or phase == "done":
+	if phase in ["coast", "transit", "done"]:
 		return "Mars bound"
 	var events: Array[Array] = [["orbit", "Earth orbit"], ["seco", "Engine cutoff"],
 		["ses", "Second stage burn"], ["sep", "Stage separation"], ["meco", "Main engine cutoff"],
@@ -423,9 +454,55 @@ func _event_name() -> String:
 	return "Tower clear" if count >= float(beats["tower"]) else "Liftoff"
 
 
+## Which part of the flight the mission clock is in.
+func _clock_cut() -> String:
+	match phase:
+		"count":
+			return "count"
+		"tmi":
+			return "tmi"
+		"coast":
+			return "tmi" if _met_cut == "tmi" else _met_cut
+		"transit", "done":
+			return "transit"
+	if on_pad():
+		return "count"
+	return _shot() if _shot() in Tuning.EARTH_MET else _met_cut
+
+
+## Mission time ticks from the value of the last cut; a cut rolls the clock up
+## to its new value while the shots dissolve.
+func _step_clock(dt: float) -> void:
+	var cut := _clock_cut()
+	var now := count
+	if cut != _met_cut:
+		_met_cut = cut
+		_met_from = _met
+		_met_since = 0.0
+		_met_at = now
+	_met_since += dt
+	if cut == "count":
+		_met = count
+		return
+	var target: float = Tuning.EARTH_MET[cut] + maxf(now - _met_at, 0.0)
+	_met = lerpf(_met_from, target, smoothstep(0.0, 1.0, _met_since / _dissolve_s))
+
+
+## Seconds of mission time on the clock; negative before liftoff.
+func mission_time() -> float:
+	return _met
+
+
+static func clock_string(t: float) -> String:
+	var secs := absi(floori(t) if t >= 0.0 else ceili(-t - 0.001))
+	var sign := "+" if t >= 0.0 else "−"
+	if secs >= 86400:
+		return "T%s%d d %02d:%02d" % [sign, secs / 86400, secs / 3600 % 24, secs / 60 % 60]
+	return "T%s%02d:%02d:%02d" % [sign, secs / 3600, secs / 60 % 60, secs % 60]
+
+
 func _draw_overlay() -> void:
-	var secs := absi(floori(count) if count >= 0.0 else ceili(-count - 0.001))
-	_overlay.clock_text = "T%s%02d:%02d" % ["+" if count >= 0.0 else "−", secs / 60, secs % 60]
+	_overlay.clock_text = clock_string(_met)
 	_overlay.state_color = HudStyle.TEXT_DIM
 	_overlay.readout = ""
 	if phase != "count":
@@ -441,6 +518,7 @@ func _draw_overlay() -> void:
 	else:
 		_overlay.state_text = "Terminal count" if count >= -10.0 else "Count running"
 	_draw_prompt()
+	_overlay.transit = clampf(_phase_t / 0.6, 0.0, 1.0) if phase == "transit" else 0.0
 	_overlay.hint = "ENTER  skip" if phase == "ascent" else ""
 	_overlay.fade = _fade()
 	_overlay.queue_redraw()
@@ -451,6 +529,7 @@ func _draw_prompt() -> void:
 	_overlay.prompt_detail = ""
 	_overlay.gauge = -1.0
 	_overlay.prompt_held = holding
+	_overlay.prompt_alpha = 1.0
 	_overlay.prompt_fill = clampf((count - ignition_at()) / Tuning.EARTH_IGNITION_AT_S, 0.0, 1.0)
 	if phase == "count" and count >= -Tuning.EARTH_PROMPT_AT_S - 0.001:
 		_overlay.prompt = "Keep holding SPACE" if holding else "Hold SPACE to launch"
@@ -459,17 +538,21 @@ func _draw_prompt() -> void:
 		_overlay.prompt = "Start burn toward Mars"
 		if burning:
 			_overlay.prompt = "Let go now" if burn >= Tuning.EARTH_TMI_GREEN.x else "Burning"
-		_overlay.prompt_detail = "Trans-Mars injection · hold SPACE"
+		_overlay.prompt_detail = "Trans-Mars injection"
 		_overlay.gauge = burn
-		_overlay.gauge_text = "Δv %.2f / %.2f km/s · let go in the green" % [burn * TMI_SPEED, TMI_SPEED]
+		_overlay.gauge_text = "%.2f" % (burn * TMI_SPEED)
+		_overlay.gauge_target = "/ %.2f km/s" % TMI_SPEED
+		# Slow fade-in; at once if the player is already burning.
+		var wait: float = Tuning.pick(Tuning.EARTH_TMI_FADE_S, Tuning.EARTH_TMI_FADE_DEMO_S)
+		_overlay.prompt_alpha = 1.0 if _burn_t >= 0.0 else smoothstep(0.0, wait, _phase_t - wait * 0.25)
 
 
 func _fade() -> float:
 	match phase:
-		"ascent":
-			return clampf(1.0 - absf(count - float(beats["high"])) / CUT_DIP_S, 0.0, 1.0)
-		"coast", "done":
+		"coast":
 			return clampf((_phase_t - (_coast_s - FADE_S)) / FADE_S, 0.0, 1.0)
+		"transit", "done":
+			return 1.0
 	return 0.0
 
 
@@ -486,7 +569,7 @@ func _update_objective() -> void:
 		"tmi":
 			text = "Burn toward Mars"
 			detail = "Low Earth orbit"
-		"coast", "done":
+		"coast", "transit", "done":
 			text = "Leaving Earth"
 			detail = "Next stop: Mars"
 	HUD.set_objective("LAUNCH", text, -1.0, detail)

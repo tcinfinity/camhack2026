@@ -101,6 +101,31 @@ func test_the_cut_is_45_to_60_s_after_liftoff() -> void:
 			last = beats[id]
 
 
+func test_the_mission_clock_jumps_to_believable_times_at_each_cut() -> void:
+	_start()
+	check_eq(earth._overlay.clock_text, "T−00:00:20", "counting down")
+	_space(true)
+	_tick(Tuning.EARTH_COUNT_S + float(earth.beats["meco"]) + Tuning.EARTH_DISSOLVE_S)
+	check_near(earth.mission_time(), Tuning.EARTH_MET["staging"] + Tuning.EARTH_DISSOLVE_S, 0.2, "staging")
+	_tick(float(earth.beats["end"]))
+	check_eq(earth.phase, "tmi", "in orbit")
+	check(earth.mission_time() >= Tuning.EARTH_MET["tmi"], "orbits later at the burn")
+	check(earth._overlay.clock_text.begins_with("T+02:4"), earth._overlay.clock_text)
+
+
+func test_the_clock_reads_days_in_transit() -> void:
+	check_eq(EarthLaunch.clock_string(160.4), "T+00:02:40", "minutes")
+	check_eq(EarthLaunch.clock_string(8294400.0), "T+96 d 00:00", "days")
+
+
+func test_the_burn_display_fades_in_slowly() -> void:
+	_to_orbit()
+	_tick(DT)
+	check(earth._overlay.prompt_alpha < 0.1, "starts invisible")
+	_tick(Tuning.EARTH_TMI_FADE_S * 1.5)
+	check_near(earth._overlay.prompt_alpha, 1.0, 0.001, "fully shown")
+
+
 func test_a_space_held_since_the_pad_does_not_burn() -> void:
 	_start()
 	_space(true)
@@ -119,6 +144,10 @@ func test_burning_into_the_green_leaves_for_mars() -> void:
 	check(earth.burn >= Tuning.EARTH_TMI_GREEN.x and earth.burn <= Tuning.EARTH_TMI_GREEN.y,
 		"in the green (%.2f)" % earth.burn)
 	_tick(Tuning.EARTH_TMI_COAST_S + 0.2)
+	check_eq(earth.phase, "transit", "the transit card")
+	check(earth._overlay.transit > 0.0, "card shown")
+	check(earth.mission_time() > 86400.0, "days have passed")
+	_tick(Tuning.EARTH_TRANSIT_S)
 	check_eq(launch._phase, "field", "the tutorial field took over")
 	check(launch._earth == null and launch._feed.visible, "Earth gone, the field's feed shows")
 	check(launch.is_flying(), "flying")

@@ -170,6 +170,16 @@ const EARTH_TMI_GREEN := Vector2(0.92, 1.08)  # release in here
 const EARTH_TMI_MAX := 1.2            # the computer cuts the engine here
 const EARTH_TMI_COAST_S := 4.0        # watching the Earth fall away
 const EARTH_TMI_COAST_DEMO_S := 2.0
+const EARTH_TRANSIT_S := 3.5          # the "in transit" card before the field
+const EARTH_TRANSIT_DEMO_S := 2.0
+const EARTH_DISSOLVE_S := 1.2         # cross-dissolve between camera shots
+const EARTH_DISSOLVE_DEMO_S := 0.6
+const EARTH_TMI_FADE_S := 2.0         # the burn display fades in this slowly
+const EARTH_TMI_FADE_DEMO_S := 1.0
+## Mission-elapsed seconds at each cut: high cameras, staging, second stage,
+## orbit, the burn (some orbits later) and the transit (96 days).
+const EARTH_MET := {"climb": 65.0, "staging": 160.0, "upper": 330.0, "orbit": 530.0,
+		"tmi": 9660.0, "transit": 8294400.0}
 const EARTH_SHAKE_M := 0.5           # camera shake at full thrust on the pad
 const EARTH_FADE_IN_S := 0.6         # the tutorial fades in after the Earth part
 
