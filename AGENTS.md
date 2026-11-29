@@ -1,6 +1,6 @@
 # Agent rules — Last Signal
 
-Read these first: `agent-build-prompt.md` (the product brief), `docs/change-briefs/CB-001.md`, `CB-002.md` and `CB-003.md` (approved changes; the newest wins where they conflict), `docs/CONTRACTS.md` (shared APIs), `docs/design/README.md` and the images beside it, `docs/STATUS.md`.
+Read these first: `agent-build-prompt.md` (the product brief), `docs/change-briefs/CB-001.md`, `CB-002.md`, `CB-003.md` and `CB-004.md` (approved changes; the newest wins where they conflict), `docs/CONTRACTS.md` (shared APIs), `docs/design/README.md` and the images beside it, `docs/STATUS.md`.
 
 The lead agent plans, reviews and merges. Timothy is the human owner.
 
