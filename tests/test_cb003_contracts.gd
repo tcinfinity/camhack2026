@@ -67,21 +67,11 @@ func test_landing_distance_and_warning_lead_use_delay_plus_feed_delay() -> void:
 			0.0001, "d + %.0f + margin" % f)
 
 
-func test_link_signatures_and_stubs() -> void:
+func test_link_signatures() -> void:
 	_pin(Link, ["send(cmd: Dictionary, delay_mode: String) -> int",
 		"set_delay_override(delay_s: float, seconds: float) -> void"])
 	Link.auto_step = false
 	Link.reset(2.0)
-	var arrived := []
-	var on_arrived := func(c: Dictionary) -> void: arrived.append(c)
-	Link.command_arrived.connect(on_arrived)
-	Link.send({"type": "fire"}, "tachyon")
-	Link.set_delay_override(0.0, 20.0)
-	check_near(Link.delay, 2.0, 0.0001, "override is still a no-op")
-	for i in 130:
-		Link.advance(1.0 / 60.0)
-	check_eq(arrived.size(), 1, "every delay mode uses the link delay until the follow-up")
-	Link.command_arrived.disconnect(on_arrived)
 
 
 func test_buildings_shipments_story_and_cutscene() -> void:

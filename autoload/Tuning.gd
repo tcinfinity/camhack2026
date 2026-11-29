@@ -240,6 +240,9 @@ const LANDING_OUTCOME_S := 4.0        # the result on screen before moving on
 const LANDING_OUTCOME_DEMO_S := 2.0
 const LANDING_RETRY_S := 3.0          # banner after a crash, then from the descent start
 
+# --- Combat (WS-2) ----------------------------------------------------------
+const RELAY_DELAY_MULT := 0.6    # CB-003 §4.2: orbital laser, times Link.delay
+
 # --- Run (B) ----------------------------------------------------------------
 const RUN_DELAY_START := 1.0          # playtest (Timothy): 1.5 -> 2.5 s was too hard
 const RUN_DELAY_END := 1.6

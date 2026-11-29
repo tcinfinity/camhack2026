@@ -58,7 +58,9 @@ var _ramp_to := 0.0
 var _ramp_time := 0.0
 var _ramp_elapsed := 0.0
 var _ramping := false  # true only while advance() applies the ramp
-var _last_up_arrive := 0.0
+var _last_up_arrive := {}  # delay mode -> latest arrive_at; modes may overtake
+var _override := 0.0       # the delay held while _override_left > 0
+var _override_left := 0.0
 var _last_down_arrive := 0.0
 var _last_radio_arrive := 0.0
 
@@ -82,7 +84,8 @@ func reset(new_delay := 0.0) -> void:
 	link_time = 0.0
 	_snapshot_timer = 0.0
 	_ramp_time = 0.0
-	_last_up_arrive = 0.0
+	_last_up_arrive.clear()
+	_override_left = 0.0
 	_last_down_arrive = 0.0
 	_last_radio_arrive = 0.0
 	if _blackout_remaining > 0.0:
@@ -129,7 +132,7 @@ func set_dev_scale(v: float) -> void:
 
 
 func _apply_delay() -> void:
-	var effective := _base_delay * delay_scale * dev_scale
+	var effective := _override if _override_left > 0.0 else _base_delay * delay_scale * dev_scale
 	if is_equal_approx(effective, _effective_delay):
 		return
 	_effective_delay = effective
@@ -167,21 +170,41 @@ func nudge_delay(d: float) -> void:
 	_apply_delay()
 
 
-## Queues a command. Returns its id. Transit = delay (+ size_bytes / bandwidth).
-## delay_mode (CB-003): "link" | "relay" | "earth" | "tachyon" | "none".
-## STUB: every mode still travels at the link delay.
-@warning_ignore("unused_parameter")
+## Queues a command. Returns its id. Transit = transit_time(delay_mode)
+## (+ size_bytes / bandwidth). Commands of one mode arrive in the order sent; a
+## faster mode overtakes a slower one. A blackout holds every mode.
 func send(cmd: Dictionary, delay_mode := "link") -> int:
-	var transit := delay
-	if cmd.has("size_bytes"):
+	var transit := transit_time(delay_mode)
+	if cmd.has("size_bytes") and delay_mode != "none":
 		transit += float(cmd["size_bytes"]) / Tuning.BANDWIDTH_BYTES_PER_S
-	var arrive := maxf(link_time + transit, _last_up_arrive)
-	_last_up_arrive = arrive
+	var arrive := maxf(link_time + transit, _last_up_arrive.get(delay_mode, 0.0))
+	_last_up_arrive[delay_mode] = arrive
 	var entry := {"id": _next_id, "cmd": cmd, "sent_at": link_time, "arrive_at": arrive}
 	_next_id += 1
-	_uplink.append(entry)
+	var at := _uplink.size()  # kept soonest first
+	while at > 0 and _uplink[at - 1]["arrive_at"] > arrive:
+		at -= 1
+	_uplink.insert(at, entry)
 	command_sent.emit(_describe(entry))
 	return entry["id"]
+
+
+## Seconds a command sent now with `delay_mode` spends in transit (CB-003 §4.2):
+## "link" | "relay" | "earth" | "tachyon" | "none".
+func transit_time(delay_mode := "link") -> float:
+	match delay_mode:
+		"link":
+			return delay
+		"relay":
+			return Tuning.RELAY_DELAY_MULT * delay
+		"earth":
+			return Tuning.EARTH_MISSILE_DELAY * delay
+		"tachyon":
+			return Tuning.TACHYON_DELAY
+		"none":
+			return 0.0
+	push_error("Link: unknown delay mode '%s'" % delay_mode)
+	return delay
 
 
 ## Pending commands, soonest first: {id, cmd, sent_at, arrive_at, remaining, progress}.
@@ -202,6 +225,7 @@ func command_states() -> Array[Dictionary]:
 		for e: Dictionary in group[0]:
 			out.append({"id": e["id"], "cmd": e["cmd"], "state": group[1],
 				"sent_at": e["sent_at"], "arrive_at": e["arrive_at"]})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["id"] < b["id"])
 	return out
 
 
@@ -273,10 +297,15 @@ func landing_distance(v: float) -> float:
 	return v * (delay + Tuning.FEED_DELAY)
 
 
-## CB-003 §6.3 "IN SYNC": hold the delay at `delay_s` for `seconds`. STUB: no-op.
-@warning_ignore("unused_parameter")
+## CB-003 §6.3 "IN SYNC": hold the delay at `delay_s` for `seconds` of mission
+## time. The base delay, scales and ramps carry on underneath and return after.
+## Commands already in flight keep their arrival times. reset() ends it.
 func set_delay_override(delay_s: float, seconds: float) -> void:
-	pass
+	if is_nan(delay_s) or is_nan(seconds):
+		return
+	_override = maxf(delay_s, 0.0)
+	_override_left = maxf(seconds, 0.0)
+	_apply_delay()
 
 
 func blackout(duration: float) -> void:
@@ -301,6 +330,10 @@ func advance(dt: float) -> void:
 	if dt <= 0.0 or is_nan(dt):
 		return
 	now += dt
+	if _override_left > 0.0:
+		_override_left -= dt
+		if _override_left <= 0.0:
+			_apply_delay()
 	if _ramp_time > 0.0:
 		_ramp_elapsed += dt
 		var k := clampf(_ramp_elapsed / _ramp_time, 0.0, 1.0)
