@@ -272,6 +272,17 @@ func test_martians_are_placeholders_until_their_models_land() -> void:
 	wreck.free()
 
 
+func test_a_real_model_is_turned_and_sized_like_the_placeholder() -> void:
+	# any scene stands in: 1.35 m tall and facing -Z
+	var node := MartianModel.make("res://art/rock.tscn", 1.35, 180.0)
+	var pivot: Node3D = node.get_child(0)
+	check(not node is EchoActor, "the model, not the placeholder")
+	check_near(pivot.scale.y, 2.0, 0.001, "1.35 m drawn at the placeholder's 2.7 m")
+	check_near(absf(pivot.rotation_degrees.y), 180.0, 0.01, "turned to face +Z")
+	check_eq(node.scale, Vector3.ONE, "the script's own scale still applies on top")
+	node.free()
+
+
 # --- the first Echo ---------------------------------------------------------
 
 const Echo := preload("res://cutscenes/actors/EchoActor.gd")

@@ -282,9 +282,11 @@ func _build_world() -> void:
 			"echo":
 				node = EchoActor.new()
 			"martian":
-				node = MartianModel.make(str(a.get("model", "")))
+				node = MartianModel.make(str(a.get("model", "")),
+						float(a.get("model_height", EchoActor.HEIGHT)), float(a.get("model_turn", 0.0)))
 			"wreck":
-				node = WreckActor.new(str(a.get("model", "")))
+				node = WreckActor.new(str(a.get("model", "")),
+						float(a.get("model_height", EchoActor.HEIGHT)), float(a.get("model_turn", 0.0)))
 			"rock":
 				node = (load("res://art/rock.tscn") as PackedScene).instantiate()
 			"rover":
