@@ -1,6 +1,6 @@
 """The speech engines voice_synth.py can record with. Each backend has its own
 role settings, audition candidates and uv dependencies; pick one with
-VOICE_BACKEND (default edge).
+VOICE_BACKEND (default kokoro).
 
   edge        Microsoft neural voices via edge-tts. Online, no key. Unofficial
               client of a Microsoft service: no licence granted for the output.
@@ -91,9 +91,11 @@ class Edge:
 class Kokoro:
     uv = ["--python", "3.12", "--with", "kokoro-onnx"]
     MODELS = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
+    # THE voice settings, one per role (speed 1.0 is the model's own pace).
+    # Change one here, then run tools/voice.sh: it re-records that role.
     roles = {
-        "control": {"voice": "am_michael", "speed": 1.0},
-        "narrator": {"voice": "af_heart", "speed": 0.92},
+        "control": {"voice": "am_michael", "speed": 0.95},  # Houston
+        "narrator": {"voice": "bf_emma", "speed": 0.92},
         "solkin": {"voice": "am_onyx", "speed": 0.8},
     }
     candidates = {
@@ -232,7 +234,7 @@ class ElevenLabs:
 
 
 BACKENDS = {"edge": Edge(), "kokoro": Kokoro(), "chatterbox": Chatterbox(), "elevenlabs": ElevenLabs()}
-DEFAULT = "edge"  # THE setting: change once Timothy has chosen, then record --all
+DEFAULT = "kokoro"  # the engine the shipped clips are recorded with
 
 
 def chosen() -> str:

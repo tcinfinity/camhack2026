@@ -1,7 +1,8 @@
 #!/bin/sh
 # The whole voice-over routine after dialogue changes: update the manifest,
-# record what is missing or stale, import. The default engine needs internet.
-# Another engine: VOICE_BACKEND=kokoro|chatterbox|elevenlabs (voice_backends.py).
+# record what is missing or stale, import. The default engine (Kokoro) runs on this
+# machine; it downloads its model once. Needs uv and ffmpeg.
+# Another engine: VOICE_BACKEND=edge|chatterbox|elevenlabs (voice_backends.py).
 #   tools/voice.sh            # missing and stale lines
 #   tools/voice.sh --dry-run  # only say what would be recorded
 #   tools/voice.sh --all      # everything (after changing a voice)

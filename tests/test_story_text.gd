@@ -90,3 +90,18 @@ func test_an_area_file_adds_its_lines_to_the_main_one() -> void:
 func test_no_id_is_written_twice() -> void:
 	for file: String in ["radio", "teach"]:
 		check_eq(StoryText.read(StoryText.paths(file))["duplicates"], [], file)
+
+
+## titles.json also holds the save-screen notices, which nobody says.
+func test_only_the_titles_that_are_played_are_voiced() -> void:
+	var voiced: Array = []
+	for line: Dictionary in load("res://story/VoiceSources.gd").collect():
+		if str(line["id"]).begins_with("title:"):
+			voiced.append(line["id"])
+	check_eq(voiced, ["title:tagline", "title:intro"])
+
+
+## Kokoro reads a key name "A" before "and" as the word "a"; a comma fixes it.
+func test_the_a_key_is_not_read_as_the_word() -> void:
+	for line: Dictionary in load("res://story/VoiceSources.gd").collect():
+		check(not str(line["speak"]).contains("A and D"), "%s: \"%s\"" % [line["id"], line["speak"]])

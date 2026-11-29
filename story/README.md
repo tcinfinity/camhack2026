@@ -49,4 +49,19 @@ lists them without recording. Until then a changed line still plays its old
 recording, and a new one is silent. Add `--prune` to delete clips no line uses.
 
 `audio/voice/manifest.json` is written by that command: don't edit it.
-Voices and speeds are set per role in `tools/voice_backends.py`.
+It needs [uv](https://docs.astral.sh/uv/) and ffmpeg, and downloads the voice
+model once.
+
+## Voices
+
+The voices are Kokoro-82M (Apache-2.0), recorded on your own machine. Each role
+has one setting, in the `roles` table of `class Kokoro` in
+`tools/voice_backends.py`:
+
+| Role | Who | Voice | Speed |
+|---|---|---|---|
+| `control` | Houston | `am_michael` | 0.95 |
+| `narrator` | titles and story cards | `bf_emma` | 0.92 |
+| `solkin` | the Martians | `am_onyx` | 0.8 |
+
+Change a voice or speed there and run `tools/voice.sh`: it re-records that role.
