@@ -180,6 +180,7 @@ const EARTH_TMI_FADE_DEMO_S := 1.0
 ## orbit, the burn (some orbits later) and the transit (96 days).
 const EARTH_MET := {"climb": 65.0, "staging": 160.0, "upper": 330.0, "orbit": 530.0,
 		"tmi": 9660.0, "transit": 8294400.0}
+const FIELD_QUALITY := Vector2(0.7, 0.35)  # camera quality entering and leaving the field
 const EARTH_SHAKE_M := 0.5           # camera shake at full thrust on the pad
 const EARTH_FADE_IN_S := 0.6         # the tutorial fades in after the Earth part
 

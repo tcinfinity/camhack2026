@@ -335,14 +335,14 @@ func render(dt: float) -> void:
 		var roll: float = beats["roll"]
 		_world.rocket.rotation.y = smoothstep(roll - 0.5, roll + 2.5, count) * 1.3
 		_rumble.set_level(engine, clampf(1.0 - altitude / 260.0, 0.25, 1.0))
-		ShotDissolve.set_quality(_feed, 1.0)
+		_feed.set_quality(1.0)
 	else:
 		var shot := _shot()
 		if shot != _shown_shot:
 			_dissolve.grab(_feed, _dissolve_s)   # still the old shot's last frame
 			_shown_shot = shot
 		_leave_pad()
-		ShotDissolve.set_quality(_feed, QUALITY[shot])
+		_feed.set_quality(QUALITY[shot])
 		_orbit.update(shot, _shot_time(), _look(), dt)
 		_rumble.set_level(engine, 0.3)
 	# Earth footage: no stream glitches (CB-002: the camera is full quality here).

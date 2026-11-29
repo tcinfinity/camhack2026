@@ -334,6 +334,9 @@ func _process(delta: float) -> void:
 		if _restart_in < 0.0:
 			_restart()
 	_field.update_view()
+	# The camera link weakens as the ship gets further from Earth.
+	var gone := clampf(_phase_t / _field_s, 0.0, 1.0) if _phase == "field" else float(_phase == "done")
+	_feed.set_quality(lerpf(Tuning.FIELD_QUALITY.x, Tuning.FIELD_QUALITY.y, gone))
 	var shown_pos: Vector3 = shown.get("position", Vector3.ZERO)
 	if _field.next_arrival_in(Vector2(shown_pos.x, shown_pos.y)) <= Tuning.GLITCH_HAZARD_GUARD:
 		_feed.suppress_glitch(Tuning.GLITCH_HAZARD_GUARD)

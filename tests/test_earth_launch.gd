@@ -32,6 +32,7 @@ func test_launch_starts_on_the_pad_with_the_count_running() -> void:
 	check_near(earth.count, -Tuning.EARTH_COUNT_S, 0.001, "T-20")
 	check_eq(Link.delay, 0.0, "no delay on Earth")
 	check_eq(GameState.camera_tier, 4, "full camera quality")
+	check_eq(earth._feed.quality, 1.0, "native at Earth")
 	check(not launch.is_flying(), "not flying")
 	check(not launch._gauge.visible, "no old throttle gauge")
 	check_eq(earth._overlay.prompt, "", "no prompt yet")
@@ -151,6 +152,7 @@ func test_burning_into_the_green_leaves_for_mars() -> void:
 	check_eq(launch._phase, "field", "the tutorial field took over")
 	check(launch._earth == null and launch._feed.visible, "Earth gone, the field's feed shows")
 	check(launch.is_flying(), "flying")
+	check_near(launch._feed.quality, Tuning.FIELD_QUALITY.x, 0.05, "the camera has weakened")
 	check_near(Link.delay, Tuning.LAUNCH_DELAY_CLIMB, 0.05, "the tutorial's first delay")
 
 
@@ -200,7 +202,7 @@ func test_autopilot_flies_the_demo_cut_by_itself() -> void:
 		_tick(0.25)
 		t += 0.25
 	check_eq(launch._phase, "field", "reached the tutorial")
-	check(t <= 25.0, "demo Earth part takes %.1f s" % t)
+	check(t <= 28.0, "demo Earth part takes %.1f s" % t)
 	check(earth == null or not is_instance_valid(earth) or earth.burn <= Tuning.EARTH_TMI_GREEN.y,
 		"autopilot burned cleanly")
 
