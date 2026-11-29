@@ -11,6 +11,10 @@ const FLASH := Color(1.0, 0.85, 0.55)
 const FLASH_S := 0.3
 const RADIUS := 1.6
 
+## The crater's size across and along the road (a big one is wider; the flash,
+## dust and thrown rock are not, so nothing huge lands in the lens).
+var footprint := Vector2.ONE
+
 var _age := 0.0
 var _flash: MeshInstance3D
 var _light: OmniLight3D
@@ -72,14 +76,16 @@ func _make_crater() -> void:
 	floor_mesh.rings = 0
 	var floor_mat := _solid(SCORCH)
 	floor_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	add_child(RunImpactWarning._piece(floor_mesh, floor_mat, 0.02))
+	var scorch := RunImpactWarning._piece(floor_mesh, floor_mat, 0.02)
+	scorch.scale = Vector3(footprint.x, 1.0, footprint.y)
+	add_child(scorch)
 	var rim := TorusMesh.new()
 	rim.inner_radius = RADIUS - 0.25
 	rim.outer_radius = RADIUS + 0.45
 	rim.rings = 14
 	rim.ring_segments = 5
 	var ridge := RunImpactWarning._piece(rim, _solid(RIM), 0.0)
-	ridge.scale = Vector3(1.0, 0.45, 1.0)
+	ridge.scale = Vector3(footprint.x, 0.45, footprint.y)
 	add_child(ridge)
 
 

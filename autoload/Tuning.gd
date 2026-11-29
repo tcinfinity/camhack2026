@@ -425,6 +425,9 @@ const RUN_DIFF_DEEP_EVERY_M := 300.0   # ... and one more every this far
 # [metres into the run, what one scooped unit is worth from there] (not in --demo)
 const RUN_RICHNESS: Array = [[0.0, 1], [500.0, 2], [1200.0, 3]]
 const RUN_RICHER_SHOW_S := 3.5         # the "RICHER GROUND" title stays this long
+const RUN_AIM_OFFSET_M := 3.0          # an aimed asteroid lands this far ahead/behind, or dead on
+const RUN_AIM_HIT_M := 4.0             # ... and hits every lane within this far along the road
+const RUN_AIM_SIZE := 2.2              # ... and is this much bigger
 const RUN_DIFF_LAVA := {"lava_flow": 3, "ash_cloud": 4}   # volcanic sites: first level with each
 const RUN_WARN_S := 1.5                # hazards are warned d + FEED_DELAY + this ahead
 const RUN_SHAKE_S := 0.4               # camera shake when Earth sees a hit

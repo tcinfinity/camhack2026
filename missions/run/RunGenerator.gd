@@ -16,7 +16,8 @@ extends RefCounted
 ## (level_here).
 ##
 ## Volcanic sites (VolcanicSite) use their own pool; its lava flows and ash
-## clouds only appear from the levels in Tuning.RUN_DIFF_LAVA.
+## clouds only appear from the levels in Tuning.RUN_DIFF_LAVA. Aimed asteroids
+## never fall on the Polar Rim: its ice would hold back the speed order.
 ##
 ## next_chunk() returns that chunk placed on the road: {id, start, length,
 ## slope, hazards, events, patches, pads} with absolute distances.
@@ -149,16 +150,19 @@ func _unlocked() -> Array:
 ## Not a chunk with a lava kind this level has not unlocked.
 func _open(id: String) -> bool:
 	return _def(id).get("events", []).all(func(e: Dictionary) -> bool:
+		if e.get("aim", false) and site_id == "polar_rim":
+			return false   # ice holds speed orders back
 		return level_here() >= int(Tuning.RUN_DIFF_LAVA.get(e["type"], 0)))
 
 
 ## One more one-lane rock where there is room. Never on the start, a pad, ice or
-## in an ash cloud.
+## in an ash cloud, nor near an aimed asteroid (its dodge needs the road).
 func _add_rock(chunk: Dictionary, def: Dictionary) -> void:
 	var here := level_here()
 	if here <= 0 or chunk["start"] <= 0.0 or def.has("pad") or def.has("surfaces"):
 		return
-	if def.get("events", []).any(func(e: Dictionary) -> bool: return e["type"] == "ash_cloud"):
+	if def.get("events", []).any(func(e: Dictionary) -> bool:
+			return e["type"] == "ash_cloud" or e.get("aim", false)):
 		return
 	if _extra.randf() >= minf(Tuning.RUN_DIFF_EXTRA_ROCK * here, Tuning.RUN_DIFF_EXTRA_ROCK_MAX):
 		return

@@ -41,10 +41,14 @@
 		"barrage": {"length": 150, "slope": 0.0,
 			"events": [{"type": "falling_rock", "lane": -1, "at": 35}, {"type": "falling_rock", "lane": -1, "at": 75},
 				{"type": "falling_rock", "lane": -1, "at": 115}],
-			"patches": [{"lane": 0, "at": 120, "length": 14}]}
+			"patches": [{"lane": 0, "at": 120, "length": 14}]},
+		"aimed": {"length": 160, "slope": 0.0,
+			"events": [{"type": "falling_rock", "aim": true, "at": 80}],
+			"patches": [{"lane": 1, "at": 135, "length": 14}]}
 	},
 	"unlocks": [
 		{"level": 2, "chunks": ["rockfall", "twin_cracks"]},
+		{"level": 3, "chunks": ["aimed"]},
 		{"level": 4, "chunks": ["eruption", "barrage"]}
 	],
 	"sites": {
