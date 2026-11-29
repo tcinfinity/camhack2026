@@ -376,3 +376,41 @@ func test_back_at_the_shaft_with_ore_the_rover_is_lifted_home() -> void:
 	check_eq(sent.size(), 1, "one lift, once")
 	check_eq(sent[0]["cmd"].get("op"), "lift")
 	check_eq(sent[0]["cmd"].get("to"), 0)
+
+
+## The arena is built and its effects drawn under the title card: the clock, the
+## music and the autopilot wait for the reveal.
+func test_the_final_fight_is_warmed_under_its_card_before_it_starts() -> void:
+	await _to("hub")
+	await _tab()
+	check(_mode.section() == "silence" and _mode.on_title(), "the card")
+	await _frames(2)
+	var arena: Mission = _mode.mission()
+	check(arena != null, "already built behind the card")
+	check(_mode.screen() != null, "the card still covers it")
+	check(arena.find_child("SilenceWarm", true, false) != null, "drawing one of each effect")
+	var at := Link.now
+	await _frames(3)
+	if _mode.on_title():
+		check_near(Link.now, at, 0.001, "the fight's clock waits")
+		check(not arena.is_physics_processing(), "and so does the fight")
+		check(Audio.music_track() != "final_boss", "and its music")
+	for i in 600:
+		if not _mode.on_title():
+			break
+		await tree.process_frame
+	await _frames()
+	check(_mode.mission() == arena, "the same arena is revealed")
+	check(_mode.screen() == null, "card gone")
+	check(arena.is_physics_processing() and Link.auto_step, "the fight runs")
+	check_eq(Audio.music_track(), "final_boss")
+	check(arena.find_child("SilenceWarm", true, false) == null, "the samples are gone")
+
+
+func test_leaving_during_the_warm_up_leaves_the_clock_running() -> void:
+	await _to("hub")
+	await _tab()
+	await _frames(2)
+	await _tab(true)
+	check_eq(_mode.section(), "hub")
+	check(Link.auto_step, "not left frozen")

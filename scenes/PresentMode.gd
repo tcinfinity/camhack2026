@@ -37,6 +37,9 @@ const SCENES := {
 const RESULTS := "res://scenes/Results.tscn"
 const ChaseWarm := preload("res://missions/chase/ChaseWarm.gd")
 const TITLE_S := 0.9  # Timothy: the cards between sections ran too long
+## Frames the arena draws behind its card before it is shown: the first ones
+## are where the shaders compile.
+const WARM_FRAMES := 4
 const SITE := "deep_canyon"
 ## Shown when the run was skipped or lost, so the haul page is never empty.
 const STOCK_HAUL := {"kind": "prospect", "site_id": SITE, "distance": 430.0, "banked": 4,
@@ -82,6 +85,9 @@ var _autoplay := false
 var _hub_s := 0.0
 var _hub_quality := -1   # the presenter's own, while the hub holds it down
 var _lifted := false   # the dig's rover has been sent home
+var _warm_frames := -1   # the arena behind its card: frames drawn; -1 = none
+var _card_frames := 0
+var _loading := false    # the arena asked for on a thread
 var _demo := true   # demo_mode, off only while the hub is up
 
 
@@ -106,6 +112,8 @@ func _exit_tree() -> void:
 	Debug.skip_mission.disconnect(_on_skip)
 	Buildings.building_changed.disconnect(_on_building_changed)
 	_restore_graphics()
+	_take_arena()   # a request left hanging leaks at quit
+	Link.auto_step = true
 
 
 func section() -> String:
@@ -197,6 +205,9 @@ func _clear() -> void:
 	_restore_graphics()
 	_generation += 1
 	_title_left = 0.0
+	if _warm_frames >= 0:
+		_warm_frames = -1
+		Link.auto_step = true
 	if _mission != null:
 		# out of the tree now, so its _exit_tree runs before the next _ready
 		remove_child(_mission)
@@ -218,6 +229,7 @@ func _clear() -> void:
 
 func _show_title(text: String) -> void:
 	_title_left = TITLE_S
+	_card_frames = 0
 	_show_card(text)
 
 
@@ -256,6 +268,11 @@ func _open() -> void:
 			_show_to_be_continued()
 		"end":
 			_show_end()
+		"silence":
+			if _warm_frames < 0:
+				_start_mission("silence")
+			else:
+				_reveal_silence()
 		_:
 			_start_mission(section())
 
@@ -266,7 +283,10 @@ func _start_mission(id: String) -> void:
 			add_child(ChaseWarm.new())   # off the chase's first frame
 		_fit_out()
 		RunState.begin("prospect", SITE, int(Loadout.stats().get("cargo", 8)))
-	_mission = (load(SCENES[id]) as PackedScene).instantiate()
+	var scene: PackedScene = _take_arena() if id == "silence" else null
+	if scene == null:
+		scene = load(SCENES[id])
+	_mission = scene.instantiate()
 	_mission.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_lifted = false
 	if id == "dig":
@@ -275,6 +295,8 @@ func _start_mission(id: String) -> void:
 		SilenceKit.grant()   # before the arena reads the loadout and the missiles
 		_mission.set_meta("silence_seed", SILENCE_SEEDS[_losses % SILENCE_SEEDS.size()])
 		_mission.autoplay = true
+		if _warm_frames >= 0:
+			_mission.set_meta("warming", true)
 	if id == "run":
 		_mission.set_meta("chunks", RUN_CHUNKS)
 		_mission.set_meta("return_after_m", RUN_RETURN_AFTER_M)
@@ -283,11 +305,41 @@ func _start_mission(id: String) -> void:
 	add_child(_mission)
 	if id == "silence":
 		_mission.set_process_unhandled_input(false)   # the autopilot alone drives
+		if _warm_frames >= 0:
+			_mission.warm_up()
 	if _autoplay and id in ["launch", "run"]:
 		var pilot := DemoPilot.new()
 		pilot.mission = _mission
 		pilot.kind = id
 		_mission.add_child(pilot)
+
+
+## Asked for during the hub, so the fight does not wait for the disk.
+func _request_arena() -> void:
+	if not _loading:
+		_loading = ResourceLoader.load_threaded_request(SCENES["silence"]) == OK
+
+
+## The scene asked for (waiting for it if need be), or null if none was.
+func _take_arena() -> PackedScene:
+	if not _loading:
+		return null
+	_loading = false
+	return ResourceLoader.load_threaded_get(SCENES["silence"]) as PackedScene
+
+
+## The arena, built behind the title card with Link's clock held.
+func _warm_silence() -> void:
+	Link.auto_step = false
+	_warm_frames = 0
+	_start_mission("silence")
+
+
+## The card goes and the fight, its clock and its music start.
+func _reveal_silence() -> void:
+	_warm_frames = -1
+	Link.auto_step = true
+	_mission.begin()
 
 
 ## The run's rover: armed, roomy and tough enough for a first drive.
@@ -308,6 +360,7 @@ func _show_hub() -> void:
 	_set_screen(hub)
 	hub.tabs.button("loadout").hide()
 	hub.show_page("base")
+	_request_arena()
 
 
 func _stock_hub() -> void:
@@ -441,9 +494,7 @@ func _process(delta: float) -> void:
 		_report()
 		_sub = "field"
 	if on_title() and not get_tree().paused:
-		_title_left -= delta
-		if _title_left <= 0.0:
-			_open()
+		_tick_title(delta)
 	elif section() == "dig" and _mission != null and not _autoplay and not get_tree().paused:
 		_watch_dig()
 	elif section() == "hub" and _autoplay and _screen is Globe:
@@ -452,6 +503,23 @@ func _process(delta: float) -> void:
 		_tbc_left -= delta
 		if _tbc_left <= 0.0:
 			_go(_at + 1)
+
+
+## A card goes when its time is up. The Silence's also builds the arena behind
+## itself (once the card is on screen) and stays until that has been drawn.
+func _tick_title(delta: float) -> void:
+	_title_left -= delta
+	if section() == "silence":
+		_card_frames += 1
+		if _warm_frames < 0 and _card_frames >= 2:
+			_warm_silence()
+		elif _warm_frames >= 0:
+			_warm_frames += 1
+		if _warm_frames < WARM_FRAMES:
+			_title_left = maxf(_title_left, 0.001)
+			return
+	if _title_left <= 0.0:
+		_open()
 
 
 ## Back at the shaft with ore is the end of the dig: the rover is lifted home,

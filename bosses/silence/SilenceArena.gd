@@ -23,6 +23,7 @@ const Fight := preload("res://bosses/silence/SilenceFight.gd")
 const Autoplay := preload("res://bosses/silence/SilenceAutoplay.gd")
 const View := preload("res://bosses/silence/SilenceView.gd")
 const Rhythm := preload("res://bosses/silence/SilenceRhythm.gd")
+const Warm := preload("res://bosses/silence/SilenceWarm.gd")
 const DemoCut := preload("res://bosses/silence/SilenceDemoCut.gd")
 const ROVER := preload("res://art/rover.tscn")
 const BOSS := "silence"
@@ -62,6 +63,8 @@ var autoplay := false
 
 var _auto: Autoplay
 var _view := View.new()
+var _orbit: ArsenalView
+var _warm: Warm
 var _feed: FeedView
 var _rover_view: Node3D
 var _camera := Camera3D.new()
@@ -108,6 +111,25 @@ func _ready() -> void:
 	if later > 0:
 		fight.skip_to(clampi(later, 0, Fight.SYNC))
 	_show_phase(fight.phase)
+	if not has_meta("warming"):
+		Audio.music("final_boss")
+
+
+## Built behind a cover (meta "warming"): the fight holds still and draws one
+## of everything until begin(). The caller holds Link's clock.
+func warm_up() -> void:
+	set_physics_process(false)
+	# the next stretch too: built now, not as the rover first moves
+	_build_to(float(_shown["distance"]) + VIEW_AHEAD_M + SCENERY_M)
+	_warm = Warm.new(_view, _orbit, float(_shown["distance"]))
+	_feed.world.add_child(_warm)
+
+
+func begin() -> void:
+	if _warm != null:
+		_warm.remove()
+		_warm = null
+	set_physics_process(true)
 	Audio.music("final_boss")
 
 
@@ -336,14 +358,18 @@ func _update_hud() -> void:
 
 
 func _stream(d: float) -> void:
-	while _road_to < d + VIEW_AHEAD_M:
+	_build_to(d + VIEW_AHEAD_M)
+	_road.prune(d - ROAD_BEHIND_M)
+	_scenery.prune(d - ROAD_BEHIND_M)
+
+
+func _build_to(ahead: float) -> void:
+	while _road_to < ahead:
 		_road.add_range(_level.road_snapshot(), _road_to, _road_to + Tuning.RUN_ROAD_CHUNK_M, false)
 		_road_to += Tuning.RUN_ROAD_CHUNK_M
-	_road.prune(d - ROAD_BEHIND_M)
-	while _scenery_to < d + VIEW_AHEAD_M:
+	while _scenery_to < ahead:
 		_scenery.add_range(_scenery_to, _scenery_to + SCENERY_M)
 		_scenery_to += SCENERY_M
-	_scenery.prune(d - ROAD_BEHIND_M)
 
 
 func _build_world() -> void:
@@ -380,10 +406,10 @@ func _build_world() -> void:
 	world.add_child(look)
 	look.applied.connect(_view.set_quality)
 	look.setup(env, _camera, "hell")
-	var orbit := ArsenalView.new(fight.arsenal, func(lane: int, at: float) -> Vector3:
+	_orbit = ArsenalView.new(fight.arsenal, func(lane: int, at: float) -> Vector3:
 		return Vector3(RunRover.lane_x(lane), 0.2, -at))
-	orbit.glitch = _feed.glitch
-	world.add_child(orbit)
+	_orbit.glitch = _feed.glitch
+	world.add_child(_orbit)
 	var board := CanvasLayer.new()
 	board.layer = 9
 	add_child(board)
