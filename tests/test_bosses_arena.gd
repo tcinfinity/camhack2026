@@ -18,7 +18,8 @@ func before() -> void:
 
 
 func after() -> void:
-	arena.free()
+	if is_instance_valid(arena):
+		arena.free()
 	Tuning.FEED_DELAY = 0.0
 	SaveGame.new_game()
 	HUD.clear()
@@ -68,6 +69,14 @@ func test_a_wrecked_rover_loses_the_fight() -> void:
 	Link.advance(DT)
 	arena._physics_process(DT)
 	check_eq(arena.outcome, {"won": false})
+
+
+# Review #173, latent: the arena forces Mk III for the fight only
+func test_the_arena_gives_the_players_camera_back() -> void:
+	GameState.camera_tier = 1
+	_open()
+	arena.free()
+	check_eq(GameState.camera_tier, 1)
 
 
 func test_copies_carry_mk1_artefacts_unless_the_camera_is_mk1() -> void:

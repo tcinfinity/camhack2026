@@ -60,8 +60,7 @@ func tick(rover: RunRover) -> void:
 	if not active:
 		return
 	if rover.dead():
-		active = false
-		director.clear()
+		_leave(false)
 		return
 	director.advance()
 	if Link.now >= _ends_at:
@@ -120,8 +119,11 @@ static func chance(chapter: int, site: String, distance: float) -> float:
 func _attack(rover: RunRover) -> void:
 	var def: Dictionary = EnemyDefs.hazard_defs()[_attacks % EnemyDefs.hazard_defs().size()]
 	var lead := maxf(def["lead"], HazardDirector.min_warning_lead(Link.delay))
+	if rover is IceRover and rover.ice != null:
+		lead += Tuning.ICE_PATCH_MAX_SECONDS   # a dodge may wait for the patch exit
 	if Link.now + lead > _ends_at:
 		return
+	def["lead"] = lead
 	def["lane"] = rover.occupied_lane()
 	if def["type"] == "thrown_rock":
 		def["at"] = rover.distance + rover.speed * lead
