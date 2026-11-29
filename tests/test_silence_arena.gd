@@ -47,8 +47,12 @@ func _play_out() -> void:
 
 
 func test_the_scripted_fight_is_won() -> void:
+	Audio.music("menu", 0.0)
 	_open(true)
+	check_eq(Audio.music_track(), "final_boss", "the battle track for the fight")
 	_play_out()
+	check_eq(Audio.music_track(), "run", "won: back to the soundtrack")
+	Audio.music("", 0.0)
 	check_eq(results.size(), 1, "finished")
 	check_eq(results[0].get("won"), true, str(results[0]))
 	check(StoryDirector.flag("silence_defeated"), "story told")
