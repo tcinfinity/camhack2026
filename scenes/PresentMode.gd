@@ -1,6 +1,7 @@
 extends Node
 ## --present: the live 3 minute pitch, played by a person. From the title screen:
-## New Game -> the whole launch from the pad (ENTER skips the ascent) -> a surface run -> the Echo chase -> the rover's haul ->
+## New Game -> the whole launch from the pad (ENTER skips the ascent) -> a taught prospecting
+## run -> the Echo chase -> the rover's haul -> the base hub, to click around ->
 ## The Silence, the whole fight, which plays itself -> "To be continued" -> the
 ## end card. The demo variant of each but the last (--present implies
 ## demo_mode), a one-line title card where a jump needs one, and nothing else
@@ -17,11 +18,12 @@ extends Node
 
 signal section_changed(id: String)
 
-const PRESENT_STEPS: Array[String] = ["splash", "launch", "run", "chase", "home", "silence",
-		"tbc", "end"]
+const PRESENT_STEPS: Array[String] = ["splash", "launch", "run", "chase", "home", "hub",
+		"silence", 		"tbc", "end"]
 ## The title card that opens a section; the others start at once.
 const TITLES := {"run": "MARS · SURFACE RUN", "chase": "SOMETHING IS FOLLOWING",
-	"home": "BACK AT BASE", "silence": "THE SILENCE"}
+	"home": "BACK AT BASE", "hub": "THE BASE",
+	"silence": "THE SILENCE"}
 const SCENES := {
 	"launch": "res://missions/launch/Launch.tscn",
 	"run": "res://missions/run/Run.tscn",
@@ -35,6 +37,19 @@ const SITE := "deep_canyon"
 ## Shown when the run was skipped or lost, so the haul page is never empty.
 const STOCK_HAUL := {"kind": "prospect", "site_id": SITE, "distance": 430.0, "banked": 4,
 	"tutorial": true}
+const PresentCoach := preload("res://scenes/PresentCoach.gd")
+## The run's road: a real prospecting run whose chunks bring each lesson in
+## turn, two uplink pads, about 80 s before RETURN.
+const RUN_CHUNKS := ["start", "one_rock", "lava", "flat_patches", "pad", "rockfall", "weave",
+	"one_rock", "lava", "gate", "pad", "gauntlet"]
+const RUN_RETURN_AFTER_M := 860.0
+const GLOBE := "res://scenes/Globe.tscn"
+## The hub as a few hours' play would leave it.
+const HUB_BUILDINGS := {"command_hab": 2, "comms_array": 1, "optics_lab": 1, "workshop": 2,
+	"refinery": 1, "water_plant": 1, "sensor_mast": 1, "armoury": 1}
+const HUB_STORES := {"iron": 260, "ice": 90, "lumenite": 48, "vantrium": 7, "areite": 4}
+const HUB_PAGES: Array[String] = ["base", "globe", "upgrades"]
+const HUB_PAGE_S := 5.0   # each, under --autoplay
 const SilenceKit := preload("res://bosses/silence/SilenceKit.gd")
 ## Volley seeds the autopilot is tested to win with; a lost fight takes the next.
 const SILENCE_SEEDS: Array[int] = [7, 1, 23, 41]
@@ -52,11 +67,14 @@ var _total_s := 0.0
 var _tbc_left := 0.0
 var _losses := 0
 var _autoplay := false
+var _hub_s := 0.0
+var _demo := true   # demo_mode, off only while the hub is up
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # keys work in every pause
 	_autoplay = GameState.has_arg("--autoplay")
+	_demo = GameState.demo_mode
 	_layer.layer = 20
 	_layer.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_layer)
@@ -69,6 +87,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	GameState.demo_mode = _demo
 	Debug.skip_mission.disconnect(_on_skip)
 
 
@@ -150,6 +169,7 @@ func _go(index: int) -> void:
 
 
 func _clear() -> void:
+	GameState.demo_mode = _demo
 	_generation += 1
 	_title_left = 0.0
 	if _mission != null:
@@ -205,6 +225,8 @@ func _open() -> void:
 			_show_splash()
 		"home":
 			_show_haul()
+		"hub":
+			_show_hub()
 		"tbc":
 			_show_to_be_continued()
 		"end":
@@ -217,6 +239,7 @@ func _start_mission(id: String) -> void:
 	if id == "run":
 		if not has_node("ChaseWarm"):
 			add_child(ChaseWarm.new())   # off the chase's first frame
+		_fit_out()
 		RunState.begin("prospect", SITE, int(Loadout.stats().get("cargo", 8)))
 	_mission = (load(SCENES[id]) as PackedScene).instantiate()
 	_mission.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -224,8 +247,10 @@ func _start_mission(id: String) -> void:
 		SilenceKit.grant()   # before the arena reads the loadout and the missiles
 		_mission.set_meta("silence_seed", SILENCE_SEEDS[_losses % SILENCE_SEEDS.size()])
 		_mission.autoplay = true
-	if id == "run" and RunTutorial.wanted(GameState.story):
-		_mission.set_meta("tutorial", true)   # the short road that ends itself
+	if id == "run":
+		_mission.set_meta("chunks", RUN_CHUNKS)
+		_mission.set_meta("return_after_m", RUN_RETURN_AFTER_M)
+		_mission.add_child(PresentCoach.new(_mission))
 	_mission.finished.connect(_on_finished.bind(id, _generation), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	add_child(_mission)
 	if id == "silence":
@@ -235,6 +260,42 @@ func _start_mission(id: String) -> void:
 		pilot.mission = _mission
 		pilot.kind = id
 		_mission.add_child(pilot)
+
+
+## The run's rover: armed, roomy and tough enough for a first drive.
+func _fit_out() -> void:
+	GameState.buildings["armoury"] = 1
+	StoryDirector.set_flag("unlocked_armoury")
+	Loadout.restore_garage({"chassis": ["pathfinder"], "modules": ["rover_cannon"]})
+	Loadout.from_dict({"chassis": "pathfinder", "modules": ["rover_cannon"]})
+
+
+## The real hub, stocked, opening on BASE. Its tabs work; a launch, the chase or
+## the fight asked for from it goes nowhere.
+func _show_hub() -> void:
+	GameState.demo_mode = false   # the demo hides the goal card
+	_stock_hub()
+	_hub_s = 0.0
+	var hub: Globe = load(GLOBE).instantiate()
+	_set_screen(hub)
+	hub.tabs.button("loadout").hide()
+	hub.show_page("base")
+
+
+func _stock_hub() -> void:
+	for id: String in HUB_BUILDINGS:
+		GameState.buildings[id] = HUB_BUILDINGS[id]
+	Economy.earn(HUB_STORES)
+	GameState.chapter = 4
+	for flag: String in ["landed", "dig_done", "base_intro_seen", "unlocked_armoury"]:
+		StoryDirector.set_flag(flag)
+	GameState.story["surface_runs"] = 3
+	GameState.story["deposits"] = ["deep_canyon"]
+	GameState.set_site_state("deep_canyon", "explored")
+	GameState.set_site_explored("deep_canyon", 0.7)
+	GameState.set_site_state("plains_of_dust", "available")
+	GameState.set_site_state("ash_ridge", "available")
+	SiteRegistry.from_dict({"polar_rim": {"found": true, "progress_m": 2000.0, "target_m": 5000.0}})
 
 
 ## The game's own title screen: New Game (SPACE) goes on to the pad. It presses
@@ -256,6 +317,9 @@ func _on_finished(result: Dictionary, id: String, generation: int) -> void:
 			_restart_fight()
 			return
 	if id == "run":
+		if _autoplay and not result.get("skipped", false):
+			print("PRESENT run %s, %.0f m, banked %d, pads %d" % [result.get("reason", ""),
+					result.get("distance", 0.0), result.get("banked", 0), result.get("pad_banks", 0)])
 		_haul = result if int(result.get("banked", 0)) > 0 else {}
 	_go(_at + 1)
 
@@ -312,10 +376,22 @@ func _process(delta: float) -> void:
 		_title_left -= delta
 		if _title_left <= 0.0:
 			_open()
+	elif section() == "hub" and _autoplay and _screen is Globe:
+		_turn_hub(delta)
 	elif section() == "tbc" and _screen != null and not get_tree().paused:
 		_tbc_left -= delta
 		if _tbc_left <= 0.0:
 			_go(_at + 1)
+
+
+## --autoplay: the hub shows itself, page by page.
+func _turn_hub(delta: float) -> void:
+	_hub_s += delta
+	var page := int(_hub_s / HUB_PAGE_S)
+	if page >= HUB_PAGES.size():
+		_go(_at + 1)
+	else:
+		(_screen as Globe).show_page(HUB_PAGES[page])
 
 
 ## One line per section as it ends (--autoplay).

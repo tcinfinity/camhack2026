@@ -39,6 +39,8 @@ var _last_id := ""
 var _pool := {}   # {chunks, ...}: the shared pools or the site's own
 var difficulty := 0
 var run_seed := 0
+## Chunk ids to lay first, in order (--present's run: every lesson's hazard).
+var script_ids: Array = []
 var _extra := RandomNumberGenerator.new()   # added rocks: level 0 draws nothing
 
 
@@ -114,6 +116,8 @@ static func delay_at(metres: float, relay_factor := 1.0) -> float:
 
 
 func _pick() -> String:
+	if not script_ids.is_empty():
+		return str(script_ids.pop_front())
 	if distance <= 0.0:
 		return "start"
 	var pad_def: Dictionary = _pool["chunks"]["pad"]

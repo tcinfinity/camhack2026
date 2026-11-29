@@ -156,7 +156,8 @@ func _setup_prospect() -> void:
 	_endless = RunEndless.new()
 	add_child(_endless)
 	var hard := int(GameState.arg_value("--run-difficulty", str(RunDifficulty.level(site))))
-	_level = _endless.setup(site, int(seed_text), float(GameState.arg_value("--run-start", "0")), hard)
+	_level = _endless.setup(site, int(seed_text), float(GameState.arg_value("--run-start", "0")), hard,
+		get_meta("chunks", []))
 	_level.top_step = clampi(int(_stats.get("speed_max", 3)), 1, Tuning.RUN_SPEEDS.size()) - 1
 	_endless.chunk_added.connect(_on_chunk_added)
 	if site == "polar_rim":
@@ -479,7 +480,7 @@ func _demo_calls(shown_d: float) -> void:
 	var first: float = _level.pads[0] if not _level.pads.is_empty() else INF
 	if not _bank_sent and shown_d >= first - Tuning.RUN_DEMO_BANK_BEFORE_M:
 		_send_bank()
-	if shown_d >= first + Tuning.RUN_DEMO_RETURN_AFTER_M:
+	if shown_d >= float(get_meta("return_after_m", first + Tuning.RUN_DEMO_RETURN_AFTER_M)):
 		_send_return()
 
 
