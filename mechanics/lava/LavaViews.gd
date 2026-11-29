@@ -43,7 +43,7 @@ func make(item: Dictionary, level: RunLevel) -> Node3D:
 				var mark := _sheet(level, x, at, Tuning.RUN_LANE_WIDTH - 0.4,
 					LavaRules.PATCH_HALF_M, _marker_material(), LIFT)
 				root.add_child(mark)
-				var patch := LavaSheet.puddle(level, x, at, Tuning.RUN_LANE_WIDTH * 0.5 - 0.25,
+				var patch := LavaSheet.puddle(level, x, at, Tuning.RUN_LANE_WIDTH * 0.5 - 0.4,
 					LavaRules.PATCH_HALF_M)
 				patch.run(item["warned_at"], item["strike_at"], _end_of(item))
 				patch.visible = false

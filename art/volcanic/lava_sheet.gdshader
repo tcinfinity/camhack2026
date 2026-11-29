@@ -28,7 +28,7 @@ float boundary(vec2 uv) {
 	float toes = lava_noise(vec2(uv.y * 1.3, TIME * 0.35));
 	// (while it is still crossing, the toes run far ahead of one another)
 	float loose = 1.0 - smoothstep(0.8, 1.0, front_m / max(half_size.x, 0.01));
-	float ahead = front_m + toes * (0.2 + 1.4 * loose) - 0.9 * loose - uv.x;
+	float ahead = front_m + toes * (0.2 + 1.4 * loose) - 0.9 * loose - 0.2 - uv.x;
 	float side = half_size.y + lobe * 0.5 - abs(uv.y);
 	return min(ahead, side);
 }

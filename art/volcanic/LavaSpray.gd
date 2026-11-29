@@ -37,7 +37,7 @@ static func drops(amount: int, lifetime: float, speed_min: float, speed_max: flo
 	if _drop_ramp == null:
 		_drop_ramp = Gradient.new()
 		_drop_ramp.offsets = PackedFloat32Array([0.0, 0.35, 0.75, 1.0])
-		_drop_ramp.colors = PackedColorArray([Color("ffd96a"), Color("ff7a1c"),
+		_drop_ramp.colors = PackedColorArray([Color("ffb340"), Color("ff6a12"),
 			Color("b8260a"), Color("3a0b05")])
 	p.color_ramp = _drop_ramp
 	return p
