@@ -111,9 +111,13 @@ func _spit(amount: int, lifetime: float, slow: float, fast: float, spread: float
 
 func _ash() -> CPUParticles3D:
 	var ash := CPUParticles3D.new()
-	ash.amount = 46
+	ash.amount = 84
 	ash.lifetime = 11.0
 	ash.preprocess = 11.0
+	ash.randomness = 0.5
+	ash.scale_amount_min = 0.6
+	ash.scale_amount_max = 1.25
+	ash.draw_order = CPUParticles3D.DRAW_ORDER_VIEW_DEPTH
 	ash.position.y = height
 	ash.direction = Vector3.UP
 	ash.spread = 9.0
@@ -134,8 +138,11 @@ func _ash() -> CPUParticles3D:
 		Color(0.1, 0.07, 0.07, 0.8), Color(0.12, 0.08, 0.08, 0.0)])
 	ash.color_ramp = ramp
 	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * radius * 0.9
-	quad.material = puff_material()
+	quad.size = Vector2.ONE * radius * 0.85
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://art/volcanic/ash_puff.gdshader")
+	mat.render_priority = UNDER_VEIL
+	quad.material = mat
 	ash.mesh = quad
 	return ash
 

@@ -16,7 +16,7 @@ func _init(radius := 0.8, seed_value := 1) -> void:
 	mat.set_shader_parameter("scale", 1.45 / radius)
 	stone.material_override = mat
 	add_child(stone)
-	sparks = LavaSpray.drops(18, 0.55, 0.6, 2.6, 180.0, radius * 0.08)
+	sparks = LavaSpray.drops(34, 0.6, 1.2, 4.0, 180.0, radius * 0.035)
 	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	sparks.emission_sphere_radius = radius * 0.9
 	add_child(sparks)
