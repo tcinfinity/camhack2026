@@ -69,6 +69,8 @@ var _elapsed := 0.0
 var _hits := 0                # hits Earth has seen, over all restarts
 var _shown_hull := Tuning.HULL_MAX
 var _shake := 0.0
+var _shock := RunShock.new()   # shake and dust from impacts (CB-005)
+var _storm_fog := Vector2(Tuning.MARS_FOG_BEGIN, Tuning.MARS_FOG_END)  # without the impact dust
 var _camera_upgraded := false   # Mk I -> Mk II happens once per mission, kept across restarts
 var _restart_in := -1.0
 var _endless: RunEndless      # null on the authored story run
@@ -290,6 +292,7 @@ func _build_world() -> void:
 		_cargo.build(_level)
 		_add_echo(world)
 	_sky.eruption_started.connect(_on_eruption_started)
+	_sky.impacted.connect(func(at: Vector3) -> void: _shock.hit(_camera.position.distance_to(at)))
 	_volcano = world.get_node("Volcano")
 	_volcano.scale = Tuning.RUN_VOLCANO_SCALE
 	_ghost = _make_ghost()
@@ -408,6 +411,7 @@ func _process(delta: float) -> void:
 		if GameState.demo_mode and _restart_in < 0.0:
 			_demo_calls(shown_d)
 	_draw_displayed(delta)
+	_shock.step(delta, _camera, _shock_is_fair(shown))
 	if _echo != null:
 		_echo.update_view(shown)
 	_guides.update(float(shown["distance"]))
@@ -478,9 +482,20 @@ func _update_storm(shown_d: float, delta: float) -> void:
 	var target := Tuning.RUN_STORM_FOG if inside \
 			else Vector2(Tuning.MARS_FOG_BEGIN, Tuning.MARS_FOG_END)
 	var step := Tuning.RUN_STORM_FADE_MPS * delta
-	_env.set_visibility(move_toward(_env.fog_begin, target.x, step),
-		move_toward(_env.fog_end, target.y, step))
+	_storm_fog = Vector2(move_toward(_storm_fog.x, target.x, step),
+		move_toward(_storm_fog.y, target.y, step))
+	var seen := _storm_fog.lerp(_storm_fog.min(Tuning.RUN_IMPACT_FOG), _shock.dust)
+	_env.set_visibility(seen.x, seen.y)
 	_atmosphere.storm = inverse_lerp(Tuning.MARS_FOG_END, Tuning.RUN_STORM_FOG.y, _env.fog_end)
+
+
+## No impact shake or dust while another hazard is about to reach the rover.
+func _shock_is_fair(shown: Dictionary) -> bool:
+	if not GameState.flag("glitches") or Link.is_blackout():
+		return false
+	var eta := minf(_course.next_hazard_eta(float(shown["distance"]), float(shown.get("speed", 0.0))),
+		_sky.next_impact_in())
+	return eta > Tuning.GLITCH_HAZARD_GUARD
 
 
 ## [0, 1] -> "LANES 1–2", [2] -> "LANE 3".
