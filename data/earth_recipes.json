@@ -1,1 +1,14 @@
-{}
+{
+	"_comment": "CB-003 §3. Owner: WS-6. A canister's payload is a recipe's cost (times the batches it holds); each recipe's cost must be different so the payload says what to make.",
+	"transit_runs": {"out": 2, "processing": 1, "back": 2},
+	"fast_transit_runs": {"out": 1, "processing": 1, "back": 1},
+	"propellant": 2,
+	"batches": 1,
+	"big_batches": 2,
+	"recipes": {
+		"earth_missiles": {"name": "Earth missiles", "cost": {"lumenite": 8, "rare": 2}, "items": {"earth_missiles": 4}, "requires_flag": "unlocked_earth_missiles", "locked": "Needs Chapter 6"},
+		"precision_optics": {"name": "Precision optics", "cost": {"iron": 20, "lumenite": 10}, "items": {"precision_optics": 1}, "once": true},
+		"relay_satellite": {"name": "Relay satellite", "cost": {"iron": 60, "lumenite": 16, "rare": 2}, "items": {"relay_satellite": 1}, "once": true},
+		"funding": {"name": "Funding", "cost": {"lumenite": 6}, "items": {"iron": 50, "ice": 20}}
+	}
+}
