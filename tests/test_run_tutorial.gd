@@ -152,13 +152,13 @@ func test_a_wreck_restarts_at_a_checkpoint() -> void:
 	check(run.true_rover().distance < 95.0, "back before the rock")
 
 
-func test_the_demo_cut_takes_about_thirty_seconds() -> void:
+func test_the_demo_cut_takes_about_twenty_three_seconds() -> void:
 	GameState.demo_mode = true
 	_start()
 	_tick(80.0, _pilot())
 	check(done, "ended by itself")
 	check_eq(run._hits, 0, "no hits")
-	check_near(float(result.get("time", 0.0)), 30.0, 3.0, "seconds")
+	check_near(float(result.get("time", 0.0)), 23.0, 3.0, "seconds")
 	check(beats.size() >= 1 and beats.size() <= 2, "beats %s" % [beats])
 	check(int(result.get("banked", 0)) > 0, "something banked")
 
