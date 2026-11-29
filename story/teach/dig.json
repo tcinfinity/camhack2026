@@ -1,0 +1,6 @@
+{
+	"dig_teach_delay": {"text": "We're relaying through the orbiter, so everything takes zero point eight seconds to reach the rover."},
+	"dig_teach_late": {"text": "That means your commands arrive late. Move with W, A, S and D, and watch the lights show each one sent, running and confirmed."},
+	"dig_teach_seam": {"text": "That's a lumenite seam in the cave wall. Drive into it to drill that one tile, then press E to extract."},
+	"dig_teach_hazards": {"text": "Got it. The hatched rock is too hard for this drill and the red ring is gas, so steer clear. Get back to the shaft and press R to lift out."}
+}

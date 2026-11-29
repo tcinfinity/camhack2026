@@ -40,6 +40,7 @@ var _interp := Interpreter.new()
 var _view: DigLayerView
 var _controls: DigControls
 var _teach: DigTeach  # null except on the first dig
+var _tutorial := false  # the teach flag goes with its last beat; the titles stay
 var _hud: Control     # DigHud, if it is there
 
 # Mars side
@@ -98,6 +99,7 @@ func _ready() -> void:
 	_controls.editor.set_program(_level.get("program", []))
 	if taught:
 		_teach = DigTeach.new(_view)
+		_tutorial = true
 	_autoplay_t = Tuning.DIG_AUTOPLAY_AFTER_S if GameState.has_arg("--autoplay") else -1.0
 	_warp(float(GameState.arg_value("--warp", "0")))
 
@@ -473,7 +475,7 @@ func _process(_delta: float) -> void:
 		})
 	_update_hud(seen)
 	if _teach != null and not _finished:
-		_teach.update(_delta)
+		_teach.update(_delta, seen)
 
 
 ## Emits dig_hud_changed (CONTRACTS §15) when anything in it has changed.
@@ -486,7 +488,7 @@ func _update_hud(seen: Dictionary) -> void:
 		var gate := LayerGate.can_enter(entry["id"], _site)
 		layers.append({"id": entry["id"], "name": entry["name"], "depth_m": entry["depth_m"].duplicate(),
 			"explored": float(explored.get(entry["id"], 0.0)), "locked": not gate["ok"], "reason": gate["reason"]})
-	var state := {"site_title": _level["title"], "layer": on, "layers": layers,
+	var state := {"site_title": "Tutorial" if _tutorial else _level["title"], "layer": on, "layers": layers,
 		"shadow_m": Tuning.RADIO_SHADOW_DEPTH, "mode": _controls.mode,
 		"program_locked": not Buildings.unlocked("autonomy"), "battery": float(seen.get("battery", 1.0)),
 		"cargo": int(seen.get("cargo", 0)), "cargo_max": _world.cargo_max,
@@ -494,8 +496,13 @@ func _update_hud(seen: Dictionary) -> void:
 	if state != _hud_state:
 		_hud_state = state
 		dig_hud_changed.emit(state)
-		HUD.set_objective("OBJECTIVE", "Find ore, bank it at the shaft and lift to the surface.",
-			float(state["cargo"]) / maxi(_world.cargo_max, 1), "CARGO %d / %d" % [state["cargo"], _world.cargo_max])
+		if _tutorial:
+			var mapped: float = layers[0]["explored"]
+			HUD.set_objective("OBJECTIVE", "Explore the cave, then drill into the Lumenite seam.",
+				mapped, "CAVE MAPPED %d%%" % roundi(mapped * 100.0))
+		else:
+			HUD.set_objective("OBJECTIVE", "Find ore, bank it at the shaft and lift to the surface.",
+				float(state["cargo"]) / maxi(_world.cargo_max, 1), "CARGO %d / %d" % [state["cargo"], _world.cargo_max])
 
 
 ## CB-005: the first lumenite Earth sees. The base reads the flag to open building.
