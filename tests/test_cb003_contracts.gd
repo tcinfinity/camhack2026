@@ -116,8 +116,8 @@ func test_surfaces_combat_bosses_and_enemies() -> void:
 		"stub: no surface changes anything")
 	_pin(combat, ["fire(weapon_id: String, target: Vector3) -> int",
 		"target_marker(weapon_id: String, target: Vector3) -> Dictionary"])
-	check_eq(combat.fire("rover_cannon", Vector3.ZERO), -1, "nothing sent")
-	check_eq(combat.target_marker("rover_cannon", Vector3.ONE), {"pos": Vector3.ONE, "eta": 0.0}, "marker")
+	check_eq(combat.fire("no_such_weapon", Vector3.ZERO), -1, "nothing sent")
+	check_eq(combat.target_marker("no_such_weapon", Vector3.ONE), {"pos": Vector3.ONE, "eta": 0.0}, "marker")
 	var w := Weapon.new()
 	for p: String in ["id", "source", "delay_mode", "flight_time", "damage", "aoe", "reload", "heat",
 			"ammo", "charges"]:
