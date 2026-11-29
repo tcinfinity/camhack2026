@@ -19,3 +19,6 @@ out/
 .DS_Store
 
 # KEEP: *.import, *.uid, project.godot
+
+# Third-party package, licence unconfirmed: never commit it
+tools/blender/*.unitypackage

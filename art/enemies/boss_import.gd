@@ -1,7 +1,10 @@
 @tool
 extends EditorScenePostImport
-## Turns vertex colour on for every boss material that has it in the mesh:
-## Godot's glTF import leaves MartianSkin white without this.
+## Fixes the boss materials on import. Godot leaves MartianSkin white unless
+## vertex colour is turned on, and the sculpt's colours are sRGB values. The
+## eyes and glow strips are toned down so they stay red instead of blooming white.
+
+const GLOW_SCALE := 0.3
 
 
 func _post_import(scene: Node) -> Object:
@@ -20,5 +23,12 @@ func _colour(mesh: ImporterMesh) -> void:
 
 
 func _use_vertex_colour(material: Material, arrays: Array) -> void:
-	if material is BaseMaterial3D and arrays[Mesh.ARRAY_COLOR] != null:
-		(material as BaseMaterial3D).vertex_color_use_as_albedo = true
+	var m := material as BaseMaterial3D
+	if m == null:
+		return
+	if arrays[Mesh.ARRAY_COLOR] != null:
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+	elif m.emission_enabled and not m.has_meta("toned"):
+		m.emission_energy_multiplier *= GLOW_SCALE
+		m.set_meta("toned", true)  # surfaces can share a material
