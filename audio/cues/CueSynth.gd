@@ -56,7 +56,8 @@ static func stream(id: String) -> AudioStreamWAV:
 		var length: float = CUES[id][0]
 		var loops: bool = CUES[id][2]
 		var n := int(length * MIX_RATE)
-		var extra := int(FADE_S * MIX_RATE) if loops else 0
+		# low_fuel already loops on silence: a fade would swallow its first beep.
+		var extra := int(FADE_S * MIX_RATE) if loops and id != "low_fuel" else 0
 		var samples := _render(id, n + extra, length)
 		for i in extra:
 			samples[i] = lerpf(samples[n + i], samples[i], float(i) / extra)
@@ -123,8 +124,9 @@ static func _render(id: String, n: int, length: float) -> PackedFloat32Array:
 			"throttle":        # engine roar: rumble, rasp and a throb
 				s = deep * 3.5 + (low - deep) * 0.7 + _sine(48.0, t) * 0.25 * (0.7 + 0.3 * _sine(11.0, t))
 			"low_fuel":        # two short beeps, then a gap
-				if fmod(t, 0.2) < 0.11 and t < 0.4:
-					s = _square(1180.0, t)
+				var into := fmod(t, 0.2)
+				if into < 0.11 and t < 0.4:   # soft edges: no click
+					s = _square(1180.0, t) * minf(1.0, minf(into, 0.11 - into) / 0.004)
 			"touchdown_soft":  # legs settle, a little dust
 				s = _thump(t, 90.0, 12.0) + low * 0.35 * exp(-7.0 * t)
 			"touchdown_hard":  # heavy thud and a creaking strut

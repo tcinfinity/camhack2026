@@ -140,10 +140,16 @@ func music(track: String) -> void:
 		_music.stream = stream
 		_music_base_db = MUSIC_FILE_DB
 	else:
-		_music.stream = _music_loop(MUSIC_ROOTS.get(track, 196.0))
+		_music.stream = generated_track(track)
 		_music_base_db = MUSIC_DB
 	_music.volume_db = _music_base_db - _duck
 	_music.play()
+
+
+## The synthesised loop of a track with no file: a boss loop, else an arpeggio.
+func generated_track(track: String) -> AudioStream:
+	var boss := BossMusic.stream(track)
+	return boss if boss != null else _music_loop(MUSIC_ROOTS.get(track, 196.0))
 
 
 ## The music's level now, ducking included.
