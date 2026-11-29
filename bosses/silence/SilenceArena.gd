@@ -150,12 +150,16 @@ func _process(delta: float) -> void:
 	var pos: Vector3 = _shown["position"]
 	_stream(d)
 	_rover_view.position = pos + Vector3(0.0, RunTerrain.bump(pos.x, -pos.z), 0.0)
+	# the heaving ground carries it, unless it is in the air above it
+	var heave := _view.wave.height_at(pos.x, -pos.z)
+	_rover_view.position.y += heave if pos.y < 0.05 else maxf(heave - pos.y, 0.0)
 	var x := pos.x * Tuning.RUN_CAM_LANE_FOLLOW
 	_camera.position = Vector3(x, CAM_HEIGHT, -d + CAM_BACK)
 	_camera.look_at(Vector3(x, 1.0, -d - CAM_LOOK_AHEAD))
+	_view.update(_shown, delta)
+	_shake.strength = maxf(_shake.strength, _view.wave.shaking())
 	_shake.apply(_camera, delta, _feed.glitch.can_glitch())
 	_scenery.update(_camera)
-	_view.update(_shown, delta)
 	_draw_markers(d)
 	_update_hud()
 	if _over_for >= 0.0:
@@ -342,7 +346,8 @@ func _build_world() -> void:
 	VolcanicLook.dress(env, "hell")
 	var ground := VolcanicLook.ground_material("hell")
 	_road.child_entered_tree.connect(func(piece: Node) -> void:
-		(piece as MeshInstance3D).material_override = ground)
+		(piece as MeshInstance3D).material_override = ground
+		View.Shockwave.refine_piece(piece as MeshInstance3D))
 	world.add_child(_road)
 	_road.start(_level, -ROAD_BEHIND_M, VIEW_AHEAD_M, -ROAD_BEHIND_M, ROAD_AHEAD_M, false)
 	_road_to = VIEW_AHEAD_M
@@ -352,6 +357,7 @@ func _build_world() -> void:
 	_view.crater = func(at: float) -> Vector3: return _scenery.crater_ahead(at)
 	world.add_child(_view)
 	_view.setup(fight)
+	_view.wave.ground = ground
 	_rover_view = ROVER.instantiate()
 	world.add_child(_rover_view)
 	var dressing := RoverDressing.new()
