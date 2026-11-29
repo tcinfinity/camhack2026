@@ -27,9 +27,8 @@ func test_every_teach_beat_is_written_in_teach_json() -> void:
 func test_title_lines_are_written_in_titles_json() -> void:
 	var titles := _json("res://story/titles.json")
 	for id: String in ["tagline", "intro"]:
-		var written := str(titles.get(id, {}).get("text", ""))
-		check(written != "", id + ": in titles.json")
-		check_eq(_source("title:" + id).get("text", ""), written, id + " is voiced")
+		check(str(titles.get(id, {}).get("text", "")) != "", id + ": in titles.json")
+	check_eq(_source("title:intro").get("text", ""), StoryText.text("titles", "intro"), "intro is voiced")
 
 
 ## "speak" beside "text" says how the voice reads a line; without it, as shown.
@@ -98,7 +97,7 @@ func test_only_the_titles_that_are_played_are_voiced() -> void:
 	for line: Dictionary in load("res://story/VoiceSources.gd").collect():
 		if str(line["id"]).begins_with("title:"):
 			voiced.append(line["id"])
-	check_eq(voiced, ["title:tagline", "title:intro"])
+	check_eq(voiced, ["title:intro"])
 
 
 ## Kokoro reads a key name "A" before "and" as the word "a"; a comma fixes it.
