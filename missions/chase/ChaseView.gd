@@ -1,7 +1,7 @@
 extends Node3D
 ## Draws the chase as Earth sees it: road, hazards, the rover, the Echo and its
-## copies. The strike marker, missile and blast are combat/StrikeView; the
-## rules are ChaseRules.
+## copies, plus fx/chase's blast, hit, shake, heartbeat and sounds. The strike
+## marker and missile are ChaseStrikeView; the rules are ChaseRules.
 
 const ROVER := preload("res://art/rover.tscn")
 const HAZARDS := {"rock": preload("res://art/rock.tscn"), "crack": preload("res://art/lava_crack.tscn")}
@@ -11,9 +11,18 @@ const CAM_HEIGHT := 9.0        # high and far back, so the Echo is in shot
 const CAM_BACK := 25.0
 const CAM_LOOK_AHEAD := 10.0
 const CHANGE_LANE_MPS := 9.0
+## The Echo's bracket: chest high and shallow, so it ends at its feet and stays
+## clear of Houston's subtitle.
+const ECHO_BOX := Vector3(1.6, 2.2, 0.4)
+const CHEST_M := 1.2
+const FAR_HEARTBEAT := 0.25    # closeness at the usual gap; 1 when it rams
+const HIT_SHAKE := 0.5         # a rock, crack or ram
 
 var rover: Node3D
 var pursuer: Node3D
+var echo_mark := Node3D.new()  # what the HUD brackets
+var feed: FeedView
+var sfx: ChaseSfx              # null while capturing
 var level := RunLevel.endless("chase")
 
 var _camera := Camera3D.new()
@@ -22,6 +31,9 @@ var _markers := RunMarkers.new()
 var _scenery := ChaseScenery.new()
 var _dust: RunDust
 var _fakes: Array[Node3D] = []
+var _pulse := ChaseProximity.new()
+var _shake := ChaseShake.new()
+var _echo_track := -1
 
 
 func build(hazards: Array[Dictionary]) -> void:
@@ -48,7 +60,10 @@ func build(hazards: Array[Dictionary]) -> void:
 	add_child(rover)
 	pursuer = _make_pursuer()
 	add_child(pursuer)
-	HUD.track(pursuer, "hazard", "ECHO", {"size": Vector3(3.0, 2.4, 2.4)})
+	echo_mark.position.y = CHEST_M
+	pursuer.add_child(echo_mark)
+	_echo_track = HUD.track(echo_mark, "hazard", "ECHO", {"size": ECHO_BOX})
+	_add_effects()
 	for i in Tuning.RUN_LANES - 1:
 		var fake := _make_pursuer()
 		fake.visible = false
@@ -63,6 +78,11 @@ func update(shown: Dictionary, delta: float) -> void:
 	rover.position = pos + Vector3(0.0, RunTerrain.bump(pos.x, d), 0.0)
 	var down: bool = shown["outcome"] == "destroyed"
 	var behind := d - float(shown["gap"])
+	if down and echo_tracked():   # the wreck drops out of shot, past the subtitle
+		HUD.untrack(_echo_track)
+		_echo_track = -1
+	var closing := inverse_lerp(Tuning.CHASE_GAP_M, Tuning.CHASE_RAM_GAP_M, float(shown["gap"]))
+	_pulse.set_closeness(0.0 if shown["outcome"] != "" else lerpf(FAR_HEARTBEAT, 1.0, clampf(closing, 0.0, 1.0)))
 	_place_echo(pursuer, float(shown["pursuer_x"]), behind, delta, down)
 	var lanes: Array = shown["fakes"]
 	for i in _fakes.size():
@@ -82,6 +102,47 @@ func update(shown: Dictionary, delta: float) -> void:
 	_markers.update(shown)
 	_scenery.follow(d)
 	_dust.follow(rover.position, float(shown["speed"]), pos.y > 0.15)
+	_shake.apply(_camera, delta, feed == null or feed.glitch.can_glitch())
+
+
+func echo_tracked() -> bool:
+	return _echo_track >= 0
+
+
+## Every frame a missile is in the air: its whistle peaks as the feed shows it land.
+func incoming(shot_id: int, seconds_left: float) -> void:
+	if sfx != null:
+		sfx.incoming(shot_id, seconds_left)
+
+
+## The interceptor lands on `lane` at `at`; `hit` and `destroyed` say what it did
+## to the Echo.
+func strike_landed(lane: int, at: float, hit: bool, destroyed: bool) -> void:
+	var blast := ChaseBlast.spawn(feed.world, on_road(lane, at), feed.glitch)
+	blast.shake.connect(_shake.add)
+	_play("blast")
+	if hit:
+		var struck := ChaseHit.spawn(feed.world, pursuer.position, destroyed, feed.glitch)
+		struck.shake.connect(_shake.add)
+		_play("destroyed" if destroyed else "hit")
+
+
+func jolt() -> void:
+	_shake.add(HIT_SHAKE)
+
+
+func _add_effects() -> void:
+	add_child(_pulse)
+	# Silent while capturing: a sound still playing at quit leaks.
+	if GameState.arg_value("--capture") == "":
+		sfx = ChaseSfx.new()
+		add_child(sfx)
+	_pulse.beat.connect(func(c: float) -> void: _play("heartbeat", linear_to_db(0.4 + 0.6 * c)))
+
+
+func _play(id: String, volume_db := 0.0) -> void:
+	if sfx != null:
+		sfx.play(id, 0.0, volume_db)
 
 
 func on_road(lane: int, distance: float) -> Vector3:
