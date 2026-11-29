@@ -8,19 +8,22 @@ const SCORCH := Color("1b1210")
 const EMBER := Color("ff7a33")
 const SMOKE := Color(0.09, 0.07, 0.07, 0.17)
 const PUFFS := 22
+const PURSUER_M := 2.4         # CB-004: the boss model's height
 const RISE_S := 5.0
 
 var _puffs: Array[Node3D] = []
 var _age := 0.0
 
 
-func _init(model := "") -> void:
-	var body := MartianModel.make(model)
+func _init(model := "", height := EchoActor.HEIGHT, turn := 0.0) -> void:
+	var body := MartianModel.make(model, height, turn)
 	body.rotation = Vector3(0.12, 0.5, PI * 0.47)  # on its side
 	body.position = Vector3(1.4, 0.55, 0.0)
-	body.scale = Vector3.ONE * 1.25
 	if body is EchoActor:
+		body.scale = Vector3.ONE * 1.25  # bulked up to read as the pursuer
 		body.set_gesture(0.7)
+	else:
+		body.scale = Vector3.ONE * (PURSUER_M / EchoActor.HEIGHT)
 	add_child(body)
 	add_child(ArtKit.part(ArtKit.cylinder(2.6, 0.04, 24), ArtKit.material(SCORCH, 1.0), Vector3(0, 0.03, 0)))
 	var rng := RandomNumberGenerator.new()

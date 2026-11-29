@@ -10,7 +10,8 @@ extends RefCounted
 ##   "card": {"t", "title"},                // fades to a title card at t
 ##   "camera":    [{"t", "pos", "look", "fov"}],        // smooth between keys
 ##   "actors":    [{"id", "kind": "solkin"|"echo"|"martian"|"wreck"|"rover"|"rock", "spawn": t,
-##                  "model": glb path for martian / wreck (placeholder until it exists),
+##                  "model": glb or scene for martian / wreck (placeholder until it exists),
+##                  "model_height" m, "model_turn" deg to face +Z,
 ##                  "leave": t, "scale": 1.0,
 ##                  "keys": [{"t", "pos", "yaw" deg, "gesture" 0..1, "flicker" 0..1}]}],
 ##   "subtitles": [{"t", "dur", "speaker", "text"}],
