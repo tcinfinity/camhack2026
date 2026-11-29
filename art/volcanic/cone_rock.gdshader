@@ -30,8 +30,13 @@ void vertex() {
 
 void fragment() {
 	float grain = noise(local.xz * 0.9 + local.y * 0.4) * 0.6 + noise(local.xz * 3.1 - local.y) * 0.4;
-	ALBEDO = rock * (0.7 + 0.6 * grain);
-	ROUGHNESS = 0.9;
+	// streaks of scree and ash down the slope: long round the cone, short up it
+	float around = atan(local.z, local.x) * 9.55 * max(length(local.xz), 1.0) * 0.1;
+	float scree = noise(vec2(around * 2.2, up * 3.0)) * 0.6 + noise(vec2(around * 7.0, up * 9.0)) * 0.4;
+	vec3 ash = vec3(0.16, 0.13, 0.125);
+	ALBEDO = rock * (0.9 + 0.9 * grain + 1.1 * scree);
+	ALBEDO = mix(ALBEDO, ash * (0.6 + 0.5 * grain), smoothstep(0.55, 0.85, scree) * 0.55 * (1.0 - up * 0.6));
+	ROUGHNESS = 0.88 + 0.1 * scree;
 	float gain = energy / 2.9;
 	float rim = smoothstep(0.72, 1.0, up);
 	vec3 red = vec3(warm.r, warm.g * 0.4, warm.b * 0.25);
