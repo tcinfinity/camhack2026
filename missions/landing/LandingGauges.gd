@@ -67,7 +67,7 @@ func _draw() -> void:
 		_draw_reticle(drift, tilt, grade(drift.length(), soft.y, hard.y), grade(tilt.length(), soft.z, hard.z))
 	var off := Vector2(at.x, at.z).length()
 	var x := size.x - RIGHT - COLUMN_W
-	var y := size.y * 0.29   # under the HUD's notifications
+	var y := size.y * 0.31   # under the HUD's notifications
 	y = _row(x, y, "ALTITUDE", "%.1f m" % maxf(at.y, 0.0), HudStyle.AMBER, 52)
 	var descent := maxf(-vel.y, 0.0)
 	y = _row(x, y, "DRIFT", "%.1f m/s" % drift.length(), grade(drift.length(), soft.y, hard.y), 30)
@@ -101,10 +101,13 @@ func _draw_tape(descent: float, alt: float) -> void:
 	_label(HudStyle.font("mono", 30), Vector2(bar.end.x + 24.0, y + 11.0), "%.1f" % descent, colour, 30)
 	_label(caps, Vector2(bar.end.x + 24.0, at.call(soft * 0.5) + 6.0), "SAFE TO TOUCH DOWN", HudStyle.GREEN)
 	if verdict == "" and _state["engines"] and LandingSim.brake_now(alt, descent, Link.delay):
+		# In the middle, under the reticle, where the eyes are.
+		var middle := Vector2(size.x * 0.5 - 220.0, size.y * 0.66)
 		if fmod(_time, 0.5) < 0.35:
-			_label(HudStyle.font("title", 34), Vector2(bar.position.x, bar.end.y + 48.0), "BRAKE NOW",
-				HudStyle.RED, 34)
-		_label(caps, Vector2(bar.position.x, bar.end.y + 76.0), "HOLD SPACE", HudStyle.TEXT)
+			HudStyle.draw_text(self, HudStyle.font("title", 40), middle, "BRAKE NOW", 40, HudStyle.RED,
+				HORIZONTAL_ALIGNMENT_CENTER, 440.0)
+		HudStyle.draw_text(self, caps, middle + Vector2(0.0, 30.0), "HOLD SPACE", HudStyle.LABEL, HudStyle.TEXT,
+			HORIZONTAL_ALIGNMENT_CENTER, 440.0)
 
 
 ## Bottom right: the throttle (with the setting that holds the speed) and fuel.

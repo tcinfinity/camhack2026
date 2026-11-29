@@ -244,6 +244,21 @@ func test_both_lessons_are_written_in_plain_words() -> void:
 	check(StoryText.text("radio", "landing_teach_gust").contains("W A S D"), "the second says how to lean")
 
 
+func test_the_plume_follows_the_throttle_and_dust_rises_near_the_ground() -> void:
+	var engines := LanderEngines.new()
+	engines.update(0.15, true, 0.0, 0.0)
+	var low := engines.plume_length
+	engines.update(1.0, true, 0.0, 0.0)
+	check(engines.plume_length > low * 2.0, "much longer at full thrust (%.2f, %.2f)" % [low, engines.plume_length])
+	check(not engines.is_dusty(), "no dust high up")
+	engines.update(0.6, true, 0.8, 0.0)
+	check(engines.is_dusty(), "dust curls up near the ground")
+	engines.update(0.6, false, 0.8, 0.0)
+	check_near(engines.plume_length, 0.0, 0.001, "no flame with the engines off")
+	check(not engines.is_dusty(), "and nothing stirs the dust")
+	engines.free()
+
+
 func test_commands_reach_the_lander_only_after_the_delay() -> void:
 	_start()
 	Link.send({"type": "cutoff"})
