@@ -21,9 +21,14 @@ const PLOTS := {
 }
 
 
-## The finished building at `tier` (1-3), standing on its plot.
-static func building(id: String, tier: int) -> Node3D:
-	var n := _root(id)
+const GHOST := preload("res://art/base/holo_ghost.gdshader")
+
+static var _ghost: ShaderMaterial
+
+
+## The finished building at `tier` (1-3), standing on `plot` (its own by default).
+static func building(id: String, tier: int, plot := "") -> Node3D:
+	var n := _root(id, plot)
 	match id:
 		"command_hab": _hab(n, tier)
 		"comms_array": _comms(n, tier)
@@ -35,7 +40,7 @@ static func building(id: String, tier: int) -> Node3D:
 		"refinery": _refinery(n, tier)
 		"greenhouse": _greenhouse(n)
 		"armoury": _armoury(n, tier)
-		"defence_grid": _defence(n, tier)
+		"defence_grid": _defence(n, tier, PLOTS[plot if plot != "" else id][0])
 	return n
 
 
@@ -53,8 +58,8 @@ static func empty_plot(id: String) -> Node3D:
 ## Under construction: slab, scaffolding, tower crane and the cyan outline of the
 ## finished building. `bare` skips the slab and finished section (an upgrade
 ## scaffolds the building that is already there).
-static func scaffold(id: String, bare := false) -> Node3D:
-	var n := _root(id)
+static func scaffold(id: String, bare := false, plot := "") -> Node3D:
+	var n := _root(id, plot)
 	var w: float = PLOTS[id][1]
 	var d: float = PLOTS[id][2]
 	var h: float = minf(PLOTS[id][3], 9.0)
@@ -92,10 +97,42 @@ static func scaffold(id: String, bare := false) -> Node3D:
 	return n
 
 
-static func _root(id: String) -> Node3D:
+## What `tier` of `id` would look like on `plot`: the scaffolding and the
+## building inside it, as one shimmering hologram.
+static func preview(id: String, tier: int, plot: String) -> Node3D:
+	var n := Node3D.new()
+	n.name = "Preview"
+	n.add_child(scaffold(id, true, plot))
+	var model := building(id, tier, plot)
+	model.scale = Vector3.ONE * 1.02  # clear of the standing building's faces
+	n.add_child(model)
+	if _ghost == null:
+		_ghost = ShaderMaterial.new()
+		_ghost.shader = GHOST
+	for mesh: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = _ghost
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n
+
+
+## The lit outline round a plot that is pointed at.
+static func highlight(plot: String) -> Node3D:
+	var n := _root("Highlight", plot)
+	var x: float = PLOTS[plot][1] * 0.5 + 0.5
+	var y: float = PLOTS[plot][2] * 0.5 + 0.5
+	for gx: float in [-x, x]:
+		for gy: float in [-y, y]:  # corner brackets, a post at each
+			var corner := Vector3(gx, gy, 0.15)
+			K.rod(n, corner, corner - Vector3(signf(gx) * x * 0.5, 0, 0), 0.14, "cyan")
+			K.rod(n, corner, corner - Vector3(0, signf(gy) * y * 0.5, 0), 0.14, "cyan")
+			K.rod(n, corner, corner + Vector3(0, 0, 1.4), 0.08, "cyan")
+	return n
+
+
+static func _root(id: String, plot := "") -> Node3D:
 	var n := Node3D.new()
 	n.name = id
-	var p: Vector2 = PLOTS[id][0]
+	var p: Vector2 = PLOTS[plot if plot != "" else id][0]
 	n.position = K.at(p.x, p.y, 0.0)
 	return n
 
@@ -332,9 +369,9 @@ static func _armoury(n: Node3D, tier: int) -> void:
 
 
 ## Turrets round the perimeter, two more per tier, and a control post on the plot.
-static func _defence(n: Node3D, tier: int) -> void:
+static func _defence(n: Node3D, tier: int, at: Vector2) -> void:
 	K.cyl(n, 0, 0, 0.03, 3.0, 0.06, "concrete")
 	_turret(n, 0, 0, 0.0)
-	var posts := [Vector2(-4, -12), Vector2(16, -11), Vector2(48, -6), Vector2(64, 12), Vector2(6, 26), Vector2(44, 28)]
+	var posts := [Vector2(-33, -17), Vector2(-13, -16), Vector2(19, -11), Vector2(35, 7), Vector2(-23, 21), Vector2(15, 23)]
 	for i in tier * 2:
-		_turret(n, posts[i].x, posts[i].y, 0.0)
+		_turret(n, posts[i].x - at.x, posts[i].y - at.y, 0.0)  # fixed round the base

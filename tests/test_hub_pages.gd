@@ -11,6 +11,8 @@ func before() -> void:
 	_saved = SaveGame.snapshot()
 	SaveGame.new_game()
 	StoryDirector.on_event("landed")
+	StoryDirector.set_flag(Buildings.OPEN_FLAG)
+	StoryDirector.set_flag("base_intro_seen")
 	_launched = []
 	_globe = load("res://scenes/Globe.tscn").instantiate()
 	_globe.launch.connect(func(site: String, kind: String) -> void: _launched.append([site, kind]))
@@ -86,7 +88,7 @@ func test_a_mouse_click_on_a_building_opens_its_card() -> void:
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
-	click.position = base.feed.project(BaseKit.at(at.x, at.y, BaseArt.PLOTS["command_hab"][3] * 0.7))
+	click.position = base.screen_of(BaseKit.at(at.x, at.y, BaseArt.PLOTS["command_hab"][3] * 0.7))
 	base.get_viewport().push_input(click, true)
 	check_eq(base.ui.selected, "command_hab")
 
@@ -100,3 +102,12 @@ func test_a_closed_page_hears_nothing() -> void:
 	Economy.changed.emit()
 	_press("logistics")
 	check("EARTH LOGISTICS" in _text())
+
+
+## CB-005: the introduction rings the hub's own UPGRADES tab.
+func test_the_base_introduction_rings_the_hubs_upgrades_tab() -> void:
+	_press("base")
+	await tree.process_frame
+	var base: Control = _globe.page_node()
+	check_eq(base._intro_rect("base_upgrades"), _globe.tabs.button("upgrades").get_global_rect())
+	check(base._intro_rect("base_upgrades").has_area())

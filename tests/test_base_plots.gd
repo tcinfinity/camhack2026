@@ -27,6 +27,9 @@ func test_the_dig_flag_opens_it_and_so_does_an_old_save_with_a_building() -> voi
 	StoryDirector.set_flag(Buildings.OPEN_FLAG)
 	check(Buildings.open())
 	SaveGame.new_game()
+	StoryDirector.set_flag("dig_done")
+	check(Buildings.open(), "the first dig, whatever it brought up")
+	SaveGame.new_game()
 	GameState.buildings = {"workshop": 1}
 	check(Buildings.open())
 

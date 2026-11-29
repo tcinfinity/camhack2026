@@ -13,6 +13,8 @@ func before() -> void:
 	_saved = SaveGame.snapshot()
 	GameState.demo_mode = false
 	SaveGame.new_game()
+	StoryDirector.set_flag(Buildings.OPEN_FLAG)
+	StoryDirector.set_flag("base_intro_seen")
 	_main = load("res://Main.tscn").instantiate()
 	tree.root.add_child(_main)
 
@@ -78,7 +80,7 @@ func test_the_upgrades_tab_ignores_building_selection() -> void:
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
-	click.position = base.feed.project(BaseKit.at(at.x, at.y, BaseArt.PLOTS["command_hab"][3] * 0.7))
+	click.position = base.screen_of(BaseKit.at(at.x, at.y, BaseArt.PLOTS["command_hab"][3] * 0.7))
 	base.get_viewport().push_input(click, true)
 	check_eq(base.ui.tab, "upgrades", "still on upgrades")
 	check_eq(base.ui.selected, "")
