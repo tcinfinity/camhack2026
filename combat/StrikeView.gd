@@ -112,6 +112,7 @@ func _on_shown(s: Dictionary, _hit_ids: Array) -> void:
 	_track = -1
 	_marker.visible = false
 	_missile.visible = false
+	WeaponShake.of(self).kick("chase_interceptor", _ground.call(s["lane"], s["at"]))
 	for i in BLASTS:
 		var mat := ArtKit.material(Color("ffb06a"), 0.6, 0.0, 2.5)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
