@@ -144,6 +144,16 @@ func set_rate(v: float) -> void:
 		_schedule()  # a new tier gets a fresh interval at its own rate
 
 
+## Changes the rate keeping the current wait (scaled), so a rate swept every
+## frame cannot postpone glitches for ever as a fresh interval would.
+func retune(v: float) -> void:
+	var new_rate := maxf(v, 0.01)
+	_next_at = Link.now + maxf(_next_at - Link.now, 0.0) * maxf(rate, 0.01) / new_rate
+	var keep := _next_at
+	rate = new_rate
+	_next_at = keep
+
+
 ## The HUD banner's last second: a glitch there could hide the countdown's end.
 func _banner_final_second() -> bool:
 	var b: Variant = HUD.get("_banner")
