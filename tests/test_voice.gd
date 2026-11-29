@@ -4,20 +4,8 @@ extends "res://tests/TestCase.gd"
 ## tools/voice_synth.py (see the header of tools/voice_lines.gd).
 
 
-## Clip files still to be recorded (one name per line). Recording sends the text
-## to an online voice service, so it is a deliberate step: tools/voice_synth.py.
-const PENDING := "res://audio/voice/pending.txt"
-
-
 func _has(text: String, where: String) -> void:
-	var waiting := FileAccess.get_file_as_string(PENDING).split("\n", false)
-	check(VoiceLines.has(text) or VoiceLines.path(text).get_file() in waiting,
-		"%s has no voice clip: \"%s\"" % [where, text])
-
-
-func test_pending_lines_really_have_no_clip() -> void:
-	for f in FileAccess.get_file_as_string(PENDING).split("\n", false):
-		check(not ResourceLoader.exists(VoiceLines.DIR + f), "recorded, take it off pending.txt: " + f)
+	check(VoiceLines.has(text), "%s has no voice clip: \"%s\"" % [where, text])
 
 
 func test_radio_lines_are_voiced() -> void:
