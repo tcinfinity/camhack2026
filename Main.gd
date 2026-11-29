@@ -5,7 +5,10 @@ extends Node
 ## dig's results lead to the end card instead, then the splash. CB-004: --demo
 ## goes from the run's results to the chase, the cliffhanger cutscene and the end
 ## card, with no dig; in normal play the hub offers the chase from chapter 3 (the
-## first Echo) until it is won. A surface run is an
+## first Echo) until it is won. #232: at the end of the story the hub offers the
+## final fight: loadout -> silence -> on a win the epilogue (and credits) -> hub;
+## a wrecked rover gets the "Rover lost" page, any other loss goes back to the
+## hub. A surface run is an
 ## endless prospecting run. Finishing a dig marks its site explored. Owner: A.
 ## The first surface run is the tutorial (CB-005 §2) and its results lead to the
 ## loadout for the first dig.
@@ -16,8 +19,9 @@ extends Node
 ##
 ## Flags (after `--`):
 ##   --demo          shorter missions; cards continue by themselves
-##   --mission=<id>  start at launch | landing | run | dig | mining (skips the splash;
-##                   run is the authored story run, mining is off the flow)
+##   --mission=<id>  start at launch | landing | run | dig | mining | silence (skips
+##                   the splash; run is the authored story run, mining is off
+##                   the flow)
 ##   --autoplay      attract / soak: the whole flow plays itself (New Game,
 ##                   DemoPilot flies Launch and drives the run; the landing, the
 ##                   dig and the loadout have their own --autoplay); prints a DEMO timing
@@ -42,7 +46,8 @@ const STEPS: Array[String] = [
 ## Off the demo tour since CB-004, but still valid for --step.
 const DIG_STEPS: Array[String] = ["dig", "results:dig"]
 ## Steps that are a cutscene: step -> story/cutscenes/<id>.json.
-const CUTSCENE_STEPS := {"arrival": "base_arrival", "cliffhanger": "cliffhanger"}
+const CUTSCENE_STEPS := {"arrival": "base_arrival", "cliffhanger": "cliffhanger",
+		"epilogue": "epilogue"}
 const SCENES := {
 	"chase": "res://missions/chase/Chase.tscn",
 	"launch": "res://missions/launch/Launch.tscn",
@@ -50,6 +55,7 @@ const SCENES := {
 	"run": "res://missions/run/Run.tscn",
 	"dig": "res://missions/dig/Dig.tscn",
 	"mining": "res://missions/mining/Mining.tscn",
+	"silence": "res://bosses/silence/SilenceArena.tscn",
 }
 const RunDebrief := preload("res://story/RunDebrief.gd")
 const EchoDebrief := preload("res://story/EchoDebrief.gd")
@@ -58,13 +64,14 @@ const ChaseWarm := preload("res://missions/chase/ChaseWarm.gd")
 const LOADOUT := "res://scenes/Loadout.tscn"
 const RESULTS := "res://scenes/Results.tscn"
 const MISSIONS: Array[String] = ["launch", "landing", "run", "chase"]  # the demo's
-const AUTOSAVE_AFTER: Array[String] = ["run", "mining", "dig"]
+const AUTOSAVE_AFTER: Array[String] = ["run", "mining", "dig", "silence"]
 const SKIP_FRAMES := 3  # a skipped screen's signal arrives within these
 const SOAK_LIMIT_S := 600.0  # safety cap so a stuck soak run cannot hang CI
 const FULL_SOAK_LIMIT_S := 14400.0  # the same for --full: four hours of game
 
 var step := ""
-var _kind := "run"  # "run" | "dig": what the hub sent to the loadout
+var _kind := "run"  # "run" | "dig" | "silence": what the hub sent to the loadout
+var _show_checklist := false  # turned back from the fight: reopen the list
 var _to_debrief := {}  # the result of the run or dig the hub has yet to talk about
 var _recap := false  # a save was just continued: say where it had got to
 var _mission_t := 0.0  # game seconds in the current mission
@@ -224,9 +231,9 @@ func _go(to: String) -> void:
 			_show_globe()
 		"loadout":
 			_show_loadout()
-		"arrival", "cliffhanger":
+		"arrival", "cliffhanger", "epilogue":
 			Cutscene.play(_cutscene_of(step))  # _on_cutscene_finished moves on
-		"results:run", "results:dig":
+		"results:run", "results:dig", "results:silence":
 			_show_results(step.trim_prefix("results:"))
 		"results:chase":
 			_show_chase_home()
@@ -285,6 +292,14 @@ func _after(from: String) -> String:
 			return "end" if GameState.demo_mode or (_autoplay and not _full) else "globe"
 		"results:dig":
 			return "end" if GameState.demo_mode or (_autoplay and not _full) else "globe"
+		"silence":
+			var fight: Dictionary = GameState.results.get("silence", {})
+			if fight.get("won", false):
+				return "epilogue"
+			# only a wreck loses the craft; otherwise the rover drove home
+			return "results:silence" if fight.get("reason", "") == "wrecked" else "globe"
+		"results:silence", "epilogue":
+			return "globe"
 		"end":
 			return "splash"
 	# A mission: prospecting runs and digs are sieved, the rest have story cards.
@@ -346,6 +361,8 @@ func _on_finished(result: Dictionary, id: String) -> void:
 		GameState.set_site_explored(_site, 1.0)
 	if id in ["dig", "mining"] and not result.get("skipped", false):
 		GameState.story["mining_complete"] = true
+	if id == "silence" and result.get("won", false):
+		GameState.story["game_complete"] = true
 	if id == "run" and result.get("tutorial", false):
 		_kind = "dig"
 	if id == "run" and RunState.kind == "prospect":
@@ -515,6 +532,13 @@ func _show_globe() -> void:
 	_screen = globe
 	_screens.add_child(globe)
 	globe.chase.connect(func() -> void: _change("chase"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	globe.face_silence.connect(func() -> void:
+		_site = Bosses.def(Bosses.FINAL).site
+		_kind = "silence"
+		_next(), CONNECT_DEFERRED)
+	if _show_checklist:
+		_show_checklist = false
+		globe.open_silence()
 	globe.launch.connect(func(site_id: String, kind: String) -> void:
 		_site = site_id
 		_kind = kind
@@ -574,10 +598,17 @@ func _last_frame() -> Texture2D:
 func _show_loadout() -> void:
 	var screen: LoadoutScreen = load(LOADOUT).instantiate()
 	screen.site_id = _site
-	screen.kind = _kind
+	screen.kind = "run" if _kind == "silence" else _kind  # the fight takes a run's fit
 	_screen = screen
 	_screens.add_child(screen)
 	screen.launch.connect(func(_id: String, _k: String) -> void:
+		if _kind == "silence":
+			if Bosses.can_enter(Bosses.FINAL):
+				_next()
+			else:  # something was taken off: the list says what
+				_show_checklist = true
+				_change("globe")
+			return
 		var run_kind := "dig" if _kind == "dig" else "prospect"
 		RunState.begin(run_kind, _site, int(Loadout.stats().get("cargo", 8)))
 		_next(), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
@@ -588,6 +619,8 @@ func _show_loadout() -> void:
 func _show_results(kind: String) -> void:
 	var screen: ResultsScreen = load(RESULTS).instantiate()
 	screen.result = GameState.results.get(kind, {})
+	if kind == "silence":  # the arena's result says nothing of cargo or craft
+		screen.result = {"kind": kind, "reason": "destroyed", "site_id": _site}
 	screen.refinery_tier = Buildings.tier("refinery")
 	_show(screen, "done")
 	SaveGame.autosave()
