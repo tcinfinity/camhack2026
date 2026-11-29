@@ -121,6 +121,7 @@ func test_skippable_only_after_the_first_view() -> void:
 	first.advance(9.0)
 	await tree.process_frame
 	var again := _open()
+	again.advance(Player.SKIP_GRACE_S)
 	check(again.request_skip(), "seen: may skip")
 	check_eq(_done.size(), 2, "skipping still finishes it")
 
@@ -244,6 +245,43 @@ func test_a_skippable_cutscene_skips_on_the_first_view_and_ends_on_its_card() ->
 	check_eq(titles.call().size(), 1, "the card")
 	check(p.request_skip(), "first view, but skippable")
 	check_eq(_done, ["t"] as Array[String])
+
+
+## SPACE is jump in the chase and skip here (#215 4).
+func test_a_jump_still_being_pressed_does_not_skip_the_cutscene() -> void:
+	var p := _open({"duration": 6.0, "skippable": true})
+	_press_space(p)
+	p.advance(1.0)
+	_press_space(p)
+	check(_done.is_empty(), "skipped by a jump %.1f s in" % p.t)
+	p.advance(1.0)
+	_press_space(p)
+	check_eq(_done, ["t"] as Array[String], "a later press skips")
+
+
+func _press_space(p: Node) -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_SPACE
+	event.physical_keycode = KEY_SPACE
+	event.pressed = true
+	p._input(event)
+
+
+func test_the_cliffhanger_after_a_lost_chase_has_no_wreck() -> void:
+	var s := Script_.load_id("cliffhanger_away")
+	check(s != null, "story/cutscenes/cliffhanger_away.json")
+	if s == null:
+		return
+	check(s.duration >= 8.0 and s.duration <= 15.0, "8-15 s (%.1f)" % s.duration)
+	check(s.data.get("skippable", false), "skippable")
+	check_eq(s.data.get("card", {}).get("title"), "TO BE CONTINUED")
+	var kinds: Array = s.data["actors"].map(func(a: Dictionary) -> String: return a["kind"])
+	check(not "wreck" in kinds, "no wreck")
+	check("solkin" in kinds and kinds.count("martian") >= 3, "the ridge reveal")
+	var lines: Array = s.data["radio"].map(func(c: Dictionary) -> String: return c["line"])
+	check_eq(lines, ["cs_cliff_ridge", "cs_cliff_rescue"], "nobody says it is dead")
+	for sub: Dictionary in s.data["subtitles"]:
+		check(not "burns" in str(sub["text"]), str(sub["text"]))
 
 
 func test_the_cliffhanger_is_complete() -> void:
