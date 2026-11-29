@@ -82,13 +82,14 @@ var _restart_in := -1.0
 var _endless: RunEndless      # null on the authored story run and the tutorial
 var _tutorial: RunTutorial    # null except on the first surface run
 var _end_held := 0.0          # tutorial: seconds stood at the end
-var _echo: EchoEncounter      # null unless the flag "echo_hurler" is on (CB-003 §5)
+var _echo: EchoEncounter      # the miniboss; null on runs without one
 var _stats := {}              # Loadout.stats() on prospecting runs
 var _cargo: RunCargo          # null on the authored story run only
 var _ice: IceTrack            # null off icy sites
 var _ice_view: IceView
 var _volcanic: VolcanicRun     # null off volcanic sites
 var _clear_fog := Vector2(Tuning.MARS_FOG_BEGIN, Tuning.MARS_FOG_END)  # outside storms
+var _richness := 1            # of the ground under the DISPLAYED rover
 var _bank_sent := false
 var _return_sent := false
 var _battery_warned := false
@@ -193,15 +194,14 @@ func tutorial() -> RunTutorial:
 	return _tutorial
 
 
-## The Echo Hurler on prospecting runs (enemies/), behind a flag that is off:
-## --run-echo turns it on; the "echo_demo" meta (HurlerDemo) also equips the rover.
+## The miniboss on prospecting runs (enemies/), once EchoEncounter.wanted():
+## --run-echo forces it, and the "echo_demo" meta (HurlerDemo) also equips the rover.
 func _add_echo(world: Node3D) -> void:
-	if GameState.has_arg("--run-echo"):
-		GameState.flags["echo_hurler"] = true
-	if not (GameState.flag("echo_hurler") or has_meta("echo_demo")):
+	if not (EchoEncounter.wanted() or has_meta("echo_demo")):
 		return
 	_echo = EchoEncounter.new()
 	world.add_child(_echo)
+	_echo.hurler.hazards = hazards
 	_echo.setup(_level, _endless.gen.site_id)
 	if has_meta("echo_demo"):
 		_echo.demo()
@@ -484,6 +484,7 @@ func _process(delta: float) -> void:
 		_cargo.update_view(delta, shown)
 		_cargo.prune(shown_d - Tuning.RUN_BEHIND_M)
 		_watch_battery(shown)
+		_watch_richness(shown_d)
 		if int(shown.get("return_at", -1)) >= 0:
 			_markers.end_distance = int(shown["return_at"])
 		if GameState.demo_mode and _restart_in < 0.0:
@@ -696,8 +697,21 @@ func get_true_state() -> Dictionary:
 	var state := _rover.get_true_state()
 	if _cargo != null:
 		state["unbanked"] = RunState.unbanked
+		state["load"] = RunState.load
 		state["banked"] = RunState.banked
 	return state
+
+
+## The moment the rover on screen reaches richer ground.
+func _watch_richness(shown_d: float) -> void:
+	var now := RunCargo.richness_at(shown_d)
+	if now <= _richness:
+		return
+	_richness = now
+	add_child(RunRicherTitle.new(now))
+	HUD.notify("RICHER GROUND ×%d" % now, "pickup", 5.0, "watch the battery")
+	Audio.sfx("chime")
+	Link.radio("run_richer" if now == 2 else "run_richest")
 
 
 ## Earth hears about the battery like everything else: through the feed.
@@ -932,6 +946,8 @@ func status_values(shown: Dictionary) -> Dictionary:
 	status.merge(slope_status(slope))
 	if _cargo != null:
 		status["unbanked"] = int(shown.get("unbanked", 0))
+		status["load"] = int(shown.get("load", 0))
+		status["richness"] = RunCargo.richness_at(d)
 		status["banked"] = int(shown.get("banked", 0))
 		status["cargo_max"] = RunState.cargo_max
 	if _endless != null:

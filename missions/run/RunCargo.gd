@@ -9,6 +9,9 @@ extends Node3D
 ## - Earth: update_view() runs on the DISPLAYED telemetry: it launches the
 ##   canister, says what happened and brackets the pads.
 ##
+## CB-005: the ground is richer further out (richness_at): each scooped unit is
+## worth more and takes the same space, so a deep hold is worth more to lose.
+##
 ## A pad sits in lane RUN_PAD_LANE: driving over it banks by itself, and a
 ## rover that has had BANK (bank_armed) banks there from any lane.
 
@@ -45,6 +48,16 @@ func add_chunk(chunk: Dictionary) -> void:
 	for at: float in chunk.get("pads", []):
 		var view := _place(RunCargoArt.pad(), at)
 		_pads.append({"at": at, "view": view, "track": -1, "banked": -1, "seen": false})
+
+
+## What one scooped unit is worth `metres` into the run (Tuning.RUN_RICHNESS).
+static func richness_at(metres: float) -> int:
+	var mult := 1
+	if not GameState.demo_mode:
+		for step: Array in Tuning.RUN_RICHNESS:
+			if metres >= step[0]:
+				mult = step[1]
+	return mult
 
 
 ## Mars side: the TRUE rover moved from distance `from` to rover.distance.
@@ -133,7 +146,7 @@ func _scoop(rover: RunRover, from: float) -> void:
 	var whole := int(_scoop_fraction)
 	if whole > 0:
 		_scoop_fraction -= whole   # what does not fit stays on the ground
-		RunState.scoop(whole)
+		RunState.scoop(whole, richness_at(rover.distance))
 
 
 ## Earth sees the rover cross a pad.
@@ -147,7 +160,7 @@ func _report_pad(pad: Dictionary, shown: Dictionary) -> void:
 
 
 func _update_full(shown: Dictionary) -> void:
-	var full := shown.has("unbanked") and int(shown["unbanked"]) >= RunState.cargo_max \
+	var full := shown.has("load") and int(shown["load"]) >= RunState.cargo_max \
 		and RunState.cargo_max > 0
 	if full and not _was_full:
 		HUD.notify("HOLD FULL", "info", 3.0, "bank at an uplink pad")

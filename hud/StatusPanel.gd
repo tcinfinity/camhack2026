@@ -333,9 +333,14 @@ func _refresh() -> void:
 	_cargo_bar.visible = cargo_max > 0
 	_cargo_text.visible = cargo_max > 0
 	if cargo_max > 0:
-		var full := unbanked >= cargo_max
-		_cargo_bar.fraction = float(unbanked) / cargo_max
-		_cargo_text.text = "HOLD FULL · bank it to keep scooping" if full else "hold %d / %d" % [unbanked, cargo_max]
+		# rich ore: "unbanked" is its worth, "load" the space it takes
+		var load: int = _values.get("load", unbanked)
+		var full := load >= cargo_max
+		_cargo_bar.fraction = float(load) / cargo_max
+		_cargo_text.text = "HOLD FULL · bank it to keep scooping" if full else "hold %d / %d" % [load, cargo_max]
+		var richness: int = _values.get("richness", 1)
+		if richness > 1 and not full:
+			_cargo_text.text += " · RICHER ×%d" % richness
 		HudStyle.recolor(_cargo_text, HudStyle.AMBER if full else HudStyle.TEXT_DIM)
 	_depth.text = "%d m" % roundi(_values.get("depth", 0.0))
 	var battery: float = clampf(_values.get("battery", 1.0), 0.0, 1.0)

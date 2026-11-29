@@ -14,6 +14,11 @@ const MIN_RADIUS := 0.8
 ## Size of the box the HUD brackets, big enough for it to show the label.
 const LABEL_BOX := {"size": Vector3(2.4, 1.2, 2.4)}
 
+## (shot position) -> where to draw it, for a target that moves with the craft.
+var place := Callable()
+## Stand the rings up to face the camera, for a target that is not on the ground.
+var upright := false
+
 var _shots := {}                # shot number -> {node, ring, handle}
 var _aim: Node3D
 var _aim_weapon := ""
@@ -36,8 +41,17 @@ func set_aim(weapon_id: String, target: Vector3) -> void:
 		_aim = _build(Combat.weapon(weapon_id), 0.35)
 		_aim_handle = HUD.track(_aim, "info", "", LABEL_BOX)
 	var marker: Dictionary = Combat.target_marker(weapon_id, target)
-	_aim.position = marker["pos"] + Vector3.UP * LIFT
+	_aim.position = _at(marker["pos"])
 	HUD.update_track(_aim_handle, "AIM · LANDS IN %.1f s" % marker["eta"])
+
+
+## Takes the aim marker down (nothing left to aim at).
+func clear_aim() -> void:
+	HUD.untrack(_aim_handle)
+	if _aim != null:
+		_aim.free()
+		_aim = null
+	_aim_weapon = ""
 
 
 ## Call once per frame.
@@ -50,11 +64,11 @@ func update() -> void:
 		live[n] = true
 		if not _shots.has(n):
 			var node := _build(w, 0.95)
-			node.position = shot["pos"] + Vector3.UP * LIFT
 			var closing := ring(maxf(w.aoe, MIN_RADIUS), 0.08, 0.8)
 			node.add_child(closing)
 			_shots[n] = {"node": node, "ring": closing, "handle": HUD.track(node, "info", "", LABEL_BOX)}
 		var view: Dictionary = _shots[n]
+		(view["node"] as Node3D).position = _at(shot["pos"])
 		var share := clampf(left / maxf(Combat.lead_time(w.id), 0.001), 0.0, 1.0)
 		(view["ring"] as Node3D).scale = Vector3.ONE * lerpf(1.0, CLOSE_FROM, share)
 		HUD.update_track(view["handle"], "%s · %.1f s" % [w.name.to_upper(), left])
@@ -71,9 +85,15 @@ func count() -> int:
 	return _shots.size()
 
 
+func _at(pos: Vector3) -> Vector3:
+	return (place.call(pos) if place.is_valid() else pos) + Vector3.UP * LIFT
+
+
 func _build(w: Weapon, alpha: float) -> Node3D:
 	var node := Node3D.new()
 	add_child(node)
+	if upright:
+		node.rotation.x = PI * 0.5
 	var radius := maxf(w.aoe, MIN_RADIUS)
 	node.add_child(ring(radius, 0.18, alpha))
 	node.add_child(part(box(Vector3(0.22, 0.04, 0.22)), alpha))
