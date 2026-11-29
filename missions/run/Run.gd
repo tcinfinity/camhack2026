@@ -76,6 +76,7 @@ var _cargo: RunCargo          # null on the authored story run
 var _bank_sent := false
 var _return_sent := false
 var _battery_warned := false
+var _reach_warned := false
 var _hull_max := Tuning.HULL_MAX
 var _objective_detail := ""
 var _objective_progress := -2.0       # counting down to a checkpoint restart
@@ -101,11 +102,12 @@ func _ready() -> void:
 	HUD.clear()
 	HUD.set_mode("run")
 	HUD.set_hints("W/S speed · A/D lane · SPACE jump\nE use power-up"
-		+ ("" if _endless == null else " · B bank · R return"))
+		+ ("" if _endless == null else " · B bank · R return (saves %d%%)"
+			% roundi(Tuning.RUN_RETURN_SALVAGE_SHARE * 100.0)))
 	HUD.set_telemetry_anchor(_rover_view)
 	var start := clampf(float(GameState.arg_value("--run-start", "0")), 0.0, _end)
 	_start_at(start, Tuning.RUN_DELAY_START if _endless == null else RunGenerator.delay_at(start))
-	_update_objective(float(_start_state["distance"]))
+	_update_objective(float(_start_state["distance"]), _start_state)
 	_rover.pick_powerup(GameState.arg_value("--run-powerup"))
 	Link.radio("run_start" if _endless == null else "run_prospect")
 	Audio.music("run")
@@ -149,15 +151,18 @@ func _add_storms(events: Array) -> void:
 			_storms.append({"at": float(e.get("at", 0.0)), "length": float(e.get("length", 0.0))})
 
 
-## The run is over (prospecting): the rover is lost or came back.
+## The run is over (prospecting). Only a destroyed rover takes its craft with
+## it; a flat one is recovered but its hold is not, and one that called RETURN
+## brings part of the hold home.
 func _end_prospect(reason: String) -> void:
 	if _finished:
 		return
-	var result := RunState.finish(reason)
-	if reason != "returned":
+	var result := RunState.finish(reason, Tuning.RUN_RETURN_SALVAGE_SHARE)
+	var craft_lost := reason == "destroyed"
+	if craft_lost:
 		Loadout.on_craft_lost()
 	result.merge({"hits": _hits, "time": _elapsed, "ore": GameState.ore,
-		"pad_banks": _cargo.pad_banks})
+		"pad_banks": _cargo.pad_banks, "craft_lost": craft_lost})
 	finish(result)
 
 
@@ -361,7 +366,7 @@ func _process(delta: float) -> void:
 	_guides.update(float(shown["distance"]))
 	_markers.update(shown)
 	_update_status(shown)
-	_update_objective(shown_d)
+	_update_objective(shown_d, shown)
 	_announce_slopes(shown)
 	_watch_hull(int(shown["hull"]))
 	_sky.update_view()
@@ -510,11 +515,12 @@ func _watch_battery(shown: Dictionary) -> void:
 	var left := float(shown.get("battery", 1.0))
 	if left <= 0.0 and _restart_in < 0.0:
 		_restart_in = Tuning.RUN_RESTART_S
-		HUD.banner("BATTERY EMPTY · UNBANKED CARGO GONE", "critical", Tuning.RUN_RESTART_S)
+		HUD.banner("BATTERY EMPTY · CARGO LOST, ROVER RECOVERED", "critical", Tuning.RUN_RESTART_S)
 		Audio.sfx("alarm")
 	elif left <= Tuning.RUN_BATTERY_LOW and not _battery_warned:
 		_battery_warned = true
-		HUD.notify("BATTERY LOW", "hazard", 4.0, "bank or return (R)")
+		HUD.notify("BATTERY LOW", "hazard", 4.0, "bank at a pad, or R saves %d%%"
+			% roundi(Tuning.RUN_RETURN_SALVAGE_SHARE * 100.0))
 		Audio.sfx("alarm")
 
 
@@ -629,12 +635,13 @@ func _draw_displayed(delta: float) -> void:
 
 ## Top-right objective (HUD.set_objective): progress along the course as Earth
 ## sees it. Re-sent only when what it shows changes.
-func _update_objective(shown_d: float) -> void:
+func _update_objective(shown_d: float, shown: Dictionary) -> void:
 	if _endless != null:
 		var far := relay_text(shown_d)
-		var pad := _cargo.next_pad(shown_d)
-		var text := "Bank at the uplink pads" if pad < 0.0 \
-			else "Uplink pad in %d m" % (ceili(pad / 10.0) * 10)
+		var pad := _endless.next_pad(shown_d) - shown_d
+		var reach := RunRover.reach_m(shown, float(_stats.get("battery", 60)))
+		var text := pad_text(pad, reach)
+		_warn_out_of_reach(pad, reach, shown)
 		if far + text != _objective_detail:
 			_objective_detail = far + text
 			HUD.set_objective("PROSPECTING", text, -1.0, far)
@@ -646,6 +653,31 @@ func _update_objective(shown_d: float) -> void:
 	_objective_detail = detail
 	_objective_progress = progress
 	HUD.set_objective("RUN TO THE MINE", "Reach the mine entrance", progress, detail)
+
+
+## The prospecting objective: is the next pad inside the battery's reach?
+static func pad_text(pad_m: float, reach_m: float) -> String:
+	var pad := ceili(pad_m / 10.0) * 10
+	var reach := floori(maxf(reach_m, 0.0) / 10.0) * 10
+	if reach_m < pad_m:
+		return "Pad %d m · reach %d m · TOO FAR" % [pad, reach]
+	return "Next pad %d m · reach %d m" % [pad, reach]
+
+
+## The next pad is beyond the battery but RETURN's extraction is not.
+static func advise_return(pad_m: float, reach: float, return_m: float) -> bool:
+	return reach < pad_m and reach >= return_m
+
+
+## Once: the next pad is not worth driving for.
+func _warn_out_of_reach(pad: float, reach: float, shown: Dictionary) -> void:
+	if _reach_warned or int(shown.get("return_at", -1)) >= 0 \
+			or not advise_return(pad, reach, _rover.return_m):
+		return
+	_reach_warned = true
+	HUD.notify("NEXT PAD OUT OF REACH", "hazard", 4.0, "R: return now, save %d%% of the hold"
+		% roundi(Tuning.RUN_RETURN_SALVAGE_SHARE * 100.0))
+	Audio.sfx("alarm")
 
 
 ## 1840 -> "1.8 km remaining", 460 -> "460 m remaining" (metres to the nearest 10).

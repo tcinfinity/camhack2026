@@ -84,14 +84,6 @@ func update_view(delta: float, shown: Dictionary) -> void:
 	_update_canisters(delta)
 
 
-## Distance to the next pad ahead of `d`, or -1 if none is generated yet.
-func next_pad(d: float) -> float:
-	for pad in _pads:
-		if pad["at"] >= d:
-			return pad["at"] - d
-	return -1.0
-
-
 ## Frees what the displayed rover has left behind.
 func prune(before: float) -> void:
 	while not _patches.is_empty() and _patches[0]["at"] + _patches[0]["length"] < before:
@@ -152,7 +144,8 @@ func _update_extraction(shown: Dictionary) -> void:
 	_extraction = _place(RunCargoArt.extraction(), at)
 	_extraction_track = HUD.track(_extraction, "pickup", "EXTRACTION",
 		{"size": RunCargoArt.PAD_SIZE})
-	HUD.notify("RETURNING", "info", 3.0, "extraction in %d m" % maxi(at - int(shown["distance"]), 0))
+	HUD.notify("RETURNING", "info", 3.0, "extraction in %d m · saves %d%% of the hold"
+		% [maxi(at - int(shown["distance"]), 0), roundi(Tuning.RUN_RETURN_SALVAGE_SHARE * 100.0)])
 
 
 func _launch_canister(at: float) -> void:
