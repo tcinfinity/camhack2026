@@ -27,12 +27,15 @@ var _tiers: Array = []
 var _last_pad := 0.0
 var _pad_gap := 0.0
 var _last_id := ""
+var _pool := {}   # {chunks, ...}: the shared pools or the site's own
 
 
 func _init(site: String, run_seed: int) -> void:
 	var data := pools()
 	site_id = site if data.get("sites", {}).has(site) else DEFAULT_SITE
 	_tiers = data.get("sites", {}).get(site_id, [])
+	_pool = PolarSite.chunks() if site_id == "polar_rim" else data
+	_tiers = _pool.get("tiers", _tiers)
 	_rng.seed = run_seed
 	_pad_gap = _next_pad_gap()
 
@@ -49,7 +52,7 @@ static func pools() -> Dictionary:
 
 func next_chunk() -> Dictionary:
 	var id := _pick()
-	var def: Dictionary = pools()["chunks"][id]
+	var def: Dictionary = _pool["chunks"][id]
 	var slope := float(def.get("slope", 0.0))
 	# keep the road near its starting height
 	if absf(height + slope * float(def["length"])) > Tuning.RUN_HEIGHT_LIMIT_M \
@@ -58,7 +61,8 @@ func next_chunk() -> Dictionary:
 	var chunk := {
 		"id": id, "start": distance, "length": float(def["length"]), "slope": slope,
 		"hazards": _placed(def.get("hazards", [])), "events": _placed(def.get("events", [])),
-		"patches": _placed(def.get("patches", [])), "pads": [] as Array[float],
+		"patches": _placed(def.get("patches", [])), "surfaces": _placed(def.get("surfaces", [])),
+		"pads": [] as Array[float],
 	}
 	if def.has("pad"):
 		var at := distance + float(def["pad"])
@@ -93,7 +97,7 @@ static func delay_at(metres: float, relay_factor := 1.0) -> float:
 func _pick() -> String:
 	if distance <= 0.0:
 		return "start"
-	var pad_def: Dictionary = pools()["chunks"]["pad"]
+	var pad_def: Dictionary = _pool["chunks"]["pad"]
 	if distance + float(pad_def["pad"]) - _last_pad >= _pad_gap:
 		return "pad"
 	var pool: Array = _tiers[mini(tier_at(distance), _tiers.size() - 1)]
@@ -107,7 +111,7 @@ func _pick() -> String:
 ## cannot push it past BANK_PAD_EVERY_MAX_M.
 func _next_pad_gap() -> float:
 	var longest := 0.0
-	for c: Dictionary in pools().get("chunks", {}).values():
+	for c: Dictionary in _pool.get("chunks", {}).values():
 		longest = maxf(longest, float(c["length"]))
 	var low: float = Tuning.pick(Tuning.BANK_PAD_EVERY_MIN_M, Tuning.RUN_DEMO_PAD_M)
 	var high: float = Tuning.pick(Tuning.BANK_PAD_EVERY_MAX_M - longest, Tuning.RUN_DEMO_PAD_M)

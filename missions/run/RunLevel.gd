@@ -43,6 +43,7 @@ var hazards: Array = []
 var pickups: Array = []
 var checkpoints: Array[float] = [0.0]
 var events: Array = []
+var surfaces: Array = []
 var length := 0.0
 
 var _end_height := 0.0
@@ -133,6 +134,7 @@ func append_chunk(chunk: Dictionary) -> void:
 	hazards.append_array(chunk.get("hazards", []))
 	events.append_array(chunk.get("events", []))
 	patches.append_array(chunk.get("patches", []))
+	surfaces.append_array(chunk.get("surfaces", []))
 	for pad: float in chunk.get("pads", []):
 		pads.append(pad)
 

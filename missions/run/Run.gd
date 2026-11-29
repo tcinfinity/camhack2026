@@ -74,6 +74,8 @@ var _endless: RunEndless      # null on the authored story run
 var _echo: EchoEncounter      # null unless the flag "echo_hurler" is on (CB-003 §5)
 var _stats := {}              # Loadout.stats() on prospecting runs
 var _cargo: RunCargo          # null on the authored story run
+var _ice: IceTrack            # null off icy sites
+var _ice_view: IceView
 var _bank_sent := false
 var _return_sent := false
 var _battery_warned := false
@@ -129,6 +131,8 @@ func _setup_prospect() -> void:
 	_level = _endless.setup(site, int(seed_text), float(GameState.arg_value("--run-start", "0")))
 	_level.top_step = clampi(int(_stats.get("speed_max", 3)), 1, Tuning.RUN_SPEEDS.size()) - 1
 	_endless.chunk_added.connect(_on_chunk_added)
+	if site == "polar_rim":
+		_ice = IceTrack.new(_level.surfaces, int(_stats.get("ice_tyres", 0)) > 0)
 	_end = INF
 	GameState.camera_tier = int(_stats.get("camera_tier", 1))   # the loadout's camera
 	_camera_upgraded = true
@@ -158,11 +162,15 @@ func _on_chunk_added(chunk: Dictionary) -> void:
 			_slope_changes.append({"at": segs[-1]["start"], "from": prev, "to": slope})
 	_add_storms(chunk.get("events", []))
 	_cargo.add_chunk(chunk)
+	if _ice != null:
+		var first := _ice.patches.size()
+		_ice.add(chunk.get("surfaces", []))
+		_ice_view.build(_level, _ice, first)
 
 
 func _add_storms(events: Array) -> void:
 	for e: Dictionary in events:
-		if e.get("type") == "dust_storm" and GameState.flag("dust_storm"):
+		if e.get("type") in ["dust_storm", "blizzard"] and GameState.flag("dust_storm"):
 			_storms.append({"at": float(e.get("at", 0.0)), "length": float(e.get("length", 0.0))})
 
 
@@ -183,7 +191,10 @@ func _end_prospect(reason: String) -> void:
 
 ## (Re)starts the run at `distance` with a fresh rover and a fresh link.
 func _start_at(distance: float, delay: float) -> void:
-	_rover = RunRover.new()
+	_rover = RunRover.new() if _ice == null else IceRover.new()
+	if _rover is IceRover:
+		_rover.ice = _ice
+		_rover.drain_mult = Tuning.POLAR_BATTERY_DRAIN_MULT
 	_rover.level = _level
 	_rover.end_distance = _end
 	_rover.distance = distance
@@ -231,10 +242,15 @@ func _build_world() -> void:
 	_feed = FeedView.new()
 	add_child(_feed)
 	var world: Node3D = WORLD.instantiate()
+	if _ice != null:
+		world.get_node("Markers").set_script(IceMarkers)
 	_feed.world.add_child(world)
 	var road := RunRoadStream.new()
 	road.name = "Road"
 	world.add_child(road)
+	if _ice != null:
+		road.child_entered_tree.connect(func(piece: Node) -> void:
+			piece.material_override = PolarLook.ground_material())
 	var near := clampf(float(GameState.arg_value("--run-start", "0")), 0.0, _end)
 	if _endless == null:
 		road.start(_level, -ROAD_BEHIND_M, _end + ROAD_BEYOND_M, near - ROAD_BEHIND_M,
@@ -252,6 +268,8 @@ func _build_world() -> void:
 	world.add_child(_guides)
 	_markers = world.get_node("Markers")
 	_markers.level = _level
+	if _ice != null:
+		(_markers as IceMarkers).ice = _ice
 	_markers.end_distance = _end
 	var dressing: RunDressing = world.get_node("Dressing")
 	if _endless == null:
@@ -283,6 +301,14 @@ func _build_world() -> void:
 	world.add_child(_horizon)
 	_dust = RunDust.new()
 	world.add_child(_dust)
+	if _ice != null:
+		PolarLook.dress(_env)
+		_volcano.visible = false
+		_horizon.visible = false   # Mars ridges and dust
+		_dust.visible = false
+		_ice_view = IceView.new()
+		world.add_child(_ice_view)
+		_ice_view.build(_level, _ice)
 	_storms.clear()
 	_add_storms(_level.events)
 	Debug.spawn_falling_rock.connect(func() -> void: _sky.spawn_rock(_rover))
@@ -388,6 +414,9 @@ func _process(delta: float) -> void:
 	_update_status(shown)
 	_update_objective(shown_d, shown)
 	_announce_slopes(shown)
+	if _ice != null:
+		_ice_view.update(shown_d, float(shown.get("speed", 0.0)))
+		_ice_view.prune(shown_d - Tuning.RUN_BEHIND_M)
 	_watch_hull(int(shown["hull"]))
 	_sky.update_view()
 	_update_volcano(shown)
@@ -659,7 +688,7 @@ func _update_objective(shown_d: float, shown: Dictionary) -> void:
 	if _endless != null:
 		var far := relay_text(shown_d)
 		var pad := _endless.next_pad(shown_d) - shown_d
-		var reach := RunRover.reach_m(shown, float(_stats.get("battery", 60)))
+		var reach := reach_m(shown)
 		var text := pad_text(pad, reach)
 		_warn_out_of_reach(pad, reach, shown)
 		if far + text != _objective_detail:
@@ -673,6 +702,12 @@ func _update_objective(shown_d: float, shown: Dictionary) -> void:
 	_objective_detail = detail
 	_objective_progress = progress
 	HUD.set_objective("RUN TO THE MINE", "Reach the mine entrance", progress, detail)
+
+
+## Metres the battery Earth sees still covers on this site (the cold drains it).
+func reach_m(shown: Dictionary) -> float:
+	var drain := 1.0 if _ice == null else Tuning.POLAR_BATTERY_DRAIN_MULT
+	return RunRover.reach_m(shown, float(_stats.get("battery", 60)) / drain)
 
 
 ## The prospecting objective: is the next pad inside the battery's reach?
