@@ -189,6 +189,76 @@ func test_it_builds_through_the_base_screen() -> void:
 	HUD.clear()
 
 
+## The miniboss: fire on the player's own cue, get out of a boulder's lane.
+func test_the_pilot_fires_on_the_cue_and_dodges_what_is_thrown() -> void:
+	var auto := Link.auto_step
+	Link.auto_step = false
+	Link.reset(1.0)
+	var d := _driver()
+	var echo := FakeEcho.new()
+	var pilot := DemoPilot.new()
+	var road := FakeRun.new()
+	echo.wait = 2.0
+	d.fight(road, pilot, echo)
+	check_eq(echo.fired, 0, "armour shut")
+	echo.wait = 0.0
+	d.fight(road, pilot, echo)
+	check_eq(echo.fired, 1, "on the cue")
+	echo.hurler.thrown = [{"id": 7, "type": "boulder", "lane": 1, "strike_at": Link.now + 30.0}]
+	d.fight(road, pilot, echo)
+	check_eq(Link.in_flight_commands().size(), 0, "not yet")
+	echo.hurler.thrown = [{"id": 7, "type": "boulder", "lane": 1, "strike_at": Link.now + 2.0}]
+	d.fight(road, pilot, echo)
+	d.fight(road, pilot, echo)
+	check_eq(Link.in_flight_commands().size(), 1, "one lane change")
+	check(pilot._lane != 1, "out of its lane")
+	road.free()
+	pilot.free()
+	d.free()
+	Link.reset(0.0)
+	Link.auto_step = auto
+
+
+class FakeEcho:
+	extends RefCounted
+	var wait := 0.0
+	var fired := 0
+	var hurler := FakeHurler.new()
+
+	func trigger() -> String:
+		return "rover_cannon"
+
+	func fire_in(_weapon: String) -> float:
+		return wait
+
+	func press_fire() -> void:
+		fired += 1
+
+
+class FakeHurler:
+	extends RefCounted
+	var active := true
+	var thrown: Array = []
+	var director: FakeHurler:
+		get:
+			return self
+
+	func pending() -> Array:
+		return thrown
+
+
+class FakeRun:
+	extends Node
+
+	func hazards() -> Array[Dictionary]:
+		return []
+
+	func true_rover() -> RunRover:
+		var rover := RunRover.new()
+		rover.speed = 12.0
+		return rover
+
+
 ## The child stops at its first missing step (exit 2) or, once the arc is whole,
 ## finishes it (exit 0). Either way the opening plays and nothing errors.
 func test_full_soak_plays_the_real_flow_and_names_where_it_stops() -> void:
