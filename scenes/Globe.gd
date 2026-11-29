@@ -46,6 +46,8 @@ var selected := ""             # site id whose briefing is open
 var page := "globe"            # "globe" | "base" | "upgrades" | "logistics"
 var tabs: HubTabs
 var _page: Control             # what covers the globe on other pages
+var _base: Control             # the base, built once and kept out of the tree when not shown
+var _base_scene: PackedScene   # loaded with the hub, so opening BASE does not wait for it
 var _resources: ResourceStrip
 var hovered := ""
 var briefing: Control          # The Silence's readiness list while open
@@ -77,6 +79,9 @@ func _ready() -> void:
 	_build_overlay()
 	_build_briefing()
 	_build_silence_pin()
+	if not GameState.demo_mode:  # so BASE opens without a stall
+		BaseTerrain.warm()
+		_base_scene = load(BASE)
 	tabs = HubTabs.new()
 	tabs.pressed.connect(show_page)
 	add_child(tabs)
@@ -110,6 +115,15 @@ func _ready() -> void:
 		show_page(start)
 
 
+func _exit_tree() -> void:
+	BaseTerrain.settle()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_base) and _base.get_parent() == null:
+		_base.free()
+
+
 ## What covers the globe, or null on the globe page.
 func page_node() -> Control:
 	return _page
@@ -132,7 +146,8 @@ func show_page(which: String) -> void:
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if page == "globe" else SubViewport.UPDATE_DISABLED
 	if _page != null and not (from_base and page in ["base", "upgrades"]):
 		remove_child(_page)
-		_page.queue_free()
+		if _page != _base:
+			_page.queue_free()
 		_page = null
 	if page == "globe":
 		_refresh_states()
@@ -151,8 +166,14 @@ func _open_page() -> void:
 		var panel: Control = (load(LOGISTICS) as PackedScene).instantiate()
 		panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_page.add_child(panel)
+		if LogisticsTutorial.wanted():
+			_page.add_child(LogisticsTutorial.new(panel))
 	else:
-		_page = (load(BASE) as PackedScene).instantiate()
+		if _base == null:
+			if _base_scene == null:
+				_base_scene = load(BASE)
+			_base = _base_scene.instantiate()
+		_page = _base
 	add_child(_page)
 	if page != "logistics":
 		_page.ui.tabs.visible = false

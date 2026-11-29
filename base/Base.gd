@@ -48,11 +48,23 @@ func _ready() -> void:
 	ui.anchor = _top_of
 	ui.pointed.connect(_on_pointed)
 	add_child(ui)
-	Buildings.building_changed.connect(_on_building_changed)
-	Economy.changed.connect(ui.refresh)
+	_listen()
 	if get_tree().current_scene == self:
 		_standalone()
 	refresh()
+
+
+## The hub keeps the base between tabs, out of the tree while another page is
+## up: coming back, it catches up with what changed and rebuilds only that.
+func _enter_tree() -> void:
+	if is_node_ready():
+		_listen()
+		refresh()
+
+
+func _listen() -> void:
+	Buildings.building_changed.connect(_on_building_changed)
+	Economy.changed.connect(ui.refresh)
 
 
 func _exit_tree() -> void:

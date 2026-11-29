@@ -64,6 +64,11 @@ func _init() -> void:
 	add_child(_houston)
 
 
+## The hub keeps this screen between tabs: news already shown is not repeated.
+func _exit_tree() -> void:
+	_said.clear()
+
+
 ## Points at a plot.
 func select(plot: String) -> void:
 	if plot != selected:

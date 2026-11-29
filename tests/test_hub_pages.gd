@@ -13,6 +13,8 @@ func before() -> void:
 	StoryDirector.on_event("landed")
 	StoryDirector.set_flag(Buildings.OPEN_FLAG)
 	StoryDirector.set_flag("base_intro_seen")
+	StoryDirector.set_flag("logistics_intro_seen")
+	GameState.buildings = {"return_launcher": 1}  # LOGISTICS shows
 	_launched = []
 	_globe = load("res://scenes/Globe.tscn").instantiate()
 	_globe.launch.connect(func(site: String, kind: String) -> void: _launched.append([site, kind]))
@@ -60,7 +62,7 @@ func test_base_opens_over_the_globe_and_closes_again() -> void:
 func test_logistics_opens_the_shipments_panel() -> void:
 	_press("logistics")
 	check("EARTH LOGISTICS" in _text())
-	check("Needs Return Launcher tier 1" in _text(), "why nothing can go")
+	check("Nothing in flight." in _text())
 	check(not "Choose a site" in _text())
 
 

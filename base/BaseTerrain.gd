@@ -18,6 +18,12 @@ const PATHS := [
 	[Vector2(-4, -40), Vector2(-25, -70), 2.6],
 ]
 
+## The ground takes about half a second to generate and never changes, so it is
+## made once for the whole game, on a worker thread if warm() asked in time.
+static var _mesh: ArrayMesh
+static var _task := -1
+static var _made: Array = []  # the worker's arrays, until they become _mesh
+
 ## Where the marker lights glow (Godot space), filled by build().
 var lamps: Array[Vector3] = []
 
@@ -41,6 +47,49 @@ func build() -> Node3D:
 	_lights(root)
 	BaseArt.rover(root, -4.2, -24.0, 0.06)
 	return root
+
+
+## Starts making the ground on a worker thread; safe to repeat.
+static func warm() -> void:
+	if _task < 0 and not is_warm():
+		_task = WorkerThreadPool.add_task(_generate, false, "base ground")
+
+
+## Waits for warm()'s thread, if one is running.
+static func settle() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+## True once the ground needs no more generating.
+static func is_warm() -> bool:
+	if _task >= 0:
+		return WorkerThreadPool.is_task_completed(_task)
+	return _mesh != null or not _made.is_empty()
+
+
+## Tests: as if no ground had been made yet.
+static func forget() -> void:
+	settle()
+	_mesh = null
+	_made = []
+
+
+static func ground_mesh() -> ArrayMesh:
+	if _mesh == null:
+		settle()
+		if _made.is_empty():
+			_generate()
+		_mesh = ArrayMesh.new()
+		_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _made)
+		_made = []
+	return _mesh
+
+
+## Arrays only, no rendering resources: this runs off the main thread.
+static func _generate() -> void:
+	_made = BaseTerrain.new()._ground_arrays()
 
 
 ## Ground height at Blender (x, y).
@@ -68,7 +117,7 @@ func _n01(x: float, y: float, scale: float) -> float:
 	return clampf(_n(x, y, scale) * 0.9 + 0.5, 0.0, 1.0)
 
 
-func _ground() -> MeshInstance3D:
+func _ground_arrays() -> Array:
 	var verts := PackedVector3Array()
 	var colours := PackedColorArray()
 	var indices := PackedInt32Array()
@@ -88,14 +137,16 @@ func _ground() -> MeshInstance3D:
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_COLOR] = colours
 	arrays[Mesh.ARRAY_INDEX] = indices
-	var raw := ArrayMesh.new()
-	raw.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var st := SurfaceTool.new()
-	st.create_from(raw, 0)
+	st.create_from_arrays(arrays)
 	st.generate_normals()
+	return st.commit_to_arrays()
+
+
+func _ground() -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = "Ground"
-	mi.mesh = st.commit()
+	mi.mesh = ground_mesh()
 	var mat := ShaderMaterial.new()
 	mat.shader = GROUND_SHADER
 	mi.material_override = mat

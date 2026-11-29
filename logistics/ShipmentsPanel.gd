@@ -14,6 +14,7 @@ var _transit: VBoxContainer
 var _offers: VBoxContainer
 var _stores: HBoxContainer
 var _ladder: HBoxContainer
+var _sections := {}  # name -> [heading, list]
 
 
 func _ready() -> void:
@@ -29,22 +30,35 @@ func _ready() -> void:
 	column.add_child(HudStyle.label("EARTH LOGISTICS", 24, HudStyle.TEXT, "caps"))
 	_stores = _box(HBoxContainer.new(), 20)
 	column.add_child(_stores)
-	column.add_child(HudStyle.label("EARTH ARSENAL", HudStyle.LABEL, HudStyle.CYAN, "caps"))
 	_ladder = _box(HBoxContainer.new(), 10)
-	column.add_child(_ladder)
-	column.add_child(HudStyle.label("IN TRANSIT", HudStyle.LABEL, HudStyle.AMBER, "caps"))
+	_section(column, "arsenal", "EARTH ARSENAL", HudStyle.CYAN, _ladder)
 	_transit = _box(VBoxContainer.new(), 14)
 	_transit.name = "InTransit"
-	column.add_child(_transit)
+	_section(column, "transit", "IN TRANSIT", HudStyle.AMBER, _transit)
 	column.add_child(HSeparator.new())
-	column.add_child(HudStyle.label("SEND A CANISTER", HudStyle.LABEL, HudStyle.CYAN, "caps"))
 	_offers = _box(VBoxContainer.new(), 10)
-	column.add_child(_offers)
+	_section(column, "send", "SEND A CANISTER", HudStyle.CYAN, _offers)
 	Shipments.shipment_arrived.connect(func(_items: Dictionary) -> void: refresh())
 	Economy.changed.connect(refresh)
 	if get_tree().current_scene == self:
 		_sample()
 	refresh()
+
+
+## Screen rect of "arsenal", "transit" or "send" (heading included), or of the
+## "propellant" in store.
+func section(id: String) -> Rect2:
+	if id == "propellant":  # the last of the stores
+		return (_stores.get_child(-1) as Control).get_global_rect()
+	var parts: Array = _sections[id]
+	return (parts[0] as Control).get_global_rect().merge((parts[1] as Control).get_global_rect())
+
+
+func _section(column: Container, id: String, title: String, color: Color, list: Container) -> void:
+	var heading := HudStyle.label(title, HudStyle.LABEL, color, "caps")
+	column.add_child(heading)
+	column.add_child(list)
+	_sections[id] = [heading, list]
 
 
 func refresh() -> void:
