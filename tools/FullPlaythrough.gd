@@ -15,27 +15,37 @@ extends Node
 const Sieve := preload("res://data/Sieve.gd")
 
 ## CB-005's arc, in order: [id, runs allowed once it is the next thing to do].
+## The allowances are wide: they catch what can never happen, not slow pacing.
 const ARC: Array[Array] = [
 	["new_game", 0], ["launch", 0], ["landing", 0], ["base_arrival", 0],
 	["first_run_teaching", 1], ["first_run_iron_only", 1], ["cave_entrance", 1],
-	["first_dig", 4], ["lumenite", 2], ["first_upgrade", 8], ["second_site", 12],
-	["new_ore", 4], ["echo_chase", 25], ["weapons", 30], ["miniboss", 4],
-	["earth_shipment", 40], ["earth_arsenal", 10], ["final_boss", 4], ["epilogue", 1],
+	["first_dig", 4], ["lumenite", 2], ["first_upgrade", 30], ["second_site", 30],
+	["new_ore", 10], ["echo_chase", 30], ["weapons", 50], ["miniboss", 20],
+	["earth_shipment", 60], ["earth_arsenal", 30], ["final_boss", 120], ["epilogue", 4],
 ]
 ## Parts of the arc this soak cannot judge; printed so nobody reads them as passed.
 const NOT_CHECKED := "the cave-entrance art and line, how the first dig teaches, " \
 		+ "runs getting slowly harder, Houston advising weapons after the chase, the final area's look"
 ## What the arc needs built, in the order the scripted player buys it, as soon as
-## it can: [building, tier].
+## it can: [building, tier]. The later ones are what The Silence's readiness list
+## asks for and what those stand on.
 const SHOPPING: Array[Array] = [
 	["optics_lab", 1], ["armoury", 1], ["water_plant", 1], ["water_plant", 2], ["return_launcher", 1],
+	["workshop", 1], ["command_hab", 2], ["refinery", 1], ["sensor_mast", 1], ["sensor_mast", 2],
+	["armoury", 2], ["water_plant", 3], ["armoury", 3], ["comms_array", 2], ["comms_array", 3],
+	["command_hab", 3],
 ]
+## Rarest first: the player goes where the rarest thing it lacks is richest.
+const RARITY: Array[String] = ["solite", "areite", "vantrium", "lumenite", "ice", "iron"]
+const FIND_BY_DRIVING := "ash_ridge"  # only a long drive turns it up
+const HUNT_S := 240.0     # an outing that long, while looking for it
 const BASIC_RESOURCES: Array[String] = ["iron", "ice", "lumenite", "rare"]
 const WEAPON := "rover_cannon"
+const LANCE := "tachyon_lance"  # The Silence asks for it fitted
 const ARMOUR := "shield"
 const DODGE_LEAD_S := 1.2  # a lane change lands this long before the boulder does
 const RUN_S := 90.0       # game seconds before the scripted player calls RETURN
-const TRACE := 0.5        # a yield per 10 units below this mostly sieves to nothing
+const TRACE := 0.25       # a yield per 10 units below this mostly sieves to nothing
 const ICE_IN_STORE := 20    # enough to fill the tanks
 const HUB_S := 1.0        # on the globe before acting
 const STALL_S := 900.0    # one screen this long is a dead end
@@ -108,7 +118,7 @@ func on_step(from: String, to: String) -> void:
 	_return_sent = false
 	_dodged = {}
 	_hub_done = false
-	if from in ["run", "dig", "chase"]:
+	if from in ["run", "dig", "chase", "silence"]:
 		_runs += 1
 		_total_runs += 1
 		_say_run(from)
@@ -217,7 +227,8 @@ func _why(id: String) -> String:
 		"earth_arsenal":
 			parts.append("earth_missiles: %s" % Shipments.can_send(Shipments.payload_for("earth_missiles"))["reason"])
 		"final_boss":
-			parts.append("the hub offers no way into the final fight; chapter %d; unmet: %s" % [GameState.chapter,
+			parts.append("final fight not won; chapter %d, Command Hab %d, Ash Ridge %s; unmet: %s" % [GameState.chapter,
+					Buildings.tier("command_hab"), GameState.site_state(FIND_BY_DRIVING),
 					", ".join(Bosses.readiness(Bosses.FINAL).filter(func(i: Dictionary) -> bool:
 						return not i["done"]).map(func(i: Dictionary) -> String: return i["item"]))])
 		"epilogue":
@@ -227,21 +238,18 @@ func _why(id: String) -> String:
 
 
 ## What the scripted player does on the globe: {"do": "build" | "ship" | "chase"
-## | "launch", …}.
+## | "silence" | "launch", …}.
 func plan_hub() -> Dictionary:
 	for item: Array in _shopping():
 		if Buildings.can_build(item[0])["ok"]:
 			return {"do": "build", "id": item[0]}
 	if Globe._chase_open():
 		return {"do": "chase"}
-	if Shipments.in_transit().is_empty():
-		# Missiles once Earth will make them; until a canister has made the trip, funding.
-		var recipes: Array[String] = ["earth_missiles"]
-		if not StoryDirector.flag("shipment_arrived"):
-			recipes.append("funding")
-		for recipe in recipes:
-			if Shipments.can_send(Shipments.payload_for(recipe))["ok"]:
-				return {"do": "ship", "id": recipe}
+	for recipe in wanted_shipments():
+		if Shipments.can_send(Shipments.payload_for(recipe))["ok"]:
+			return {"do": "ship", "id": recipe}
+	if Globe.silence_on_globe() and Bosses.can_fit_out(Bosses.FINAL) and _can_arm_for_the_end():
+		return {"do": "silence"}
 	var trip := _pick_trip()
 	return {"do": "launch", "site": trip[0], "kind": trip[1]}
 
@@ -270,6 +278,8 @@ func _note_milestones() -> void:
 		"shipment_arrived": StoryDirector.flag("shipment_arrived"),
 		"miniboss": StoryDirector.flag("boss_defeated"),
 		"earth_missiles": Shipments.missiles() > 0,
+		"ash_ridge_open": GameState.site_state(FIND_BY_DRIVING) != "locked",
+		"silence_site_open": GameState.chapter >= 7,
 	}
 	for id: String in now:
 		if now[id] and not _noted.has(id):
@@ -277,11 +287,90 @@ func _note_milestones() -> void:
 			_say("FULL milestone %s game %.1f s runs %d" % [id, _game_t(), _total_runs])
 
 
-## The buildings the arc needs that neither stand nor are being built.
+## The first canister still to order, or "".
+func next_shipment() -> String:
+	var wanted := wanted_shipments()
+	return "" if wanted.is_empty() else wanted[0]
+
+
+## What Earth is still to send, in order, leaving out what is on its way. Until a
+## canister has made the trip, funding; then what the readiness list asks for.
+func wanted_shipments() -> Array[String]:
+	var flying := Shipments.in_transit().map(func(f: Dictionary) -> String: return f["recipe"])
+	var per_canister := int(Shipments.data()["recipes"]["earth_missiles"]["items"]["earth_missiles"])
+	var wants := {
+		"funding": not StoryDirector.flag("shipment_arrived"),
+		"earth_missiles": Shipments.missiles() + flying.count("earth_missiles") * per_canister
+				< Tuning.SILENCE_MISSILES_NEEDED,
+		"relay_satellite": not StoryDirector.flag("relay_satellite"),
+		"orbital_interceptor": EarthArsenal.owned("orbital_interceptor") == 0,
+		"laser_array": EarthArsenal.owned("laser_array") == 0,
+	}
+	var out: Array[String] = []
+	for id: String in wants:
+		if wants[id] and (id == "earth_missiles" or id not in flying):
+			out.append(id)
+	return out
+
+
+## The buildings the arc needs that neither stand nor are being built. Those
+## past the Return Launcher wait until it stands, so they do not eat its iron.
 func _shopping() -> Array:
 	var queued: Dictionary = GameState.story.get(Buildings.PENDING, {})
-	return SHOPPING.filter(func(item: Array) -> bool:
+	var core := SHOPPING.find(["return_launcher", 1]) + 1
+	var list := SHOPPING if Buildings.tier("return_launcher") >= 1 else SHOPPING.slice(0, core)
+	return list.filter(func(item: Array) -> bool:
 		return Buildings.tier(item[0]) < int(item[1]) and not queued.has(item[0]))
+
+
+## Ash Ridge is still unknown and the laser array, which needs it, unsent.
+func hunting() -> bool:
+	return GameState.site_state(FIND_BY_DRIVING) == "locked" and Buildings.tier("return_launcher") >= 1 \
+			and EarthArsenal.owned("laser_array") == 0
+
+
+func run_seconds() -> float:
+	return HUNT_S if hunting() else RUN_S
+
+
+## The lance and shield are fitted, or can be paid for.
+func _can_arm_for_the_end() -> bool:
+	var cost := {}
+	for id: String in [LANCE, ARMOUR]:
+		if id not in Loadout.modules and not Loadout.owns(id):
+			var price: Dictionary = Loadout.table("modules")[id]["cost"]
+			for r: String in price:
+				cost[r] = int(cost.get(r, 0)) + int(price[r])
+	return Economy.can_afford(cost)
+
+
+## The resources still lacking for the next building, the canisters to order and
+## the lance.
+func _lacking() -> Dictionary:
+	var costs: Array[Dictionary] = []
+	for item: Array in _shopping():
+		var reason: String = Buildings.can_build(item[0])["reason"]
+		if reason == "Not enough resources":
+			costs.append(Buildings.info(item[0])["tiers"][int(item[1]) - 1].get("cost", {}))
+			break
+	var ships := Buildings.tier("return_launcher") >= 1
+	if ships:
+		for id in wanted_shipments():
+			var recipe: Dictionary = Shipments.data()["recipes"][id]
+			if not recipe.has("requires_flag") or StoryDirector.flag(recipe["requires_flag"]):
+				costs.append(recipe["cost"])
+	if Buildings.tier("armoury") >= 3 and LANCE not in Loadout.modules:
+		costs.append(Loadout.table("modules")[LANCE]["cost"])
+	var out := {}
+	for cost in costs:
+		for r: String in cost:
+			if r in Economy.RESOURCES and int(cost[r]) > Economy.amount(r):
+				out[r] = true
+	# A canister also burns propellant, which the Water Plant makes from ice.
+	if ships and not wanted_shipments().is_empty() \
+			and GameState.propellant < int(Shipments.data()["propellant"]) and Economy.amount("ice") < ICE_IN_STORE:
+		out["ice"] = true
+	return out
 
 
 func _open_sites() -> Array:
@@ -290,7 +379,7 @@ func _open_sites() -> Array:
 
 
 ## [site, "run" | "dig"]: a new site or the first dig when the arc asks for one,
-## else wherever pays most of what the next building is short of.
+## else wherever the rarest thing it lacks is richest.
 func _pick_trip() -> Array:
 	var open := _open_sites()
 	if open.is_empty():
@@ -302,27 +391,23 @@ func _pick_trip() -> Array:
 		for id: String in open:
 			if id != _first_site:
 				return [id, "run"]
-	var short := {}
-	for item: Array in _shopping().slice(0, 1):
-		var cost: Dictionary = Buildings.info(item[0])["tiers"][int(item[1]) - 1].get("cost", {})
-		for r: String in cost:
-			if int(cost[r]) > Economy.amount(r):
-				short[r] = true
-	# A canister also needs propellant, which the Water Plant makes from ice.
-	if short.is_empty() and GameState.propellant < int(Shipments.data()["propellant"]) \
-			and Economy.amount("ice") < ICE_IN_STORE:
-		short["ice"] = true
-	var best := [home, "run"]
-	var best_score := 0.0
-	for id: String in open:
-		for kind: String in ["run", "dig"]:
-			if kind == "dig" and (not Globe.has_deposit(id) or _dry.has(id)):
-				continue
-			var score := _share(Sieve.yields(id, "surface" if kind == "run" else "dig"), short)
-			if score > best_score:
-				best = [id, kind]
-				best_score = score
-	return best
+	var lacking := _lacking()
+	for resource in RARITY:
+		if not lacking.has(resource):
+			continue
+		var best: Array = []
+		var best_score := 0.0
+		for id: String in open:
+			for kind: String in ["run", "dig"]:
+				if kind == "dig" and (not Globe.has_deposit(id) or _dry.has(id)):
+					continue
+				var score := _share(Sieve.yields(id, "surface" if kind == "run" else "dig"), {resource: true})
+				if score > best_score:
+					best = [id, kind]
+					best_score = score
+		if not best.is_empty():
+			return best
+	return [home, "run"]
 
 
 ## How much of a yields row is something wanted, 0..1.
@@ -358,14 +443,14 @@ func _process(delta: float) -> void:
 			_run_t += delta
 			_fight_in_run()
 			if not _return_sent and may_call_return(main.mission()) \
-					and time_to_return(_run_t, _battery_left()):
+					and time_to_return(_run_t, _battery_left(), run_seconds()):
 				_return_sent = true
 				Link.send({"type": "return", "label": "Return"})
 
 
 ## After a full outing, or at once when the battery warning shows.
-static func time_to_return(seconds: float, battery_share: float) -> bool:
-	return seconds >= RUN_S or battery_share <= Tuning.RUN_BATTERY_LOW
+static func time_to_return(seconds: float, battery_share: float, outing := RUN_S) -> bool:
+	return seconds >= outing or battery_share <= Tuning.RUN_BATTERY_LOW
 
 
 func _battery_left() -> float:
@@ -432,6 +517,10 @@ func _act_hub() -> void:
 			else:
 				_hub_done = true
 			globe.show_page("globe")
+		"silence":
+			_hub_done = true
+			globe.open_silence()
+			globe.briefing.engage_button.pressed.emit()
 		"chase":
 			_hub_done = true
 			var hunt := globe.find_child("Chase", true, false) as Button
@@ -465,20 +554,33 @@ func build_at_base(base: Control, id: String) -> bool:
 	return not Buildings.can_build(id)["ok"]
 
 
-## The scripted player takes the cannon (once the Armoury stands) and the shield
-## on its runs; a lost rover takes its modules with it, so this is every time.
+## The scripted player fits what it can for a run: the lance once the Armoury
+## allows (The Silence asks for it), the cannon, the shield, and while looking
+## for Ash Ridge the bigger rover and battery. A lost rover takes them with it,
+## so this is every time.
 func _fit_weapon() -> void:
 	var screen := main.screen() as LoadoutScreen
 	if screen == null or screen.kind != "run":
 		return
-	for id: String in [WEAPON, ARMOUR]:
-		if id in Loadout.modules or LoadoutScreen.lock_reason("modules", id) != "":
-			continue
-		var button := screen.button("module/" + id)
-		if button != null:
-			button.pressed.emit()
-			if not Economy.can_afford(Loadout.cost()):
-				screen.button("module/" + id).pressed.emit()  # or LAUNCH drops the whole fit
+	if hunting() and Loadout.chassis == Loadout.FREE_CHASSIS:
+		_pick(screen, "chassis", "prospector", Loadout.FREE_CHASSIS)
+	var modules: Array[String] = [LANCE, ARMOUR, WEAPON]
+	if hunting():
+		modules.append("battery")
+	for id in modules:
+		if id not in Loadout.modules:
+			_pick(screen, "module", id, id)
+
+
+## Presses a card, and puts it back if it cannot all be paid: LAUNCH would
+## otherwise drop the whole fit.
+func _pick(screen: LoadoutScreen, table: String, id: String, undo: String) -> void:
+	var tables := "chassis" if table == "chassis" else "modules"
+	if LoadoutScreen.lock_reason(tables, id) != "" or screen.button("%s/%s" % [table, id]) == null:
+		return
+	screen.button("%s/%s" % [table, id]).pressed.emit()
+	if not Economy.can_afford(Loadout.cost()):
+		screen.button("%s/%s" % [table, undo]).pressed.emit()
 
 
 func _game_t() -> float:
