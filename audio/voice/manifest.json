@@ -1530,6 +1530,15 @@
 		"voiced_by": "kokoro:am_michael|0.95"
 	},
 	{
+		"file": "teach_run_fire.mp3",
+		"hash": "d5b128a33427",
+		"id": "teach:run_fire",
+		"role": "control",
+		"speak": "You are armed. Press F to fire at the rock ahead in your lane. The shot goes through the Link, so it lands late. Fire early, and lead anything that moves.",
+		"text": "You are armed. Press F to fire at the rock ahead in your lane. The shot goes through the Link, so it lands late. Fire early, and lead anything that moves.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
 		"file": "teach_run_lanes.mp3",
 		"hash": "1c637026d64f",
 		"id": "teach:run_lanes",
