@@ -25,7 +25,7 @@ var kind := "run"  ## "run" (surface run) | "dig" (deep dig)
 
 var _buttons := {}  # id -> Button
 var _counts := {}   # consumable id -> Label
-var _store: Label
+var _store: ResourceStrip
 var _stats: Label
 var _estimate: Label
 var _cost: Label
@@ -132,8 +132,12 @@ func _build() -> void:
 	var mission := "Deep dig" if kind == "dig" else "Surface run"
 	var site_name: String = SiteCatalog.site(site_id).get("name", site_id.capitalize())
 	head.add_child(HudStyle.label("%s · %s" % [mission, site_name], 32, HudStyle.TEXT, "bold"))
-	_store = HudStyle.label("", 17, HudStyle.TEXT_DIM, "mono")
-	head.add_child(_store)
+	var store := HBoxContainer.new()
+	store.add_theme_constant_override("separation", 16)
+	store.add_child(HudStyle.label("In store", 17, HudStyle.TEXT_DIM))
+	_store = ResourceStrip.new(HudStyle.TEXT_DIM)
+	store.add_child(_store)
+	head.add_child(store)
 	page.add_child(head)
 
 	var columns := HBoxContainer.new()
@@ -234,10 +238,7 @@ func _summary_column() -> Control:
 
 
 func _refresh() -> void:
-	var stock := PackedStringArray()
-	for r: String in Economy.RESOURCES:
-		stock.append("%s %d" % [Globe.RESOURCE_NAMES[r], Economy.amount(r)])
-	_store.text = "In store:  " + "   ".join(stock)
+	_store.show_stock(Economy.inventory())
 
 	for id: String in _buttons:
 		if id.begins_with("chassis/"):

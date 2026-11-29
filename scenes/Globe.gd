@@ -28,7 +28,7 @@ const STATE_TEXT := {"locked": "LOCKED", "available": "AVAILABLE", "explored": "
 
 var sites: Array[Dictionary] = []
 var selected := ""             # site id whose briefing is open
-var _resources: Label
+var _resources: ResourceStrip
 var hovered := ""
 var _view: SubViewport
 var _screen: TextureRect
@@ -376,7 +376,7 @@ func _build_overlay() -> void:
 	gap.custom_minimum_size.y = 14.0
 	title.add_child(gap)
 	title.add_child(HudStyle.text("In store", 11, HudStyle.TEXT_DIM, "caps"))
-	_resources = HudStyle.text("", 17, HudStyle.TEXT, "mono")
+	_resources = ResourceStrip.new()
 	title.add_child(_resources)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(title)
@@ -401,10 +401,7 @@ func _fit() -> void:
 
 
 func _refresh_resources() -> void:
-	var parts := PackedStringArray()
-	for r: String in Economy.RESOURCES:
-		parts.append("%s %d" % [RESOURCE_NAMES.get(r, r.capitalize()), Economy.amount(r)])
-	_resources.text = "   ".join(parts)
+	_resources.show_stock(Economy.inventory())
 
 
 func _refresh_states() -> void:
