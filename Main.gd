@@ -117,6 +117,9 @@ func _ready() -> void:
 	add_child(transition)
 	Debug.skip_mission.connect(_on_debug_skip)
 	Cutscene.cutscene_finished.connect(_on_cutscene_finished)
+	if GameState.has_arg("--present"):  # the live pitch runs its own flow
+		add_child(load("res://scenes/PresentMode.gd").new())
+		return
 	_autoplay = GameState.has_arg("--autoplay")
 	_full = _autoplay and GameState.has_arg("--full") and not GameState.demo_mode
 	if _full:

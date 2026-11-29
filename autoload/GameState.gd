@@ -44,7 +44,7 @@ var sites := {
 
 func _enter_tree() -> void:
 	hull = Tuning.HULL_MAX
-	demo_mode = has_arg("--demo")
+	demo_mode = has_arg("--demo") or has_arg("--present")  # the pitch is a demo
 
 
 func flag(flag_name: String) -> bool:

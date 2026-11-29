@@ -34,6 +34,12 @@ func is_done() -> bool:
 	return _card_for >= 0.0
 
 
+## Cuts to the card at once (--present wants only a few seconds of the fight).
+func cut_now() -> void:
+	if _fight != null and not is_done():
+		_cut_to_card()
+
+
 func _physics_process(_delta: float) -> void:
 	if _fight == null or is_done():
 		return

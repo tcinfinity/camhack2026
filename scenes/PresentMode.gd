@@ -1,0 +1,293 @@
+extends Node
+## --present: the live 3 minute pitch, played by a person. No splash or menu:
+## the asteroid field -> a surface run -> the Echo chase -> the rover's haul ->
+## a few seconds of The Silence ("To be continued") -> the end card. The demo
+## variant of each (--present implies demo_mode), a one-line title card where a
+## jump needs one, and nothing else between.
+##
+## Keys: TAB (or F1, Shift+Enter) skips, anywhere and at any moment;
+## Shift+TAB goes back one section. Nothing dead-ends: a lost mission moves on.
+## Every section starts from a new game in scratch saves, so a section can be
+## repeated and the player's slots are never written.
+##
+## Run: tools/present.sh   (flags: --windowed; --autoplay [--soak] rehearses it
+## and prints the section timings)
+
+signal section_changed(id: String)
+
+const PRESENT_STEPS: Array[String] = ["field", "run", "chase", "home", "silence", "end"]
+## The title card that opens a section; the others start at once.
+const TITLES := {"run": "MARS · SURFACE RUN", "chase": "SOMETHING IS FOLLOWING",
+	"home": "BACK AT BASE", "silence": "THE SILENCE"}
+const SCENES := {
+	"field": "res://missions/launch/Launch.tscn",
+	"run": "res://missions/run/Run.tscn",
+	"chase": "res://missions/chase/Chase.tscn",
+	"silence": "res://bosses/silence/SilenceArena.tscn",
+}
+const RESULTS := "res://scenes/Results.tscn"
+const ChaseWarm := preload("res://missions/chase/ChaseWarm.gd")
+const TITLE_S := 2.0
+const SITE := "deep_canyon"
+## Shown when the run was skipped or lost, so the haul page is never empty.
+const STOCK_HAUL := {"kind": "prospect", "site_id": SITE, "distance": 430.0, "banked": 4,
+	"tutorial": true}
+## The final fight's few seconds: cut this long after the first Earth strike
+## lands, or at the limit if none is called.
+const SILENCE_AFTER_STRIKE_S := 2.5
+const SILENCE_LIMIT_S := 18.0
+
+var _at := -1
+var _mission: Mission = null
+var _screen: Control = null
+var _title_left := 0.0
+var _haul := {}
+var _layer := CanvasLayer.new()
+var _generation := 0   # bumps on every move, so a late signal cannot move twice
+var _section_s := 0.0
+var _total_s := 0.0
+var _silence_s := 0.0
+var _strike_s := -1.0
+var _autoplay := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS   # keys work in every pause
+	_autoplay = GameState.has_arg("--autoplay")
+	_layer.layer = 20
+	_layer.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(_layer)
+	_add_hint()
+	Debug.skip_mission.connect(_on_skip)
+	if DisplayServer.get_name() != "headless" and not GameState.has_arg("--windowed") \
+			and not GameState.has_arg("--capture"):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	_go.call_deferred(maxi(PRESENT_STEPS.find(GameState.arg_value("--section")), 0))
+
+
+func _exit_tree() -> void:
+	Debug.skip_mission.disconnect(_on_skip)
+
+
+func section() -> String:
+	return PRESENT_STEPS[_at] if _at >= 0 else ""
+
+
+func on_title() -> bool:
+	return _title_left > 0.0
+
+
+func mission() -> Mission:
+	return _mission
+
+
+func screen() -> Control:
+	return _screen
+
+
+## Before any GUI or teach overlay sees it: Tab is also focus-next.
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or (key.keycode != KEY_TAB and key.physical_keycode != KEY_TAB):
+		return
+	get_viewport().set_input_as_handled()
+	if not key.pressed or key.echo:
+		return
+	if key.shift_pressed:
+		if _at >= 0:
+			_go(maxi(_at - 1, 0))
+	else:
+		Debug.skip()   # as F1: anything else holding the game closes on it too
+
+
+func _on_skip() -> void:
+	_skip.call_deferred(_generation)
+
+
+## A title card gives way to its section; anything else to the next section.
+func _skip(generation: int) -> void:
+	if generation != _generation or _at < 0 or section() == "end":
+		return
+	_release()
+	if on_title():
+		_open()
+	elif _mission != null:
+		_mission.finish({"skipped": true})
+	else:
+		_go(_at + 1)
+
+
+## Closes whatever is holding the game: settings, a cutscene, a teach beat.
+func _release() -> void:
+	Controls.settings_menu.close()
+	Cutscene.skip_all()
+	get_tree().paused = false
+
+
+func _go(index: int) -> void:
+	_release()
+	_report()
+	_clear()
+	_at = mini(index, PRESENT_STEPS.size() - 1)
+	var id := section()
+	SaveGame.new_game()
+	GameState.reset()
+	section_changed.emit(id)
+	if TITLES.has(id):
+		_show_title(TITLES[id])
+	else:
+		_open()
+
+
+func _clear() -> void:
+	_generation += 1
+	_title_left = 0.0
+	if _mission != null:
+		# out of the tree now, so its _exit_tree runs before the next _ready
+		remove_child(_mission)
+		_mission.queue_free()
+		_mission = null
+	if _screen != null:
+		_layer.remove_child(_screen)
+		_screen.queue_free()
+		_screen = null
+	if RunState.active:
+		RunState.finish("returned")
+	get_tree().paused = false
+	Link.reset(0.0)
+	HUD.clear()
+	HUD.set_mode("")
+	Audio.stop_voice()
+	Audio.music("menu")
+
+
+func _show_title(text: String) -> void:
+	_title_left = TITLE_S
+	var black := ColorRect.new()
+	black.color = Color.BLACK
+	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var title := HudStyle.text(text, 54, HudStyle.TEXT, "title")
+	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	black.add_child(title)
+	_set_screen(black)
+
+
+func _set_screen(screen_now: Control) -> void:
+	_screen = screen_now
+	_layer.add_child(screen_now)
+
+
+## The section itself, after its title card.
+func _open() -> void:
+	_title_left = 0.0
+	if _screen != null:
+		_layer.remove_child(_screen)
+		_screen.queue_free()
+		_screen = null
+	match section():
+		"home":
+			_show_haul()
+		"end":
+			_show_end()
+		_:
+			_start_mission(section())
+
+
+func _start_mission(id: String) -> void:
+	if id == "run":
+		if not has_node("ChaseWarm"):
+			add_child(ChaseWarm.new())   # off the chase's first frame
+		RunState.begin("prospect", SITE, int(Loadout.stats().get("cargo", 8)))
+	_silence_s = 0.0
+	_strike_s = -1.0
+	_mission = (load(SCENES[id]) as PackedScene).instantiate()
+	_mission.process_mode = Node.PROCESS_MODE_PAUSABLE
+	if id in ["field", "silence"]:
+		_mission.set_meta("demo_cut", true)
+	if id == "run" and RunTutorial.wanted(GameState.story):
+		_mission.set_meta("tutorial", true)   # the short road that ends itself
+	_mission.finished.connect(_on_finished.bind(id, _generation), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	add_child(_mission)
+	if _autoplay and id in ["field", "run"]:
+		var pilot := DemoPilot.new()
+		pilot.mission = _mission
+		pilot.kind = "launch" if id == "field" else "run"
+		_mission.add_child(pilot)
+
+
+## Won, lost or skipped, the pitch moves on.
+func _on_finished(result: Dictionary, id: String, generation: int) -> void:
+	if generation != _generation:
+		return
+	if id == "run":
+		_haul = result if int(result.get("banked", 0)) > 0 else {}
+	_go(_at + 1)
+
+
+## The run's rover back home, its hold sieved into the store.
+func _show_haul() -> void:
+	var haul: Dictionary = (STOCK_HAUL if _haul.is_empty() else _haul).duplicate()
+	haul.merge({"reason": "returned", "lost": 0}, true)
+	var page: ResultsScreen = load(RESULTS).instantiate()
+	page.result = haul
+	page.done.connect(_skip.bind(_generation), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	_set_screen(page)
+
+
+func _show_end() -> void:
+	var main: Node = load("res://Main.gd").new()
+	_set_screen(main._end_card())   # the demo's: title and closing lines
+	main.free()
+	_report()
+	if _autoplay:
+		print("PRESENT total %.1f s" % _total_s)
+		if GameState.has_arg("--soak"):
+			get_tree().quit.call_deferred(0)
+
+
+func _process(delta: float) -> void:
+	_section_s += delta
+	if on_title() and not get_tree().paused:
+		_title_left -= delta
+		if _title_left <= 0.0:
+			_open()
+	elif _mission != null and section() == "silence" and not get_tree().paused:
+		_watch_silence(delta)
+
+
+func _watch_silence(delta: float) -> void:
+	var cut: Node = _mission.get_node_or_null("DemoCut")
+	if cut == null or cut.is_done():
+		return
+	_silence_s += delta
+	if _strike_s < 0.0 and _mission.fight.nodes < Tuning.SILENCE_DEMO_NODES:
+		_strike_s = _silence_s
+	if _silence_s >= SILENCE_LIMIT_S \
+			or (_strike_s >= 0.0 and _silence_s - _strike_s >= SILENCE_AFTER_STRIKE_S):
+		cut.cut_now()
+
+
+## One line per section as it ends (--autoplay).
+func _report() -> void:
+	if _at >= 0 and section() != "end" and _section_s > 0.0:
+		_total_s += _section_s
+		if _autoplay:
+			print("PRESENT section %-8s %6.1f s" % [section(), _section_s])
+	_section_s = 0.0
+
+
+func _add_hint() -> void:
+	var over := CanvasLayer.new()
+	over.layer = 110   # over missions, cards and cutscenes; under Settings
+	add_child(over)
+	var hint := HudStyle.text("TAB  SKIP", 13, HudStyle.TEXT_DIM, "caps_bold")
+	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hint.offset_right = -HudStyle.INSET
+	hint.offset_left = -HudStyle.INSET
+	hint.offset_bottom = -10.0
+	hint.offset_top = -10.0
+	over.add_child(hint)
