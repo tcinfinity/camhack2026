@@ -82,7 +82,7 @@ func _kinds(level_n: int) -> Dictionary:
 	var out := {}
 	for run_seed in 8:
 		var gen := RunGenerator.new("ash_ridge", run_seed, level_n)
-		while gen.distance < 2000.0:
+		while gen.distance < Tuning.RUN_DIFF_DEEP_FROM_M:
 			for e: Dictionary in gen.next_chunk()["events"]:
 				out[e["type"]] = true
 	return out

@@ -11,7 +11,10 @@ var site_id := ""
 ## "story" | "prospect" | "dig"
 var kind := ""
 var distance := 0.0
+## Worth of what is on board; with rich ore it is more than the space it takes.
 var unbanked := 0
+## Hold space taken, 0..cargo_max.
+var load := 0
 var banked := 0
 var cargo_max := 0
 
@@ -22,22 +25,25 @@ func begin(run_kind: String, site: String, cargo_capacity: int) -> void:
 	site_id = site
 	distance = 0.0
 	unbanked = 0
+	load = 0
 	banked = 0
 	cargo_max = cargo_capacity
 	changed.emit()
 
 
-## Adds scooped regolith (or dug ore) to the hold. Returns how much fitted.
-func scoop(amount: int) -> int:
-	var fits := clampi(amount, 0, maxi(cargo_max - unbanked, 0))
+## Adds scooped regolith (or dug ore) to the hold, each unit worth `richness`.
+## Returns how many units fitted.
+func scoop(amount: int, richness := 1) -> int:
+	var fits := clampi(amount, 0, maxi(cargo_max - load, 0))
 	if fits > 0:
-		unbanked += fits
+		load += fits
+		unbanked += fits * richness
 		changed.emit()
 	return fits
 
 
 func cargo_full() -> bool:
-	return unbanked >= cargo_max
+	return load >= cargo_max
 
 
 ## Sends the hold to orbit (uplink pad, or the bot back at the shaft): it is safe now.
@@ -46,6 +52,7 @@ func bank() -> int:
 	if amount > 0:
 		banked += amount
 		unbanked = 0
+		load = 0
 		banked_cargo.emit(amount)
 		changed.emit()
 	return amount
@@ -72,6 +79,7 @@ func finish(reason: String, salvage_share := 1.0) -> Dictionary:
 		"distance": distance, "banked": banked, "lost": unbanked, "salvaged": salvaged,
 	}
 	unbanked = 0
+	load = 0
 	active = false
 	changed.emit()
 	ended.emit(result)
