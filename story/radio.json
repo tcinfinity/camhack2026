@@ -52,5 +52,8 @@
 	"cs_solkin_after": {"text": "We're never as quick as whatever that was. Log everything, and go carefully.", "audio": ""},
 	"cs_echo_ridge": {"text": "Movement on the ridge, left side. Our map says nothing lives up there.", "audio": ""},
 	"cs_echo_frames": {"text": "That isn't a Solkin. Our frames tear every time it moves.", "audio": ""},
-	"cs_echo_name": {"text": "We keep hearing it back on the link. Call it an Echo. Expect more, and keep moving.", "audio": ""}
+	"cs_echo_name": {"text": "We keep hearing it back on the link. Call it an Echo. Expect more, and keep moving.", "audio": ""},
+	"boss_dead_zone": {"text": "Our telemetry in this area seems to be down. Send a rover to investigate, carefully.", "audio": ""},
+	"boss_dead_zone_first": {"text": "I'd strongly recommend upgrading the rover first. At the very least get the Armoury running.", "audio": ""},
+	"boss_mirror_down": {"text": "Telemetry's back. Whatever that was, it has gone dark.", "audio": ""}
 }
