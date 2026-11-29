@@ -2,7 +2,8 @@ extends Node
 ## Save slots as JSON in user://saves/slot_N.json (CB-002 §1.1). See docs/CONTRACTS.md §11.
 ## Owner: A. Stores the economy, loadout and owned craft, prospects, sites, story flags and
 ## GameState's lasting values. Autosave happens at the hub and after each run or
-## dig (Main calls autosave()).
+## dig (Main calls autosave()); while Main says the player is between missions
+## (watch()), every change to the stores, loadout or base is saved too.
 ##
 ## Format: one JSON object with "version". An older one is brought up to date by
 ## migrate(); a broken or newer file is never loaded. Each save keeps the one
@@ -24,10 +25,15 @@ const AUTO_SLOT := 1  # one autosave slot for now
 
 var dir := DIR
 var _new_sites := {}  # GameState.sites as a new game starts
+var _watching := false
+var _dirty := false
 
 
 func _ready() -> void:
 	_new_sites = GameState.sites.duplicate(true)
+	Economy.changed.connect(_on_changed)
+	Loadout.changed.connect(_on_changed)
+	Buildings.building_changed.connect(func(_id: String, _tier: int) -> void: _on_changed())
 	if uses_scratch(DisplayServer.get_name() == "headless", OS.get_cmdline_user_args()):
 		dir = SCRATCH_PREFIX + str(OS.get_process_id())
 		_remove_scratch()  # left by a killed process that had this id
@@ -162,7 +168,7 @@ func save(slot: int) -> bool:
 	if f == null:
 		push_warning("SaveGame: cannot write %s" % tmp)
 		return false
-	f.store_string(JSON.stringify(snapshot(), "\t"))
+	f.store_string(JSON.stringify(snapshot(), "\t", false))  # keys in order: builds finish in it
 	f.close()
 	match _inspect(path(slot))["status"]:
 		"ok":
@@ -178,6 +184,30 @@ func save(slot: int) -> bool:
 
 func autosave() -> bool:
 	return save(AUTO_SLOT)
+
+
+## True at the hub and the loadout, false in a mission (Main). Going false saves,
+## which catches what no signal reports.
+func watch(on: bool) -> void:
+	var leaving := _watching and not on
+	_watching = on
+	if leaving:
+		_dirty = false
+		autosave()
+
+
+## Several changes in one frame (build: pay, then queue) are one save, made once
+## they are all done.
+func _on_changed() -> void:
+	if _watching and not _dirty:
+		_dirty = true
+		_save_changes.call_deferred()
+
+
+func _save_changes() -> void:
+	if _dirty:
+		_dirty = false
+		autosave()
 
 
 func load_slot(slot: int) -> bool:

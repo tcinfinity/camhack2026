@@ -102,6 +102,7 @@ func _ready() -> void:
 ## A cutscene this flow started does not outlive it (it would leave the tree
 ## paused). Disconnected first, so quitting mid-way does not save it as seen.
 func _exit_tree() -> void:
+	SaveGame.watch(false)
 	Cutscene.cutscene_finished.disconnect(_on_cutscene_finished)
 	Cutscene.skip_all()
 
@@ -139,6 +140,7 @@ func _process(delta: float) -> void:
 
 func _go(to: String) -> void:
 	_record_step()
+	SaveGame.watch(to in ["globe", "loadout"])  # between missions: changes are saved
 	Audio.stop_voice()  # nothing is said over into the next screen
 	_clear_screen()
 	step = to
