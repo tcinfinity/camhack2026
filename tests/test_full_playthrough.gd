@@ -154,7 +154,7 @@ func test_the_hub_digs_for_what_only_a_dig_gives() -> void:
 	StoryDirector.set_flag("lumenite_found")
 	Economy.from_dict({"iron": 100, "lumenite": 2})
 	check_eq(d.plan_hub(), {"do": "launch", "site": "deep_canyon", "kind": "dig"})
-	Economy.from_dict({"lumenite": 2})
+	Economy.from_dict({"lumenite": 2, "ice": 50})
 	GameState.buildings["optics_lab"] = 1
 	check_eq(d.plan_hub()["kind"], "run", "iron is on the surface")
 	d.free()
@@ -279,6 +279,53 @@ func test_the_player_goes_for_ice_when_the_tanks_are_short() -> void:
 	GameState.set_site_state("polar_rim", "available")
 	GameState.propellant = 0
 	check_eq(d.plan_hub(), {"do": "launch", "site": "polar_rim", "kind": "run"})
+	d.free()
+
+
+## Everything The Silence's readiness list asks for is on the shopping list, with
+## what it stands on.
+func test_the_player_buys_toward_the_readiness_list() -> void:
+	var want := {}
+	for item: Array in Driver.SHOPPING:
+		want[item[0]] = maxi(int(item[1]), int(want.get(item[0], 0)))
+	check_eq([want.get("armoury"), want.get("comms_array"), want.get("water_plant"), want.get("sensor_mast"),
+			want.get("command_hab")], [3, 3, 3, 2, 3])
+	var d := _driver()
+	GameState.buildings = {"return_launcher": 1}
+	GameState.propellant = 2
+	Economy.from_dict({"iron": 500, "lumenite": 50, "vantrium": 50, "areite": 50, "solite": 50, "ice": 1})
+	StoryDirector.set_flag("shipment_arrived")
+	StoryDirector.set_flag("unlocked_earth_missiles")
+	check_eq(d.next_shipment(), "earth_missiles", "until there are enough")
+	GameState.story[Shipments.MISSILES] = Tuning.SILENCE_MISSILES_NEEDED
+	check_eq(d.next_shipment(), "relay_satellite")
+	StoryDirector.set_flag("relay_satellite")
+	StoryDirector.set_flag("earth_missiles_delivered")
+	check_eq(d.next_shipment(), "orbital_interceptor")
+	GameState.story["orbital_interceptor"] = 1
+	check_eq(d.next_shipment(), "laser_array")
+	GameState.story["laser_array"] = 1
+	check_eq(d.next_shipment(), "", "nothing left to order")
+	d.free()
+
+
+## Solite and areite are rich only at Ash Ridge, which a long drive has to find.
+func test_the_player_drives_long_to_find_ash_ridge_then_goes_there() -> void:
+	var d := _driver()
+	d.skip_to("final_boss")
+	for item: Array in Driver.SHOPPING:
+		GameState.buildings[item[0]] = maxi(int(item[1]), int(GameState.buildings.get(item[0], 0)))
+	GameState.propellant = 2
+	Economy.from_dict({"iron": 500, "lumenite": 50, "vantrium": 50, "ice": 50})
+	StoryDirector.set_flag("shipment_arrived")
+	GameState.story[Shipments.MISSILES] = Tuning.SILENCE_MISSILES_NEEDED
+	StoryDirector.set_flag("relay_satellite")
+	StoryDirector.set_flag("earth_missiles_delivered")
+	check(d.hunting(), "short of solite and Ash Ridge unknown")
+	check(d.run_seconds() > Driver.RUN_S, "so it drives further")
+	GameState.set_site_state("ash_ridge", "available")
+	check(not d.hunting(), "found")
+	check_eq(d.plan_hub()["site"], "ash_ridge", "the rarest thing it lacks is there")
 	d.free()
 
 
