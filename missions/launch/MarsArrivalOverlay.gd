@@ -20,6 +20,7 @@ var in_corridor := false
 var countdown := 0.0
 var clock_text := ""
 var alpha := 1.0
+var closed := 0.0        # how much of the orbit has been flown round, 0..1
 var highlight := false   # lit while the teach pause is up
 
 
@@ -48,17 +49,19 @@ func _draw() -> void:
 		var at: Vector2 = corner[0]
 		HudStyle.draw_rule(self, at, at + Vector2(BRACKET * float(corner[1]), 0.0), Color(HudStyle.CYAN, a), 1.5)
 		HudStyle.draw_rule(self, at, at + Vector2(0.0, BRACKET * float(corner[2])), Color(HudStyle.CYAN, a), 1.5)
-	var title: String = {"approach": "MARS APPROACH", "burn": "ORBIT INSERTION"}.get(phase, "MARS ORBIT")
+	var title: String = {"approach": "MARS APPROACH", "flip": "FLIP FOR INSERTION",
+		"burn": "ORBIT INSERTION"}.get(phase, "MARS ORBIT")
 	_line(caps, y + 34.0, title, HudStyle.LABEL, Color(HudStyle.CYAN, a), cx)
 	_line(HudStyle.font("mono", 30), y + 72.0, clock_text, 30, Color(HudStyle.TEXT, a), cx)
-	if phase != "orbit" and phase != "done":
-		_draw_diagram(Vector2(cx, y + 195.0), a)
+	_draw_diagram(Vector2(cx, y + 195.0), a)
+	if phase == "approach":
 		_draw_gauge(cx + GAUGE_X, y, a)
 	var tone := HudStyle.GREEN if in_corridor else HudStyle.AMBER
 	_line(HudStyle.font("mono", 40), y + 340.0, "%.0f km" % periapsis, 40, Color(tone, a), cx)
 	_line(caps, y + 366.0, "PERIAPSIS · CORRIDOR %.0f–%.0f" % [Tuning.ARRIVAL_TARGET_KM - Tuning.ARRIVAL_CORRIDOR_KM,
 		Tuning.ARRIVAL_TARGET_KM + Tuning.ARRIVAL_CORRIDOR_KM], HudStyle.LABEL, Color(HudStyle.TEXT_DIM, a), cx)
-	var last: String = {"burn": "BRAKING INTO ORBIT", "approach": order()}.get(phase, "CAPTURE COMPLETE")
+	var last: String = {"flip": "TURNING ENGINE FIRST", "burn": "BRAKING INTO ORBIT", "approach": order()}.get(phase,
+		"CAPTURE COMPLETE" if closed >= 1.0 or phase == "done" else "TRIMMING THE ORBIT")
 	_line(caps, y + 400.0, last, HudStyle.LABEL, Color(HudStyle.TEXT, a), cx)
 
 
@@ -102,8 +105,9 @@ func _draw_diagram(mid: Vector2, a: float) -> void:
 		draw_arc(mid, PLANET_PX + km * KM_PX, 0.0, TAU, 96, Color(HudStyle.GREEN, 0.75 * a), 1.0, true)
 	var low := PLANET_PX + maxf(periapsis, 0.0) * KM_PX
 	var tone := Color(HudStyle.GREEN if in_corridor else HudStyle.AMBER, a)
-	if phase != "approach":
-		draw_arc(mid, low, 0.0, TAU, 96, tone, 2.0, true)
+	if phase in ["orbit", "done"]:
+		# Closes from where the ship passed closest, underneath.
+		draw_arc(mid, low, PI * 0.5, PI * 0.5 + TAU * (1.0 if phase == "done" else closed), 96, tone, 2.0, true)
 		return
 	# Comes in from the right and bends round the planet, closest underneath.
 	var path := PackedVector2Array()
