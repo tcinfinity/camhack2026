@@ -7,13 +7,22 @@ extends SceneTree
 func _initialize() -> void:
 	# Autoloads are not in the tree yet during _initialize; wait one frame.
 	await process_frame
-	# Tests run at Low, where each camera tier is drawn as itself, whatever
-	# graphics quality this machine has saved (tests that need another level set
-	# it themselves and put it back). Not saved to the settings file.
+	# Tests start from the default settings, not the ones this machine has saved,
+	# at Low, where each camera tier is drawn as itself (tests that need another
+	# level set it themselves and put it back). Anything a test saves goes to a
+	# file of this process's own, never the player's.
 	# Loaded here, not named: naming it would compile it before the autoloads exist.
-	var settings: Variant = load("res://autoload/GraphicsSettings.gd").get("current")
+	var script_of: Variant = load("res://autoload/GraphicsSettings.gd")
+	var settings: Variant = script_of.new()
 	settings.quality = 0   # GraphicsSettings.LOW
+	script_of.current = settings
 	settings.apply(self)
+	var audio: Variant = load("res://autoload/AudioSettings.gd")
+	audio.apply(settings.volumes)
+	var menu: Variant = root.get_node("Controls").settings_menu
+	var scratch := "user://test_run_settings_%d.cfg" % OS.get_process_id()
+	menu.save_path = scratch
+	menu._sync()
 	var failed := 0
 	var total := 0
 	var files: Array[String] = []
@@ -46,5 +55,6 @@ func _initialize() -> void:
 				print("FAIL  %s :: %s" % [f, method])
 				for msg: String in case.failures:
 					print("        " + msg)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(scratch))
 	print("%d tests, %d failed" % [total, failed])
 	quit(1 if failed > 0 or total == 0 else 0)
