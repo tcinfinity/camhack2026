@@ -194,17 +194,39 @@ func test_leaving_over_a_cutscene_neither_marks_it_seen_nor_moves_on() -> void:
 	check(not SaveGame.slot_info(3)["story"].has("seen_cutscene_first_solkin"), "still to be seen")
 
 
-func test_the_pitch_returns_to_the_splash_too() -> void:
+func test_the_pitch_goes_back_to_its_own_title() -> void:
 	GameState.demo_mode = true
 	await _start("splash")
-	var present: Node = load("res://scenes/PresentMode.gd").new()
-	_main.add_child(present)
-	await _frames(20)
+	_main._screen.free()  # as under --present: Main has no flow of its own
+	_main._screen = null
+	_main.step = ""
+	var pitch: Node = load("res://scenes/PresentMode.gd").new()
+	_main.add_child(pitch)
+	await _frames(8)
 	var menu := _menu()
-	check(menu.title_button.visible, "offered")
+	check(not menu.title_button.visible, "not on the pitch's title")
+	menu.close()
+	Debug.skip()  # New game: on to the pad
+	await _frames(20)
+	menu = _menu()
+	check(menu.title_button.visible, "offered in the pitch")
 	menu.title_button.pressed.emit()
 	menu.leave_button.pressed.emit()
-	await _frames()
-	check_eq(_main.step, "splash", "on the splash")
-	check(not is_instance_valid(present), "the pitch is over")
-	check(not RunState.active and not tree.paused, "clean")
+	await _frames(8)
+	check_eq(pitch.section(), "splash", "the pitch's title")
+	check(pitch.mission() == null and not tree.paused, "clean")
+	check(not SaveGame.has_slot(3), "nothing written")
+
+
+## Every mission is torn down part-way through, then the game is played again.
+func test_any_mission_can_be_left() -> void:
+	await _start("splash")
+	for id: String in ["launch", "landing", "run", "chase", "dig", "mining", "silence"]:
+		_main._go(id)
+		await _frames(30)
+		var menu := _menu()
+		menu.title_button.pressed.emit()
+		menu.leave_button.pressed.emit()
+		await _frames(10)
+		check_eq(_main.step, "splash", "left " + id)
+		check(_main.mission() == null and not tree.paused, "clean after " + id)

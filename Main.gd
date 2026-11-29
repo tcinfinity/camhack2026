@@ -155,7 +155,10 @@ func _exit_tree() -> void:
 
 ## True wherever the Esc menu should offer the main menu: anywhere but there.
 func can_return_to_title() -> bool:
-	return not _leaving and (step != "splash" and step != "" or _pitch() != null)
+	var pitch := _pitch()
+	if pitch != null:
+		return pitch.section() != "splash"
+	return not _leaving and step not in ["", "splash"]
 
 
 ## True if leaving now would throw a mission away, so the menu asks first.
@@ -166,9 +169,14 @@ func mission_running() -> bool:
 
 ## The Esc menu's "Save and return to main menu". Between missions the game is
 ## saved to its slot as it stands; out of a mission nothing is written, so the
-## slot keeps the save made on leaving the hub. --demo and --present write nothing.
+## slot keeps the save made on leaving the hub. --demo writes nothing, and
+## --present goes back to its own title.
 func return_to_title() -> void:
 	if not can_return_to_title():
+		return
+	var pitch := _pitch()
+	if pitch != null:
+		transition.play(pitch.to_title)
 		return
 	transition.finish()  # a wipe under way lands first
 	var between := step in ["arrival", "globe", "loadout", "epilogue"] or step.begins_with("results:")
@@ -179,7 +187,7 @@ func return_to_title() -> void:
 	if _mission != null:
 		for c: Dictionary in _mission.finished.get_connections():
 			_mission.finished.disconnect(c["callable"])
-	for held: Node in [_mission, _screen, _pitch()]:
+	for held: Node in [_mission, _screen]:
 		if held != null:
 			held.process_mode = Node.PROCESS_MODE_DISABLED
 	transition.play(_swap_to_title)
@@ -188,16 +196,14 @@ func return_to_title() -> void:
 ## Under the wipe's black: everything the game had going is dropped.
 func _swap_to_title() -> void:
 	Cutscene.skip_all()
-	# Closed as lost first: a dig leaving the tree would bank what is aboard.
+	# Closed as lost first, with no kind: a dig leaving the tree would otherwise
+	# bank what is aboard.
 	if RunState.active:
 		RunState.finish("destroyed")
 	RunState.kind = ""
-	for gone: Node in [_mission, _done_mission, _pitch()]:
-		if gone != null:
-			gone.get_parent().remove_child(gone)  # its _exit_tree runs before the splash
-			gone.queue_free()
-	_mission = null
-	_done_mission = null
+	if _mission != null:
+		_done_mission = _mission  # _go frees it, as after any mission
+		_mission = null
 	_kind = "run"
 	_site = Tuning.GLOBE_DEMO_SITE
 	_show_checklist = false
@@ -212,7 +218,7 @@ func _swap_to_title() -> void:
 ## The --present flow while it runs, else null.
 func _pitch() -> Node:
 	for child in get_children():
-		if child.get_script() == PresentMode and not child.is_queued_for_deletion():
+		if child.get_script() == PresentMode:
 			return child
 	return null
 
