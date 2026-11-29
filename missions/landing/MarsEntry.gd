@@ -22,7 +22,7 @@ var _overlay := _Overlay.new()
 var _camera := Camera3D.new()
 var _capsule := Node3D.new()
 var _mars := MarsPlanet.new()
-var _glow := StandardMaterial3D.new()
+var _plasma := EntryPlasma.new()
 var _noise := FastNoiseLite.new()
 
 
@@ -84,15 +84,16 @@ func render() -> void:
 	var p := clampf(_t / _entry_s, 0.0, 1.0)
 	_overlay.phase = phase
 	if phase == "entry":
-		var shake := Vector3(_noise.get_noise_2d(_t * 19.0, 0.0), _noise.get_noise_2d(_t * 23.0, 7.0), 0.0) \
-			* 0.25 * sin(PI * p)
+		var heat := EntryPlasma.profile(p)
+		_plasma.set_heat(heat, get_process_delta_time())
+		# A slow buffeting with a hard rattle on top, worst at peak heating.
+		var shake := Vector3(_noise.get_noise_2d(_t * 19.0, 0.0), _noise.get_noise_2d(_t * 23.0, 7.0), 0.0) * 0.4 * heat \
+			+ Vector3(_noise.get_noise_2d(_t * 71.0, 3.0), _noise.get_noise_2d(_t * 83.0, 11.0), 0.0) * 0.22 * heat
 		# The camera falls with the capsule, from beside it to above.
-		_camera.position = Vector3(7.5, 1.0, 8.0).lerp(Vector3(2.5, 7.5, 6.0), smoothstep(0.0, 1.0, p)) + shake
-		_camera.look_at(Vector3(0.0, -0.6, 0.0) + shake * 0.5)
+		_camera.position = Vector3(9.0, 0.8, 9.5).lerp(Vector3(3.0, 9.0, 7.5), smoothstep(0.0, 1.0, p)) + shake
+		_camera.look_at(Vector3(0.0, 0.5, 0.0) + shake * 0.5)
 		_mars.position.y = lerpf(-760.0, -625.0, p)
 		_mars.rotation.x = 0.35 + p * 0.25
-		var heat := sin(PI * clampf(p * 1.1, 0.0, 1.0))
-		_glow.albedo_color = Color(1.0, 0.5, 0.18, 0.6 * heat)
 		_capsule.rotation.z = 0.12 * sin(_t * 1.7)
 		_overlay.altitude = lerpf(125.0, 2.0, 1.0 - pow(1.0 - p, 2.0))
 		_overlay.speed = lerpf(4.8, 0.1, smoothstep(0.1, 0.9, p))
@@ -138,25 +139,11 @@ func _build_world() -> void:
 		Vector2(1.1, -0.65), Vector2(0.05, -0.9)]), 32)
 	var back := EarthFx.lathe(PackedVector2Array([Vector2(0.05, 1.6), Vector2(0.4, 1.55),
 		Vector2(0.65, 1.4), Vector2(1.75, 0.0)]), 32)
-	for spec: Array in [[shield, Color("4a2a1c"), 0.9], [back, Color("b9b4ab"), 0.45]]:
-		var mat := ArtKit.material(spec[1], spec[2], 0.2)
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_capsule.add_child(ArtKit.part(spec[0], mat))
-	# The bow shock under the shield.
-	_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_glow.albedo_color = Color(1.0, 0.5, 0.18, 0.0)
-	var shock := ArtKit.part(ArtKit.sphere(2.0, 1.8, 32), _glow, Vector3(0.0, -0.75, 0.0))
-	shock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_capsule.add_child(shock)
-	var trail := EarthFx.particles({"amount": 220, "life": 0.7, "direction": Vector3.UP, "spread": 14.0,
-		"speed": Vector2(9.0, 16.0), "size": 0.9, "grow": Vector2(0.9, 2.6), "glow": true,
-		"box": Vector3(1.5, 0.1, 1.5),
-		"colors": [Color(3.0, 1.8, 0.8, 0.45), Color(1.8, 0.6, 0.15, 0.25), Color(0.6, 0.15, 0.05, 0.0)],
-		"offsets": [0.0, 0.35, 1.0]})
-	trail.position.y = -0.4
-	_capsule.add_child(trail)
+	var body := ArtKit.material(Color("b9b4ab"), 0.45, 0.2)
+	body.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_capsule.add_child(ArtKit.part(shield, _plasma.shield_material()))
+	_capsule.add_child(ArtKit.part(back, body))
+	_capsule.add_child(_plasma)
 	_camera.fov = 52.0
 	_camera.far = 4000.0
 	_camera.current = true
