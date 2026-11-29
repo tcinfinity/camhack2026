@@ -72,4 +72,8 @@ func focus(id: String) -> Rect2:
 				+ Tuning.RADIO_SHADOW_M / Tuning.DIG_TILE_M * DigMapView.TILE
 			return Rect2(DigMapView.ORIGIN.x, y - 14.0,
 				int(_view.survey["width"]) * DigMapView.TILE, 28.0)
-	return _editor.get_global_rect()
+	# The palette and the first blocks only: the words then sit below the ring,
+	# over the dimmed rest, not on a bright panel.
+	var top := _editor.get_global_rect()
+	top.size.y *= 0.55
+	return top
