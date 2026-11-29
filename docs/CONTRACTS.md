@@ -591,5 +591,7 @@ signal dig_hud_changed(state: Dictionary)
 #  mode: "manual"|"program", program_locked: bool, battery, cargo, cargo_max, drill_tier, counts: {res: n}}
 ```
 
-**Not scheduled** (cut first): `AutoDig` (`Tuning.AUTODIG_YIELD_MULT`), the dig showcase, L5 content, bedrock, live hazards on digs.
+**`AutoDig`** (`class_name AutoDig`, static, `missions/dig/`): `start(program: Array, site_id)` (call it while the dig's `RunState` is still active, so that dig ending does not count), `stop(site_id)`, `status(site_id) -> {running, repeating, trips, last: {res: n}, lost}`, `resolve_after_run() -> Array` (Main calls it when a run or dig ends), `take_reports()` (the hub). One trip at full yield; with unlock `auto_dig` (Workshop tier 3) it repeats after every mission at `Tuning.AUTODIG_YIELD_MULT` until stopped, lost or a trip brings nothing home. State in `GameState.sites[id]["auto"]`, dug site in `["dig"]`.
+
+**Not scheduled** (cut first): the dig showcase, L5 content, bedrock, live hazards on digs.
 
