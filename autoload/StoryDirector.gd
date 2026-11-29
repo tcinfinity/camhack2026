@@ -4,7 +4,8 @@ extends Node
 ## and everything else is GameState.story, so SaveGame stores it all.
 ##
 ## Chapter 1 starts on "landed". A later one starts when all of its "needs" hold: "flag", "distance_m" (driven in
-## total), "building" + "tier", "readiness" (a boss checklist). Its "on" map turns
+## total), "building" + "tier", "readiness" (a boss checklist), "echo_shards"
+## (at least that many held), "any_resource" (one of these held). Its "on" map turns
 ## an event into a flag while it is the current chapter. Starting it sets
 ## "unlocked_<id>" for each of its "unlocks", and each flag in its "sets".
 ##
@@ -139,6 +140,11 @@ func _holds(needs: Dictionary) -> bool:
 	if needs.has("distance_m") and float(GameState.story.get("distance_m", 0.0)) < float(needs["distance_m"]):
 		return false
 	if needs.has("building") and int(tier_of.call(needs["building"])) < int(needs.get("tier", 1)):
+		return false
+	if needs.has("echo_shards") and GameState.echo_shards < int(needs["echo_shards"]):
+		return false
+	if needs.has("any_resource") \
+			and not (needs["any_resource"] as Array).any(func(r: String) -> bool: return Economy.amount(r) > 0):
 		return false
 	return not needs.has("readiness") or bool(ready_for.call(needs["readiness"]))
 
