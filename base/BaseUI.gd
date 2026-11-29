@@ -4,7 +4,6 @@ extends Control
 
 signal tab_pressed(tab: String)
 
-const TABS: Array[String] = ["globe", "base", "upgrades", "loadout"]
 const NAMES := {"iron": "Iron", "ice": "Ice", "lumenite": "Lumenite", "rare": "Rare ore", "echo_shards": "Echo shards"}
 const CARD_W := 400.0
 
@@ -17,14 +16,19 @@ var _upgrades: PanelContainer
 var _upgrade_lines: VBoxContainer
 var _stores: VBoxContainer
 var _houston: Label
+var tabs: HubTabs  # the hub hides this and shows its own
 var _said: PackedStringArray = []
-var _tabs := {}  # tab -> Button
 
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_build_tabs()
+	tabs = HubTabs.new()
+	tabs.pressed.connect(func(which: String) -> void:
+		if which in ["base", "upgrades"]:
+			show_tab(which)
+		tab_pressed.emit(which))
+	add_child(tabs)
 	_card = _panel(Control.PRESET_CENTER_RIGHT, CARD_W)
 	_lines = _card.get_child(0).get_child(0)
 	build_button = Button.new()
@@ -64,8 +68,7 @@ func show_tab(which: String) -> void:
 func refresh() -> void:
 	_card.visible = tab == "base" and selected != ""
 	_upgrades.visible = tab == "upgrades"
-	for which: String in _tabs:
-		_tabs[which].add_theme_color_override("font_color", HudStyle.CYAN if which == tab else HudStyle.TEXT)
+	tabs.show_active(tab)
 	if _card.visible:
 		_fill_card()
 	if _upgrades.visible:
@@ -133,26 +136,6 @@ func _fill_stores() -> void:
 	var transit := Shipments.in_transit().size()
 	if transit > 0:
 		_add(_stores, "Shipments in transit %d" % transit, 18, HudStyle.AMBER, "medium", true)
-
-
-func _build_tabs() -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 28)
-	row.position = Vector2(HudStyle.INSET, 64.0)  # below the settings hint
-	add_child(row)
-	for which in TABS:
-		var b := Button.new()
-		b.name = which
-		b.text = which.to_upper()
-		b.flat = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_override("font", HudStyle.font("caps_bold", 18))
-		_tabs[which] = b
-		b.pressed.connect(func() -> void:
-			if which in ["base", "upgrades"]:
-				show_tab(which)
-			tab_pressed.emit(which))
-		row.add_child(b)
 
 
 ## A panel holding a column whose first child is the text column.
