@@ -40,6 +40,7 @@ func apply(cmd: Dictionary) -> void:
 func step(dt: float) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	if outcome != "":
+		rover.step(dt)   # it drives on while the outcome is on screen
 		return events
 	time += dt
 	var from := rover.distance
