@@ -2,8 +2,8 @@ class_name CutscenePlayer
 extends CanvasLayer
 ## Plays one CutsceneScript over whatever is running (CB-003 §7.1). The game
 ## underneath pauses and its HUD hides; the scene is rendered through FeedView at
-## the current camera tier. Space skips from the second viewing on (or in --demo);
-## the debug skip always works.
+## the current camera tier. Space skips from the second viewing on (or in --demo),
+## but not in the first SKIP_GRACE_S; the debug skip always works.
 ##
 ##   var p := CutscenePlayer.play("first_solkin")   # null if there is no file
 ##   await p.finished
@@ -13,6 +13,7 @@ signal finished(id: String)
 const BARS := 74.0            # letterbox bar height, HUD space
 const ANSWER_LETTER_S := 0.18
 const CARD_FADE_S := 0.6
+const SKIP_GRACE_S := 1.8     # a jump still being pressed is not a skip
 const RadioSubtitleScript := preload("res://hud/RadioSubtitle.gd")
 const BaseSet := preload("res://cutscenes/sets/BaseSet.gd")
 const CaveSet := preload("res://cutscenes/sets/CaveSet.gd")
@@ -134,9 +135,9 @@ func choose(index: int) -> bool:
 
 
 ## The player's skip: refused on the first viewing unless the script says
-## "skippable".
+## "skippable", and never in the first SKIP_GRACE_S.
 func request_skip() -> bool:
-	if not _may_skip() or _over or _menu_open():
+	if not _may_skip() or t < SKIP_GRACE_S or _over or _menu_open():
 		return false
 	skip()
 	return true
@@ -244,7 +245,7 @@ func _apply() -> void:
 	if line != null:
 		_decode_tag.text = "%s · LIGHT DECODED %.1fs LATE" % [Strings.FRIENDLY_MARTIANS.to_upper(), line.lag]
 	_replies.visible = _waiting()
-	_skip_hint.visible = _may_skip()
+	_skip_hint.visible = _may_skip() and t >= SKIP_GRACE_S
 	var card: Dictionary = script_.data.get("card", {})
 	if _card != null:
 		var since := t - float(card.get("t", 0.0))

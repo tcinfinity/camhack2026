@@ -1,0 +1,36 @@
+{
+	"duration": 11.2,
+	"set": "ridge",
+	"skippable": true,
+	"card": {"t": 8.8, "title": "TO BE CONTINUED"},
+	"camera": [
+		{"t": 0.0, "pos": [2.4, 2.0, 0.2], "look": [-1.8, 0.9, -6.8], "fov": 52},
+		{"t": 4.0, "pos": [1.2, 4.0, -1.5], "look": [-9.5, 4.8, -12.0], "fov": 52},
+		{"t": 8.8, "pos": [-2.0, 4.8, -8.2], "look": [-9.8, 4.9, -12.0], "fov": 46},
+		{"t": 11.2, "pos": [-2.4, 4.8, -8.6], "look": [-9.8, 4.9, -12.0], "fov": 45}
+	],
+	"actors": [
+		{"id": "m1", "kind": "martian", "model": "res://art/enemies/martian/martian.tscn", "model_height": 2.2, "scale": 0.95, "keys": [{"t": 0, "pos": [-11.0, 3.5, -9.4], "yaw": 56, "gesture": 0.0, "flicker": 0.12}]},
+		{"id": "m2", "kind": "martian", "model": "res://art/enemies/martian/martian.tscn", "model_height": 2.2, "scale": 1.05, "keys": [{"t": 0, "pos": [-10.2, 3.5, -10.6], "yaw": 66, "gesture": 0.55, "flicker": 0.12}]},
+		{"id": "m3", "kind": "martian", "model": "res://art/enemies/martian/martian.tscn", "model_height": 2.2, "scale": 1.05, "keys": [{"t": 0, "pos": [-8.8, 3.5, -13.5], "yaw": 70, "gesture": 0.35, "flicker": 0.12}]},
+		{"id": "m4", "kind": "martian", "model": "res://art/enemies/martian/martian.tscn", "model_height": 2.2, "scale": 1.2, "keys": [{"t": 0, "pos": [-8.9, 3.5, -14.9], "yaw": 58, "gesture": 0.0, "flicker": 0.12}]},
+		{"id": "solkin", "kind": "solkin", "scale": 0.9, "keys": [{"t": 0, "pos": [-8.9, 3.05, -11.9], "yaw": 64, "gesture": 0.0, "flicker": 0.0}]}
+	],
+	"subtitles": [
+		{"t": 0.6, "dur": 2.0, "text": "It is still out there."},
+		{"t": 2.8, "dur": 2.4, "text": "Something moves on the ridge."}
+	],
+	"radio": [
+		{"t": 3.2, "line": "cs_cliff_ridge"},
+		{"t": 7.4, "line": "cs_cliff_rescue"}
+	],
+	"audio": [
+		{"t": 2.6, "sfx": "alarm"},
+		{"t": 8.8, "sfx": "powerup"}
+	],
+	"glitches": [
+		{"t": 0.1, "dur": 0.35, "kind": "shift"},
+		{"t": 4.2, "dur": 0.3, "kind": "repeat"},
+		{"t": 8.55, "dur": 0.25, "kind": "shift"}
+	]
+}

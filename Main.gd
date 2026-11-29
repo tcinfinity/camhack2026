@@ -53,6 +53,7 @@ const SCENES := {
 }
 const RunDebrief := preload("res://story/RunDebrief.gd")
 const EchoDebrief := preload("res://story/EchoDebrief.gd")
+const ChaseWarm := preload("res://missions/chase/ChaseWarm.gd")
 const LOADOUT := "res://scenes/Loadout.tscn"
 const RESULTS := "res://scenes/Results.tscn"
 const MISSIONS: Array[String] = ["launch", "landing", "run", "chase"]  # the demo's
@@ -223,7 +224,7 @@ func _go(to: String) -> void:
 		"loadout":
 			_show_loadout()
 		"arrival", "cliffhanger":
-			Cutscene.play(CUTSCENE_STEPS[step])  # _on_cutscene_finished moves on
+			Cutscene.play(_cutscene_of(step))  # _on_cutscene_finished moves on
 		"results:run", "results:dig":
 			_show_results(step.trim_prefix("results:"))
 		"end":
@@ -239,6 +240,13 @@ func _go(to: String) -> void:
 			var header: String = result.get("title", "%s COMPLETE" % Strings.MISSION_NAMES[mission])
 			card.setup(header.to_upper(), StoryCard.stats_text(result), card_id)
 			_show(card, "continued")
+
+
+## The cutscene of step `at`, or "". A chase that got away has no wreck to show.
+func _cutscene_of(at: String) -> String:
+	if at == "cliffhanger" and GameState.results.get("chase", {}).get("reason", "") in ["escaped", "caught"]:
+		return "cliffhanger_away"
+	return CUTSCENE_STEPS.get(at, "")
 
 
 ## The step that follows `from`. The splash's Load and the loadout's Back go
@@ -540,7 +548,7 @@ func _play_chapter_cutscenes() -> void:
 func _on_cutscene_finished(id: String) -> void:
 	# The player is about to free itself: keep its last frame for the wipe.
 	var still := _last_frame()
-	if id == CUTSCENE_STEPS.get(step, ""):
+	if id == _cutscene_of(step):
 		_change.call_deferred(_after(step), still)
 	elif step == "globe":
 		SaveGame.autosave()
@@ -603,6 +611,8 @@ func _preload_next_mission() -> void:
 		next = _after(next)
 		if next in SCENES:
 			_mission_scene(next)
+			if next == "chase" and not has_node("ChaseWarm"):
+				add_child(ChaseWarm.new())
 			return
 
 
