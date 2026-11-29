@@ -16,7 +16,7 @@ func after() -> void:
 	Debug.skip_mission.disconnect(_on_skip)
 	Debug._panel.visible = false
 	Link.dev_scale = 1.0
-	Link.downlink_scale = 1.0
+	Tuning.FEED_DELAY = 0.0
 	GameState.camera_tier = 1
 	Link.reset(0.0)
 	Link.auto_step = true
@@ -88,7 +88,7 @@ func test_panel_controls_drive_the_game_state() -> void:
 	p._slider.value = 0.5
 	check_near(Link.dev_scale, 0.5, 0.0001, "slider sets dev_scale")
 	p._down_buttons[0.0].pressed.emit()
-	check_near(Link.downlink_scale, 0.0, 0.0001, "return delay ×0")
+	check_near(Tuning.FEED_DELAY, 0.0, 0.0001, "feed delay 0")
 	p._tier_buttons[3].pressed.emit()
 	check_eq(GameState.camera_tier, 4, "camera Mk IV")
 	p.visible = true

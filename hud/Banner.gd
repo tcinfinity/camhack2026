@@ -81,10 +81,9 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
-## The countdown follows Link.now, so it agrees with the mission's own timers
-## on long frames and when a mission steps Link by itself. When the link clock
-## has not moved (tests driving advance() directly, the HUD demo) it falls back
-## to `delta`. The wipe and pulse always use `delta`.
+## The countdown follows Link.now alone, so it agrees with the mission's own
+## timers on any screen: the link clock ticks at 60 Hz, and a frame between
+## ticks takes nothing off. The wipe and pulse use `delta`.
 func advance(delta: float) -> void:
 	if level < 0:
 		return
@@ -98,7 +97,7 @@ func advance(delta: float) -> void:
 		return
 	if remaining > 0.0:
 		# Link.reset puts the clock back: that step counts as nothing.
-		remaining -= delta if link_step == 0.0 else maxf(link_step, 0.0)
+		remaining -= maxf(link_step, 0.0)
 		if remaining <= 0.0:
 			remaining = 0.0
 			hide_banner()

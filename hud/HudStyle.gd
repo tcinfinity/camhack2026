@@ -169,7 +169,7 @@ static func recolor(l: Label, color: Color) -> void:
 
 
 ## Puts a small floating label (in an HBox beside `big`) on the big label's
-## baseline, as "2.3s ONE-WAY SIGNAL DELAY" and "42 KM/H".
+## baseline, as "2.3s SIGNAL DELAY" and "42 KM/H".
 static func share_baseline(small: Label, big: Label) -> void:
 	var b := big.label_settings
 	var s := small.label_settings

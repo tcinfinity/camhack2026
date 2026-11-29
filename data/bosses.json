@@ -1,0 +1,34 @@
+{
+	"bosses": {
+		"mirror": {
+			"name": "The Mirror", "site": "deep_canyon", "arena_chunk": "canyon_loop",
+			"hp": 120, "delay": 1.4, "ahead_m": 22, "radius": 1.0, "armour_mult": 0.25,
+			"weak_point_cadence": 6.0, "weak_width": 1.6, "react_s": 0.8, "slide_s": 0.5,
+			"phases": [
+				{"above": 0.66, "fakes": 1, "rover_ghost": false},
+				{"above": 0.33, "fakes": 2, "rover_ghost": false},
+				{"above": 0.0, "fakes": 2, "rover_ghost": true}
+			],
+			"mark": {"trust_full": 2, "late_s": 2.0, "early_s": 0.4, "chance_low": 0.5, "chance_full": 1.0},
+			"recommended": [
+				{"item": "Armoury tier 1: rover cannon", "building": "armoury", "tier": 1},
+				{"item": "Optics Lab tier 2: Camera Mk III", "building": "optics_lab", "tier": 2},
+				{"item": "The Solkin's trust", "trust": 1}
+			]
+		},
+		"silence": {
+			"name": "The Silence", "site": "deep_canyon",
+			"recommended": [
+				{"item": "Armoury tier 3: Tachyon lance", "building": "armoury", "tier": 3},
+				{"item": "Comms Array tier 3: relay satellite", "building": "comms_array", "tier": 3},
+				{"item": "The Solkin's trust", "trust": 2}
+			]
+		}
+	},
+	"chunks": {
+		"canyon_loop": {"length": 160, "trenches": [
+			{"lane": 0, "at": 30, "length": 16}, {"lane": 2, "at": 75, "length": 16},
+			{"lane": 1, "at": 120, "length": 16}
+		]}
+	}
+}

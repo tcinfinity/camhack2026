@@ -10,26 +10,31 @@ extends Mission
 ## Telemetry: the sonar picture (DigWorld.survey(), plus `seq`, `at` and the running
 ## interpreter as `run`) is under `map`, a new one per ping, echo or upload.
 ##
-## The dig ends when the program is over with the bot home and ore banked
+## The dig ends when the program is over with the bot home, with or without ore
 ## ("returned"), when the bot is lost ("destroyed" | "battery"), or after
 ## DIG_STRANDED_S below the shadow with nothing left to run. Mars decides; Earth sees
 ## it a delay later, then finish() gets RunState's result plus `resources`
 ## {id: units banked}, `ore` (their sum), `hits` and `time`. Dug ore is not paid into
 ## Economy here: that is the results screen's job.
 ##
-## Level files: missions/dig/dig_<site>.json (--site=<id>). Capture flags: --autoplay
+## Levels: DigSites.level(<site>) (--site=<id>). What is dug, mapped and extracted is
+## kept per site in GameState.story["digs"] (so it is saved), except in --demo, which
+## always plays the untouched DEFAULT_SITE map. Capture flags: --autoplay
 ## uploads the level's program; --warp=<seconds> simulates that long first.
 
 const DigMapView := preload("res://missions/dig/DigMapView.gd")
-const LEVEL_PATH := "res://missions/dig/dig_%s.json"
+const DigSites := preload("res://missions/dig/DigSites.gd")
+const DigTeach := preload("res://missions/dig/DigTeach.gd")
 const DEFAULT_SITE := "ash_ridge"
 const EDITOR_MARGIN := 32.0
 
 var _level := {}
+var _site := DEFAULT_SITE
 var _world: DigWorld
 var _interp := Interpreter.new()
 var _editor: BlockEditor
 var _view: DigMapView
+var _teach: DigTeach  # null except on the first dig (CB-005)
 
 # Mars side
 var _map := {}  # the latest sonar picture; never changed once made
@@ -60,14 +65,18 @@ var _probes := 0  # echo probes carried into the dig
 
 func _ready() -> void:
 	var site := GameState.arg_value("--site", RunState.site_id if RunState.active else DEFAULT_SITE)
-	if not FileAccess.file_exists(LEVEL_PATH % site):
+	if not GameState.sites.has(site):
 		site = DEFAULT_SITE
-	_level = JSON.parse_string(FileAccess.get_file_as_string(LEVEL_PATH % site))
+	_site = site
+	_level = DigSites.level(DEFAULT_SITE if GameState.demo_mode else site)
 	var from_loadout := RunState.active and RunState.kind == "dig"
 	_world = DigWorld.new(_definition(from_loadout))
 	if not from_loadout:
 		RunState.begin("dig", site, _world.cargo_max)
 	_world.run_state = RunState
+	if not GameState.demo_mode:
+		_world.recall(GameState.story.get("digs", {}).get(_site, {}))
+	finished.connect(func(_result: Dictionary) -> void: _remember())  # before Main saves
 	_probes = int(_world.consumables.get("echo_probe", 0))
 	_add_screen()
 	Link.reset(Tuning.DIG_DELAY)
@@ -84,13 +93,25 @@ func _ready() -> void:
 	_editor.set_program(_level.get("program", []))
 	_autoplay_timer = Tuning.DIG_AUTOPLAY_AFTER_S if GameState.has_arg("--autoplay") else -1.0
 	Link.radio("dig_start")
+	if DigTeach.wanted(GameState.story, GameState.demo_mode) or GameState.has_arg("--dig-teach"):
+		_teach = DigTeach.new(_view, _editor)
 	_warp(float(GameState.arg_value("--warp", "0")))
 
 
 ## Leaving early (F1, or the scene closed) closes the run the dig had open.
 func _exit_tree() -> void:
+	if not _finished:
+		_remember()
 	if RunState.active and RunState.kind == "dig":
 		RunState.finish("returned")
+
+
+func _remember() -> void:
+	if GameState.demo_mode:
+		return
+	var digs: Dictionary = GameState.story.get("digs", {})
+	digs[_site] = _world.memory()
+	GameState.story["digs"] = digs
 
 
 func level() -> Dictionary:
@@ -107,6 +128,10 @@ func editor() -> BlockEditor:
 
 func view() -> DigMapView:
 	return _view
+
+
+func teach() -> DigTeach:
+	return _teach
 
 
 ## The level's world with the loadout's craft. Consumables are the loadout's; a dig
@@ -196,7 +221,7 @@ func simulate() -> void:
 func get_true_state() -> Dictionary:
 	return {
 		"depth": _world.depth_m(), "hull": _world.hull, "battery": _world.battery(),
-		"cargo": _world.cargo_total(), "banked": _banked_total(),
+		"cargo": _world.cargo_total(), "banked": _banked_total(), "minerals": _minerals(),
 		"action": _world.action_type(), "progress": _world.progress(),
 		"active_block": _interp.active_path.duplicate(), "program_state": _interp.state,
 		"program_name": _program_name, "missed": _missed, "echo_log": _echo_log,
@@ -260,6 +285,24 @@ func _take_map() -> void:
 	_map["run"] = _interp.fork(null) if _interp.state == "running" else null
 
 
+## Everything mined so far, aboard and banked, by mineral.
+func _minerals() -> Dictionary:
+	var out: Dictionary = _world.banked.duplicate()
+	for res: String in _world.cargo:
+		out[res] = int(out.get(res, 0)) + int(_world.cargo[res])
+	return out
+
+
+## CB-005: the first lumenite Earth sees. The base reads the flag to open building.
+func _discover(minerals: Dictionary) -> void:
+	if int(minerals.get("lumenite", 0)) <= 0 or GameState.story.get("lumenite_found", false):
+		return
+	GameState.story["lumenite_found"] = true
+	_view.discover("lumenite")
+	Audio.sfx("chime")
+	Link.radio("dig_lumenite_found")
+
+
 func _banked_total() -> int:
 	var n := 0
 	for res: String in _world.banked:
@@ -274,7 +317,7 @@ func _check_end(delta: float) -> void:
 	if _interp.state != "done" or _world.busy():
 		_stranded_t = 0.0
 		return
-	if _world.at_shaft() and _banked_total() > 0:
+	if _world.at_shaft():  # empty-handed too: a mined-out site has no other way out
 		_end("returned")
 	elif _world.in_shadow():
 		_stranded_t += delta  # nothing can reach it to say what to do next
@@ -288,7 +331,7 @@ func _end(reason: String) -> void:
 	_over = reason
 	_interp.stop()
 	_take_map()
-	_end_timer = Link.delay + Tuning.DIG_RESULT_HOLD_S
+	_end_timer = Tuning.FEED_DELAY + Tuning.DIG_RESULT_HOLD_S
 
 
 func _tick_ending(delta: float) -> void:
@@ -304,6 +347,7 @@ func _tick_ending(delta: float) -> void:
 			Audio.sfx("alarm")
 	if _end_timer > 0.0:
 		return
+	_discover(_world.banked)  # in case the bot was home before the picture was
 	var result := RunState.finish(_over)
 	if _over != "returned":
 		Loadout.on_craft_lost()
@@ -344,12 +388,15 @@ func _process(_delta: float) -> void:
 		"banked": seen.get("banked", 0), "cargo_max": _world.cargo_max,
 		"depth": seen.get("depth", _view.survey["pos"].y * Tuning.DIG_TILE_M),
 	})
+	if _teach != null and not _finished:
+		_teach.update(_delta, str(seen.get("program_state", "idle")) == "running")
 
 
 ## Messages for what the telemetry has just brought.
 func _show_news(seen: Dictionary) -> void:
 	if seen.is_empty():
 		return
+	_discover(seen.get("minerals", {}))
 	if not _sent.is_empty() and seen.get("program_name", "") == _sent["name"]:
 		_sent = {}
 	var missed: int = seen.get("missed", 0)

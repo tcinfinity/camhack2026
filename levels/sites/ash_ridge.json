@@ -2,21 +2,18 @@
 	"id": "ash_ridge",
 	"name": "Ash Ridge",
 	"danger": 3,
-	"resources": [
-		"Lumenite"
-	],
 	"hazards": [
 		"eruption",
 		"lava_flow"
 	],
 	"unlock": {
-		"type": "upgrade",
-		"value": "heat_shield",
-		"text": "Needs a heat shield"
+		"type": "survey",
+		"value": "",
+		"text": "Find it on a long surface run, then survey it with more runs"
 	},
 	"camera_tier": 2,
 	"levels": [],
-	"playable": false,
+	"playable": true,
 	"start_state": "locked",
 	"globe": {
 		"lat": 18.0,

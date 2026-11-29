@@ -1,0 +1,53 @@
+{
+	"duration": 44.0,
+	"set": "base",
+	"skippable": true,
+	"card": {"t": 35.0, "title": "LAST SIGNAL", "lines": [
+		"The Solkin are free.",
+		"Every order you gave arrived late. It still arrived.",
+		"Made at CamHack 2026 · Theme: Out of Sync",
+		"Thank you for playing"
+	]},
+	"camera": [
+		{"t": 0.0, "pos": [-13.0, 11.0, 36.0], "look": [-2.0, 1.0, -2.0], "fov": 58},
+		{"t": 8.0, "pos": [-9.0, 5.5, 34.0], "look": [-3.0, 1.8, 18.0], "fov": 54},
+		{"t": 18.0, "pos": [-6.0, 4.0, 31.0], "look": [-3.0, 2.0, 18.0], "fov": 50},
+		{"t": 26.0, "pos": [-5.0, 4.2, 32.0], "look": [-3.0, 2.0, 16.0], "fov": 52},
+		{"t": 35.0, "pos": [-6.0, 9.0, 44.0], "look": [-2.0, 2.0, 2.0], "fov": 62}
+	],
+	"actors": [
+		{"id": "s1", "kind": "solkin", "leave": 24.0, "keys": [
+			{"t": 0.0, "pos": [-3.6, 0.6, 18.0], "yaw": 0, "gesture": 0.0},
+			{"t": 10.0, "pos": [-3.6, 0.6, 18.0], "yaw": 0, "gesture": 1.0},
+			{"t": 21.0, "pos": [-3.6, 0.6, 18.0], "yaw": 0, "gesture": 1.0},
+			{"t": 24.0, "pos": [-3.6, 0.6, 16.0], "yaw": 180, "gesture": 0.0}
+		]},
+		{"id": "s2", "kind": "solkin", "scale": 0.85, "leave": 23.0, "keys": [
+			{"t": 0.0, "pos": [-6.4, 0.6, 17.0], "yaw": 15},
+			{"t": 23.0, "pos": [-6.4, 0.6, 17.0], "yaw": 15}
+		]},
+		{"id": "s3", "kind": "solkin", "scale": 0.9, "leave": 22.5, "keys": [
+			{"t": 0.0, "pos": [-0.8, 0.6, 16.5], "yaw": -20},
+			{"t": 22.5, "pos": [-0.8, 0.6, 16.5], "yaw": -20}
+		]}
+	],
+	"subtitles": [
+		{"t": 0.5, "dur": 3.5, "text": "The base, at morning. Three visitors."},
+		{"t": 24.5, "dur": 3.5, "text": "They have gone. Their light is still arriving."}
+	],
+	"pulses": [
+		{"t": 18.0, "actor": "s1", "text": "THANK YOU", "letter_s": 0.3, "decode_lag": 8.0}
+	],
+	"radio": [
+		{"t": 1.5, "line": "cs_epi_free"},
+		{"t": 8.0, "line": "cs_epi_link"},
+		{"t": 14.0, "line": "cs_epi_changed"},
+		{"t": 20.5, "line": "cs_epi_thanks"},
+		{"t": 30.5, "line": "cs_epi_end"}
+	],
+	"audio": [
+		{"t": 1.0, "sfx": "powerup"},
+		{"t": 18.0, "sfx": "pickup"},
+		{"t": 35.0, "sfx": "powerup"}
+	]
+}

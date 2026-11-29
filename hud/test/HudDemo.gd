@@ -45,17 +45,17 @@ func _ready() -> void:
 	HUD.set_telemetry_anchor(_rover)
 	Audio.music(_mode)
 	if GameState.has_arg("--downlink-scale"):  # before any radio line is queued
-		Link.downlink_scale = float(GameState.arg_value("--downlink-scale", "1"))
+		Tuning.FEED_DELAY = float(GameState.arg_value("--feed-delay", "0"))
 	_script_alerts()
 	if GameState.has_arg("--teach"):  # pause-and-teach on that element at --teach-at
 		var id := GameState.arg_value("--teach", "delay")
 		get_tree().create_timer(float(GameState.arg_value("--teach-at", "3.0"))).timeout.connect(
 				func() -> void: HUD.teach(id, TEACH_LINES.get(id, "This is the %s." % id.replace("_", " "))))
 	if GameState.has_arg("--downlink-scale"):
-		var scale := Link.downlink_scale
+		var feed_delay := Tuning.FEED_DELAY
 		get_tree().create_timer(1.6).timeout.connect(func() -> void:
-			Link.downlink_scale = Debug.DOWNLINK_STEPS[(Debug.DOWNLINK_STEPS.find(scale) + 2) % 3]
-			Debug.call("_cycle_downlink_scale"))  # the F8 notification, landing on `scale`
+			Tuning.FEED_DELAY = Debug.FEED_STEPS[(Debug.FEED_STEPS.find(feed_delay) + 2) % 3]
+			Debug.call("_cycle_feed_delay"))  # the F9 notification, landing on `feed_delay`
 	var glitch_at := float(GameState.arg_value("--glitch-at", "-1"))
 	if glitch_at >= 0.0:
 		var kind := GameState.arg_value("--glitch-kind", "shift")

@@ -6,12 +6,12 @@ Changing anything here needs the lead's approval, an update to this file in the 
 
 Stubs for everything below are on `main`, compile, and return sensible defaults.
 
-**Change briefs** in `docs/change-briefs/` sit on top of the build prompt; where they conflict, the brief wins. CB-001 (camera tiers, minimal HUD, natural terrain, mining sites and live hazards) is adopted: its contract additions are marked *CB-001* below and collected in §9–§10. CB-002 (opening sequence, endless surface runs, economy, deep digs) is adopted on top of it and wins where they conflict: see §11–§13.
+**Change briefs** in `docs/change-briefs/` sit on top of the build prompt; where they conflict, the brief wins. CB-001 (camera tiers, minimal HUD, natural terrain, mining sites and live hazards) is adopted: its contract additions are marked *CB-001* below and collected in §9–§10. CB-002 (opening sequence, endless surface runs, economy, deep digs) is adopted on top of it and wins where they conflict: see §11–§13. CB-003 (base, ice, Earth logistics, combat, bosses, story) is adopted on top: its contracts and stubs are in §14.
 
 ## 0. Ground rules
 
 - Godot **4.7.2**, GDScript only. Run it with `tools/godot.sh` (never a bare `godot`).
-- Autoload order: `Tuning, Strings, Controls, GameState, Link, Economy, Loadout, RunState, SiteRegistry, SaveGame, Audio, HUD, Debug`. Only the lead edits `project.godot`.
+- Autoload order: `Tuning, Strings, Controls, GameState, Link, Economy, Loadout, RunState, SiteRegistry, Buildings, Shipments, StoryDirector, Cutscene, Combat, Bosses, SaveGame, Audio, HUD, Debug`. Only the lead edits `project.godot`.
 - Input actions (registered in `Controls.gd`): `move_up` (W/↑), `move_down` (S/↓), `move_left` (A/←), `move_right` (D/→), `primary` (Space), `use_powerup` (E).
 - Every gameplay number lives in `autoload/Tuning.gd`, in your area's section. Use `Tuning.pick(normal, demo)` for values that are shorter in demo mode.
 - Player-facing names (Solkin, Echoes, Lumenite, HOUSTON…) come from `Strings.gd`.
@@ -37,10 +37,6 @@ var base_delay: float            # read-only: the delay before delay_scale (what
 var delay_scale: float           # default 1.0; e.g. 0.5 for signal boost. A running ramp continues underneath. reset() sets 1.0
 var dev_scale: float             # default 1.0; difficulty/dev multiplier (dev panel, - / = keys). Effective delay =
                                  # base_delay * delay_scale * dev_scale. NOT reset by reset(); persists across missions
-var downlink_scale: float        # default 1.0; telemetry snapshots and radio lines arrive after delay * downlink_scale
-                                 # (0 = live video, only commands delayed). Uplink, landing_distance and in-flight
-                                 # commands are unaffected. reset() does NOT change it; Mission._enter_tree sets it
-                                 # from Tuning.DOWNLINK_SCALE[<mission id from the scene path>]; Main sets 1.0 between missions.
 var now: float
 var link_time: float
 var history: Array[Dictionary]   # every true-state snapshot this run, each with "t"
@@ -50,16 +46,17 @@ func reset(new_delay := 0.0) -> void         # call at the start of every missio
 func set_craft(craft: Object) -> void        # craft implements get_true_state() -> Dictionary
 func ramp_delay(to: float, seconds: float) -> void
 func nudge_delay(d: float) -> void          # shift base delay and a running ramp's endpoints by d (>= 0); ramp continues
-func send(cmd: Dictionary) -> int            # returns the command id
+func send(cmd: Dictionary, delay_mode := "link") -> int   # returns the command id; delay_mode: §14
 func in_flight_commands() -> Array[Dictionary]  # {id, cmd, sent_at, arrive_at, remaining, progress}
 func command_states() -> Array[Dictionary]      # CB-002: {id, cmd, state, sent_at, arrive_at}; state "sent"|"received"|"confirmed"
 func command_status() -> String                 # CB-002 summary: "idle"|"sent"|"received"|"confirmed"
 func packets_in_flight() -> Array[Dictionary]   # {kind:"up"|"down", what:"cmd"|"telemetry"|"radio", progress, id}
-func radio(line_id: String) -> void          # id from story/radio.json; arrives `delay` late
+func radio(line_id: String) -> void          # id from story/radio.json; arrives Tuning.FEED_DELAY late
 func displayed_state() -> Dictionary         # what Earth sees; {} until the first snapshot arrives
 func true_state() -> Dictionary              # live; ghost / tutorial / predictor ONLY
 func displayed_age() -> float                # age in seconds of what is on screen
-func landing_distance(v: float) -> float     # 2 * v * delay
+func landing_distance(v: float) -> float     # v * (delay + Tuning.FEED_DELAY), CB-003 §0
+func set_delay_override(delay_s: float, seconds: float) -> void   # CB-003, §14
 func blackout(duration: float) -> void
 func is_blackout() -> bool
 func blackout_remaining() -> float
@@ -149,6 +146,9 @@ func project(world_pos: Vector3) -> Vector2   # world -> HUD/screen coordinates
 func is_behind(world_pos: Vector3) -> bool
 func suppress_glitch(seconds: float) -> void  # call when a hazard is ≤ 1 s from the craft
 func force_glitch() -> void
+func set_quality(q: float) -> void            # #121: 1.0 native .. 0.0 about Mk I, instead of tiers; cheap to tween
+func clear_quality() -> void                  # back to the camera tier's picture
+var quality: float                            # -1.0 while the tier is in charge
 var tier: int                                 # CB-001: the tier being shown (1-4)
 func apply_tier(tier: int) -> void            # CB-001: called on GameState.camera_tier_changed; must work at runtime
 ```
@@ -200,12 +200,12 @@ signal skip_mission                 # F1 (Main handles it)
 signal ghost_toggled(on: bool)      # F5; also Debug.show_ghost
 signal spawn_falling_rock           # F7 (run mission listens)
 # F2/F3 call Link.nudge_delay(-/+0.5) (a running ramp continues); F4 calls Link.blackout; F6 calls force_glitch on group "feed_view";
-# F8 cycles GameState.camera_tier Mk I..IV (CB-001); F9 cycles Link.downlink_scale 1.0 / 0.5 / 0.0. Both notify on the HUD.
+# F8 cycles GameState.camera_tier Mk I..IV (CB-001); F9 cycles Tuning.FEED_DELAY 0 / 0.5 / 2.0 s. Both notify on the HUD.
 # Keys without the Fn row (handled in Debug._input, before any GUI, so the block editor never sees them):
 #   ` or § (key left of 1) toggles the dev panel; - and = lower/raise Link.dev_scale by 0.1 (0.0-1.5, notifies);
 #   Shift+Enter = F1 (skip the current mission or screen).
 # Dev panel (autoload/DevPanel.gd, owned by Debug, CanvasLayer 100 above everything, mouse only, never takes focus):
-#   delay slider (dev_scale), downlink 0/0.5/1, camera Mk I-IV, SKIP MISSION, TRIGGER BLACKOUT, REFILL HULL,
+#   delay slider (dev_scale), feed delay 0/0.5/2 s, camera Mk I-IV, SKIP MISSION, TRIGGER BLACKOUT, REFILL HULL,
 #   FORCE GLITCH, and a status line (step, Link.now, base and effective delay).
 
 # Audio (placeholder tones)
@@ -296,7 +296,7 @@ The feed quality is the player's camera tier. Same scene and assets at every tie
 ```gdscript
 signal hazard_warned(h: Dictionary)
 signal hazard_struck(h: Dictionary)
-static func min_warning_lead(delay: float) -> float      # 2 * delay + 2
+static func min_warning_lead(delay: float) -> float      # delay + Tuning.FEED_DELAY + 2
 func schedule(hazard_def: Dictionary) -> Dictionary      # emits hazard_warned at once; returns h
 func pending() -> Array[Dictionary]
 func clear() -> void
@@ -311,7 +311,7 @@ func clear() -> void
 
 ## 11. Economy, loadout, run state, sites and saves (CB-002 §2–§4)
 
-Five autoloads. Amounts and costs are Dictionaries of resource id → int; resource ids are `iron`, `ice`, `lumenite`, `rare`. `GameState.ore` stays as a per-mission score only; **what the player owns is `Economy`**.
+Five autoloads. Amounts and costs are Dictionaries of resource id → int; resource ids are `iron`, `ice`, `lumenite`, `vantrium`, `areite`, `solite` (commonest first; names in `Economy.NAMES`; a save's old `rare` loads as `areite`). `data/yields.json` gives each site a `surface` row (sieved per 10 units) and a `dig` row (deposit weights; a dig pays what the bot banked). A run result with `tutorial: true` is sieved to iron only. The dig sets `GameState.story["lumenite_found"]` when Earth first sees lumenite aboard. `GameState.ore` stays as a per-mission score only; **what the player owns is `Economy`**.
 
 ```gdscript
 # Economy (owner A)
@@ -320,6 +320,7 @@ func amount(resource: String) -> int
 func inventory() -> Dictionary
 func can_afford(cost: Dictionary) -> bool
 func spend(cost: Dictionary) -> bool          # all or nothing
+func spent() -> int                           # units ever spent this game (GameState.story["spent"])
 func earn(amounts: Dictionary) -> void
 func reset() -> void; func to_dict() -> Dictionary; func from_dict(d: Dictionary) -> void
 
@@ -334,6 +335,7 @@ func cost() -> Dictionary                     # what is still to pay: owned chas
 func stats() -> Dictionary                    # hull, cargo, battery, speed_max, camera_tier, shield, sensors, recall …
 func buy() -> bool                            # Economy.spend(cost()), then the loadout is owned (the "garage")
 func on_craft_lost() -> void                  # chassis, fitted modules and carried consumables leave the garage; chassis back to the Scrap Bot
+func owns(id: String) -> bool                 # chassis or module already paid for
 func use_up(used: Dictionary) -> void         # consumables spent on a dig the bot survived (id -> count)
 func garage_dict() -> Dictionary; func restore_garage(d: Dictionary) -> void   # saved as `garage`; older saves load with nothing owned
 
@@ -347,7 +349,9 @@ func scoop(amount: int) -> int                # returns how much fitted
 func cargo_full() -> bool
 func bank() -> int                            # the hold becomes safe
 func add_distance(metres: float) -> void
-func finish(reason: String) -> Dictionary     # "returned" | "destroyed" | "battery" -> {reason, site_id, kind, distance, banked, lost}
+func finish(reason: String, salvage_share := 1.0) -> Dictionary
+    # reason "returned" | "destroyed" | "battery" -> {reason, site_id, kind, distance, banked, lost, salvaged}
+    # #142: only "returned" salvages: salvaged = round(unbanked * salvage_share) moves to banked; the rest is lost
 
 # SiteRegistry (owner C data, A hub): prospects and unlock progress on top of GameState.sites
 signal prospect_detected(site_id); signal site_unlocked(site_id); signal progress_changed(site_id)
@@ -356,6 +360,8 @@ func next_prospect(from_site: String) -> String
 func is_found(site_id: String) -> bool
 func roll_discovery(from_site: String, run_distance_before: float, run_distance_now: float) -> String
 func add_survey_distance(metres: float) -> void
+func check_unlocks() -> void                  # opens "ore" (Economy.spent()) and "story" sites; the hub calls it
+func requirement_progress(site_id) -> String  # "12 / 20" or ""
 func unlock_progress(site_id: String) -> float   # 0..1
 
 # SaveGame (owner A): user://saves/slot_N.json (headless, --autoplay, --capture: user://saves_auto/)
@@ -369,12 +375,13 @@ func snapshot() -> Dictionary; func restore(d: Dictionary) -> void
 
 Rules that every owner must keep:
 
-- **Unbanked cargo is lost** when the craft is destroyed or the battery runs out; banked cargo never is. The mission calls `RunState.finish(reason)` exactly once, then `Loadout.on_craft_lost()` if the craft was lost.
+- **Unbanked cargo is lost** when the craft is destroyed or the battery runs out; banked cargo never is. The mission calls `RunState.finish(reason, salvage_share)` exactly once, then `Loadout.on_craft_lost()` if the craft was lost.
+- #142: a surface run passes `Tuning.RUN_RETURN_SALVAGE_SHARE` (0.5), so `return` saves half the hold (pads save all). Only a `destroyed` rover is lost; a flat one is recovered with its chassis and modules. The run's mission result adds `craft_lost: bool` to `finish`'s keys, and the results screen reads it (absent = lost unless `returned`, as for a dig).
 - **The player must be told** before the first prospecting run (Houston line), on the loadout screen, and by separate UNBANKED (amber) and BANKED counters in the HUD.
 - Banking and returning are commands (`bank`, `return`) and travel with the delay. Driving over an uplink pad banks by itself.
 - Scooping, banking and the cargo shown on the HUD follow the usual rule: Mars decides, Earth sees it one delay later.
 - Sieving happens on the results screen only: banked regolith × `data/yields.json[site]` × refinery tier → `Economy.earn`. No minigame.
-- Discovery: missions call `SiteRegistry.roll_discovery` as a run's distance grows and `add_survey_distance` when a run ends. Numbers are in `Tuning` (`PROSPECT_*`, `SITE_UNLOCK_DISTANCE_M`).
+- Discovery: Main calls `SiteRegistry.add_survey_distance` then `roll_discovery` when a prospecting run ends (only `survey` sites are prospects). Numbers are in `Tuning` (`PROSPECT_*`, `SITE_UNLOCK_DISTANCE_M`).
 - Every price and stat lives in `res://data/*.json` or `Tuning.gd`.
 - Autosave at the hub and after each run or dig (`SaveGame.save(slot)`).
 
@@ -383,6 +390,8 @@ Rules that every owner must keep:
 Each command is `sent` (in flight to the craft), then `received` (the craft has it and is executing; confirmation not back), then `confirmed` (a snapshot taken after it arrived is back on Earth, so the picture now includes its effect). `Link.command_states()` lists them oldest first; a confirmed command stays listed for `Tuning.COMMAND_CONFIRMED_SHOW_S`. `Link.command_status()` is the summary for the status square.
 
 HUD colours (to be confirmed with Timothy at the first playtest): white idle, red sent, yellow received, green confirmed. `in_flight_commands()` is unchanged and still lists only commands not yet at the craft, so road markers and existing code keep working.
+
+CB-005: element id `"world"` rings the rect `HUD.teach_focus` (a Callable returning a screen Rect2) gives, for something in the feed; `HUD.clear()` drops it.
 
 `HUD.teach(element_id, text)` pauses the tree (the HUD and Link stop; nothing moves), dims the screen, rings the element and shows Houston's text; Space continues and `teach_done` fires. Missions `await HUD.teach_done`. Under `--autoplay` it continues by itself after a short hold.
 
@@ -418,3 +427,169 @@ HUD colours (to be confirmed with Timothy at the first playtest): white idle, re
 Conditions: `gas_ahead`, `hard_rock_ahead`, `ore_here`, `in_danger_zone`, `signal_lost`, `cargo_full`, and two with a number: `{"cond": "depth_gt", "n": 90}`, `{"cond": "battery_lt", "n": 20}`. A block's `cond` may be a string, such a dictionary, or `{"any": [cond, …]}` (true if any is). `else if` is an `if` inside an `else`.
 
 **Demo path (`--demo`, about 3 minutes):** splash → launch cut (~15 s) → TMI and tutorial with one teach beat (~20 s) → landing (~20 s) → hub → surface run with one bank and the unbanked warning (~40 s) → results → deep dig with upload, the blind stretch below 80 m and an echo-probe reveal (~40 s). The soak limit rises to 210 s.
+
+## 14. CB-003 contracts
+
+All bodies below are **stubs** (safe no-ops) unless noted; the workstream that owns the folder fills them in without changing the signatures. `tests/test_cb003_contracts.gd` pins them.
+
+### 14.1 Signal model
+
+`Tuning.FEED_DELAY` (var, default **0**) is the age of the video feed, `f`. `d = Link.delay`. Never hard-code `2 * d`.
+
+| Quantity | Formula |
+|---|---|
+| `Link.landing_distance(v)` | `v * (d + f)` |
+| `HazardDirector.min_warning_lead(d)` | `d + f + 2` |
+| Shot lead time (combat) | `d + f + t_flight` |
+
+`FEED_DELAY` is the **only** downlink delay: telemetry and radio, in every mission (`Link.downlink_scale` and `Tuning.DOWNLINK_SCALE` are gone, #144). At 0 the `T−x.x s` tag and the tutorial's true-position outline are hidden. Only commands are late.
+
+Other `Tuning` values: `TACHYON_DELAY` 0.1 s, `EARTH_MISSILE_DELAY` 3.0 (**times** `d`), `ICE_PATCH_MAX_SECONDS` 2.0, `ICE_EXIT_CLEAR_SECONDS` 1.0, `BUILD_COMPLETES_AFTER_RUNS` 1, `GRAPHICS_QUALITY` "low".
+
+### 14.2 Link
+
+```gdscript
+func send(cmd: Dictionary, delay_mode := "link") -> int     # "link"|"relay"|"earth"|"tachyon"|"none"; STUB: all travel at d
+func set_delay_override(delay_s: float, seconds: float) -> void   # STUB: no-op
+```
+
+### 14.3 Autoloads and classes
+
+```gdscript
+# Buildings (res://base/Buildings.gd), data/buildings.json
+signal building_changed(id: String, tier: int)
+func tier(id: String) -> int                  # works: GameState.buildings
+func can_build(id: String) -> Dictionary      # {ok, reason}
+func build(id: String) -> void
+func pending() -> Array[Dictionary]
+func complete_pending() -> void               # after each run / dig
+
+# Shipments (res://logistics/Shipments.gd), data/earth_recipes.json
+signal shipment_arrived(items: Dictionary)
+func send(payload: Dictionary) -> void
+func in_transit() -> Array[Dictionary]
+func advance() -> void                        # once per run
+
+# StoryDirector (res://autoload/StoryDirector.gd)
+signal chapter_started(n: int)
+func flag(flag_name: String) -> bool          # works: GameState.story
+func set_flag(flag_name: String) -> void      # works
+func on_event(event_name: String) -> void     # "run_finished", "building_built", "boss_defeated", …
+func next_goal() -> String
+
+# Cutscene (res://cutscenes/Cutscene.gd)
+signal cutscene_finished(id: String)
+func play(id: String) -> void                 # stub: emits cutscene_finished on the next frame
+
+# Surfaces (class_name, res://mechanics/surfaces/Surfaces.gd)
+static func get_modifiers(kind: String) -> Dictionary   # {defer_until_exit: [command types], lane_change_mult, allows_lane_change_on_surface}
+
+# Combat (res://combat/Combat.gd), data/weapons.json
+func fire(weapon_id: String, target: Vector3) -> int    # {"type": "fire", weapon, lane, t_target} via Link.send; -1 = nothing sent
+func target_marker(weapon_id: String, target: Vector3) -> Dictionary   # {pos: Vector3, eta: float}
+# class_name Weapon (Resource): id, source, delay_mode, flight_time, damage, aoe, reload, heat, ammo, charges
+# class_name Damageable (Node): hp, weak_windows: Array[Dictionary]; signals damaged(amount), defeated
+
+# Bosses (res://bosses/Bosses.gd)
+func readiness(boss_id: String) -> Array[Dictionary]    # [{item, done}]
+# class_name BossDef (Resource): id, arena_chunk, phases, patterns, weak_point_cadence
+
+# class_name EnemyDefs (res://enemies/EnemyDefs.gd): placeholder
+static func hazard_defs() -> Array[Dictionary]          # HazardDirector hazard_defs
+
+# SiteRegistry additions (stored in GameState.sites[id], so saved)
+func telemetry_lost(site_id: String) -> bool
+func boss_id(site_id: String) -> String
+func set_telemetry_lost(site_id: String, lost: bool, boss := "") -> void
+```
+
+### 14.4 State, saves and data
+
+- `GameState`: `buildings` (id → tier), `echo_shards`, `water`, `propellant`, `chapter` (1), `reset_base()`. Story flags stay in `GameState.story`.
+- `SaveGame.VERSION` is 3. Version 2 saves load; the new fields take their new-game values.
+- `data/buildings.json`, `weapons.json`, `earth_recipes.json` are empty objects for now. CB-003's "`upgrades.json` gains `requires`" is on the real upgrade tables: every entry of `data/chassis.json` and `data/modules.json` has `"requires": {building_id: tier}` (empty = no requirement; not enforced yet).
+
+## 15. Layered deep digs (CB-005)
+
+Source of truth: `docs/change-briefs/CB-005.md`, `docs/design/12-deep-dig-tutorial.png` and `13-deep-dig-layer.png`. This section **replaces** §13's "Deep dig rules" and its `turn_up` / `turn_down` ops once the layered dig merges; until then the side-on dig keeps working. The mission id stays `dig` and the scene stays `res://missions/dig/Dig.tscn`. Nothing here is on the `--demo` path. `tests/test_cb005_contracts.gd` pins the constants and the layer table.
+
+**Model.** A dig is a stack of layers under one rig; each layer is a top-down grid of `Tuning.DIG_LAYER_SIZE` tiles (`Tuning.DIG_TILE_M` each). A cell is `Vector2i(x, y)`, y growing down the screen (south). Headings: `0` north, `1` east, `2` south, `3` west. The shaft is at the same cell on every layer and is the only way between layers. Layer ids are 1-based (`L1` is the top); layer 0 is the surface.
+
+**Layer table:** `data/dig_layers.json` → `{layers: [{id, name, rock, depth_m: [top, bottom], needs, needs_text, ore, caves, programs_only}], sites: {<site_id>: {<layer id>: overrides}}}`. A layer's depth for every rule is `depth_m[0]`; it is below the radio shadow when `depth_m[0] >= Tuning.RADIO_SHADOW_DEPTH` (plus any relay or buoy bonus).
+
+**`DigSite`** (data): `res://levels/digs/<site_id>.json` if authored, else generated from a seed of the site id (the same every visit):
+
+```
+{"id", "title", "shaft": [x, y],
+ "layers": [{"id": 1, "size": [w, h], "rows": ["....", …],            # one char per tile, see Tile kinds
+             "ore": [{"at": [x, y], "res": "lumenite", "units": 3}],
+             "caves": [{"name": "…", "cells": [[x, y], …]}]}],
+ "program": [...]}                                                     # optional: what --autoplay uploads
+```
+
+**Tile kinds** (`kind` strings; the char is for authored `rows`): `open` `.` (cave or tunnel; `dug: true` marks a tunnel), `regolith` `r`, `sandstone` `s`, `basalt` `B` (hard: needs drill tier ≥ 2), `crust` `c`, `magma_margin` `m`, `bedrock` `#` (never drillable; optional), `gas` `G` (explodes if drilled), `unstable` `U` (may cave in unless braced), `shaft` `O`. Ore is an overlay on a tile (`ore: {res, units}`), not a kind.
+
+**`DigState`** (`class_name DigState`, `RefCounted`, in `missions/dig/`; the simulation, no scene or autoload dependencies beyond `Tuning`):
+
+```gdscript
+var layer: int                 # 0 = at the surface
+var rover_cell: Vector2i
+var heading: int
+var cargo: Dictionary          # res -> units on board (unbanked; lost with the rover, §11)
+var battery: float             # 0..1
+var drill_wear: float          # 0..1
+func mapped(layer_id: int) -> BitMap
+func tile(layer_id: int, cell: Vector2i) -> Dictionary     # {} if not mapped ("never reveal unmapped tiles")
+func check(cond) -> bool       # Interpreter world, §5
+func act(op) -> bool           # Interpreter world, §5
+func advance(dt: float) -> Array[Dictionary]               # events, as DigWorld.advance today
+func to_save() -> Dictionary
+func from_save(d: Dictionary) -> void
+```
+
+Saved per site in `GameState.sites[site_id]["dig"]` (mapped tiles, dug tunnels and taken ore persist between visits; rover, cargo and battery do not). This needs no `SaveGame.VERSION` bump: a save without the key starts a fresh dig.
+
+**`Sonar`** (`class_name Sonar`, `RefCounted`, owned by a `DigState`):
+
+```gdscript
+signal cells_mapped(layer: int, cells: Array[Vector2i])
+func ping(origin: Vector2i, radius: int) -> Array[Vector2i]    # the newly mapped cells on the current layer
+func distance_to_unmapped(layer: int) -> Image                 # FORMAT_R8, one pixel per tile: steps to the nearest unmapped tile (0 = unmapped, capped at 3)
+```
+
+Automatic pings every `Tuning.SONAR_PING_INTERVAL`. The fog shader draws mapped tiles at 0.55 / 0.8 / 1.0 for distance 1 / 2 / 3+, and haze on unmapped tiles one or two steps from mapped ground (CB-005 §7).
+
+**`LayerGate`** (`class_name LayerGate`, static):
+
+```gdscript
+static func can_enter(layer: int, site_id := "") -> Dictionary    # {ok: bool, reason: String}; reason is the layer's needs_text
+static func manual_allowed(layer: int) -> bool                     # false below the radio shadow
+```
+
+It reads `Buildings.unlocked(id)` with the layer's `needs`. Unlock ids: `drill_mk2` (Drill Mk II), `cable_relay` (Cable relay), `coolant` (Active cooling; exists, Water Plant tier 3), `autonomy` (the Program tab). **The first three new ids do not exist yet**; lead defaults for `data/buildings.json`, to be added by the dig owner in their PR: `drill_mk2` on Workshop tier 2, `cable_relay` on Comms Array tier 2, `autonomy` on Sensor Mast tier 1. Until the player has `autonomy` the Program tab shows as locked.
+
+**Control.** Manual keys send the same ops through `Link.send` with the normal delay and status lights (§12): `{"type": "dig", "op": "<op>"}` with ops `north`, `east`, `south`, `west` (move one tile, drilling if the tile is rock the drill can cut), `drill`, `extract`, `lift` with `to: <layer>`, plus `abort` and `retreat`. Below the shadow nothing sent arrives; only the uploaded program runs. Delay: `Tuning.DIG_TUTORIAL_DELAY` in the L1 cave tutorial, `Tuning.DIG_DELAY` otherwise.
+
+**Program JSON for layered digs** (§5 and §13's dig additions still apply, with these changes):
+
+| op | keys |
+|---|---|
+| `go_to_shaft` | (replaces `return_to_shaft`, which stays accepted as an alias) |
+| `lift_to` | `n` (layer; 0 = surface). Only acts at the shaft; fails (blocked) if `LayerGate` refuses |
+| ~~`turn_up`, `turn_down`~~ | removed; a program containing them is rejected by the editor and treated as blocked by the interpreter |
+
+New conditions: `wall_unmapped_ahead`, and `{"cond": "on_layer", "n": 2}`. `hard_rock_ahead` and `gas_ahead` are unchanged; `depth_gt` now compares the layer's `depth_m[0]`. Keep `Interpreter` and the block editor free of dig-specific assumptions (CB-004 §6 reuses them for fighting robots): new ops and conds reach the world only through `act` / `check`.
+
+**Map age [CONFIRM].** The sonar map is downlink telemetry and follows `Tuning.FEED_DELAY` (§14.1). At the default 0 there is no ghost box or `T−x.x s` tag, and tutorial beat 2 reads "your commands arrive late".
+
+**HUD (D).** The dig HUD is laid out as CB-005 §7 over the map: link block top-left, layer stack with lock states and the radio-shadow line on the left, site and layer title top-centre, objective top-right, Manual / Program panel on the right, tile key at the bottom. The dig scene gives the HUD plain data, no node references:
+
+```gdscript
+# emitted by the Dig mission
+signal dig_hud_changed(state: Dictionary)
+# {site_title, layer, layers: [{id, name, depth_m, explored: 0..1, locked: bool, reason}], shadow_m,
+#  mode: "manual"|"program", program_locked: bool, battery, cargo, cargo_max, drill_tier, counts: {res: n}}
+```
+
+**Not scheduled** (cut first): `AutoDig` (`Tuning.AUTODIG_YIELD_MULT`), the dig showcase, L5 content, bedrock, live hazards on digs.
+

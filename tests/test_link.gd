@@ -21,6 +21,7 @@ var blackout_events: Array = []
 
 func before() -> void:
 	Link.auto_step = false
+	Tuning.FEED_DELAY = 2.0  # the delayed-feed model, f = d
 	Link.reset(2.0)
 	arrived = []
 	radio_lines = []
@@ -34,6 +35,7 @@ func before() -> void:
 
 
 func after() -> void:
+	Tuning.FEED_DELAY = 0.0
 	Link.command_arrived.disconnect(_on_arrived)
 	Link.radio_arrived.disconnect(_on_radio)
 	Link.delay_changed.disconnect(_on_delay)
@@ -124,7 +126,10 @@ func test_blackout_holds_then_releases() -> void:
 
 
 func test_landing_distance() -> void:
-	check_near(Link.landing_distance(10.0), 40.0, 0.0001, "2 * v * delay")
+	for f: float in [0.0, Link.delay]:
+		Tuning.FEED_DELAY = f
+		check_near(Link.landing_distance(10.0), 10.0 * (2.0 + f), 0.0001, "v * (d + %.0f)" % f)
+	Tuning.FEED_DELAY = 2.0
 
 
 # --- ramp ---------------------------------------------------------------------
@@ -201,7 +206,7 @@ func test_radio_lateness_includes_blackout() -> void:
 func test_radio_order_is_preserved_when_delay_drops() -> void:
 	Link.radio("a")
 	_step(0.5)
-	Link.delay = 0.2
+	Tuning.FEED_DELAY = 0.2
 	Link.radio("b")
 	_step(2.0)
 	check_eq(radio_lines.size(), 2, "both lines")
@@ -455,7 +460,7 @@ func test_delay_scale_multiplies_the_delay() -> void:
 	check_eq(arrived.size(), 0, "not before the scaled delay")
 	_step(0.1)
 	check_eq(arrived.size(), 1, "arrives after the scaled delay")
-	check_near(Link.landing_distance(10.0), 20.0, 0.0001, "landing distance uses the effective delay")
+	check_near(Link.landing_distance(10.0), 10.0 * (1.0 + Tuning.FEED_DELAY), 0.0001, "landing distance uses the effective delay")
 
 
 func test_ramp_continues_under_delay_scale() -> void:
@@ -539,7 +544,7 @@ func test_dev_scale_multiplies_the_effective_delay() -> void:
 	Link.dev_scale = 0.5
 	check_near(Link.delay, 1.0, 0.0001, "2.0 * 0.5")
 	check_near(Link.base_delay, 2.0, 0.0001, "base unchanged")
-	check_near(Link.landing_distance(10.0), 20.0, 0.0001, "landing distance follows")
+	check_near(Link.landing_distance(10.0), 10.0 * (1.0 + Tuning.FEED_DELAY), 0.0001, "landing distance follows")
 	Link.delay_scale = 0.5
 	check_near(Link.delay, 0.5, 0.0001, "stacks with delay_scale")
 	Link.send({"type": "jump"})

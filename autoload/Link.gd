@@ -29,11 +29,6 @@ var delay_scale := 1.0: set = set_delay_scale
 ## effective delay = base_delay * delay_scale * dev_scale. NOT reset by
 ## reset(); it persists across missions. 1.0 = the game as designed.
 var dev_scale := 1.0: set = set_dev_scale
-## Multiplies the DOWNLINK delay only: telemetry snapshots and radio lines arrive
-## after delay * downlink_scale (0 = live video, only commands are delayed;
-## 1 = normal). Uplink, landing_distance and in-flight commands are unaffected.
-## reset() does NOT change it; Mission sets it from Tuning.DOWNLINK_SCALE.
-var downlink_scale := 1.0: set = set_downlink_scale
 var now := 0.0
 var link_time := 0.0
 ## Every true-state snapshot of this mission run, oldest first. Each has "t" (= now).
@@ -58,7 +53,9 @@ var _ramp_to := 0.0
 var _ramp_time := 0.0
 var _ramp_elapsed := 0.0
 var _ramping := false  # true only while advance() applies the ramp
-var _last_up_arrive := 0.0
+var _last_up_arrive := {}  # delay mode -> latest arrive_at; modes may overtake
+var _override := 0.0       # the delay held while _override_left > 0
+var _override_left := 0.0
 var _last_down_arrive := 0.0
 var _last_radio_arrive := 0.0
 
@@ -82,7 +79,8 @@ func reset(new_delay := 0.0) -> void:
 	link_time = 0.0
 	_snapshot_timer = 0.0
 	_ramp_time = 0.0
-	_last_up_arrive = 0.0
+	_last_up_arrive.clear()
+	_override_left = 0.0
 	_last_down_arrive = 0.0
 	_last_radio_arrive = 0.0
 	if _blackout_remaining > 0.0:
@@ -108,12 +106,6 @@ func set_delay(v: float) -> void:
 	_apply_delay()
 
 
-func set_downlink_scale(v: float) -> void:
-	if is_nan(v):
-		return
-	downlink_scale = maxf(v, 0.0)
-
-
 func set_delay_scale(v: float) -> void:
 	if is_nan(v):
 		return
@@ -129,7 +121,7 @@ func set_dev_scale(v: float) -> void:
 
 
 func _apply_delay() -> void:
-	var effective := _base_delay * delay_scale * dev_scale
+	var effective := _override if _override_left > 0.0 else _base_delay * delay_scale * dev_scale
 	if is_equal_approx(effective, _effective_delay):
 		return
 	_effective_delay = effective
@@ -167,18 +159,41 @@ func nudge_delay(d: float) -> void:
 	_apply_delay()
 
 
-## Queues a command. Returns its id. Transit = delay (+ size_bytes / bandwidth).
-func send(cmd: Dictionary) -> int:
-	var transit := delay
-	if cmd.has("size_bytes"):
+## Queues a command. Returns its id. Transit = transit_time(delay_mode)
+## (+ size_bytes / bandwidth). Commands of one mode arrive in the order sent; a
+## faster mode overtakes a slower one. A blackout holds every mode.
+func send(cmd: Dictionary, delay_mode := "link") -> int:
+	var transit := transit_time(delay_mode)
+	if cmd.has("size_bytes") and delay_mode != "none":
 		transit += float(cmd["size_bytes"]) / Tuning.BANDWIDTH_BYTES_PER_S
-	var arrive := maxf(link_time + transit, _last_up_arrive)
-	_last_up_arrive = arrive
+	var arrive := maxf(link_time + transit, _last_up_arrive.get(delay_mode, 0.0))
+	_last_up_arrive[delay_mode] = arrive
 	var entry := {"id": _next_id, "cmd": cmd, "sent_at": link_time, "arrive_at": arrive}
 	_next_id += 1
-	_uplink.append(entry)
+	var at := _uplink.size()  # kept soonest first
+	while at > 0 and _uplink[at - 1]["arrive_at"] > arrive:
+		at -= 1
+	_uplink.insert(at, entry)
 	command_sent.emit(_describe(entry))
 	return entry["id"]
+
+
+## Seconds a command sent now with `delay_mode` spends in transit (CB-003 §4.2):
+## "link" | "relay" | "earth" | "tachyon" | "none".
+func transit_time(delay_mode := "link") -> float:
+	match delay_mode:
+		"link":
+			return delay
+		"relay":
+			return Tuning.RELAY_DELAY_MULT * delay
+		"earth":
+			return Tuning.EARTH_MISSILE_DELAY * delay
+		"tachyon":
+			return Tuning.TACHYON_DELAY
+		"none":
+			return 0.0
+	push_error("Link: unknown delay mode '%s'" % delay_mode)
+	return delay
 
 
 ## Pending commands, soonest first: {id, cmd, sent_at, arrive_at, remaining, progress}.
@@ -199,6 +214,7 @@ func command_states() -> Array[Dictionary]:
 		for e: Dictionary in group[0]:
 			out.append({"id": e["id"], "cmd": e["cmd"], "state": group[1],
 				"sent_at": e["sent_at"], "arrive_at": e["arrive_at"]})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["id"] < b["id"])
 	return out
 
 
@@ -225,9 +241,10 @@ func packets_in_flight() -> Array[Dictionary]:
 	return out
 
 
-## Queues a radio line; radio_arrived fires `delay` seconds later.
+## Queues a radio line; radio_arrived fires Tuning.FEED_DELAY seconds later (the
+## downlink: 0 = live).
 func radio(line_id: String) -> void:
-	var arrive := maxf(link_time + delay * downlink_scale, _last_radio_arrive)
+	var arrive := maxf(link_time + Tuning.FEED_DELAY, _last_radio_arrive)
 	_last_radio_arrive = arrive
 	_radio.append({
 		"id": _next_id, "line_id": line_id, "sent_at": link_time,
@@ -257,16 +274,28 @@ func true_state() -> Dictionary:
 	return _craft.get_true_state()
 
 
-## Seconds of age of what is on screen (>= delay; grows during a blackout).
+## Seconds of age of what is on screen (>= Tuning.FEED_DELAY; grows in a blackout).
 func displayed_age() -> float:
 	if _arrived.is_empty():
-		return delay * downlink_scale
+		return Tuning.FEED_DELAY
 	return now - float(_arrived[-1]["state"].get("t", now))
 
 
-## Metres ahead of the DISPLAYED craft at which a command sent now takes effect.
+## Metres ahead of the DISPLAYED craft at which a command sent now takes effect
+## (CB-003 §0): v * (delay + Tuning.FEED_DELAY).
 func landing_distance(v: float) -> float:
-	return 2.0 * v * delay
+	return v * (delay + Tuning.FEED_DELAY)
+
+
+## CB-003 §6.3 "IN SYNC": hold the delay at `delay_s` for `seconds` of mission
+## time. The base delay, scales and ramps carry on underneath and return after.
+## Commands already in flight keep their arrival times. reset() ends it.
+func set_delay_override(delay_s: float, seconds: float) -> void:
+	if is_nan(delay_s) or is_nan(seconds):
+		return
+	_override = maxf(delay_s, 0.0)
+	_override_left = maxf(seconds, 0.0)
+	_apply_delay()
 
 
 func blackout(duration: float) -> void:
@@ -291,6 +320,10 @@ func advance(dt: float) -> void:
 	if dt <= 0.0 or is_nan(dt):
 		return
 	now += dt
+	if _override_left > 0.0:
+		_override_left -= dt
+		if _override_left <= 0.0:
+			_apply_delay()
 	if _ramp_time > 0.0:
 		_ramp_elapsed += dt
 		var k := clampf(_ramp_elapsed / _ramp_time, 0.0, 1.0)
@@ -325,7 +358,7 @@ func advance(dt: float) -> void:
 		# Snapshots stamped after this moment include the command's effect (this
 		# tick's snapshot was taken before delivery, so it does not).
 		e["received_now"] = now
-		e["fallback_at"] = link_time + _effective_delay * downlink_scale + 1.0 / Tuning.SNAPSHOT_HZ
+		e["fallback_at"] = link_time + Tuning.FEED_DELAY + 1.0 / Tuning.SNAPSHOT_HZ
 		_awaiting.append(e)
 		command_arrived.emit(e["cmd"])
 	while not _downlink.is_empty() and _downlink[0]["arrive_at"] <= link_time:
@@ -340,8 +373,8 @@ func advance(dt: float) -> void:
 
 ## Green only when Earth's picture includes the command: the newest arrived
 ## snapshot was taken after the craft received it. Follows delay changes,
-## downlink_scale and blackouts by construction. With no craft (title, tests)
-## there are no snapshots, so a round trip's worth of time stands in.
+## FEED_DELAY and blackouts by construction. With no craft (title, tests)
+## there are no snapshots, so the feed delay stands in.
 func _confirm_commands() -> void:
 	var have_craft := _craft != null and is_instance_valid(_craft)
 	var shown_t := -1.0
@@ -371,7 +404,7 @@ func _take_snapshot(dark: bool) -> void:
 	history.append(state)
 	if dark:
 		return  # nothing leaves Mars during a blackout; history still records it
-	var arrive := maxf(link_time + delay * downlink_scale, _last_down_arrive)
+	var arrive := maxf(link_time + Tuning.FEED_DELAY, _last_down_arrive)
 	_last_down_arrive = arrive
 	_downlink.append({"id": _next_id, "state": state, "sent_at": link_time, "arrive_at": arrive})
 	_next_id += 1

@@ -1,0 +1,39 @@
+{
+	"_comment": "Polar Rim chunk pool: the format of levels/run_chunks.json plus surfaces {lane|lanes, at, length, surface}. No hazard on a patch or within 27 m after it. Owner: WS-4.",
+	"chunks": {
+		"start": {"length": 80, "slope": 0.0, "patches": [{"lane": 1, "at": 45, "length": 14}]},
+		"pad": {"length": 50, "slope": 0.0, "pad": 25},
+		"first_ice": {"length": 90, "slope": 0.0,
+			"surfaces": [{"lane": 1, "at": 30, "length": 18, "surface": "ice"}],
+			"patches": [{"lane": 0, "at": 55, "length": 16}]},
+		"ice_then_rock": {"length": 120, "slope": 0.0,
+			"surfaces": [{"lanes": [0, 1], "at": 20, "length": 20, "surface": "ice"}],
+			"hazards": [{"type": "rock", "lanes": [1], "at": 80}],
+			"patches": [{"lane": 2, "at": 85, "length": 18}]},
+		"sheet": {"length": 110, "slope": 0.0,
+			"surfaces": [{"lanes": [0, 1, 2], "at": 40, "length": 22, "surface": "ice"}],
+			"patches": [{"lane": 1, "at": 70, "length": 22}]},
+		"checker": {"length": 130, "slope": 0.0,
+			"surfaces": [{"lane": 0, "at": 20, "length": 18, "surface": "ice"},
+				{"lane": 2, "at": 70, "length": 18, "surface": "ice"}],
+			"patches": [{"lane": 1, "at": 90, "length": 20}]},
+		"icy_descent": {"length": 100, "slope": -0.08,
+			"surfaces": [{"lane": 1, "at": 35, "length": 20, "surface": "ice"}],
+			"patches": [{"lane": 1, "at": 65, "length": 20}]},
+		"climb": {"length": 90, "slope": 0.08,
+			"hazards": [{"type": "rock", "lanes": [0], "at": 45}],
+			"patches": [{"lane": 2, "at": 50, "length": 16}]},
+		"gate": {"length": 90, "slope": 0.0,
+			"hazards": [{"type": "rock", "lanes": [0, 2], "at": 45}],
+			"patches": [{"lane": 1, "at": 55, "length": 22}]},
+		"blizzard": {"length": 120, "slope": 0.0,
+			"events": [{"type": "blizzard", "at": 15, "length": 90}],
+			"hazards": [{"type": "rock", "lanes": [1], "at": 70}],
+			"patches": [{"lane": 0, "at": 80, "length": 18}]}
+	},
+	"tiers": [
+		["first_ice", "gate", "icy_descent"],
+		["first_ice", "ice_then_rock", "climb", "sheet", "blizzard", "gate"],
+		["ice_then_rock", "sheet", "checker", "icy_descent", "blizzard", "gate"]
+	]
+}

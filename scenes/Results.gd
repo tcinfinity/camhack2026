@@ -1,35 +1,39 @@
 class_name ResultsScreen
 extends Control
-## After a run or dig (CB-002 §2.3): the banked regolith goes through the sieve,
-## then the separator, into one bin per resource. The yields are Sieve.process()
-## and are earned as the screen opens, so quitting mid-animation loses nothing.
-## CONTINUE (Space) skips the animation, then emits `done`. Owner: D.
+## After a run or dig (CB-002 §2.3). The yields are Sieve.process() and are earned
+## as the screen opens, so quitting mid-animation loses nothing. A craft that came
+## back gets the "Back safe" page: it tips its box into a hopper and the counters
+## tick up (BankedSequence, BankedScene); CONTINUE (Space) skips the animation
+## first. Anything else ("destroyed" | "battery") gets the "Rover lost" page: the
+## wreck (WreckScene), what was lost and what was kept. Then emits `done`. Owner: D.
 ##
 ## Set `result` (RunState.finish()) and `refinery_tier` before adding it.
 ## Run alone: tools/godot.sh --path . res://scenes/Results.tscn -- --results-sample
-## Capture:   ... -- --capture=out/results.png --capture-after=5 --results-sample [--results-lost]
+## Capture:   ... -- --capture=out/results.png --capture-after=5 --results-sample
+##            [--results-lost | --results-flat]
 
 signal done
 
 const Sieve := preload("res://data/Sieve.gd")
-const COLORS := {"iron": Color("c4673b"), "ice": HudStyle.CYAN, "lumenite": HudStyle.GREEN,
-		"rare": HudStyle.AMBER}
-const HEADLINES := {"returned": "Back safe", "destroyed": "Rover destroyed", "battery": "Battery empty"}
-const PLANT_SIZE := Vector2(960.0, 300.0)
-const BIN_W := 240.0  # PLANT_SIZE.x / the four resources
-const MESH_Y := 120.0
-const GRAINS := 60
-
 var result := {}
 var refinery_tier := 0
 
+var sequence: BankedSequence  # null on the "Rover lost" page
+var scene: BankedScene        # likewise
+var wreck: WreckScene         # null on the "Back safe" page
+var waiting := false          # someone is still talking: --autoplay stays on
+var dings := 0                # counter ticks heard, and final chimes
+var chimes := 0
+
 var _yields := {}
+var _shown: Array[String] = []  # the bins: what this site and haul can give
+var _ticked := 0
+var _last_ding := -1.0
 var _t := 0.0
 var _idle := 0.0   # time on the finished breakdown, for --autoplay
 var _sent := false
 var _stage_label: Label
 var _counts := {}  # resource id -> Label
-var _plant: Control
 var _continue: Button
 
 
@@ -37,10 +41,19 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if get_tree().current_scene == self and GameState.has_arg("--results-sample"):
 		_sample()
-	_yields = Sieve.process(int(result.get("banked", 0)), str(result.get("site_id", "")), refinery_tier)
+	_yields = Sieve.earnings(result, refinery_tier)
 	Economy.earn(_yields)
-	add_child(LoadoutScreen.backdrop())
-	_build()
+	var here: Array = Sieve.minerals(str(result.get("site_id", "")), "dig") if _layer() == "dig" \
+			else Sieve.surface_row(result).keys()
+	_shown = Economy.RESOURCES.filter(func(r: String) -> bool:
+		return not _from_chase() and (_yields[r] > 0 or r in here))
+	if result.get("reason", "returned") == "returned":
+		sequence = BankedSequence.new(_yields)
+		_build_banked()
+	else:
+		_build_lost()
+	if _from_chase() and GameState.demo_mode:
+		_t = BankedSequence.end_s()   # no empty box to pour: the demo is timed
 	_refresh()
 
 
@@ -50,19 +63,23 @@ func _process(delta: float) -> void:
 
 ## Moves the animation on by `delta` seconds.
 func advance(delta: float) -> void:
-	if stage() == "yield":
+	if _is_final():
 		_idle += delta
-		if GameState.has_arg("--autoplay") and _idle >= Tuning.RESULTS_AUTO_CONTINUE_S:
+		var wait := Tuning.BANKED_AUTO_CONTINUE_S if sequence != null else Tuning.LOST_AUTO_CONTINUE_S
+		if GameState.has_arg("--autoplay") and _idle >= wait and not waiting:
 			_finish()
 	_t += delta
 	_refresh()
+	_sound()
 
 
-## "sieve" | "separate" | "yield"
+func time() -> float:
+	return _t
+
+
+## Back safe: "tip" | "pour" | "settle" | "turn". Lost: "wreck".
 func stage() -> String:
-	if _t < Tuning.RESULTS_SIEVE_S:
-		return "sieve"
-	return "separate" if _t < Tuning.RESULTS_SIEVE_S + Tuning.RESULTS_SEPARATE_S else "yield"
+	return BankedSequence.stage(_t) if sequence != null else "wreck"
 
 
 func button(id: String) -> Button:
@@ -71,17 +88,148 @@ func button(id: String) -> Button:
 
 ## F1 / Shift+Enter: straight on.
 func proceed() -> void:
-	_t = Tuning.RESULTS_SIEVE_S + Tuning.RESULTS_SEPARATE_S
-	_refresh()
+	_skip()
 	_finish()
 
 
 func _press() -> void:
-	if stage() == "yield":
+	if not _is_final():
+		_skip()
+	elif sequence != null or _t >= Tuning.LOST_PRESS_GUARD_S:
 		_finish()
+
+
+## The animation, if any, is over and the totals stand.
+func _is_final() -> bool:
+	return sequence == null or stage() == "turn"
+
+
+func _skip() -> void:
+	if _is_final():
 		return
-	_t = Tuning.RESULTS_SIEVE_S + Tuning.RESULTS_SEPARATE_S
+	_t = BankedSequence.end_s()
+	_ticked = _total(_yields)  # no dings for what was skipped
 	_refresh()
+	_sound()
+
+
+## A coin ding as the counters climb, rising in pitch, and a chime at the end.
+func _sound() -> void:
+	if sequence == null or _total(_yields) == 0:
+		return
+	var now := _total(sequence.shown(_t))
+	if now > _ticked and _t - _last_ding >= Tuning.BANKED_DING_GAP_S:
+		_ticked = now
+		_last_ding = _t
+		dings += 1
+		Audio.sfx("coin", 1.0 + 0.8 * now / _total(_yields))
+	if chimes == 0 and stage() in ["settle", "turn"]:
+		chimes = 1
+		Audio.sfx("chime")
+
+
+static func _total(amounts: Dictionary) -> int:
+	var n := 0
+	for r: String in amounts:
+		n += int(amounts[r])
+	return n
+
+
+## A 3D scene full screen at native resolution, for words to go over.
+func _add_view(content: Node3D) -> void:
+	var holder := SubViewportContainer.new()
+	holder.stretch = true
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(holder)
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	view.msaa_3d = Viewport.MSAA_4X
+	holder.add_child(view)
+	view.add_child(content)
+
+
+func _add_head(title: String, color: Color) -> VBoxContainer:
+	var head := VBoxContainer.new()
+	head.position = Vector2(HudStyle.INSET, HudStyle.INSET)
+	head.add_child(HudStyle.text(_where(), 13, HudStyle.AMBER, "caps"))
+	head.add_child(HudStyle.text(title, 44, color, "bold"))
+	add_child(head)
+	return head
+
+
+## Bottom of the screen, growing upwards.
+func _add_foot() -> VBoxContainer:
+	var foot := VBoxContainer.new()
+	foot.add_theme_constant_override("separation", 18)
+	foot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	foot.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	foot.offset_bottom = -HudStyle.INSET
+	add_child(foot)
+	return foot
+
+
+func _build_banked() -> void:
+	scene = BankedScene.new()
+	_add_view(scene)
+	scene.setup(sequence, Loadout.chassis, Loadout.modules)
+
+	var head := _add_head("Back safe", HudStyle.TEXT)
+	var banked := int(result.get("banked", 0))
+	var news := "%d units banked safely" % banked if banked > 0 \
+			else "Nothing was banked, so there is nothing to sieve"
+	if _from_chase():
+		news = "The rover got away"
+	head.add_child(HudStyle.text(news, 20, HudStyle.TEXT))
+	var left := int(result.get("lost", 0))
+	if left > 0:
+		head.add_child(HudStyle.text("%d unbanked units left behind" % left, 17, HudStyle.AMBER))
+
+	var foot := _add_foot()
+	var bins := HBoxContainer.new()
+	bins.alignment = BoxContainer.ALIGNMENT_CENTER
+	bins.add_theme_constant_override("separation", 64)
+	for r: String in _shown:
+		var bin := HBoxContainer.new()
+		bin.add_theme_constant_override("separation", 12)
+		bin.add_child(ResourceIcon.make(r, 48))
+		var words := VBoxContainer.new()
+		words.add_theme_constant_override("separation", 0)
+		words.add_child(HudStyle.text(Economy.NAMES[r], 13, ResourceIcon.color(r), "caps_bold"))
+		_counts[r] = HudStyle.text("+0", 34, HudStyle.TEXT, "mono")
+		_counts[r].custom_minimum_size.x = 90.0
+		words.add_child(_counts[r])
+		# The sieve's breakdown: what this site's regolith gives.
+		var rate: float = Sieve.surface_row(result).get(r, 0.0) \
+				* Tuning.REFINERY_MULT[clampi(refinery_tier, 0, Tuning.REFINERY_MULT.size() - 1)]
+		var how := "mined in the dig" if _layer() == "dig" else "%s per 10 sieved" % String.num(rate, 1)
+		words.add_child(HudStyle.text(how, HudStyle.SMALL, HudStyle.TEXT_DIM))
+		bin.add_child(words)
+		bins.add_child(bin)
+	foot.add_child(bins)
+	_stage_label = HudStyle.text("", 13, HudStyle.CYAN, "caps_bold")
+	_stage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stage_label.visible = not _from_chase()   # nothing in the box to talk about
+	foot.add_child(_stage_label)
+	foot.add_child(_continue_button())
+
+
+## The page after a won chase: no cargo, only the rover home.
+func _from_chase() -> bool:
+	return result.get("kind", "") == "chase"
+
+
+## Which of the site's two tables this result was paid from.
+func _layer() -> String:
+	return "dig" if result.get("kind", "") == "dig" else "surface"
+
+
+func _where() -> String:
+	var site: String = result.get("site_id", "")
+	var where: String = SiteCatalog.site(site).get("name", site.capitalize())
+	if result.get("kind", "") != "dig" and result.has("distance"):
+		where += " · %.1f km" % (float(result["distance"]) / 1000.0)
+	return where
 
 
 func _finish() -> void:
@@ -98,49 +246,61 @@ func _unhandled_input(event: InputEvent) -> void:
 		_press()
 
 
-func _build() -> void:
-	var centre := CenterContainer.new()
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(centre)
-	var page := VBoxContainer.new()
-	page.add_theme_constant_override("separation", 14)
-	centre.add_child(page)
+func _build_lost() -> void:
+	var reason: String = result.get("reason", "destroyed")
+	# A run says whether the craft was lost; a dig loses it unless it returned.
+	var craft_lost: bool = result.get("craft_lost", true)
+	var flat := reason == "battery"
+	wreck = WreckScene.new()
+	_add_view(wreck)
+	wreck.setup(not flat)
 
-	var reason: String = result.get("reason", "returned")
-	var site: String = result.get("site_id", "")
-	var where: String = SiteCatalog.site(site).get("name", site.capitalize())
-	if result.get("kind", "") != "dig" and result.has("distance"):
-		where += " · %.1f km" % (float(result["distance"]) / 1000.0)
-	page.add_child(_line(where, 13, HudStyle.AMBER, "caps"))
-	page.add_child(_line(HEADLINES.get(reason, "Results"), 40,
-			HudStyle.TEXT if reason == "returned" else HudStyle.RED, "bold"))
-	var banked := int(result.get("banked", 0))
-	page.add_child(_line("%d units banked" % banked if banked > 0
-			else "Nothing was banked, so there is nothing to sieve", 20, HudStyle.TEXT))
+	var head := _add_head("ROVER LOST" if craft_lost else "BATTERY EMPTY", HudStyle.RED)
+	var cause := "The rover was destroyed"
+	if flat:
+		cause = "Battery empty" if craft_lost else "The rover stopped where it stood"
+	head.add_child(HudStyle.text(cause, 20, HudStyle.TEXT))
+
+	var foot := _add_foot()
+	var columns := HBoxContainer.new()
+	columns.alignment = BoxContainer.ALIGNMENT_CENTER
+	columns.add_theme_constant_override("separation", 96)
+	foot.add_child(columns)
+
+	var gone := _column(columns, "LOST", HudStyle.AMBER)
 	var lost := int(result.get("lost", 0))
-	if lost > 0:
-		page.add_child(_line("%d unbanked units lost with the rover" % lost, 20, HudStyle.AMBER))
-	if reason != "returned":
-		page.add_child(_line("Its paid modules and chassis are gone", HudStyle.SMALL, HudStyle.TEXT_DIM))
+	gone.add_child(HudStyle.text("%d unbanked units" % lost if lost > 0 else "No unbanked cargo",
+			22, HudStyle.TEXT))
+	if craft_lost:
+		gone.add_child(HudStyle.text("The rover, with its chassis and paid modules", 17, HudStyle.TEXT))
 
-	_stage_label = _line("", 13, HudStyle.CYAN, "caps_bold")
-	page.add_child(_stage_label)
-	_plant = Control.new()
-	_plant.custom_minimum_size = PLANT_SIZE
-	_plant.draw.connect(_draw_plant)
-	page.add_child(_plant)
+	var kept := _column(columns, "KEPT", HudStyle.CYAN)
+	var banked := int(result.get("banked", 0))
+	kept.add_child(HudStyle.text("%d units banked" % banked if banked > 0 else "Nothing was banked",
+			22, HudStyle.TEXT))
+	if not craft_lost:
+		kept.add_child(HudStyle.text("Rover recovered: chassis and modules", 17, HudStyle.TEXT))
+	if banked > 0:
+		var store := HBoxContainer.new()
+		store.add_theme_constant_override("separation", 10)
+		for r: String in _shown:
+			store.add_child(ResourceIcon.make(r, 28))
+			var count := HudStyle.text("+%d" % _yields[r], 22, HudStyle.TEXT, "mono")
+			count.custom_minimum_size.x = 56.0
+			store.add_child(count)
+		kept.add_child(store)
+	foot.add_child(_continue_button())
 
-	var bins := HBoxContainer.new()
-	bins.add_theme_constant_override("separation", 0)
-	for r: String in Economy.RESOURCES:
-		var bin := VBoxContainer.new()
-		bin.custom_minimum_size.x = BIN_W
-		bin.add_child(_line(Globe.RESOURCE_NAMES[r], 13, COLORS[r], "caps_bold"))
-		_counts[r] = _line("", 34, HudStyle.TEXT, "mono")
-		bin.add_child(_counts[r])
-		bins.add_child(bin)
-	page.add_child(bins)
 
+func _column(row: HBoxContainer, title: String, color: Color) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	column.add_child(HudStyle.text(title, 13, color, "caps_bold"))
+	row.add_child(column)
+	return column
+
+
+func _continue_button() -> Button:
 	_continue = Button.new()
 	_continue.flat = true
 	_continue.focus_mode = Control.FOCUS_NONE
@@ -150,80 +310,29 @@ func _build() -> void:
 	for state: String in ["normal", "hover", "pressed", "focus"]:
 		_continue.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	_continue.pressed.connect(_press)
-	page.add_child(_continue)
-
-
-func _line(content: String, size: int, color: Color, kind := "label") -> Label:
-	var l := HudStyle.label(content, size, color, kind)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	return l
-
-
-## 0..1 through the separator.
-func _separated() -> float:
-	return clampf((_t - Tuning.RESULTS_SIEVE_S) / Tuning.RESULTS_SEPARATE_S, 0.0, 1.0)
+	return _continue
 
 
 func _refresh() -> void:
-	var now := stage()
-	_stage_label.text = {"sieve": "Sieving", "separate": "Separating", "yield": "Added to store"}[now]
-	var k := _separated()
-	for r: String in _counts:
-		_counts[r].text = "+%d" % roundi(_yields[r] * k)
-	_continue.text = "CONTINUE · SPACE" if now == "yield" else "SKIP · SPACE"
-	_plant.queue_redraw()
-
-
-## The sieve (a shaking mesh: rocks stay, fines fall through), then the fines
-## streaming into one bin per resource, filled in proportion to the yield.
-func _draw_plant() -> void:
-	var now := stage()
-	var feeding := int(result.get("banked", 0)) > 0
-	var shake := sin(_t * 38.0) * 3.0 if now == "sieve" and feeding else 0.0
-	var mesh_from := Vector2(BIN_W * 0.5 + shake, MESH_Y)
-	var mesh_to := Vector2(PLANT_SIZE.x - BIN_W * 0.5 + shake, MESH_Y)
-	_plant.draw_line(mesh_from, mesh_to, HudStyle.BORDER, 2.0)
-	for x in range(int(mesh_from.x), int(mesh_to.x), 18):
-		_plant.draw_line(Vector2(x, MESH_Y - 4.0), Vector2(x, MESH_Y + 4.0), HudStyle.BORDER, 1.0)
-
-	var most := 1
-	for r: String in _yields:
-		most = maxi(most, _yields[r])
-	var floor_y := PLANT_SIZE.y - 6.0
-	var i_bin := 0
-	for r: String in Economy.RESOURCES:
-		var height: float = 120.0 * _yields[r] / most * _separated()
-		var x := BIN_W * i_bin + 40.0
-		_plant.draw_rect(Rect2(x, floor_y - height, BIN_W - 80.0, height), Color(COLORS[r], 0.75))
-		_plant.draw_line(Vector2(x, floor_y), Vector2(x + BIN_W - 80.0, floor_y), COLORS[r], 2.0)
-		i_bin += 1
-
-	if not feeding or now == "yield":
+	_continue.text = "CONTINUE · SPACE" if _is_final() else "SKIP · SPACE"
+	if sequence == null:
+		wreck.update(_t)
 		return
-	for i in GRAINS:
-		var seed_x := _scatter(i)
-		var phase := fposmod(_t * 0.9 + _scatter(i + GRAINS), 1.0)
-		var at := Vector2(lerpf(mesh_from.x, mesh_to.x, seed_x), 0.0)
-		if now == "sieve":
-			var rock := i % 4 == 0
-			at.y = phase * (MESH_Y - 8.0 if rock else MESH_Y + 70.0)
-			_plant.draw_circle(at, 6.0 if rock else 2.5, Color("8a5a44") if rock else Color("d8a07a"))
-		else:
-			var r: String = Economy.RESOURCES[i % Economy.RESOURCES.size()]
-			if _yields[r] == 0:
-				continue
-			var to_x := BIN_W * (i % Economy.RESOURCES.size() + 0.5) + (seed_x - 0.5) * 100.0
-			at = at.lerp(Vector2(to_x, floor_y - MESH_Y), phase) + Vector2(0.0, MESH_Y)
-			_plant.draw_circle(at, 3.0, COLORS[r])
-
-
-## A repeatable 0..1 scatter, so grains don't fall in visible rows.
-static func _scatter(i: int) -> float:
-	return fposmod(sin(i * 12.9898 + 4.1) * 43758.5453, 1.0)
+	_stage_label.text = {"tip": "Tipping the box", "pour": "Collecting",
+			"settle": "Added to store", "turn": "Added to store"}[stage()].to_upper()
+	var shown := sequence.shown(_t)
+	for r: String in _counts:
+		_counts[r].text = "+%d" % shown[r]
+	scene.update(_t)
 
 
 ## Captures and standalone runs only.
 func _sample() -> void:
-	var lost := GameState.has_arg("--results-lost")
-	result = {"reason": "destroyed" if lost else "returned", "site_id": "deep_canyon",
-			"kind": "prospect", "distance": 1840.0, "banked": 34, "lost": 6 if lost else 0}
+	Loadout.set_chassis("prospector")
+	for m: String in ["shield", "cargo_bay", "sensors"]:
+		Loadout.toggle_module(m)
+	var flat := GameState.has_arg("--results-flat")
+	var lost := flat or GameState.has_arg("--results-lost")
+	var reason := "battery" if flat else ("destroyed" if lost else "returned")
+	result = {"reason": reason, "site_id": "deep_canyon", "kind": "prospect", "distance": 1840.0,
+			"banked": 34, "lost": 6 if lost else 0, "craft_lost": reason == "destroyed"}

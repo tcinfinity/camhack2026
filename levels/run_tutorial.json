@@ -1,0 +1,40 @@
+{
+	"name": "First survey",
+	"segments": [
+		{"length": 420, "slope": 0.0},
+		{"length": 80, "slope": 0.05},
+		{"length": 80, "slope": -0.05},
+		{"length": 660, "slope": 0.0}
+	],
+	"checkpoints": [130, 330, 690, 860],
+	"hazards": [
+		{"type": "rock", "lanes": [1], "at": 95},
+		{"type": "crater", "lanes": [0, 1, 2], "at": 290},
+		{"type": "rock", "lanes": [0, 1], "at": 930},
+		{"type": "crater", "lanes": [0, 1, 2], "at": 1000},
+		{"type": "rock", "lanes": [1, 2], "at": 1070}
+	],
+	"events": [
+		{"type": "falling_rock", "lane": -1, "at": 790},
+		{"type": "falling_rock", "lane": -1, "at": 1150}
+	],
+	"pickups": [
+		{"type": "powerup", "power": "shield", "lane": 2, "at": 525}
+	],
+	"patches": [
+		{"lane": 0, "at": 390, "length": 40},
+		{"lane": 2, "at": 870, "length": 35},
+		{"lane": 1, "at": 1020, "length": 30}
+	],
+	"pads": [650],
+	"beats": [
+		{"id": "run_lanes", "at": 56, "element": "world", "focus": "rock"},
+		{"id": "run_speed", "at": 170, "element": "speed", "focus": ""},
+		{"id": "run_crater", "at": 250, "element": "world", "focus": "crater"},
+		{"id": "run_soil", "at": 352, "element": "world", "focus": "patch"},
+		{"id": "run_powerup", "at": 486, "element": "world", "focus": "powerup"},
+		{"id": "run_pad", "at": 611, "element": "world", "focus": "pad"},
+		{"id": "run_falling", "at": 751, "element": "world", "focus": "falling_rock"},
+		{"id": "run_mixed", "at": 860, "element": "", "focus": ""}
+	]
+}

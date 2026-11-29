@@ -46,7 +46,7 @@ func _skip(count: int) -> void:
 
 func _skip_to(step: String) -> void:
 	await _frames(3)
-	for i in MainScript.STEPS.size():
+	for i in MainScript.STEPS.size() * 2:  # normal play loops back through the hub
 		if _main.step == step:
 			return
 		await _skip(1)
@@ -56,7 +56,7 @@ func _skip_to(step: String) -> void:
 func test_demo_flow_in_order_and_back_to_the_splash() -> void:
 	GameState.demo_mode = true
 	await _skip_to("end")
-	for id in MainScript.MISSIONS:
+	for id: String in MainScript.MISSIONS:
 		check_eq(GameState.results.get(id, {}).get("skipped", false), true, "%s result" % id)
 	await _skip(1)
 	var want: Array[String] = MainScript.STEPS.duplicate()
@@ -143,11 +143,14 @@ func test_the_tutorial_card_leads_to_the_landing_and_then_the_hub() -> void:
 	check_eq(_main.step, "landing", "the landing after the card")
 	check_eq(_main._mission.scene_file_path, MainScript.SCENES["landing"], "the landing mission")
 	await _skip(1)
-	check_eq(_main.step, "globe", "then straight to the hub")
+	check_eq(_main.step, "arrival", "then the base")
+	await _skip(1)
+	check_eq(_main.step, "globe", "then the hub")
 
 
 func test_a_hard_landing_costs_one_hull_once() -> void:
 	await _skip_to("landing")
+	_main._mission._take_control()   # past the entry cutscene
 	# Dropped from just above the ground, fast enough to be hard but not a crash.
 	var sim: LandingSim = _main._mission._sim
 	sim.gusts = false
@@ -159,7 +162,7 @@ func test_a_hard_landing_costs_one_hull_once() -> void:
 	var limit := Time.get_ticks_msec() + 15000
 	while _main.step == "landing" and Time.get_ticks_msec() < limit:
 		await tree.process_frame
-	check_eq(_main.step, "globe", "on to the hub")
+	check_eq(_main.step, "arrival", "on to the base")
 	check_eq(GameState.results.get("landing", {}).get("outcome"), "hard", "outcome")
 	check_eq(GameState.hull, Tuning.HULL_MAX - Tuning.LANDING_HARD_DAMAGE, "one hit, not two")
 

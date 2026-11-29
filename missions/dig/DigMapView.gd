@@ -8,6 +8,7 @@ const TILE := 28.0
 ## Top left of the grid, in HUD space: under the HUD's link block, left of the editor.
 const ORIGIN := Vector2(196.0, 222.0)
 const HEADER_X := 524.0  # right of the HUD's link block
+const DISCOVERY_S := 6.0
 
 const SKY := Color("1e1317")
 const ROCK_DARK := Color("120d10")
@@ -18,7 +19,7 @@ const STRATA := {"regolith": Color("6e3a27"), "sandstone": Color("593023"),
 	"basalt": Color("422d31"), "crust": Color("2c2027"), "magma": Color("5c1f10")}
 const GAS := Color("6b7d4e")
 const ORE := {"lumenite": Color("6fe3e8"), "iron": Color("9aa6b8"), "ice": Color("e8f6ff"),
-	"rare": Color("ffc46b")}
+	"vantrium": Color("c9b6ff"), "areite": Color("ff7ad9"), "solite": Color("ffc46b")}
 const ECHO_TEXT := {"unknown": ["DENSE ECHO", "unmapped · rare ore?"],
 	"rare": ["ECHO · RARE ORE", ""], "void": ["ECHO · VOID", ""], "gas": ["ECHO · GAS", "do not drill"]}
 
@@ -34,6 +35,8 @@ var news_head := ""  # the latest event, "" once it has had its time
 var _news_sub := ""
 var _news_color := HudStyle.TEXT
 var _news_left := 0.0
+var discovery := ""  # a mineral just found for the first time, "" after its time
+var _discovery_left := 0.0
 
 
 func _init() -> void:
@@ -63,6 +66,12 @@ func show_news(head: String, sub: String, kind: String, seconds: float) -> void:
 	_news_left = seconds
 
 
+## A mineral found for the first time: a card over the map and a ring on the bot.
+func discover(resource: String) -> void:
+	discovery = resource
+	_discovery_left = DISCOVERY_S
+
+
 ## Where the news goes: between the sonar note and the surface, right of the rig.
 func news_rect() -> Rect2:
 	return Rect2(HEADER_X, 150.0, 370.0, ORIGIN.y - 12.0 - 150.0)
@@ -87,6 +96,9 @@ func _process(delta: float) -> void:
 	_news_left -= delta
 	if _news_left <= 0.0:
 		news_head = ""
+	_discovery_left -= delta
+	if _discovery_left <= 0.0:
+		discovery = ""
 	queue_redraw()  # sonar rings, progress ring and the ping age move
 
 
@@ -100,6 +112,25 @@ func _draw() -> void:
 	_draw_bot()
 	_draw_header()
 	_draw_news()
+	_draw_discovery()
+
+
+func _draw_discovery() -> void:
+	if discovery == "":
+		return
+	var col := ResourceIcon.color(discovery)
+	var pulse := fmod(_discovery_left, 1.0)
+	var bot := cell_center(survey["pos"])
+	draw_arc(bot, 18.0 + 30.0 * (1.0 - pulse), 0.0, TAU, 48, Color(col, pulse), 3.0, true)
+	var grid_w: float = int(survey["width"]) * TILE
+	var card := Rect2(ORIGIN.x + grid_w * 0.5 - 190.0, ORIGIN.y + 24.0, 380.0, 108.0)
+	draw_rect(card, Color(ROCK_DARK, 0.94))
+	draw_rect(card, col, false, 2.0)
+	ResourceIcon.paint(self, discovery, Rect2(card.position + Vector2(24, 22), Vector2(64, 64)))
+	var x := card.position.x + 110.0
+	_text(Vector2(x, card.position.y + 38.0), "NEW MINERAL", 14, HudStyle.TEXT_DIM, "caps_bold")
+	_text(Vector2(x, card.position.y + 74.0), str(Economy.NAMES[discovery]).to_upper(), 30, col, "bold")
+	_text(Vector2(x, card.position.y + 96.0), "first sample aboard", 14, HudStyle.TEXT, "label")
 
 
 func _draw_ground() -> void:
@@ -242,7 +273,7 @@ func _draw_header() -> void:
 		HudStyle.TEXT_DIM if strength > 0.0 else HudStyle.AMBER, "label")
 	draw_line(Vector2(x, 88), Vector2(x, 138), HudStyle.CYAN, 2.0)
 	_text(Vector2(x + 12, 102), "SONAR PING", 14, HudStyle.CYAN, "caps_bold")
-	var next := ping_period - fmod(maxf(now - float(survey.get("at", 0.0)) - Link.delay, 0.0), ping_period)
+	var next := ping_period - fmod(maxf(now - float(survey.get("at", 0.0)) - Tuning.FEED_DELAY, 0.0), ping_period)
 	_text(Vector2(x + 12, 120), "%d new tiles mapped · next ping in %.1fs" % [new_tiles, next], 15,
 		HudStyle.TEXT, "label")
 	_text(Vector2(x + 12, 137), "No live video underground: you see what the sonar saw.", 12,

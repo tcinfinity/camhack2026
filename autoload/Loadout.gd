@@ -53,6 +53,15 @@ func set_consumable(id: String, count: int) -> void:
 	changed.emit()
 
 
+## The fitted modules that are weapons, in data/weapons.json's ids.
+func fitted_weapons() -> Array[String]:
+	var out: Array[String] = []
+	for m in modules:
+		if table("modules").get(m, {}).get("weapon", false):
+			out.append(m)
+	return out
+
+
 ## What launching the current loadout still costs, as a cost Dictionary (see
 ## Economy). Anything already owned is free.
 func cost() -> Dictionary:
@@ -67,6 +76,11 @@ func cost() -> Dictionary:
 		if short > 0:
 			_add_cost(total, table("consumables").get(c, {}).get("cost", {}), short)
 	return total
+
+
+## True for a chassis or module already paid for and not lost (the free chassis always).
+func owns(id: String) -> bool:
+	return id == FREE_CHASSIS or id in _owned_chassis or id in _owned_modules
 
 
 ## The craft's numbers after modules: hull, cargo, battery, speed_steps, camera_tier, …
@@ -141,9 +155,15 @@ func to_dict() -> Dictionary:
 
 
 func from_dict(d: Dictionary) -> void:
+	# A save may name things the tables no longer have.
 	chassis = str(d.get("chassis", FREE_CHASSIS))
-	modules.assign(d.get("modules", []))
+	if not table("chassis").has(chassis):
+		chassis = FREE_CHASSIS
+	modules.assign(d.get("modules", []).filter(func(id: String) -> bool: return table("modules").has(id)))
 	consumables = _counts(d.get("consumables", {}))
+	for id: String in consumables.keys():
+		if not table("consumables").has(id):
+			consumables.erase(id)
 	changed.emit()
 
 

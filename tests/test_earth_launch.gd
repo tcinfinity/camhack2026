@@ -32,6 +32,9 @@ func test_launch_starts_on_the_pad_with_the_count_running() -> void:
 	check_near(earth.count, -Tuning.EARTH_COUNT_S, 0.001, "T-20")
 	check_eq(Link.delay, 0.0, "no delay on Earth")
 	check_eq(GameState.camera_tier, 4, "full camera quality")
+	_tick(DT)
+	check_eq(earth._feed.quality, 1.0, "native at Earth")
+	check_eq(launch._feed.quality, 1.0, "and so is the HUD's camera tag")
 	check(not launch.is_flying(), "not flying")
 	check(not launch._gauge.visible, "no old throttle gauge")
 	check_eq(earth._overlay.prompt, "", "no prompt yet")
@@ -52,6 +55,19 @@ func test_count_holds_at_ignition_until_space_is_held() -> void:
 	check_near(earth.engine, 1.0, 0.001, "full thrust")
 	check_eq(earth.aborts, 0, "no abort")
 	check_eq(launch._rocket.throttle, 0.0, "the tutorial rocket is untouched")
+
+
+func test_each_countdown_number_is_called_on_its_own_second() -> void:
+	_start()
+	var at := {}
+	var seen := func(id: String, _late: float) -> void: at[id] = earth.count
+	Link.radio_arrived.connect(seen)
+	_tick(Tuning.EARTH_COUNT_S - 3.5)
+	Link.radio_arrived.disconnect(seen)
+	check(at.has("launch_e_t5") and at.has("launch_e_t4"), "five and four")
+	if at.has("launch_e_t5") and at.has("launch_e_t4"):
+		check_near(at["launch_e_t5"], -5.0, 2.0 * DT, "five at T-5")
+		check_near(at["launch_e_t4"] - at["launch_e_t5"], 1.0, DT * 0.5, "exactly a second apart")
 
 
 func test_letting_go_during_ignition_recycles_the_count() -> void:
@@ -101,6 +117,31 @@ func test_the_cut_is_45_to_60_s_after_liftoff() -> void:
 			last = beats[id]
 
 
+func test_the_mission_clock_jumps_to_believable_times_at_each_cut() -> void:
+	_start()
+	check_eq(earth._overlay.clock_text, "T−00:00:20", "counting down")
+	_space(true)
+	_tick(Tuning.EARTH_COUNT_S + float(earth.beats["meco"]) + Tuning.EARTH_DISSOLVE_S)
+	check_near(earth.mission_time(), Tuning.EARTH_MET["staging"] + Tuning.EARTH_DISSOLVE_S, 0.2, "staging")
+	_tick(float(earth.beats["end"]))
+	check_eq(earth.phase, "tmi", "in orbit")
+	check(earth.mission_time() >= Tuning.EARTH_MET["tmi"], "orbits later at the burn")
+	check(earth._overlay.clock_text.begins_with("T+02:4"), earth._overlay.clock_text)
+
+
+func test_the_clock_reads_days_in_transit() -> void:
+	check_eq(EarthLaunch.clock_string(160.4), "T+00:02:40", "minutes")
+	check_eq(EarthLaunch.clock_string(8294400.0), "T+96 d 00:00", "days")
+
+
+func test_the_burn_display_fades_in_slowly() -> void:
+	_to_orbit()
+	_tick(DT)
+	check(earth._overlay.prompt_alpha < 0.1, "starts invisible")
+	_tick(Tuning.EARTH_TMI_FADE_S * 1.5)
+	check_near(earth._overlay.prompt_alpha, 1.0, 0.001, "fully shown")
+
+
 func test_a_space_held_since_the_pad_does_not_burn() -> void:
 	_start()
 	_space(true)
@@ -119,9 +160,14 @@ func test_burning_into_the_green_leaves_for_mars() -> void:
 	check(earth.burn >= Tuning.EARTH_TMI_GREEN.x and earth.burn <= Tuning.EARTH_TMI_GREEN.y,
 		"in the green (%.2f)" % earth.burn)
 	_tick(Tuning.EARTH_TMI_COAST_S + 0.2)
+	check_eq(earth.phase, "transit", "the transit card")
+	check(earth._overlay.transit > 0.0, "card shown")
+	check(earth.mission_time() > 86400.0, "days have passed")
+	_tick(Tuning.EARTH_TRANSIT_S)
 	check_eq(launch._phase, "field", "the tutorial field took over")
 	check(launch._earth == null and launch._feed.visible, "Earth gone, the field's feed shows")
 	check(launch.is_flying(), "flying")
+	check_near(launch._feed.quality, Tuning.FIELD_QUALITY.x, 0.05, "the camera has weakened")
 	check_near(Link.delay, Tuning.LAUNCH_DELAY_CLIMB, 0.05, "the tutorial's first delay")
 
 
@@ -171,9 +217,57 @@ func test_autopilot_flies_the_demo_cut_by_itself() -> void:
 		_tick(0.25)
 		t += 0.25
 	check_eq(launch._phase, "field", "reached the tutorial")
-	check(t <= 25.0, "demo Earth part takes %.1f s" % t)
+	check(t <= 30.0, "demo Earth part takes %.1f s" % t)  # the pad line is heard out
 	check(earth == null or not is_instance_valid(earth) or earth.burn <= Tuning.EARTH_TMI_GREEN.y,
 		"autopilot burned cleanly")
+
+
+func test_the_field_leads_to_mars_and_the_launch_ends_in_orbit() -> void:
+	var results := []
+	_arrive(results)
+	check_eq(launch._phase, "arrival", "approaching Mars")
+	check(not launch.is_flying() and not launch._feed.visible, "the field is over")
+	check_near(Link.delay, Tuning.ARRIVAL_DELAY, 0.001, "arrival delay")
+	_arrival_tick(Tuning.ARRIVAL_TRIM_S + Tuning.ARRIVAL_FLIP_S + Tuning.ARRIVAL_BURN_S
+		+ Tuning.ARRIVAL_ORBIT_S + 0.5)
+	check_eq(results.size(), 1, "finished once, in orbit")
+	check(not launch._arrival.on_target, "nobody trimmed: the computer did")
+	check_near(launch._arrival.periapsis, Tuning.ARRIVAL_TARGET_KM, 1.0, "captured anyway")
+
+
+func test_trimming_arrives_after_the_delay() -> void:
+	_arrive([])
+	var arrival: MarsArrival = launch._arrival
+	Link.send({"type": "axis", "x": 0.0, "y": -1.0})
+	_arrival_tick(Tuning.ARRIVAL_DELAY * 0.8)
+	check_eq(arrival.periapsis, Tuning.ARRIVAL_PERIAPSIS_KM, "not there yet")
+	_arrival_tick(Tuning.ARRIVAL_DELAY)
+	check(arrival.periapsis < Tuning.ARRIVAL_PERIAPSIS_KM - 50.0, "lowering (%.0f)" % arrival.periapsis)
+
+
+func test_autopilot_trims_into_the_corridor_in_demo() -> void:
+	GameState.demo_mode = true
+	_arrive([])
+	launch._arrival.autopilot = true
+	_arrival_tick(Tuning.ARRIVAL_TRIM_DEMO_S + 0.2)
+	check(launch._arrival.on_target, "in the corridor (%.0f km)" % launch._arrival.periapsis)
+
+
+func _arrive(results: Array) -> void:
+	_start()
+	launch.finished.connect(func(r: Dictionary) -> void: results.append(r))
+	launch.start_tutorial()
+	launch._start_arrival()
+	launch._arrival.autopilot = false
+
+
+func _arrival_tick(seconds: float) -> void:
+	for i in roundi(seconds / DT):
+		if HUD.is_teaching():
+			HUD.clear()  # dismiss the beat, as Space would
+		Link.advance(DT)
+		launch._arrival.step(DT)
+		launch._arrival.render()
 
 
 func _to_orbit() -> void:

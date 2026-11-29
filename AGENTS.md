@@ -1,6 +1,6 @@
 # Agent rules — Last Signal
 
-Read these first: `agent-build-prompt.md` (the product brief), `docs/change-briefs/CB-001.md` and `CB-002.md` (approved changes; the newest wins where they conflict), `docs/CONTRACTS.md` (shared APIs), `docs/design/README.md` and the images beside it, `docs/STATUS.md`.
+Read these first: `agent-build-prompt.md` (the product brief), `docs/change-briefs/CB-001.md`, `CB-002.md`, `CB-003.md`, `CB-004.md` and `CB-005.md` (approved changes; the newest wins where they conflict), `docs/CONTRACTS.md` (shared APIs), `docs/design/README.md` and the images beside it, `docs/STATUS.md`.
 
 The lead agent plans, reviews and merges. Timothy is the human owner.
 
@@ -54,7 +54,7 @@ Issues and specs are GitHub issues on `tcinfinity/camhack2026`, managed with `gh
 
 ### Domain docs
 
-Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
 ### Which skills
 

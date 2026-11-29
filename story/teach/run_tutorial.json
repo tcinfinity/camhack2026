@@ -1,0 +1,12 @@
+{
+	"run_lanes": {"text": "There's a rock ahead. Use A and D to change lane, and do it early, because your order takes a second to get there.", "speak": "There's a rock ahead. Use A, and D, to change lane, and do it early, because your order takes a second to get there."},
+	"run_speed": {"text": "Press W to speed up and S to slow down. The faster you're going, the further ahead your orders land."},
+	"run_crater": {"text": "That's a crater right across the track. Press Space to jump it, and press early."},
+	"run_soil": {"text": "See that dark soil? It's rich in iron. Drive over it and the rover will scoop it up."},
+	"run_powerup": {"text": "That's a power-up. Drive through it to pick it up, then press E to use it."},
+	"run_pad": {"text": "That's an uplink pad. Cross it in the middle lane, or press B beforehand, and your iron's safe in orbit."},
+	"run_falling": {"text": "Something's coming down. Change lane or slow up, so that it lands clear of you."},
+	"run_mixed": {"text": "That's everything you need. Now take it all at once, the ridge is just ahead."},
+	"run_demo_drive": {"text": "Drive early. A and D change lane, W and S change speed, and Space jumps.", "speak": "Drive early. A, and D, change lane, W and S change speed, and Space jumps."},
+	"run_demo_pad": {"text": "That's an uplink pad. Anything you send up from it is safe."}
+}

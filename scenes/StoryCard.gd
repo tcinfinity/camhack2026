@@ -2,7 +2,8 @@ class_name StoryCard
 extends Control
 ## Full-screen story card between missions: a header (what just finished), the
 ## mission's stats, 1-3 lines from story/cards.json revealed one by one, an
-## optional image, then "CONTINUE · SPACE". In --demo it continues by itself
+## optional image, with the skip hint
+## (Enter shows every line, then continues). In --demo it continues by itself
 ## after Tuning.CARD_AUTO_CONTINUE_DEMO_S. Owner: A.
 
 signal continued
@@ -12,7 +13,6 @@ const BG_TOP := Color("0a0f1a")
 const WIDTH := 820.0  # the content column; no panel around it (CB-001 §4)
 
 var _lines: Array[Label] = []
-var _prompt: Label
 var _bar: ColorRect
 var _t := 0.0
 var _done := false
@@ -89,18 +89,10 @@ func setup(header: String, stats: String, card_id: String, rows: Array = []) -> 
 		_lines.append(l)
 	box.add_child(story)
 
-	# Footer: CONTINUE on the right, auto-continue progress on a thin track.
+	# Footer: auto-continue progress on a thin track.
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 12.0
 	box.add_child(gap)
-	var foot := HBoxContainer.new()
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	foot.add_child(spacer)
-	_prompt = HudStyle.text("Continue · space", 13, HudStyle.CYAN, "caps")
-	_prompt.modulate.a = 0.0
-	foot.add_child(_prompt)
-	box.add_child(foot)
 	var track := ColorRect.new()
 	track.color = Color(HudStyle.TEXT, 0.1)
 	track.custom_minimum_size = Vector2(WIDTH, 1.0)
@@ -111,8 +103,13 @@ func setup(header: String, stats: String, card_id: String, rows: Array = []) -> 
 	_bar.position = Vector2(0.0, -0.5)
 	track.add_child(_bar)
 	HudStyle.ignore_mouse(box)
+	var hint := SkipHint.new()
+	hint.can_skip = true
+	add_child(hint)
+	var spoken := Audio.voice_lines(StoryCards.spoken(card_id), "narrator", StoryCards.spoken_ids(card_id))
 	if GameState.demo_mode or GameState.has_arg("--autoplay"):
-		_auto = Tuning.CARD_AUTO_CONTINUE_DEMO_S
+		# wait for the narrator, but not more than one extra card's worth
+		_auto = clampf(spoken + 0.8, Tuning.CARD_AUTO_CONTINUE_DEMO_S, Tuning.CARD_AUTO_CONTINUE_DEMO_S * 2.0)
 
 
 ## Dark mission-control backdrop, as on the globe: a gradient and a faint grid.
@@ -158,9 +155,6 @@ func _process(delta: float) -> void:
 	_t += delta
 	for i in _lines.size():
 		_lines[i].modulate.a = clampf((_t - 0.3 - i * Tuning.CARD_LINE_REVEAL_S) / 0.4, 0.0, 1.0)
-	var ready_at := 0.3 + _lines.size() * Tuning.CARD_LINE_REVEAL_S
-	if _t >= ready_at:
-		_prompt.modulate.a = 0.55 + 0.45 * sin((_t - ready_at) * 4.0)
 	if _auto > 0.0:
 		_bar.size.x = WIDTH * clampf(_t / _auto, 0.0, 1.0)
 		if _t >= _auto:
@@ -168,7 +162,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("primary") or event.is_action_pressed("ui_accept"):
+	if SkipHint.pressed(event):
 		get_viewport().set_input_as_handled()
 		# First press reveals every line; the next one continues.
 		if _t < 0.3 + _lines.size() * Tuning.CARD_LINE_REVEAL_S:
@@ -181,6 +175,7 @@ func proceed() -> void:
 	if _done:
 		return
 	_done = true
+	Audio.stop_voice()
 	Audio.sfx("click")
 	continued.emit()
 

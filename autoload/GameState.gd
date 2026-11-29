@@ -19,11 +19,18 @@ var flags := {
 	"glitches": true,
 	"dust_storm": true,
 	"powerups": true,
+	"echo_hurler": true,   # the miniboss on surface runs (never in --demo)
 }
 ## Last result dictionary per mission id, as passed to Mission.finish().
 var results := {}
 ## Story flags kept in the save (CB-002): e.g. "landed", "story_run_done".
 var story := {}
+## CB-003, all kept in the save: building id -> tier, rare resources and the chapter.
+var buildings := {}
+var echo_shards := 0
+var water := 0
+var propellant := 0
+var chapter := 1
 ## Camera tier 1-4 (Mk I-IV), CB-001 §1. Mission sets it from Tuning on entering the tree.
 var camera_tier := 1: set = _set_camera_tier
 ## Mining sites, CB-001 §5: id -> {"state": one of SITE_STATES, "explored": 0..1}.
@@ -47,6 +54,15 @@ func flag(flag_name: String) -> bool:
 func unlock(mission_id: String) -> void:
 	if mission_id not in unlocked_missions:
 		unlocked_missions.append(mission_id)
+
+
+## CB-003 state back to a new game (SaveGame.new_game).
+func reset_base() -> void:
+	buildings = {}
+	echo_shards = 0
+	water = 0
+	propellant = 0
+	chapter = 1
 
 
 func reset() -> void:

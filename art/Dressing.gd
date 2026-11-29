@@ -59,6 +59,8 @@ static func _piece(mesh_id: String, color: Color, size: Vector3, sink: float) ->
 	mi.scale = size
 	mi.position.y = -sink * size.y * 0.5
 	mi.visibility_range_end = Tuning.RUN_DRESSING_DRAW_M
+	mi.visibility_range_end_margin = 25.0   # fades out instead of popping
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	return mi
 
 

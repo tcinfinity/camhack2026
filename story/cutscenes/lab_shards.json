@@ -1,0 +1,24 @@
+{
+	"duration": 14.0,
+	"set": "roadside",
+	"skippable": true,
+	"camera": [
+		{"t": 0.0, "pos": [2.0, 3.0, -4.0], "look": [-3.4, 0.8, -15.0], "fov": 52},
+		{"t": 14.0, "pos": [-0.6, 1.8, -9.4], "look": [-3.4, 0.7, -15.0], "fov": 46}
+	],
+	"actors": [
+		{"id": "wreck", "kind": "wreck", "model": "res://art/enemies/martian_boss_game.glb", "model_height": 3.1, "keys": [
+			{"t": 0.0, "pos": [-3.4, 0.0, -15.0], "yaw": 35}
+		]}
+	],
+	"subtitles": [
+		{"t": 0.5, "dur": 4.0, "text": "The shards are warm long after they should be."}
+	],
+	"radio": [
+		{"t": 1.2, "line": "cs_shard_lab"},
+		{"t": 7.6, "line": "cs_shard_why"}
+	],
+	"audio": [
+		{"t": 1.0, "sfx": "pickup"}
+	]
+}

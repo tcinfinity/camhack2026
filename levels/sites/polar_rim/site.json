@@ -1,0 +1,10 @@
+{
+	"_comment": "CB-003 §2.1: Polar Rim on surface runs. Owner: WS-4.",
+	"fog": {"begin": 18.0, "end": 190.0, "colour": "c3d4e4"},
+	"blizzard_fog": {"begin": 4.0, "end": 45.0},
+	"sky": {"top": "33415e", "horizon": "cfdde9"},
+	"sun": "e8f0ff",
+	"ambient": "b4c6dc",
+	"terrain": {"road": "8e98a6", "rut": "66707f", "ground_dark": "aebccb", "ground_light": "e6edf4"},
+	"ice": {"colour": "67bdea", "frost": "eef8ff"}
+}

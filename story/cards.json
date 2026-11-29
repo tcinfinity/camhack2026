@@ -5,13 +5,15 @@
 			"On approach: a freak dust storm, right over the landing site.",
 			"Next stop: Mars. Delay: 2 seconds."
 		],
+		"spoken": "Nice flying. You're through the worst of the rocks. Get some rest, because the landing won't be gentle.",
 		"image": ""
 	},
 	"after_run": {
 		"lines": [
 			"Strange tracks run beside the road. Not ours.",
-			"On the ridge, for a few frames of old telemetry, something stood and watched."
+			"On the ridge, for a few frames of the feed, something stood and watched."
 		],
+		"spoken": "That's the drive done. We're going back over your footage, and nobody here likes what's in it.",
 		"image": ""
 	},
 	"after_mining": {
@@ -19,13 +21,15 @@
 			"The Lumenite crystals trap light and release it later.",
 			"The rockfall during the blackout was placed, not fallen."
 		],
+		"spoken": "The dig's safe, and the lab has your samples. Now we need to talk about what happened while you were dark.",
 		"image": ""
 	},
 	"end": {
 		"lines": [
-			"Every picture you saw was already old.",
+			"Every order you gave arrived late.",
 			"Somewhere out there, something has been watching the same delay."
 		],
+		"spoken": "That's the end of this transmission. Stay by the radio, though. We might not be the only ones calling.",
 		"image": ""
 	}
 }

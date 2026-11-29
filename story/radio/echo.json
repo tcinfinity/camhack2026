@@ -1,0 +1,6 @@
+{
+	"echo_boss_ahead": {"text": "Heads up. One of those Echoes is waiting on the ridge ahead.", "audio": ""},
+	"echo_boss_armed": {"text": "Its shell opens when it rears up. Fire early, so the shot gets there as it does.", "audio": ""},
+	"echo_boss_unarmed": {"text": "We've got nothing to shoot with. Stay out of the way until it gives up.", "audio": ""},
+	"echo_boss_down": {"text": "It's down. Grab what it dropped, and nice shooting.", "audio": ""}
+}

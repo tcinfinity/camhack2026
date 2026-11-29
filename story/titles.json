@@ -1,0 +1,10 @@
+{
+	"tagline": {"text": "You see the past. You control the future."},
+	"intro": {"text": "Earth sends. Mars answers. Late."},
+	"save_backup": {"text": "last save damaged · loads the one before"},
+	"save_damaged": {"text": "saved game damaged · start a new game"},
+	"save_newer": {"text": "saved by a newer version · cannot be loaded"},
+	"new_game_ask": {"text": "Start again? Your saved game will be replaced at the base."},
+	"new_game_keep": {"text": "Keep my game"},
+	"new_game_replace": {"text": "Start new game"}
+}

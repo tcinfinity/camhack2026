@@ -38,7 +38,7 @@ func test_catalog_matches_the_site_files() -> void:
 		check_near(s["lon"], float(raw["globe"]["lon"]), 0.0001, "%s globe.lon" % s["id"])
 		check_eq(s["unlock"], str(raw["unlock"]["text"]), "%s unlock.text" % s["id"])
 		check_eq(s["levels"], raw["levels"], "%s levels" % s["id"])
-		for k: String in ["resources", "resource_tier", "hazards", "camera_tier", "upgrades", "playable"]:
+		for k: String in ["surface", "dig", "resource_tier", "hazards", "camera_tier", "upgrades", "playable"]:
 			check(s.has(k), "%s has %s" % [s["id"], k])
 	var dc := SiteCatalog.site("deep_canyon")
 	check("4c" in dc["levels"], "Deep Canyon hosts 4c")
@@ -47,7 +47,7 @@ func test_catalog_matches_the_site_files() -> void:
 
 func test_normalize_maps_the_file_format() -> void:
 	var s := SiteCatalog.normalize({
-		"name": "X", "danger": 9, "resources": ["rare ore", "Lumenite"], "hazards": ["eruption", "lava_flow", "new_thing"],
+		"name": "X", "danger": 9, "id": "ash_ridge", "hazards": ["eruption", "lava_flow", "new_thing"],
 		"unlock": {"type": "upgrade", "value": "heat_shield", "text": "Needs a heat shield"},
 		"globe": {"lat": 20.0, "lon": -130.0}, "playable": false, "camera_tier": 2,
 	})
@@ -55,12 +55,13 @@ func test_normalize_maps_the_file_format() -> void:
 	check_eq(s["unlock"], "Needs a heat shield", "unlock.text")
 	check_eq(s["unlock_data"]["value"], "heat_shield", "unlock object kept")
 	check_eq(s["upgrades"], ["heat shield"], "upgrade unlock becomes the recommended upgrade")
-	check_eq(s["resource_tier"], 3, "rare ore = tier III")
+	check_eq(s["resource_tier"], 3, "solite = tier III")
 	check_eq(s["hazards"], ["eruptions", "lava flows", "new thing"], "hazard ids become text")
 	check_near(s["lat"], 20.0, 0.0001, "lat")
 	check_eq(s["playable"], false, "playable")
-	check_eq(SiteCatalog.normalize({"resources": ["Lumenite"]})["resource_tier"], 2, "Lumenite = tier II")
-	check_eq(SiteCatalog.normalize({"resources": ["ice"], "resource_tier": 3})["resource_tier"], 3, "an explicit tier wins")
+	check_eq(s["dig"], ["vantrium", "areite", "solite"] as Array[String], "from data/yields.json")
+	check_eq(SiteCatalog.normalize({"id": "plains_of_dust"})["resource_tier"], 2, "vantrium = tier II")
+	check_eq(SiteCatalog.normalize({"id": "deep_canyon", "resource_tier": 3})["resource_tier"], 3, "an explicit tier wins")
 
 
 func test_one_pin_per_site_and_only_open_playable_sites_brief() -> void:
@@ -74,6 +75,7 @@ func test_one_pin_per_site_and_only_open_playable_sites_brief() -> void:
 	GameState.set_site_state("polar_rim", "available")
 	check_eq(_globe.select("polar_rim"), bool(SiteCatalog.site("polar_rim")["playable"]),
 			"an available site briefs only if its file says playable")
+	check(_globe.select("polar_rim"), "every shipped site is playable once open")
 
 
 func test_confirm_launches_the_selected_site() -> void:
@@ -145,9 +147,9 @@ func test_deep_dig_needs_a_known_deposit() -> void:
 
 func test_resource_panel_follows_the_economy() -> void:
 	Economy.reset()
-	Economy.earn({"iron": 31, "rare": 2})
+	Economy.earn({"iron": 31, "areite": 2})
 	check(_globe._resources.text.contains("Iron 31"), "iron shown (%s)" % _globe._resources.text)
-	check(_globe._resources.text.contains("Rare ore 2"), "rare shown")
+	check(_globe._resources.text.contains("Areite 2"), "areite shown")
 	Economy.reset()
 	check(_globe._resources.text.contains("Iron 0"), "updates on change")
 

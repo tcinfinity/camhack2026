@@ -31,7 +31,7 @@ func test_off_by_default_builds_nothing() -> void:
 	check(run._solkin == null, "no encounter with the flag off")
 
 
-func test_good_reply_raises_trust_and_gives_ore_two_delays_later() -> void:
+func test_good_reply_raises_trust_and_gives_ore_once_the_reply_arrives() -> void:
 	_start_on()
 	_tick_until_typing()
 	var e: Dictionary = run._solkin.encounters[0]
@@ -40,10 +40,10 @@ func test_good_reply_raises_trust_and_gives_ore_two_delays_later() -> void:
 	check(run._solkin.choose(0), "reply accepted while typing")
 	var sent := Link.in_flight_commands()
 	check(sent.size() == 1 and sent[0]["cmd"]["type"] == "reply", "reply goes up the link")
-	_tick(Link.delay + 0.1)
-	check_eq(GameState.solkin_trust, 0, "not yet: the answer is on its way back")
-	_tick(Link.delay + 0.2)
-	check_eq(GameState.solkin_trust, 1, "trust after the answer comes back")
+	_tick(Link.delay - 0.2)
+	check_eq(GameState.solkin_trust, 0, "not yet: the reply is still going up")
+	_tick(0.5)
+	check_eq(GameState.solkin_trust, 1, "the live feed shows the answer at once")
 	check_eq(GameState.ore - _ore_from_course(), Tuning.RUN_SOLKIN_ORE, "gift ore")
 	check(not run._solkin.choose(1), "only one reply")
 	check_eq(e["choice"], 0, "choice kept")

@@ -9,11 +9,16 @@ extends Node3D
 ## - Earth: update_view() runs on the DISPLAYED telemetry: it launches the
 ##   canister, says what happened and brackets the pads.
 ##
+## CB-005: the ground is richer further out (richness_at): each scooped unit is
+## worth more and takes the same space, so a deep hold is worth more to lose.
+##
 ## A pad sits in lane RUN_PAD_LANE: driving over it banks by itself, and a
 ## rover that has had BANK (bank_armed) banks there from any lane.
 
 ## Canisters launched from pads (banking on return is not counted).
 var pad_banks := 0
+
+const BANKED_SFX := "uplink"   # success, unlike the upload buzz it used to share
 
 var _level: RunLevel
 var _patches: Array[Dictionary] = []   # {lane, at, length, view, glints}
@@ -43,6 +48,16 @@ func add_chunk(chunk: Dictionary) -> void:
 	for at: float in chunk.get("pads", []):
 		var view := _place(RunCargoArt.pad(), at)
 		_pads.append({"at": at, "view": view, "track": -1, "banked": -1, "seen": false})
+
+
+## What one scooped unit is worth `metres` into the run (Tuning.RUN_RICHNESS).
+static func richness_at(metres: float) -> int:
+	var mult := 1
+	if not GameState.demo_mode:
+		for step: Array in Tuning.RUN_RICHNESS:
+			if metres >= step[0]:
+				mult = step[1]
+	return mult
 
 
 ## Mars side: the TRUE rover moved from distance `from` to rover.distance.
@@ -84,12 +99,19 @@ func update_view(delta: float, shown: Dictionary) -> void:
 	_update_canisters(delta)
 
 
-## Distance to the next pad ahead of `d`, or -1 if none is generated yet.
-func next_pad(d: float) -> float:
-	for pad in _pads:
-		if pad["at"] >= d:
-			return pad["at"] - d
-	return -1.0
+## The drawn patch or pad ("patch" | "pad") next beyond `d`; null if none.
+func view_ahead(kind: String, d: float) -> Node3D:
+	for entry: Dictionary in _patches if kind == "patch" else _pads:
+		if entry["at"] > d:
+			if kind == "pad":
+				return entry["view"]
+			# the patch's mesh is laid along the road: ring its middle
+			var middle := Node3D.new()
+			var at: float = entry["at"] + entry["length"] * 0.5
+			middle.position = Vector3(RunRover.lane_x(entry["lane"]), _level.height_at(at), -at)
+			entry["view"].add_child(middle)
+			return middle
+	return null
 
 
 ## Frees what the displayed rover has left behind.
@@ -124,7 +146,7 @@ func _scoop(rover: RunRover, from: float) -> void:
 	var whole := int(_scoop_fraction)
 	if whole > 0:
 		_scoop_fraction -= whole   # what does not fit stays on the ground
-		RunState.scoop(whole)
+		RunState.scoop(whole, richness_at(rover.distance))
 
 
 ## Earth sees the rover cross a pad.
@@ -132,13 +154,13 @@ func _report_pad(pad: Dictionary, shown: Dictionary) -> void:
 	if pad["banked"] > 0:
 		_launch_canister(pad["at"])
 		HUD.notify("CANISTER LAUNCHED", "pickup", 3.0, "%d regolith safe in orbit" % pad["banked"])
-		Audio.sfx("upload")
+		Audio.sfx(BANKED_SFX)
 	elif int(shown.get("unbanked", 0)) > 0:
 		HUD.notify("UPLINK PAD MISSED", "hazard", 3.0, "cargo still on board")
 
 
 func _update_full(shown: Dictionary) -> void:
-	var full := shown.has("unbanked") and int(shown["unbanked"]) >= RunState.cargo_max \
+	var full := shown.has("load") and int(shown["load"]) >= RunState.cargo_max \
 		and RunState.cargo_max > 0
 	if full and not _was_full:
 		HUD.notify("HOLD FULL", "info", 3.0, "bank at an uplink pad")
@@ -152,7 +174,8 @@ func _update_extraction(shown: Dictionary) -> void:
 	_extraction = _place(RunCargoArt.extraction(), at)
 	_extraction_track = HUD.track(_extraction, "pickup", "EXTRACTION",
 		{"size": RunCargoArt.PAD_SIZE})
-	HUD.notify("RETURNING", "info", 3.0, "extraction in %d m" % maxi(at - int(shown["distance"]), 0))
+	HUD.notify("RETURNING", "info", 3.0, "extraction in %d m · saves %d%% of the hold"
+		% [maxi(at - int(shown["distance"]), 0), roundi(Tuning.RUN_RETURN_SALVAGE_SHARE * 100.0)])
 
 
 func _launch_canister(at: float) -> void:

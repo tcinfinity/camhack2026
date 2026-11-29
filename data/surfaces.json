@@ -1,0 +1,13 @@
+{
+	"_comment": "CB-003 §2.2 surface rules. ice_tyres replaces keys when the rover has ice tyres. Owner: WS-4.",
+	"ice": {
+		"defer_until_exit": ["lane_left", "lane_right", "speed_up", "slow_down"],
+		"lane_change_mult": 1.0,
+		"allows_lane_change_on_surface": false,
+		"ice_tyres": {
+			"defer_until_exit": ["speed_up", "slow_down"],
+			"lane_change_mult": 1.6,
+			"allows_lane_change_on_surface": true
+		}
+	}
+}

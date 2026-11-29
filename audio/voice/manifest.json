@@ -1,0 +1,1689 @@
+[
+	{
+		"file": "3f11ba95a803.mp3",
+		"hash": "cd7c0febcdce",
+		"id": "radio:launch_hold",
+		"role": "control",
+		"speak": "Hold to throttle up, and let go when you're in the green.",
+		"text": "Hold to throttle up, and let go when you're in the green.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "263e37165324.mp3",
+		"hash": "4aa6e5728e2b",
+		"id": "radio:launch_delay_03",
+		"role": "control",
+		"speak": "Your signal delay's up to 0.2 seconds now. You'll start to feel it.",
+		"text": "Your signal delay's up to 0.2 seconds now. You'll start to feel it.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "57120a803cc4.mp3",
+		"hash": "ba28339d8aa9",
+		"id": "radio:launch_field",
+		"role": "control",
+		"speak": "Asteroid field ahead, and it's thicker than we thought.",
+		"text": "Asteroid field ahead, and it's thicker than we thought.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "b993f832c711.mp3",
+		"hash": "5769bb6da1c5",
+		"id": "radio:launch_mars_ahead",
+		"role": "control",
+		"speak": "That's Mars ahead. Remember, your commands get there late.",
+		"text": "That's Mars ahead. Remember, your commands get there late.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "47ec0c31ff11.mp3",
+		"hash": "338fa97540fe",
+		"id": "radio:launch_predictor_off",
+		"role": "control",
+		"speak": "We've lost the telemetry predictor, so you're on your own now.",
+		"text": "We've lost the telemetry predictor, so you're on your own now.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "fba4ee8448b3.mp3",
+		"hash": "3eeaaaa10976",
+		"id": "radio:run_start",
+		"role": "control",
+		"speak": "Your delay's one second and climbing. So steer early, before you see you need to.",
+		"text": "Your delay's one second and climbing. So steer early, before you see you need to.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "ee954e77b387.mp3",
+		"hash": "69c94e399bd9",
+		"id": "radio:run_crest",
+		"role": "control",
+		"speak": "Rockfall on your right. That crest's going to slow you, so speed up now, before you see it.",
+		"text": "Rockfall on your right. That crest's going to slow you, so speed up now, before you see it.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "809195dca98b.mp3",
+		"hash": "2de87a213c68",
+		"id": "radio:run_tracks",
+		"role": "control",
+		"speak": "See those tracks beside the road? They aren't ours.",
+		"text": "See those tracks beside the road? They aren't ours.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "20e3f95d8af0.mp3",
+		"hash": "bb31b1e371dd",
+		"id": "radio:mining_start",
+		"role": "control",
+		"speak": "It'll hear you in five seconds. So don't drive it, program it.",
+		"text": "It'll hear you in five seconds. So don't drive it, program it.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "a12d1dd7cfba.mp3",
+		"hash": "9e6392bff04f",
+		"id": "radio:mining_conjunction",
+		"role": "control",
+		"speak": "The Sun's about to come between us. Whatever it's running when we lose you, it'll keep running.",
+		"text": "The Sun's about to come between us. Whatever it's running when we lose you, it'll keep running.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "8dd2f7d10edc.mp3",
+		"hash": "92fa452cd7d1",
+		"id": "radio:mining_restored",
+		"role": "control",
+		"speak": "Good, we've got you back. That rockfall's too neat, though. It didn't just fall, it was placed.",
+		"text": "Good, we've got you back. That rockfall's too neat, though. It didn't just fall, it was placed.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "b17b50e59130.mp3",
+		"hash": "dc67355e9090",
+		"id": "radio:run_prospect",
+		"role": "control",
+		"speak": "Bank your haul at the uplink pads. If we lose the rover, anything unbanked goes with it.",
+		"text": "Bank your haul at the uplink pads. If we lose the rover, anything unbanked goes with it.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "98a004864c67.mp3",
+		"hash": "39c8690dc167",
+		"id": "radio:run_camera_upgrade",
+		"role": "control",
+		"speak": "We've sent you a camera upgrade, the Mark Two. Enjoy the view.",
+		"text": "We've sent you a camera upgrade, the Mark Two. Enjoy the view.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "e1a00f523b4d.mp3",
+		"hash": "f7293340d919",
+		"id": "radio:launch_e_pad",
+		"role": "control",
+		"speak": "Last Signal, this is Houston. You're fuelled, and the count's running.",
+		"text": "Last Signal, this is Houston. You're fuelled, and the count's running.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "c467ea03d6f0.mp3",
+		"hash": "7d71f279c815",
+		"id": "radio:launch_e_t10",
+		"role": "control",
+		"speak": "T minus ten. When you're ready, hold Space through ignition.",
+		"text": "T minus ten. When you're ready, hold Space through ignition.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "098961f91f64.mp3",
+		"hash": "a62a3699a6ab",
+		"id": "radio:launch_e_t5",
+		"role": "control",
+		"speak": "Five.",
+		"text": "Five…",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "22a8a357e70e.mp3",
+		"hash": "2f7820a5325d",
+		"id": "radio:launch_e_t4",
+		"role": "control",
+		"speak": "Four.",
+		"text": "Four…",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "fc4f49b33661.mp3",
+		"hash": "a399db53c75c",
+		"id": "radio:launch_e_ignition",
+		"role": "control",
+		"speak": "And we have ignition.",
+		"text": "And we have ignition.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "999007c405af.mp3",
+		"hash": "3da3b8c390ef",
+		"id": "radio:launch_e_liftoff",
+		"role": "control",
+		"speak": "Liftoff. We've got liftoff.",
+		"text": "Liftoff. We've got liftoff.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "5480295bc6b4.mp3",
+		"hash": "264df1bd9d2c",
+		"id": "radio:launch_e_tower",
+		"role": "control",
+		"speak": "You've cleared the tower.",
+		"text": "You've cleared the tower.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "27ba976db18e.mp3",
+		"hash": "7ab4ea063ba7",
+		"id": "radio:launch_e_hold",
+		"role": "control",
+		"speak": "We're holding at T minus three. Hold Space to give us your go.",
+		"text": "We're holding at T minus three. Hold Space to give us your go.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "67167721477e.mp3",
+		"hash": "951dbdb98b25",
+		"id": "radio:launch_e_abort",
+		"role": "control",
+		"speak": "Engines are off. We'll run the count again.",
+		"text": "Engines are off. We'll run the count again.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "f3becc6ab447.mp3",
+		"hash": "7e0d86a1da2f",
+		"id": "radio:dig_start",
+		"role": "control",
+		"speak": "We'll lose you below eighty metres. So the bot only knows what you upload now.",
+		"text": "We'll lose you below eighty metres. So the bot only knows what you upload now.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "475c2833742b.mp3",
+		"hash": "10d35d519061",
+		"id": "radio:dig_echo_rare",
+		"role": "control",
+		"speak": "The probe's back, and that echo isn't rock. That's the good stuff.",
+		"text": "The probe's back, and that echo isn't rock. That's the good stuff.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_dig_lumenite_found.mp3",
+		"hash": "8aabbe689c07",
+		"id": "radio:dig_lumenite_found",
+		"role": "control",
+		"speak": "That's something new, and it holds on to the light. We're calling it lumenite, so bring every bit of it up.",
+		"text": "That's something new, and it holds on to the light. We're calling it lumenite, so bring every bit of it up.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "af43c19d6779.mp3",
+		"hash": "6524cb737e76",
+		"id": "radio:dig_home",
+		"role": "control",
+		"speak": "The bot's at the shaft, so we're hauling it up.",
+		"text": "The bot's at the shaft, so we're hauling it up.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "ed6da0e07dd4.mp3",
+		"hash": "f5e8c4f80cb8",
+		"id": "radio:dig_lost",
+		"role": "control",
+		"speak": "We've lost the bot, I'm afraid. Whatever it was carrying stays down there.",
+		"text": "We've lost the bot, I'm afraid. Whatever it was carrying stays down there.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "260b6091336e.mp3",
+		"hash": "253f49695d44",
+		"id": "radio:run_return",
+		"role": "control",
+		"speak": "Okay, we're bringing you home. Extraction's just ahead, so keep it in one piece until then.",
+		"text": "Okay, we're bringing you home. Extraction's just ahead, so keep it in one piece until then.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "02b79854b08e.mp3",
+		"hash": "8511b25a0f57",
+		"id": "radio:launch_e_roll",
+		"role": "control",
+		"speak": "Rolling now, onto your heading.",
+		"text": "Rolling now, onto your heading.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "de0ae6f24410.mp3",
+		"hash": "3103c76f0de3",
+		"id": "radio:launch_e_maxq",
+		"role": "control",
+		"speak": "This is max Q, the roughest air. You're holding fine.",
+		"text": "This is max Q, the roughest air. You're holding fine.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "2044dce7d9de.mp3",
+		"hash": "d398c8a8d5cc",
+		"id": "radio:launch_e_meco",
+		"role": "control",
+		"speak": "Main engine's off. Stand by for staging.",
+		"text": "Main engine's off. Stand by for staging.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "dcd93267b8a0.mp3",
+		"hash": "488145ba85f0",
+		"id": "radio:launch_e_ses",
+		"role": "control",
+		"speak": "Second stage is lit, and looking good.",
+		"text": "Second stage is lit, and looking good.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "fdea00439fa3.mp3",
+		"hash": "eb2b4e30efe8",
+		"id": "radio:launch_e_seco",
+		"role": "control",
+		"speak": "Engine's off. You're in orbit.",
+		"text": "Engine's off. You're in orbit.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "59c936110b11.mp3",
+		"hash": "f82c37c5c045",
+		"id": "radio:launch_e_orbit",
+		"role": "control",
+		"speak": "Have a look. You won't see home again for a while.",
+		"text": "Have a look. You won't see home again for a while.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "9975e169ac62.mp3",
+		"hash": "60bf84ae19b7",
+		"id": "radio:launch_e_tmi",
+		"role": "control",
+		"speak": "When you're ready, start your burn for Mars.",
+		"text": "When you're ready, start your burn for Mars.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "027cd9ad8e30.mp3",
+		"hash": "af8436c6a1ed",
+		"id": "radio:launch_e_tmi_short",
+		"role": "control",
+		"speak": "That's a bit short. Hold Space again, we need more speed.",
+		"text": "That's a bit short. Hold Space again, we need more speed.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "541a21052af7.mp3",
+		"hash": "025b4f06aaec",
+		"id": "radio:launch_e_tmi_good",
+		"role": "control",
+		"speak": "Lovely burn. You're on your way to Mars.",
+		"text": "Lovely burn. You're on your way to Mars.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "b06c415da820.mp3",
+		"hash": "a8133706295a",
+		"id": "radio:launch_e_tmi_long",
+		"role": "control",
+		"speak": "A touch long, but we'll trim it later. You're Mars bound.",
+		"text": "A touch long, but we'll trim it later. You're Mars bound.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "f81c75066562.mp3",
+		"hash": "139720e2625e",
+		"id": "radio:arrival_approach",
+		"role": "control",
+		"speak": "Trim your periapsis into the corridor.",
+		"text": "Trim your periapsis into the corridor.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "ed89eb7b6e26.mp3",
+		"hash": "f3fd978af485",
+		"id": "radio:arrival_good",
+		"role": "control",
+		"speak": "You're in the corridor. Turning to burn.",
+		"text": "You're in the corridor. Turning to burn.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "98e69fb99eaa.mp3",
+		"hash": "8d0b71286447",
+		"id": "radio:arrival_assist",
+		"role": "control",
+		"speak": "You're outside the corridor, so the computer's taking it from here.",
+		"text": "You're outside the corridor, so the computer's taking it from here.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "083279fcf560.mp3",
+		"hash": "117888e80602",
+		"id": "radio:arrival_orbit",
+		"role": "control",
+		"speak": "You're captured, in orbit round Mars.",
+		"text": "You're captured, in orbit round Mars.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "6f68d4ac713f.mp3",
+		"hash": "cf908213ce6f",
+		"id": "radio:landing_entry",
+		"role": "control",
+		"speak": "You're entering the atmosphere. Sit tight, there's nothing to do but watch.",
+		"text": "You're entering the atmosphere. Sit tight, there's nothing to do but watch.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "0771777811cf.mp3",
+		"hash": "886848c8da96",
+		"id": "radio:landing_storm",
+		"role": "control",
+		"speak": "Oh no, a dust storm! The autopilot's lost radar, so you're landing by hand.",
+		"text": "Oh no, a dust storm! The autopilot's lost radar, so you're landing by hand.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "2b2a9311cf38.mp3",
+		"hash": "8502eb4bd5b0",
+		"id": "radio:landing_relay",
+		"role": "control",
+		"speak": "We're patching you through the orbiter, but there's still some lag.",
+		"text": "We're patching you through the orbiter, but there's still some lag.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_landing_teach_fly.mp3",
+		"hash": "672c6ad7ae2f",
+		"id": "radio:landing_teach_fly",
+		"role": "control",
+		"speak": "You've got the lander. SPACE adds thrust and SHIFT takes it off. Let it fall while you're high, then brake into the green band. Don't hover, because fuel's short. Then press E just above the ground to cut the engines.",
+		"text": "You've got the lander. SPACE adds thrust and SHIFT takes it off. Let it fall while you're high, then brake into the green band. Don't hover, because fuel's short. Then press E just above the ground to cut the engines.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_landing_teach_gust.mp3",
+		"hash": "e4ecea4c42fd",
+		"id": "radio:landing_teach_gust",
+		"role": "control",
+		"speak": "There's a gust coming, and it'll tip you and push you off the pad. Hold the key that's on the warning until the dot's back in the ring, then steer for the pad.",
+		"text": "There's a gust coming, and it'll tip you and push you off the pad. Hold the W A S D key on the warning until the dot's back in the ring, then steer for the pad.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "dd7fd7301b2b.mp3",
+		"hash": "31ba9f43ad1e",
+		"id": "radio:landing_cut",
+		"role": "control",
+		"speak": "Cut just above the ground. It takes a moment to reach you.",
+		"text": "Cut just above the ground. It takes a moment to reach you.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "136dbe7aba4c.mp3",
+		"hash": "5b756c83470e",
+		"id": "radio:landing_cutoff",
+		"role": "control",
+		"speak": "Engines are off.",
+		"text": "Engines are off.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "5f20979424fb.mp3",
+		"hash": "41505a65cf4d",
+		"id": "radio:landing_soft",
+		"role": "control",
+		"speak": "Touchdown, and a soft one. Welcome to Mars.",
+		"text": "Touchdown, and a soft one. Welcome to Mars.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "f3ef03b538e0.mp3",
+		"hash": "39a1a29d7bf2",
+		"id": "radio:landing_hard",
+		"role": "control",
+		"speak": "Well, you're down, but that was hard. We'll be paying for repairs.",
+		"text": "Well, you're down, but that was hard. We'll be paying for repairs.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "240c37833837.mp3",
+		"hash": "6738f41310bc",
+		"id": "radio:landing_crash",
+		"role": "control",
+		"speak": "We've lost her. Let's take it again from the top of the descent.",
+		"text": "We've lost her. Let's take it again from the top of the descent.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "e1eae57c8da5.mp3",
+		"hash": "e1eae57c8da5",
+		"id": "radio:cs_solkin_stop",
+		"role": "control",
+		"speak": "Hold up. There's a light by the road, and it isn't one of ours.",
+		"text": "Hold up. There's a light by the road, and it isn't one of ours.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "294845133c9f.mp3",
+		"hash": "3543731706b3",
+		"id": "radio:cs_solkin_hold",
+		"role": "control",
+		"speak": "Whatever that is, don't move. Let it look at you.",
+		"text": "Whatever that is, don't move. Let it look at you.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "d457fb24d5b9.mp3",
+		"hash": "4676afb12212",
+		"id": "radio:cs_solkin_after",
+		"role": "control",
+		"speak": "Nothing of ours moves that fast. Write everything down, and go carefully.",
+		"text": "Nothing of ours moves that fast. Write everything down, and go carefully.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "18203fae3a58.mp3",
+		"hash": "d6c3fec3678b",
+		"id": "radio:cs_echo_ridge",
+		"role": "control",
+		"speak": "There's movement up on the ridge, to your left. Our map says nothing lives there.",
+		"text": "There's movement up on the ridge, to your left. Our map says nothing lives there.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "459d27022257.mp3",
+		"hash": "f41e62623d8a",
+		"id": "radio:cs_echo_frames",
+		"role": "control",
+		"speak": "That's not a Solkin. Our picture tears every time it moves.",
+		"text": "That's not a Solkin. Our picture tears every time it moves.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "3fa7b22f454f.mp3",
+		"hash": "515c7367bc65",
+		"id": "radio:cs_echo_name",
+		"role": "control",
+		"speak": "We keep hearing it back on the link, so we're calling it an Echo. Keep moving.",
+		"text": "We keep hearing it back on the link, so we're calling it an Echo. Keep moving.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_boss_dead_zone.mp3",
+		"hash": "55c2546ac184",
+		"id": "radio:boss_dead_zone",
+		"role": "control",
+		"speak": "We've lost telemetry from this whole area. Send a rover to take a look, and go carefully.",
+		"text": "We've lost telemetry from this whole area. Send a rover to take a look, and go carefully.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_boss_dead_zone_first.mp3",
+		"hash": "f6132d4dda72",
+		"id": "radio:boss_dead_zone_first",
+		"role": "control",
+		"speak": "I'd really upgrade that rover first, though. At the very least, get the Armoury running.",
+		"text": "I'd really upgrade that rover first, though. At the very least, get the Armoury running.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_boss_mirror_down.mp3",
+		"hash": "6afe2e14b9a4",
+		"id": "radio:boss_mirror_down",
+		"role": "control",
+		"speak": "Our telemetry's back. Whatever that was, it's gone dark.",
+		"text": "Our telemetry's back. Whatever that was, it's gone dark.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_start.mp3",
+		"hash": "5530c3935cfe",
+		"id": "radio:chase_start",
+		"role": "control",
+		"speak": "Something's following you, and it isn't one of ours.",
+		"text": "Something's following you, and it isn't one of ours.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_ahead.mp3",
+		"hash": "e6e6e31066cf",
+		"id": "radio:chase_ahead",
+		"role": "control",
+		"speak": "Wait. There's something on the track ahead, and it isn't one of ours.",
+		"text": "Wait. There's something on the track ahead, and it isn't one of ours.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_stop.mp3",
+		"hash": "aa12dc11791a",
+		"id": "radio:chase_stop",
+		"role": "control",
+		"speak": "We're stopping the rover. Hold still while we take a look.",
+		"text": "We're stopping the rover. Hold still while we take a look.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_charge.mp3",
+		"hash": "a4ae9e8cc89c",
+		"id": "radio:chase_charge",
+		"role": "control",
+		"speak": "It's coming straight at you!",
+		"text": "It's coming straight at you!",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_reverse.mp3",
+		"hash": "6474f5af2141",
+		"id": "radio:chase_reverse",
+		"role": "control",
+		"speak": "Turn it round! Go back the way you came!",
+		"text": "Turn it round! Go back the way you came!",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_teach.mp3",
+		"hash": "f96caa9e8299",
+		"id": "radio:chase_teach",
+		"role": "control",
+		"speak": "Press 1, 2 or 3 to call a missile onto that lane. It takes nine seconds, so call it early, lead the Echo there, then get out.",
+		"text": "Press 1, 2 or 3 to call a missile onto that lane. It takes nine seconds, so call it early, lead the Echo there, then get out.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_unarmed.mp3",
+		"hash": "f0c542156d7f",
+		"id": "radio:chase_unarmed",
+		"role": "control",
+		"speak": "You've got no weapons, so keep driving.",
+		"text": "You've got no weapons, so keep driving.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_interceptor_ready.mp3",
+		"hash": "c0435baeb3a8",
+		"id": "radio:chase_interceptor_ready",
+		"role": "control",
+		"speak": "Interceptor's ready. Mark its lane, then get clear.",
+		"text": "Interceptor's ready. Mark its lane, then get clear.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_missile_away.mp3",
+		"hash": "2370b2c3169f",
+		"id": "radio:chase_missile_away",
+		"role": "control",
+		"speak": "Missile away, nine seconds.",
+		"text": "Missile away, nine seconds.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_clear_lane.mp3",
+		"hash": "e420fcbbaab8",
+		"id": "radio:chase_clear_lane",
+		"role": "control",
+		"speak": "Now get out of that lane.",
+		"text": "Now get out of that lane.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_miss.mp3",
+		"hash": "e5d1b280f3df",
+		"id": "radio:chase_miss",
+		"role": "control",
+		"speak": "That one missed, and it's closing on you.",
+		"text": "That one missed, and it's closing on you.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_hit.mp3",
+		"hash": "664ed6b37184",
+		"id": "radio:chase_hit",
+		"role": "control",
+		"speak": "Hit! It's still coming.",
+		"text": "Hit! It's still coming.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_copies.mp3",
+		"hash": "8363e85b8568",
+		"id": "radio:chase_copies",
+		"role": "control",
+		"speak": "It's faking copies. Only one's real.",
+		"text": "It's faking copies. Only one's real.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_fake_hit.mp3",
+		"hash": "2aa6676f6a05",
+		"id": "radio:chase_fake_hit",
+		"role": "control",
+		"speak": "That one was a ghost. The real one's still there.",
+		"text": "That one was a ghost. The real one's still there.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_last_missile.mp3",
+		"hash": "90acdd1b5954",
+		"id": "radio:chase_last_missile",
+		"role": "control",
+		"speak": "That's our last missile, so let's make it count.",
+		"text": "That's our last missile, so let's make it count.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_close.mp3",
+		"hash": "8829416d5642",
+		"id": "radio:chase_close",
+		"role": "control",
+		"speak": "It's right behind you.",
+		"text": "It's right behind you.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_destroyed.mp3",
+		"hash": "c71d9351c1e2",
+		"id": "radio:chase_destroyed",
+		"role": "control",
+		"speak": "Direct hit. It's down!",
+		"text": "Direct hit. It's down!",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_escaped.mp3",
+		"hash": "446bdb42749e",
+		"id": "radio:chase_escaped",
+		"role": "control",
+		"speak": "You've pulled clear of it. Don't stop now.",
+		"text": "You've pulled clear of it. Don't stop now.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_caught.mp3",
+		"hash": "748277c32e66",
+		"id": "radio:chase_caught",
+		"role": "control",
+		"speak": "It's got hold of you. Hang on!",
+		"text": "It's got hold of you. Hang on!",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_cliff_wreck.mp3",
+		"hash": "d7f90e7f5cf8",
+		"id": "radio:cs_cliff_wreck",
+		"role": "control",
+		"speak": "It's not moving. I think that's the end of it.",
+		"text": "It's not moving. I think that's the end of it.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_cliff_ridge.mp3",
+		"hash": "7476ae083ea4",
+		"id": "radio:cs_cliff_ridge",
+		"role": "control",
+		"speak": "Look up on the ridge. There are more of them, and they've got Solkin.",
+		"text": "Look up on the ridge. There are more of them, and they've got Solkin.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_cliff_rescue.mp3",
+		"hash": "3cf388285aec",
+		"id": "radio:cs_cliff_rescue",
+		"role": "control",
+		"speak": "We need to get them out of there.",
+		"text": "We need to get them out of there.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_base_not_much.mp3",
+		"hash": "eb7fa247a5d9",
+		"id": "radio:base_not_much",
+		"role": "control",
+		"speak": "It's not much, but it'll have to do for now.",
+		"text": "It's not much, but it'll have to do for now.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_base_proper.mp3",
+		"hash": "c5217d7e4678",
+		"id": "radio:base_proper",
+		"role": "control",
+		"speak": "We hope to set up a real base here, so we can keep exploring.",
+		"text": "We hope to set up a real base here, so we can keep exploring.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_base_materials.mp3",
+		"hash": "56971c484138",
+		"id": "radio:base_materials",
+		"role": "control",
+		"speak": "Building takes materials, and the rover is how we get them.",
+		"text": "Building takes materials, and the rover is how we get them.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_base_rover.mp3",
+		"hash": "0199700955e1",
+		"id": "radio:base_rover",
+		"role": "control",
+		"speak": "Drive out, scoop regolith, bank it at an uplink pad, bring it home.",
+		"text": "Drive out, scoop regolith, bank it at an uplink pad, bring it home.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_debrief_ready_workshop.mp3",
+		"hash": "f63b4b4b3109",
+		"id": "radio:debrief_ready_workshop",
+		"role": "control",
+		"speak": "We've got enough for the Workshop. Build it, and we get a better rover.",
+		"text": "We've got enough for the Workshop. Build it, and we get a better rover.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_debrief_ready_refinery.mp3",
+		"hash": "63391bf6dcdc",
+		"id": "radio:debrief_ready_refinery",
+		"role": "control",
+		"speak": "We can build the Refinery with that. Every load after it goes further.",
+		"text": "We can build the Refinery with that. Every load after it goes further.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_debrief_ready_optics_lab.mp3",
+		"hash": "cfc8362bf211",
+		"id": "radio:debrief_ready_optics_lab",
+		"role": "control",
+		"speak": "There's enough for the Optics Lab. Better eyes for the rover.",
+		"text": "There's enough for the Optics Lab. Better eyes for the rover.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_debrief_short_1.mp3",
+		"hash": "0211acbdc39f",
+		"id": "radio:debrief_short_1",
+		"role": "control",
+		"speak": "Good first haul. Not enough to build yet, so get back out there.",
+		"text": "Good first haul. Not enough to build yet, so get back out there.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_debrief_short_2.mp3",
+		"hash": "e86c63cc68cb",
+		"id": "radio:debrief_short_2",
+		"role": "control",
+		"speak": "Getting closer. Keep banking and we can start building.",
+		"text": "Getting closer. Keep banking and we can start building.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_debrief_short_3.mp3",
+		"hash": "2944ee5209be",
+		"id": "radio:debrief_short_3",
+		"role": "control",
+		"speak": "It all adds up. Keep driving, and this place will grow.",
+		"text": "It all adds up. Keep driving, and this place will grow.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_debrief_nothing.mp3",
+		"hash": "ddfde812e131",
+		"id": "radio:debrief_nothing",
+		"role": "control",
+		"speak": "Nothing in the hopper this time. Scoop, then bank it at an uplink pad.",
+		"text": "Nothing in the hopper this time. Scoop, then bank it at an uplink pad.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_lume_glow.mp3",
+		"hash": "8c209486c9d5",
+		"id": "radio:cs_lume_glow",
+		"role": "control",
+		"speak": "Hold on. Look at that glow in the rock, just past the drill.",
+		"text": "Hold on. Look at that glow in the rock, just past the drill.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_lume_lamp.mp3",
+		"hash": "2ed4e8dde278",
+		"id": "radio:cs_lume_lamp",
+		"role": "control",
+		"speak": "We've switched the bot's lamp off, and it's still shining.",
+		"text": "We've switched the bot's lamp off, and it's still shining.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_lume_name.mp3",
+		"hash": "30c7b90b40ac",
+		"id": "radio:cs_lume_name",
+		"role": "control",
+		"speak": "It soaks up light and lets it out later. The lab wants to call it Lumenite.",
+		"text": "It soaks up light and lets it out later. The lab wants to call it Lumenite.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_lume_power.mp3",
+		"hash": "90ae4700ba1e",
+		"id": "radio:cs_lume_power",
+		"role": "control",
+		"speak": "If we can tap that, it's power. Enough to run a real base out there.",
+		"text": "If we can tap that, it's power. Enough to run a real base out there.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_plea_here.mp3",
+		"hash": "97630c9712ca",
+		"id": "radio:cs_plea_here",
+		"role": "control",
+		"speak": "There's a Solkin by the wreck. I think it's been waiting for us.",
+		"text": "There's a Solkin by the wreck. I think it's been waiting for us.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_plea_kin.mp3",
+		"hash": "97b42a4dc6f9",
+		"id": "radio:cs_plea_kin",
+		"role": "control",
+		"speak": "So that's what we saw on the ridge. The Echoes have got their people.",
+		"text": "So that's what we saw on the ridge. The Echoes have got their people.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_plea_go.mp3",
+		"hash": "8c898afabfb9",
+		"id": "radio:cs_plea_go",
+		"role": "control",
+		"speak": "Okay. We'll need a rover that can fight, but we're not leaving them there.",
+		"text": "Okay. We'll need a rover that can fight, but we're not leaving them there.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_echo_debrief.mp3",
+		"hash": "6fb0e96dda4c",
+		"id": "radio:echo_debrief",
+		"role": "control",
+		"speak": "You had nothing to hit back with out there. Build the Armoury and fit a rover cannon. A shield's worth a thought too, but that's your call.",
+		"text": "You had nothing to hit back with out there. Build the Armoury and fit a rover cannon. A shield's worth a thought too, but that's your call.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_base_locked.mp3",
+		"hash": "9ca025227eac",
+		"id": "radio:base_locked",
+		"role": "control",
+		"speak": "Not much of a base yet. We need something better than iron to build with, so let's look underground.",
+		"text": "Not much of a base yet. We need something better than iron to build with, so let's look underground.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_base_intro_pads.mp3",
+		"hash": "99f8c7502f6a",
+		"id": "radio:base_intro_pads",
+		"role": "control",
+		"speak": "Lumenite. Now we can build. Every bare pad round the base is an empty plot.",
+		"text": "Lumenite. Now we can build. Every bare pad round the base is an empty plot.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_base_intro_build.mp3",
+		"hash": "2cd96babcede",
+		"id": "radio:base_intro_build",
+		"role": "control",
+		"speak": "Point at a plot and press Build, then pick what goes there. It'll be ready after your next run.",
+		"text": "Point at a plot and press Build, then pick what goes there. It'll be ready after your next run.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_base_intro_upgrades.mp3",
+		"hash": "c28ee499a04d",
+		"id": "radio:base_intro_upgrades",
+		"role": "control",
+		"speak": "Upgrades lists every rover and module, and which building it needs.",
+		"text": "Upgrades lists every rover and module, and which building it needs.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_speed_up.mp3",
+		"hash": "1b0dfbca2050",
+		"id": "radio:chase_speed_up",
+		"role": "control",
+		"speak": "It's gaining on you. Press W and speed up!",
+		"text": "It's gaining on you. Press W and speed up!",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_after_what.mp3",
+		"hash": "aaeb8c9988a0",
+		"id": "radio:chase_after_what",
+		"role": "control",
+		"speak": "What was that thing?",
+		"text": "What was that thing?",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_after_guess.mp3",
+		"hash": "6c4b5b6f0ac2",
+		"id": "radio:chase_after_guess",
+		"role": "control",
+		"speak": "Honestly? No idea. It matches nothing we've got.",
+		"text": "Honestly? No idea. It matches nothing we've got.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_after_theory.mp3",
+		"hash": "07156627fd26",
+		"id": "radio:chase_after_theory",
+		"role": "control",
+		"speak": "Best guess? Some old machine, still standing guard.",
+		"text": "Best guess? Some old machine, still standing guard.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_after_short.mp3",
+		"hash": "b69964ec483d",
+		"id": "radio:chase_after_short",
+		"role": "control",
+		"speak": "No idea. An old sentry?",
+		"text": "No idea. An old sentry?",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_echo_boss_ahead.mp3",
+		"hash": "e4b256fdc5a2",
+		"id": "radio:echo_boss_ahead",
+		"role": "control",
+		"speak": "Heads up. One of those Echoes is waiting on the ridge ahead.",
+		"text": "Heads up. One of those Echoes is waiting on the ridge ahead.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_echo_boss_armed.mp3",
+		"hash": "e17ce932c089",
+		"id": "radio:echo_boss_armed",
+		"role": "control",
+		"speak": "Its shell opens when it rears up. Fire early, so the shot gets there as it does.",
+		"text": "Its shell opens when it rears up. Fire early, so the shot gets there as it does.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_echo_boss_unarmed.mp3",
+		"hash": "bba95f6c4b10",
+		"id": "radio:echo_boss_unarmed",
+		"role": "control",
+		"speak": "We've got nothing to shoot with. Stay out of the way until it gives up.",
+		"text": "We've got nothing to shoot with. Stay out of the way until it gives up.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_echo_boss_down.mp3",
+		"hash": "59ae6028e311",
+		"id": "radio:echo_boss_down",
+		"role": "control",
+		"speak": "It's down. Grab what it dropped, and nice shooting.",
+		"text": "It's down. Grab what it dropped, and nice shooting.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_silence_site.mp3",
+		"hash": "194127fc15fc",
+		"id": "radio:cs_silence_site",
+		"role": "control",
+		"speak": "This is it. Every bad signal we've chased comes from down there.",
+		"text": "This is it. Every bad signal we've chased comes from down there.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_silence_held.mp3",
+		"hash": "c11f9d4bcaf2",
+		"id": "radio:cs_silence_held",
+		"role": "control",
+		"speak": "I can see the Solkin. It's holding them right under the mountain.",
+		"text": "I can see the Solkin. It's holding them right under the mountain.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_silence_voice.mp3",
+		"hash": "17c62376b565",
+		"id": "radio:cs_silence_voice",
+		"role": "control",
+		"speak": "It's playing our own voices back at us. We're calling it the Silence.",
+		"text": "It's playing our own voices back at us. We're calling it the Silence.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_silence_go.mp3",
+		"hash": "82153524a773",
+		"id": "radio:cs_silence_go",
+		"role": "control",
+		"speak": "You've got everything Earth could send. Go and bring them home.",
+		"text": "You've got everything Earth could send. Go and bring them home.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_epi_free.mp3",
+		"hash": "5d6510b74713",
+		"id": "radio:cs_epi_free",
+		"role": "control",
+		"speak": "The Silence is down, and the Solkin are walking free.",
+		"text": "The Silence is down, and the Solkin are walking free.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_epi_link.mp3",
+		"hash": "784c0c8bd5f0",
+		"id": "radio:cs_epi_link",
+		"role": "control",
+		"speak": "Hear that? The whole link's clean. Still late, but that's only the distance.",
+		"text": "Hear that? The whole link's clean. Still late, but that's only the distance.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_epi_thanks.mp3",
+		"hash": "b11284ba5551",
+		"id": "radio:cs_epi_thanks",
+		"role": "control",
+		"speak": "Hang on, there's more coming through. They sent it before they left.",
+		"text": "Hang on, there's more coming through. They sent it before they left.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_epi_end.mp3",
+		"hash": "7b85fd251fb3",
+		"id": "radio:cs_epi_end",
+		"role": "control",
+		"speak": "You're very welcome. Last Signal, this is Houston, signing off.",
+		"text": "You're very welcome. Last Signal, this is Houston, signing off.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_arrival_flip.mp3",
+		"hash": "5551d3a2ff5c",
+		"id": "radio:arrival_flip",
+		"role": "control",
+		"speak": "Flipping you, engine first.",
+		"text": "Flipping you engine first.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_arrival_cutoff.mp3",
+		"hash": "da066eaabcff",
+		"id": "radio:arrival_cutoff",
+		"role": "control",
+		"speak": "Cutoff. Just trimming now.",
+		"text": "Cutoff. Just trimming now.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_launch_targeting_off.mp3",
+		"hash": "9bff85a36911",
+		"id": "radio:launch_targeting_off",
+		"role": "control",
+		"speak": "We're losing your targeting telemetry, so fly this last stretch by eye.",
+		"text": "We're losing your targeting telemetry, so fly this last stretch by eye.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_recap_1.mp3",
+		"hash": "7e9f7fb38d22",
+		"id": "radio:recap_1",
+		"role": "control",
+		"speak": "You've landed. There's a hab and a dish, and the rover's how we build the rest.",
+		"text": "You've landed. There's a hab and a dish, and the rover's how we build the rest.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_recap_2.mp3",
+		"hash": "45586286c149",
+		"id": "radio:recap_2",
+		"role": "control",
+		"speak": "Something tall stood by the road and spoke in light. It said it could wait.",
+		"text": "Something tall stood by the road and spoke in light. It said it could wait.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_recap_3.mp3",
+		"hash": "6e2d10048f8e",
+		"id": "radio:recap_3",
+		"role": "control",
+		"speak": "Something on the ridges tears our picture apart. We're calling it an Echo.",
+		"text": "Something on the ridges tears our picture apart. We're calling it an Echo.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_recap_plea.mp3",
+		"hash": "8432fdd92979",
+		"id": "radio:recap_plea",
+		"role": "control",
+		"speak": "The Echoes are holding the Solkin's people, and we're going to get them out.",
+		"text": "The Echoes are holding the Solkin's people, and we're going to get them out.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_recap_4.mp3",
+		"hash": "f68f055e095c",
+		"id": "radio:recap_4",
+		"role": "control",
+		"speak": "We sent a canister home. It told us it was intact, and it wasn't.",
+		"text": "We sent a canister home. It told us it was intact, and it wasn't.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_recap_5.mp3",
+		"hash": "f3d93d715a46",
+		"id": "radio:recap_5",
+		"role": "control",
+		"speak": "Part of the map's gone dark, and something out there is copying us.",
+		"text": "Part of the map's gone dark, and something out there is copying us.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_recap_6.mp3",
+		"hash": "4a5816a80072",
+		"id": "radio:recap_6",
+		"role": "control",
+		"speak": "The delay's creeping up everywhere, and the Solkin know what's doing it.",
+		"text": "The delay's creeping up everywhere, and the Solkin know what's doing it.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_recap_7.mp3",
+		"hash": "9f6f4fead0ae",
+		"id": "radio:recap_7",
+		"role": "control",
+		"speak": "The Silence is waiting under the mountain, with the Solkin it took.",
+		"text": "The Silence is waiting under the mountain, with the Solkin it took.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_recap_done.mp3",
+		"hash": "841f9bf7e8f4",
+		"id": "radio:recap_done",
+		"role": "control",
+		"speak": "The Silence is down, the Solkin are free, and the link's clean.",
+		"text": "The Silence is down, the Solkin are free, and the link's clean.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_run_harder.mp3",
+		"hash": "7ca2044be3c0",
+		"id": "radio:run_harder",
+		"role": "control",
+		"speak": "Survey says it's rougher out there this time. More rock, faster ground. Stay sharp.",
+		"text": "Survey says it's rougher out there this time. More rock, faster ground. Stay sharp.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_run_richer.mp3",
+		"hash": "f821d2972418",
+		"id": "radio:run_richer",
+		"role": "control",
+		"speak": "Ground's getting richer out here. Every scoop's worth double. Watch your battery.",
+		"text": "Ground's getting richer out here. Every scoop's worth double. Watch your battery.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_run_richest.mp3",
+		"hash": "9fbce49bf839",
+		"id": "radio:run_richest",
+		"role": "control",
+		"speak": "That's the good seam. It's worth triple, so find a pad and don't lose it now.",
+		"text": "That's the good seam. It's worth triple, so find a pad and don't lose it now.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_run_tutorial_start.mp3",
+		"hash": "9614da9f483e",
+		"id": "radio:run_tutorial_start",
+		"role": "control",
+		"speak": "First drive on Mars. Take it gently, we'll talk you through it.",
+		"text": "First drive on Mars. Take it gently, we'll talk you through it.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_run_cave.mp3",
+		"hash": "856b16e37846",
+		"id": "radio:run_cave",
+		"role": "control",
+		"speak": "Hmm. This looks interesting to explore.",
+		"text": "Hmm. This looks interesting to explore.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_silence_start.mp3",
+		"hash": "424b39bb3e19",
+		"id": "radio:silence_start",
+		"role": "control",
+		"speak": "That's it. The Silence. Earth's missiles are slow to get there, so aim where that node is going to be.",
+		"text": "That's it. The Silence. Earth's missiles are slow to get there, so aim where that node is going to be.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_silence_static.mp3",
+		"hash": "ffa71f94d04d",
+		"id": "radio:silence_static",
+		"role": "control",
+		"speak": "It's flooding your feed with copies. Fire the laser only at the one the Solkin mark.",
+		"text": "It's flooding your feed with copies. Fire the laser only at the one the Solkin mark.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_silence_surge.mp3",
+		"hash": "36c63c8bb6a4",
+		"id": "radio:silence_surge",
+		"role": "control",
+		"speak": "Delay's climbing. Hold on. The Solkin are doing something.",
+		"text": "Delay's climbing. Hold on. The Solkin are doing something.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_silence_sync.mp3",
+		"hash": "4ae9cb5c0313",
+		"id": "radio:silence_sync",
+		"role": "control",
+		"speak": "No delay. None. They've linked you straight through. Drive it yourself, and finish it.",
+		"text": "No delay. None. They've linked you straight through. Drive it yourself, and finish it.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_silence_titan.mp3",
+		"hash": "8dc61edb69df",
+		"id": "radio:silence_titan",
+		"role": "control",
+		"speak": "That one fills the whole road. Call an interceptor down a lane, then drive through the gap.",
+		"text": "That one fills the whole road. Call an interceptor down a lane, then drive through the gap.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_boss_silence_down.mp3",
+		"hash": "76bbaf8fffec",
+		"id": "radio:boss_silence_down",
+		"role": "control",
+		"speak": "It's broken. Listen... the link is coming back. All of it.",
+		"text": "It's broken. Listen... the link is coming back. All of it.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_silence_lost.mp3",
+		"hash": "94726f8f25e6",
+		"id": "radio:silence_lost",
+		"role": "control",
+		"speak": "We've lost the rover. The Silence is weaker than it was. Rebuild, and go again.",
+		"text": "We've lost the rover. The Silence is weaker than it was. Rebuild, and go again.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_silence_lost_missiles.mp3",
+		"hash": "9f6b463a1d3b",
+		"id": "radio:silence_lost_missiles",
+		"role": "control",
+		"speak": "That was our last missile. Ship more home before you try again.",
+		"text": "That was our last missile. Ship more home before you try again.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_silence_lost_sync.mp3",
+		"hash": "2de979d40799",
+		"id": "radio:silence_lost_sync",
+		"role": "control",
+		"speak": "We fell out of sync. Next time make every shot count.",
+		"text": "We fell out of sync. Next time make every shot count.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_shard_lab.mp3",
+		"hash": "8bde0c5387c6",
+		"id": "radio:cs_shard_lab",
+		"role": "control",
+		"speak": "The lab's been through what that one dropped. It's shot full of ore from very deep down.",
+		"text": "The lab's been through what that one dropped. It's shot full of ore from very deep down.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_shard_why.mp3",
+		"hash": "1a81823e8e96",
+		"id": "radio:cs_shard_why",
+		"role": "control",
+		"speak": "Nothing should grow round rock like that. We don't know what to make of it yet.",
+		"text": "Nothing should grow round rock like that. We don't know what to make of it yet.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_ore_new.mp3",
+		"hash": "aabc34678fdc",
+		"id": "radio:cs_ore_new",
+		"role": "control",
+		"speak": "That's a rare one. It only forms deep down, under a lot of heat and pressure.",
+		"text": "That's a rare one. It only forms deep down, under a lot of heat and pressure.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_ore_echo.mp3",
+		"hash": "562080988ceb",
+		"id": "radio:cs_ore_echo",
+		"role": "control",
+		"speak": "And here's the odd part. There are traces of the same stuff in that first Echo.",
+		"text": "And here's the odd part. There are traces of the same stuff in that first Echo.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_silence_kin.mp3",
+		"hash": "568f504884e6",
+		"id": "radio:cs_silence_kin",
+		"role": "control",
+		"speak": "So the Echoes are Solkin, changed by the deep ores, the heat and the pressure.",
+		"text": "So the Echoes are Solkin, changed by the deep ores, the heat and the pressure.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_epi_changed.mp3",
+		"hash": "2a65c5b0fba1",
+		"id": "radio:cs_epi_changed",
+		"role": "control",
+		"speak": "As for the changed ones, the lab thinks some may come back, away from those ores.",
+		"text": "As for the changed ones, the lab thinks some may come back, away from those ores.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "d5c176f7b009.mp3",
+		"hash": "e9fe237fd7ec",
+		"id": "teach:delay",
+		"role": "control",
+		"speak": "See that number? It's how long our signals take to reach you. The further out you go, the bigger it gets.",
+		"text": "See that number? It's how long our signals take to reach you. The further out you go, the bigger it gets.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "cf3a1ca63b83.mp3",
+		"hash": "36a5a462fcdf",
+		"id": "teach:packet_line",
+		"role": "control",
+		"speak": "This is your link. Your commands go out to the ship along it, and its telemetry comes back.",
+		"text": "This is your link. Your commands go out to the ship along it, and its telemetry comes back.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "5f1d372bd8c0.mp3",
+		"hash": "cccb64ef2403",
+		"id": "teach:status_light",
+		"role": "control",
+		"speak": "Watch this strip. Each command you send turns red while it's on its way, yellow once the ship has it, and green when you can see it happen.",
+		"text": "Watch this strip. Each command you send turns red while it's on its way, yellow once the ship has it, and green when you can see it happen.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "69e99c4d1b46.mp3",
+		"hash": "f28003fda952",
+		"id": "teach:queue",
+		"role": "control",
+		"speak": "Your view is live, but your commands aren't. So each one waits here until the ship has it.",
+		"text": "Your view is live, but your commands aren't. So each one waits here until the ship has it.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_reticle.mp3",
+		"hash": "4b0aa54b39b2",
+		"id": "teach:reticle",
+		"role": "control",
+		"speak": "This crosshair shows where your commands will take the ship. It's white while you hold still, yellow while the ship is on its way and green once it's there. If it turns red, there's an asteroid in the way.",
+		"text": "This crosshair shows where your commands will take the ship. It's white while you hold still, yellow while the ship is on its way and green once it's there. If it turns red, there's an asteroid in the way.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "e04ed9a7e786.mp3",
+		"hash": "62789cf21c9f",
+		"id": "teach:rock_ahead",
+		"role": "control",
+		"speak": "There's a rock ahead. Steer early with W, A, S, and D, because your command takes a moment to arrive.",
+		"text": "There's a rock ahead. Steer early with W A S D, because your command takes a moment to arrive.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "5cfb173c6a07.mp3",
+		"hash": "fe23fa65313e",
+		"id": "teach:demo",
+		"role": "control",
+		"speak": "That's how late your commands arrive. So steer early, and watch the crosshair to see where you'll end up.",
+		"text": "That's how late your commands arrive. So steer early, and watch the crosshair to see where you'll end up.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_dig_teach_program.mp3",
+		"hash": "220a186f143d",
+		"id": "teach:dig_teach_program",
+		"role": "control",
+		"speak": "You can't drive down here, the signal's too slow. Give the rover a program instead, one block at a time.",
+		"text": "You can't drive down here, the signal's too slow. Give the rover a program instead, one block at a time.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_dig_teach_map.mp3",
+		"hash": "db1ad09239cb",
+		"id": "teach:dig_teach_map",
+		"role": "control",
+		"speak": "This is all its sonar has mapped so far. Whatever rock it hasn't heard, we can't see either.",
+		"text": "This is all its sonar has mapped so far. Whatever rock it hasn't heard, we can't see either.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_dig_teach_upload.mp3",
+		"hash": "f2c63d2e39ed",
+		"id": "teach:dig_teach_upload",
+		"role": "control",
+		"speak": "There's a program ready to go. Press Upload, and the rover will run it on its own.",
+		"text": "There's a program ready to go. Press Upload, and the rover will run it on its own.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_dig_teach_watch.mp3",
+		"hash": "1c74977e842e",
+		"id": "teach:dig_teach_watch",
+		"role": "control",
+		"speak": "It's running. The lit block is what it was doing when that picture left Mars.",
+		"text": "It's running. The lit block is what it was doing when that picture left Mars.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_dig_teach_shadow.mp3",
+		"hash": "1a4062e24027",
+		"id": "teach:dig_teach_shadow",
+		"role": "control",
+		"speak": "Below this line it can't hear us at all, so whatever it's running had better bring it home.",
+		"text": "Below this line it can't hear us at all, so whatever it's running had better bring it home.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_periapsis.mp3",
+		"hash": "6fd0d8b90382",
+		"id": "teach:periapsis",
+		"role": "control",
+		"speak": "We're too high to be caught. Hold S to burn and LOWER our orbit into the green band. Let go early.",
+		"text": "We're too high to be caught. Hold S to burn and LOWER our orbit into the green band. Let go early.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_move_now.mp3",
+		"hash": "9bbb3ced3e06",
+		"id": "teach:move_now",
+		"role": "control",
+		"speak": "That rock's going to hit us. Move now, and hold a direction with W, A, S, or D.",
+		"text": "That rock's going to hit us. Move now, and hold a direction with W A S D.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_run_aim.mp3",
+		"hash": "3bb4447398ca",
+		"id": "teach:run_aim",
+		"role": "control",
+		"speak": "That big one is aimed at where you're going to be, and changing lane won't help. Press W to speed up or S to slow down, away from the flashing ring.",
+		"text": "That big one is aimed at where you're going to be, and changing lane won't help. Press W to speed up or S to slow down, away from the flashing ring.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_run_lanes.mp3",
+		"hash": "1c637026d64f",
+		"id": "teach:run_lanes",
+		"role": "control",
+		"speak": "There's a rock ahead. Use A, and D, to change lane, and do it early, because your order takes a second to get there.",
+		"text": "There's a rock ahead. Use A and D to change lane, and do it early, because your order takes a second to get there.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_run_speed.mp3",
+		"hash": "cdf6d37e19de",
+		"id": "teach:run_speed",
+		"role": "control",
+		"speak": "Press W to speed up and S to slow down. The faster you're going, the further ahead your orders land.",
+		"text": "Press W to speed up and S to slow down. The faster you're going, the further ahead your orders land.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_run_crater.mp3",
+		"hash": "8ea1c4c34b4f",
+		"id": "teach:run_crater",
+		"role": "control",
+		"speak": "That's a crater right across the track. Press Space to jump it, and press early.",
+		"text": "That's a crater right across the track. Press Space to jump it, and press early.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_run_soil.mp3",
+		"hash": "462a9e77daa4",
+		"id": "teach:run_soil",
+		"role": "control",
+		"speak": "See that dark soil? It's rich in iron. Drive over it and the rover will scoop it up.",
+		"text": "See that dark soil? It's rich in iron. Drive over it and the rover will scoop it up.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_run_powerup.mp3",
+		"hash": "e0bc4a5b9ce1",
+		"id": "teach:run_powerup",
+		"role": "control",
+		"speak": "That's a power-up. Drive through it to pick it up, then press E to use it.",
+		"text": "That's a power-up. Drive through it to pick it up, then press E to use it.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_run_pad.mp3",
+		"hash": "a8e5a555de48",
+		"id": "teach:run_pad",
+		"role": "control",
+		"speak": "That's an uplink pad. Cross it in the middle lane, or press B beforehand, and your iron's safe in orbit.",
+		"text": "That's an uplink pad. Cross it in the middle lane, or press B beforehand, and your iron's safe in orbit.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_run_falling.mp3",
+		"hash": "3359c1c97941",
+		"id": "teach:run_falling",
+		"role": "control",
+		"speak": "Something's coming down. Change lane or slow up, so that it lands clear of you.",
+		"text": "Something's coming down. Change lane or slow up, so that it lands clear of you.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_run_mixed.mp3",
+		"hash": "a7b09cefc8fa",
+		"id": "teach:run_mixed",
+		"role": "control",
+		"speak": "That's everything you need. Now take it all at once, the ridge is just ahead.",
+		"text": "That's everything you need. Now take it all at once, the ridge is just ahead.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_run_demo_drive.mp3",
+		"hash": "3bc06ea8da71",
+		"id": "teach:run_demo_drive",
+		"role": "control",
+		"speak": "Drive early. A, and D, change lane, W and S change speed, and Space jumps.",
+		"text": "Drive early. A and D change lane, W and S change speed, and Space jumps.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_run_demo_pad.mp3",
+		"hash": "abb76ceb4c70",
+		"id": "teach:run_demo_pad",
+		"role": "control",
+		"speak": "That's an uplink pad. Anything you send up from it is safe.",
+		"text": "That's an uplink pad. Anything you send up from it is safe.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "63fd07b8515c.mp3",
+		"hash": "63fd07b8515c",
+		"id": "title:tagline",
+		"role": "narrator",
+		"speak": "You see the past. You control the future.",
+		"text": "You see the past. You control the future.",
+		"voiced_by": "kokoro:bf_emma|0.92"
+	},
+	{
+		"file": "fa903b22bdba.mp3",
+		"hash": "fa903b22bdba",
+		"id": "title:intro",
+		"role": "narrator",
+		"speak": "Earth sends. Mars answers. Late.",
+		"text": "Earth sends. Mars answers. Late.",
+		"voiced_by": "kokoro:bf_emma|0.92"
+	},
+	{
+		"file": "e0d3549cec73.mp3",
+		"hash": "0f2bfa3d9873",
+		"id": "card:after_launch:spoken",
+		"role": "narrator",
+		"shown": "That asteroid field is denser than predicted… On approach: a freak dust storm, right over the landing site. Next stop: Mars. Delay: 2 seconds.",
+		"speak": "Nice flying. You're through the worst of the rocks. Get some rest, because the landing won't be gentle.",
+		"text": "Nice flying. You're through the worst of the rocks. Get some rest, because the landing won't be gentle.",
+		"voiced_by": "kokoro:bf_emma|0.92"
+	},
+	{
+		"file": "cbbf812314c4.mp3",
+		"hash": "8cd1f6e5b772",
+		"id": "card:after_run:spoken",
+		"role": "narrator",
+		"shown": "Strange tracks run beside the road. Not ours. On the ridge, for a few frames of the feed, something stood and watched.",
+		"speak": "That's the drive done. We're going back over your footage, and nobody here likes what's in it.",
+		"text": "That's the drive done. We're going back over your footage, and nobody here likes what's in it.",
+		"voiced_by": "kokoro:bf_emma|0.92"
+	},
+	{
+		"file": "8cdc42eccb63.mp3",
+		"hash": "9d7cce95388a",
+		"id": "card:after_mining:spoken",
+		"role": "narrator",
+		"shown": "The Lumenite crystals trap light and release it later. The rockfall during the blackout was placed, not fallen.",
+		"speak": "The dig's safe, and the lab has your samples. Now we need to talk about what happened while you were dark.",
+		"text": "The dig's safe, and the lab has your samples. Now we need to talk about what happened while you were dark.",
+		"voiced_by": "kokoro:bf_emma|0.92"
+	},
+	{
+		"file": "b4ceb073a6ed.mp3",
+		"hash": "fd1b3a5942e8",
+		"id": "card:end:spoken",
+		"role": "narrator",
+		"shown": "Every order you gave arrived late. Somewhere out there, something has been watching the same delay.",
+		"speak": "That's the end of this transmission. Stay by the radio, though. We might not be the only ones calling.",
+		"text": "That's the end of this transmission. Stay by the radio, though. We might not be the only ones calling.",
+		"voiced_by": "kokoro:bf_emma|0.92"
+	},
+	{
+		"file": "c3cc3b6f9e81.mp3",
+		"hash": "c3cc3b6f9e81",
+		"id": "solkin:run_to_the_mine:150",
+		"role": "solkin",
+		"speak": "You carry a light that is not yours. Will you share the path, or take it?",
+		"text": "You carry a light that is not yours. Will you share the path, or take it?",
+		"voiced_by": "kokoro:am_onyx|0.8"
+	}
+]

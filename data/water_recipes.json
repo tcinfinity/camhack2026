@@ -1,0 +1,5 @@
+{
+	"_comment": "CB-003 §2.3: Water Plant recipes, per batch. Owner: WS-4.",
+	"melt": {"name": "Melt ice", "in": {"ice": 4}, "out": {"water": 2}, "tier": 1},
+	"electrolysis": {"name": "Electrolysis", "in": {"water": 3}, "out": {"propellant": 1}, "tier": 2}
+}

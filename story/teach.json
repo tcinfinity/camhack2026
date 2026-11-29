@@ -1,0 +1,9 @@
+{
+	"delay": {"text": "See that number? It's how long our signals take to reach you. The further out you go, the bigger it gets."},
+	"packet_line": {"text": "This is your link. Your commands go out to the ship along it, and its telemetry comes back."},
+	"status_light": {"text": "Watch this strip. Each command you send turns red while it's on its way, yellow once the ship has it, and green when you can see it happen."},
+	"queue": {"text": "Your view is live, but your commands aren't. So each one waits here until the ship has it."},
+	"reticle": {"text": "This crosshair shows where your commands will take the ship. It's white while you hold still, yellow while the ship is on its way and green once it's there. If it turns red, there's an asteroid in the way."},
+	"rock_ahead": {"text": "There's a rock ahead. Steer early with W A S D, because your command takes a moment to arrive.", "speak": "There's a rock ahead. Steer early with W, A, S, and D, because your command takes a moment to arrive."},
+	"demo": {"text": "That's how late your commands arrive. So steer early, and watch the crosshair to see where you'll end up."}
+}

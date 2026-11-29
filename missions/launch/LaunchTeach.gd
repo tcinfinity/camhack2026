@@ -5,23 +5,22 @@ extends RefCounted
 ## (and this clock) simply stands still while it is up. Each beat fires once per
 ## mission; a checkpoint restart does not repeat them. --demo shows one beat.
 
-## {at: seconds into the field, element: HUD element to ring, text, easy_rock}
+## {id: its words in story/teach.json and its voice-over clip ("teach:<id>"),
+## at: seconds into the field, element: HUD element to ring, easy_rock}
 const BEATS: Array[Dictionary] = [
-	{"at": 1.0, "element": "delay",
-		"text": "That number is how long our signals take to reach you. It grows the further you go."},
-	{"at": 3.5, "element": "packet_line",
-		"text": "This is the link. Your commands go out to the ship, its telemetry comes back."},
-	{"at": 6.0, "element": "status_light",
-		"text": "Every command shows here. Red: on its way. Yellow: the ship has it. Green: you can see it happen."},
-	{"at": 8.5, "element": "telemetry_tag",
-		"text": "The ship on your screen is where it was. The dashed outline is where it is now."},
-	{"at": 11.0, "element": "", "easy_rock": true,
-		"text": "Rock ahead. Steer early with W A S D: your command takes a moment to arrive."},
+	{"id": "delay", "at": 2.0, "element": "delay"},
+	{"id": "packet_line", "at": 6.5, "element": "packet_line"},
+	{"id": "status_light", "at": 11.0, "element": "status_light"},
+	{"id": "queue", "at": 15.5, "element": "queue"},
+	{"id": "reticle", "at": 19.5, "element": "queue"},
+	{"id": "rock_ahead", "at": 23.5, "element": "", "easy_rock": true},
 ]
 const DEMO_BEATS: Array[Dictionary] = [
-	{"at": 2.0, "element": "telemetry_tag",
-		"text": "The ship you see is where it was. The dashed outline is where it is now. Steer early."},
+	{"id": "demo", "at": 2.0, "element": "delay"},
 ]
+
+## The periapsis burn at Mars (MarsArrival shows it).
+const ARRIVAL_BEATS: Array[Dictionary] = [{"id": "periapsis"}]
 
 ## Element ids shown so far, in order (tests).
 var shown: Array[String] = []
@@ -50,7 +49,9 @@ func update(field_t: float, field: LaunchField, rocket: LaunchRocket) -> void:
 		# on screen while the game is frozen, dead ahead of where the ship is now
 		field.spawn_at(rocket.pos, Tuning.LAUNCH_EASY_ROCK_M, Tuning.LAUNCH_EASY_ROCK_SIZE)
 	shown.append(str(beat["element"]))
-	HUD.teach(str(beat["element"]), str(beat["text"]))
+	var text := StoryText.text("teach", str(beat["id"]))
+	Audio.voice(text, "control", "teach:" + str(beat["id"]))   # Houston reads it out
+	HUD.teach(str(beat["element"]), text)
 
 
 func finished() -> bool:

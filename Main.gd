@@ -1,20 +1,34 @@
 extends Node
 ## Mission flow (CB-002 §13): splash -> launch -> card -> dust-storm landing ->
-## hub (globe) -> loadout -> surface run or deep dig -> results (sieving) -> hub, and round again. New Game goes
+## the base-arrival beat (once per game) -> hub (globe) -> loadout -> surface run or deep dig -> results (sieving) -> hub, and round again. New Game goes
 ## straight to the launch pad; Load goes to the hub. In --demo and --autoplay the
-## dig's results lead to the end card instead, then the splash. A surface run is an
+## dig's results lead to the end card instead, then the splash. CB-004: --demo
+## goes from the run's results to the chase, the cliffhanger cutscene and the end
+## card, with no dig; in normal play the hub offers the chase from chapter 3 (the
+## first Echo) until it is won. #232: at the end of the story the hub offers the
+## final fight: loadout -> silence -> on a win the epilogue (and credits) -> hub;
+## a wrecked rover gets the "Rover lost" page, any other loss goes back to the
+## hub. A surface run is an
 ## endless prospecting run. Finishing a dig marks its site explored. Owner: A.
+## The first surface run is the tutorial (CB-005 §2) and its results lead to the
+## loadout for the first dig.
+## After each of the first runs the hub says what it can now build (RunDebrief).
 ## A hard landing costs hull in Landing itself; a crash retries there. The
-## authored story run (--mission=run) keeps its card.
+## authored story run (--mission=run) keeps its card. CB-005: every change goes
+## through fx/Transition (_change), which swaps under black; _go is the swap.
 ##
 ## Flags (after `--`):
 ##   --demo          shorter missions; cards continue by themselves
-##   --mission=<id>  start at launch | landing | run | dig | mining (skips the splash;
-##                   run is the authored story run, mining is off the flow)
+##   --mission=<id>  start at launch | landing | run | dig | mining | silence (skips
+##                   the splash; run is the authored story run, mining is off
+##                   the flow)
 ##   --autoplay      attract / soak: the whole flow plays itself (New Game,
 ##                   DemoPilot flies Launch and drives the run; the landing, the
 ##                   dig and the loadout have their own --autoplay); prints a DEMO timing
 ##                   report at the end card
+##   --full          with --autoplay: the full-game soak in normal play
+##                   (tools/FullPlaythrough.gd makes the hub's choices; there is
+##                   no end card, and the dig and cliffhanger lead to the hub)
 ##   --soak          with --autoplay: quit at the end card (exit 1 if the run
 ##                   passes SOAK_LIMIT_S of game time). Used by tests/test_demo_soak.gd
 ##   --step=<step>   start at any step in STEPS, e.g. results:dig (captures)
@@ -26,30 +40,50 @@ signal step_changed(step: String)
 ## The demo tour, in order. Outside the demo the player chooses at the hub, so
 ## the run and dig parts repeat in any order.
 const STEPS: Array[String] = [
-	"splash", "launch", "card:after_launch", "landing", "globe", "loadout", "run", "results:run",
-	"globe", "loadout", "dig", "results:dig", "end",
+	"splash", "launch", "card:after_launch", "landing", "arrival", "globe", "loadout", "run", "results:run",
+	"chase", "cliffhanger", "end",
 ]
+## Off the demo tour since CB-004, but still valid for --step.
+const DIG_STEPS: Array[String] = ["dig", "results:dig"]
+## Steps that are a cutscene: step -> story/cutscenes/<id>.json.
+const CUTSCENE_STEPS := {"arrival": "base_arrival", "cliffhanger": "cliffhanger",
+		"epilogue": "epilogue"}
 const SCENES := {
+	"chase": "res://missions/chase/Chase.tscn",
 	"launch": "res://missions/launch/Launch.tscn",
 	"landing": "res://missions/landing/Landing.tscn",
 	"run": "res://missions/run/Run.tscn",
 	"dig": "res://missions/dig/Dig.tscn",
 	"mining": "res://missions/mining/Mining.tscn",
+	"silence": "res://bosses/silence/SilenceArena.tscn",
 }
+const RunDebrief := preload("res://story/RunDebrief.gd")
+const EchoDebrief := preload("res://story/EchoDebrief.gd")
+const ChaseTalk := preload("res://story/ChaseTalk.gd")
+const ChaseWarm := preload("res://missions/chase/ChaseWarm.gd")
 const LOADOUT := "res://scenes/Loadout.tscn"
 const RESULTS := "res://scenes/Results.tscn"
-const MISSIONS: Array[String] = ["launch", "landing", "run", "dig"]
-const AUTOSAVE_AFTER: Array[String] = ["run", "mining", "dig"]
-const SOAK_LIMIT_S := 420.0  # safety cap so a stuck soak run cannot hang CI
+const MISSIONS: Array[String] = ["launch", "landing", "run", "chase"]  # the demo's
+const AUTOSAVE_AFTER: Array[String] = ["run", "mining", "dig", "silence"]
+const SKIP_FRAMES := 3  # a skipped screen's signal arrives within these
+const SOAK_LIMIT_S := 600.0  # safety cap so a stuck soak run cannot hang CI
+const FULL_SOAK_LIMIT_S := 14400.0  # the same for --full: four hours of game
 
 var step := ""
-var _kind := "run"  # "run" | "dig": what the hub sent to the loadout
+var _kind := "run"  # "run" | "dig" | "silence": what the hub sent to the loadout
+var _show_checklist := false  # turned back from the fight: reopen the list
+var _to_debrief := {}  # the result of the run or dig the hub has yet to talk about
+var _recap := false  # a save was just continued: say where it had got to
 var _mission_t := 0.0  # game seconds in the current mission
 var _mission: Mission = null
+var _done_mission: Mission = null  # finished, still on screen until the swap
+var transition: Transition
+var _skipped_at := -10  # process frame of the last dev skip
 var _screen: Control = null
 var _screens: CanvasLayer
 var _started_at := 0.0  # wall clock of the first mission, for the end card
 var _autoplay := false
+var _full := false  # --autoplay --full: normal play, tools/FullPlaythrough chooses
 var _scenes := {}  # mission id -> PackedScene, loaded ahead of time
 var _site := Tuning.GLOBE_DEMO_SITE  # the site the globe launched
 var _game_t := 0.0       # game seconds since start (sum of frame deltas)
@@ -71,20 +105,69 @@ func _ready() -> void:
 	_screens = CanvasLayer.new()
 	_screens.layer = 20  # above the HUD (10) and any mission UI
 	add_child(_screens)
-	Debug.skip_mission.connect(skip)
+	transition = Transition.new()
+	add_child(transition)
+	Debug.skip_mission.connect(_on_debug_skip)
+	Cutscene.cutscene_finished.connect(_on_cutscene_finished)
 	_autoplay = GameState.has_arg("--autoplay")
+	_full = _autoplay and GameState.has_arg("--full") and not GameState.demo_mode
+	if _full:
+		var driver: Node = load("res://tools/FullPlaythrough.gd").new()
+		driver.main = self
+		add_child(driver)
 	var start := GameState.arg_value("--mission")
 	if start not in SCENES:
 		start = GameState.arg_value("--step")
-		if start not in STEPS:
+		if start not in STEPS and start not in DIG_STEPS and start != "results:chase":
 			start = "splash"
 	if start == "dig" or start == "results:dig":
 		_kind = "dig"
-	_go(start)
+	get_tree().process_frame.connect(_count_cutscene_time)
+	if start in CUTSCENE_STEPS:  # its player cannot join the tree while we are
+		_go.call_deferred(start)
+	else:
+		_go(start)
 
 
-## F1, and the flow test: finish the mission or continue past the screen.
+## A cutscene this flow started does not outlive it (it would leave the tree
+## paused). Disconnected first, so quitting mid-way does not save it as seen.
+func _exit_tree() -> void:
+	SaveGame.watch(false)
+	Cutscene.cutscene_finished.disconnect(_on_cutscene_finished)
+	Cutscene.skip_all()
+
+
+## F1. Over a cutscene it is the cutscene's alone (it skips itself).
+func _on_debug_skip() -> void:
+	_skipped_at = Engine.get_process_frames()
+	if not Cutscene.is_playing():
+		skip()
+
+
+## The card or hub page up now, or null in a mission.
+func screen() -> Control:
+	return _screen
+
+
+## The mission under way, or null on a screen.
+func mission() -> Mission:
+	return _mission
+
+
+## Game seconds since start, as the DEMO report counts them.
+func game_time() -> float:
+	return _game_t
+
+
+## Finish the mission or continue past the screen, any cutscene over it included,
+## with no wipe. A wipe still on its way in is only brought to its end.
 func skip() -> void:
+	_skipped_at = Engine.get_process_frames()
+	var arriving := transition.is_covering()
+	transition.finish()
+	if arriving:
+		return
+	Cutscene.skip_all()
 	if _mission != null:
 		_mission.finish({"skipped": true})
 	elif _screen is Globe:
@@ -102,14 +185,33 @@ func _process(delta: float) -> void:
 	_game_t += delta
 	_track_frame()
 	_end_long_demo_run(delta)
-	if _autoplay and GameState.has_arg("--soak") and _game_t > SOAK_LIMIT_S:
-		push_error("Main: soak run passed %.0f s of game time at step %s" % [SOAK_LIMIT_S, step])
+	var limit := FULL_SOAK_LIMIT_S if _full else SOAK_LIMIT_S
+	if _autoplay and GameState.has_arg("--soak") and _game_t > limit:
+		push_error("Main: soak run passed %.0f s of game time at step %s" % [limit, step])
 		get_tree().quit(1)
 
 
+## Leaves this screen for step `to` through the wipe. The old screen is held
+## still (it takes no input) until the swap under black.
+func _change(to: String, still: Texture2D = null) -> void:
+	if Engine.get_process_frames() - _skipped_at <= SKIP_FRAMES:
+		transition.finish()
+		_go(to)
+		return
+	if _screen != null:
+		_screen.process_mode = Node.PROCESS_MODE_DISABLED
+	transition.play(_go.bind(to), still)
+
+
+## The swap itself, at once (start-up, and under the wipe's black).
 func _go(to: String) -> void:
 	_record_step()
+	SaveGame.watch(to in ["globe", "loadout"])  # between missions: changes are saved
+	Audio.stop_voice()  # nothing is said over into the next screen
 	_clear_screen()
+	if _done_mission != null:
+		_done_mission.queue_free()
+		_done_mission = null
 	step = to
 	step_changed.emit(step)
 	if step in SCENES:
@@ -122,14 +224,19 @@ func _go(to: String) -> void:
 	match step:
 		"splash":
 			GameState.reset()  # before any choice: Load restores on top of this
+			_to_debrief = {}
 			_started_at = 0.0
 			_show_splash()
 		"globe":
 			_show_globe()
 		"loadout":
 			_show_loadout()
-		"results:run", "results:dig":
+		"arrival", "cliffhanger", "epilogue":
+			Cutscene.play(_cutscene_of(step))  # _on_cutscene_finished moves on
+		"results:run", "results:dig", "results:silence":
 			_show_results(step.trim_prefix("results:"))
+		"results:chase":
+			_show_chase_home()
 		"end":
 			_show(_end_card(), "continued")
 			if _autoplay:
@@ -145,6 +252,13 @@ func _go(to: String) -> void:
 			_show(card, "continued")
 
 
+## The cutscene of step `at`, or "". A chase that got away has no wreck to show.
+func _cutscene_of(at: String) -> String:
+	if at == "cliffhanger" and GameState.results.get("chase", {}).get("reason", "") in ["escaped", "caught"]:
+		return "cliffhanger_away"
+	return CUTSCENE_STEPS.get(at, "")
+
+
 ## The step that follows `from`. The splash's Load and the loadout's Back go
 ## elsewhere (see their screens).
 func _after(from: String) -> String:
@@ -153,16 +267,39 @@ func _after(from: String) -> String:
 			return "launch"
 		"card:after_launch":
 			return "landing"
-		"landing":
-			return "globe"  # the hub appears for the first time (CB-002 §1.4)
+		"landing":  # the first time, the base before its hub (CB-002 §1.4)
+			return "globe" if StoryDirector.flag("seen_cutscene_" + CUTSCENE_STEPS["arrival"]) else "arrival"
+		"arrival":
+			return "globe"
 		"globe":
 			return "loadout"
 		"loadout":
 			return _kind
-		"card:after_run", "card:after_mining", "results:run":
+		"results:run":
+			if GameState.demo_mode:
+				return "chase"
+			# the tutorial run ends at a cave: straight on to the first dig
+			return "loadout" if GameState.results.get("run", {}).get("tutorial", false) else "globe"
+		"card:after_run", "card:after_mining":
 			return "globe"
+		"chase":  # a win drives home first; then the demo always goes on
+			if GameState.results.get("chase", {}).get("reason", "") == "destroyed":
+				return "results:chase"
+			return "cliffhanger" if GameState.demo_mode else "globe"
+		"results:chase":
+			return "cliffhanger"
+		"cliffhanger":
+			return "end" if GameState.demo_mode or (_autoplay and not _full) else "globe"
 		"results:dig":
-			return "end" if GameState.demo_mode or _autoplay else "globe"
+			return "end" if GameState.demo_mode or (_autoplay and not _full) else "globe"
+		"silence":
+			var fight: Dictionary = GameState.results.get("silence", {})
+			if fight.get("won", false):
+				return "epilogue"
+			# only a wreck loses the craft; otherwise the rover drove home
+			return "results:silence" if fight.get("reason", "") == "wrecked" else "globe"
+		"results:silence", "epilogue":
+			return "globe"
 		"end":
 			return "splash"
 	# A mission: prospecting runs and digs are sieved, the rest have story cards.
@@ -172,7 +309,7 @@ func _after(from: String) -> String:
 
 
 func _next() -> void:
-	_go(_after(step))
+	_change(_after(step))
 
 
 func _show(screen: Control, done_signal: String) -> void:
@@ -187,6 +324,13 @@ func _clear_screen() -> void:
 		_screen = null
 
 
+## A cutscene pauses the tree, which stops _process, so a cutscene step's time
+## is added here.
+func _count_cutscene_time() -> void:
+	if step in CUTSCENE_STEPS and get_tree().paused:
+		_game_t += get_process_delta_time()
+
+
 func _start_mission(id: String) -> void:
 	_mission_t = 0.0
 	if _started_at <= 0.0:
@@ -194,6 +338,8 @@ func _start_mission(id: String) -> void:
 	GameState.unlock(id)
 	_mission = _mission_scene(id).instantiate()
 	_mission.finished.connect(_on_finished.bind(id), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	if id == "run" and RunState.kind == "prospect" and RunTutorial.wanted(GameState.story):
+		_mission.set_meta("tutorial", true)
 	add_child(_mission)
 	if _autoplay and id in ["launch", "run"]:
 		var pilot := DemoPilot.new()
@@ -213,14 +359,43 @@ func _on_finished(result: Dictionary, id: String) -> void:
 	if id in ["dig", "mining"] and survived and not result.get("skipped", false):
 		GameState.set_site_state(_site, "explored")
 		GameState.set_site_explored(_site, 1.0)
+	if id in ["dig", "mining"] and not result.get("skipped", false):
+		GameState.story["mining_complete"] = true
+	if id == "silence" and result.get("won", false):
+		GameState.story["game_complete"] = true
+	if id == "run" and result.get("tutorial", false):
+		_kind = "dig"
 	if id == "run" and RunState.kind == "prospect":
 		_add_deposit(_site)
+		_survey(float(result.get("distance", 0.0)))
 	# A skipped mission (F1) or the story run leaves its run open.
 	if RunState.active:
 		RunState.finish("returned")
-	_mission.queue_free()
+	if id == "chase" and result.get("reason", "") == "destroyed" and not GameState.demo_mode:
+		GameState.story["chase_won"] = true
+		SaveGame.autosave.call_deferred()
+	if id in ["run", "dig"] and not result.get("skipped", false):
+		_advance_one_run()
+		if not GameState.demo_mode:
+			_to_debrief = result
+	if id == "chase" and not result.get("skipped", false) and not GameState.demo_mode:
+		StoryDirector.on_event("chase_finished")  # the first Echo: debriefed at the hub
+	# Frozen, not freed: the wipe brushes in over its last picture.
+	_done_mission = _mission
+	_done_mission.process_mode = Node.PROCESS_MODE_DISABLED
 	_mission = null
 	_next()
+
+
+## CB-003: one run or dig is over. Canisters move a run on, construction gets
+## closer and the story hears of it. Not in --demo, which stays as it was.
+func _advance_one_run() -> void:
+	if GameState.demo_mode:
+		return
+	Shipments.advance()
+	Buildings.complete_pending()
+	WaterPlant.after_run()
+	StoryDirector.on_event("run_finished")
 
 
 ## What the dig spent is gone; the rest is still owned. A lost bot has already
@@ -241,6 +416,12 @@ func _add_deposit(site_id: String) -> void:
 		GameState.story["deposits"] = deposits + [site_id]
 
 
+## A prospecting run surveys the prospects already found, then may find one.
+func _survey(distance: float) -> void:
+	SiteRegistry.add_survey_distance(distance)
+	SiteRegistry.roll_discovery(_site, 0.0, distance)
+
+
 ## What the hub suggests (and F1 and --autoplay take): a run first, then a dig.
 func _hub_kind() -> String:
 	return "dig" if GameState.results.has("run") and Globe.has_deposit(_site) else "run"
@@ -248,8 +429,10 @@ func _hub_kind() -> String:
 
 ## --autoplay: nobody sends RETURN outside --demo, so make sure the run ends.
 func _end_long_demo_run(delta: float) -> void:
-	if _mission == null or step != "run" or not _autoplay:
+	if _mission == null or step != "run" or not _autoplay or _full:
 		return
+	if _mission.has_method("is_tutorial") and _mission.is_tutorial():
+		return  # it ends itself, at the cave
 	_mission_t += delta
 	if _mission_t < Tuning.PROSPECT_DEMO_END_S or not RunState.active or RunState.kind != "prospect":
 		return
@@ -261,18 +444,17 @@ func _end_long_demo_run(delta: float) -> void:
 ## Missions leave Link, HUD and music running; cards start from a clean slate.
 func _reset_between_missions() -> void:
 	Link.reset(0.0)
-	Link.downlink_scale = 1.0  # reset() leaves it alone; each mission sets its own
 	HUD.clear()
 	HUD.set_mode("")
-	Audio.music("")
+	Audio.music("menu")   # the soundtrack carries the cards and the hub
 
 
 func _end_card() -> StoryCard:
 	var rows := []
 	var total_time := 0.0
-	for id in MISSIONS:
+	for id in _tour_missions():
 		var r: Dictionary = GameState.results.get(id, {})
-		rows.append([Strings.MISSION_NAMES[id].to_upper(), StoryCard.stats_text(r) if not r.is_empty() else "—"])
+		rows.append([str(Strings.MISSION_NAMES.get(id, id.capitalize())).to_upper(), StoryCard.stats_text(r) if not r.is_empty() else "—"])
 		total_time += float(r.get("time", 0.0))
 	rows.append(["ORE CARRIED", "%d" % GameState.ore])
 	if _started_at > 0.0:
@@ -281,6 +463,14 @@ func _end_card() -> StoryCard:
 	var card := StoryCard.new()
 	card.setup("END OF TRANSMISSION", "MISSION TIME " + StoryCard.time_text(total_time), "end", rows)
 	return card
+
+
+## What the end card lists: --autoplay outside --demo still tours the dig.
+func _tour_missions() -> Array[String]:
+	var out := MISSIONS.duplicate()
+	if not GameState.demo_mode:
+		out[out.find("chase")] = "dig"
+	return out
 
 
 ## Closes the timing of the step that just ended.
@@ -307,7 +497,7 @@ func _report() -> void:
 		wall_total += t[2]
 		print("DEMO step %-18s game %6.1f s  wall %6.1f s  hitches %d  worst %.0f ms at +%.1f s  slow: %s"
 				% [t[0], t[1], t[2], t[3], t[4], t[5], t[6]])
-	for id in MISSIONS:
+	for id in _tour_missions():
 		var r: Dictionary = GameState.results.get(id, {})
 		print("DEMO result %-7s %s" % [id, JSON.stringify(r)])
 	print("DEMO site %s %s %.2f" % [_site, GameState.site_state(_site), GameState.site_explored(_site)])
@@ -327,21 +517,44 @@ func _show_splash() -> void:
 	splash.new_game.connect(_next, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	splash.continue_game.connect(func() -> void:
 		GameState.results = {}
-		_go("globe"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+		_recap = true
+		_change("globe"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 
 
 ## The hub: a site's surface run or deep dig goes to the loadout. Under
 ## --autoplay it is a short shot that picks the demo site by itself.
 func _show_globe() -> void:
+	StoryDirector.on_event("landed")  # safe to repeat: covers a skipped landing and old saves
+	var debrief := {} if _to_debrief.is_empty() else RunDebrief.take(_to_debrief)
+	_to_debrief = {}
 	SaveGame.autosave()  # the hub (CB-002 §1.1)
 	var globe: Globe = load("res://scenes/Globe.tscn").instantiate()
 	_screen = globe
 	_screens.add_child(globe)
+	globe.chase.connect(func() -> void: _change("chase"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	globe.face_silence.connect(func() -> void:
+		_site = Bosses.def(Bosses.FINAL).site
+		_kind = "silence"
+		_next(), CONNECT_DEFERRED)
+	if _show_checklist:
+		_show_checklist = false
+		globe.open_silence()
 	globe.launch.connect(func(site_id: String, kind: String) -> void:
 		_site = site_id
 		_kind = kind
 		_next(), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
-	if _autoplay:
+	if _recap and not GameState.demo_mode and not _autoplay:
+		Cutscene.play("recap")  # before any chapter cutscene still unseen
+	_recap = false
+	_play_chapter_cutscenes()
+	if not debrief.is_empty():
+		globe.add_child(RunDebrief.new(debrief))
+	# Both sit at the bottom centre, so the Echo waits while a run is talked about.
+	var echo := {} if GameState.demo_mode or not debrief.is_empty() else EchoDebrief.take()
+	if not echo.is_empty():
+		globe.add_child(EchoDebrief.new(echo))
+		SaveGame.autosave()
+	if _autoplay and not _full:
 		var kind := _kind
 		var tree := get_tree()
 		tree.create_timer(Tuning.GLOBE_AUTO_SELECT_S).timeout.connect(func() -> void:
@@ -351,26 +564,75 @@ func _show_globe() -> void:
 						globe.confirm(kind)))
 
 
+## CB-003 §7: a chapter's cutscene, once, over the hub. Not in --demo, nor when
+## the flow plays itself.
+func _play_chapter_cutscenes() -> void:
+	if GameState.demo_mode or (_autoplay and not _full):
+		return
+	for id in StoryDirector.unseen_cutscenes():
+		Cutscene.play(id)
+
+
+## A cutscene step moves the flow on; at the hub, keep "seen" (and a reply given
+## in a cutscene) across a quit.
+func _on_cutscene_finished(id: String) -> void:
+	# The player is about to free itself: keep its last frame for the wipe.
+	var still := _last_frame()
+	if id == _cutscene_of(step):
+		_change.call_deferred(_after(step), still)
+	elif step == "globe":
+		SaveGame.autosave()
+		if still != null and Engine.get_process_frames() - _skipped_at > SKIP_FRAMES:
+			transition.play(func() -> void: pass, still)  # back to the hub
+
+
+## What is on screen now; null when no wipe will be drawn.
+func _last_frame() -> Texture2D:
+	if transition.instant or DisplayServer.get_name() == "headless":
+		return null
+	return ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+
+
 ## Fitting out. LAUNCH (the screen pays) starts the run or dig; Back returns to
 ## the hub.
 func _show_loadout() -> void:
 	var screen: LoadoutScreen = load(LOADOUT).instantiate()
 	screen.site_id = _site
-	screen.kind = _kind
+	screen.kind = "run" if _kind == "silence" else _kind  # the fight takes a run's fit
 	_screen = screen
 	_screens.add_child(screen)
 	screen.launch.connect(func(_id: String, _k: String) -> void:
+		if _kind == "silence":
+			if Bosses.can_enter(Bosses.FINAL):
+				_next()
+			else:  # something was taken off: the list says what
+				_show_checklist = true
+				_change("globe")
+			return
 		var run_kind := "dig" if _kind == "dig" else "prospect"
 		RunState.begin(run_kind, _site, int(Loadout.stats().get("cargo", 8)))
 		_next(), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
-	screen.back.connect(func() -> void: _go("globe"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	screen.back.connect(func() -> void: _change("globe"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 
 
 ## The sieve: the screen earns the yields as it opens, so save once it has.
 func _show_results(kind: String) -> void:
 	var screen: ResultsScreen = load(RESULTS).instantiate()
 	screen.result = GameState.results.get(kind, {})
+	if kind == "silence":  # the arena's result says nothing of cargo or craft
+		screen.result = {"kind": kind, "reason": "destroyed", "site_id": _site}
+	screen.refinery_tier = Buildings.tier("refinery")
 	_show(screen, "done")
+	SaveGame.autosave()
+
+
+## The chase was won: the "Back safe" page, with Houston on what that was. The
+## chase carries no cargo, so it earns nothing.
+func _show_chase_home() -> void:
+	var screen: ResultsScreen = load(RESULTS).instantiate()
+	screen.result = {"reason": "returned", "kind": "chase", "site_id": _site, "banked": 0, "lost": 0}
+	_show(screen, "done")
+	screen.add_child(ChaseTalk.new(screen))
 	SaveGame.autosave()
 
 
@@ -398,6 +660,8 @@ func _preload_next_mission() -> void:
 		next = _after(next)
 		if next in SCENES:
 			_mission_scene(next)
+			if next == "chase" and not has_node("ChaseWarm"):
+				add_child(ChaseWarm.new())
 			return
 
 

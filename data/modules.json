@@ -1,8 +1,20 @@
 {
-	"shield": {"name": "Shield", "cost": {"iron": 10}, "stats": {"shield": 1}},
-	"cargo_bay": {"name": "Cargo bay", "cost": {"iron": 15}, "stats": {"cargo": 6}},
-	"battery": {"name": "Battery pack", "cost": {"ice": 10}, "stats": {"battery": 40}},
-	"sensors": {"name": "Sensors", "cost": {"lumenite": 4}, "stats": {"sensors": 1}},
-	"camera_mk2": {"name": "Camera Mk II", "cost": {"lumenite": 6}, "stats": {"camera_tier": 2}},
-	"recall_booster": {"name": "Recall booster", "cost": {"ice": 8}, "stats": {"recall": 1}}
+	"shield": {"name": "Shield", "cost": {"iron": 10}, "stats": {"shield": 1}, "requires": {},
+		"preview": {"plating": {"color": "#7fa6d9", "metallic": 0.65, "roughness": 0.18}, "bubble": "#5fd8ff"}},
+	"cargo_bay": {"name": "Cargo bay", "cost": {"iron": 15}, "stats": {"cargo": 6}, "requires": {},
+		"preview": {"parts": ["cargo_bins", "scoop"]}},
+	"battery": {"name": "Battery pack", "cost": {"ice": 10}, "stats": {"battery": 40}, "requires": {},
+		"preview": {"parts": ["battery_pack"]}},
+	"sensors": {"name": "Sensors", "cost": {"lumenite": 4}, "stats": {"sensors": 1}, "requires": {"sensor_mast": 1},
+		"preview": {"parts": ["sensor_mast"]}},
+	"camera_mk2": {"name": "Camera Mk II", "cost": {"lumenite": 6}, "stats": {"camera_tier": 2}, "requires": {"optics_lab": 1},
+		"preview": {"parts": ["camera_mk2"]}},
+	"recall_booster": {"name": "Recall booster", "cost": {"ice": 8}, "stats": {"recall": 1}, "requires": {"workshop": 1},
+		"preview": {"parts": ["recall_thrusters"]}},
+	"rover_cannon": {"name": "Rover cannon", "weapon": true, "cost": {"iron": 20}, "stats": {}, "requires": {"armoury": 1},
+		"preview": {"parts": ["cannon"]}},
+	"auto_turret": {"name": "Auto-turret", "weapon": true, "cost": {"iron": 25, "lumenite": 4}, "stats": {}, "requires": {"armoury": 2, "sensor_mast": 2},
+		"preview": {"parts": ["turret"]}},
+	"tachyon_lance": {"name": "Tachyon lance", "weapon": true, "cost": {"lumenite": 12, "areite": 1}, "stats": {}, "requires": {"armoury": 3, "water_plant": 3},
+		"preview": {"parts": ["lance"]}}
 }

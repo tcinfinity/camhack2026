@@ -1,5 +1,6 @@
 extends "res://tests/TestCase.gd"
-## CB-002 §2.3 results screen: banked regolith is sieved, shown and earned once.
+## CB-002 §2.3 results screen: banked regolith is sieved and earned once.
+## The pages themselves: test_banked_page.gd and test_lost_page.gd.
 
 var _screen: ResultsScreen
 var _dones := [0]
@@ -39,46 +40,14 @@ func test_banked_regolith_is_sieved_and_earned_once() -> void:
 	_screen.advance(60.0)
 	_screen.proceed()
 	_screen.proceed()
-	check_eq(Economy.inventory(), {"iron": 12, "ice": 4, "lumenite": 3, "rare": 0}, "deep canyon yields")
+	check_eq(Economy.inventory(), 
+			{"iron": 20, "ice": 0, "lumenite": 0, "vantrium": 0, "areite": 0, "solite": 0}, "deep canyon yields")
 	check_eq(_dones[0], 1, "done once")
 
 
 func test_the_refinery_tier_raises_the_yield() -> void:
 	_open(20, "returned", 0, 1)
-	check_eq(Economy.amount("iron"), 15, "12 x 1.25")
-
-
-func test_sieve_then_separator_then_the_breakdown() -> void:
-	_open(20)
-	check_eq(_screen.stage(), "sieve", "first")
-	check(_screen.button("continue").text.begins_with("SKIP"), "the button skips while it works")
-	_screen.advance(Tuning.RESULTS_SIEVE_S + 0.01)
-	check_eq(_screen.stage(), "separate", "second")
-	_screen.advance(Tuning.RESULTS_SEPARATE_S)
-	check_eq(_screen.stage(), "yield", "then the breakdown")
-	var text := _shown_text()
-	for part: String in ["Iron", "+12", "Ice", "+4", "Lumenite", "+3", "Rare ore", "+0", "20 units banked"]:
-		check(part in text, "%s in %s" % [part, text])
-	check(_screen.button("continue").text.begins_with("CONTINUE"), "now it continues")
-	check_eq(_dones[0], 0, "nothing until the player says")
-
-
-func test_the_button_skips_the_animation_first_then_continues() -> void:
-	_open(20)
-	_screen.button("continue").pressed.emit()
-	check_eq(_screen.stage(), "yield", "skipped to the breakdown")
-	check_eq(_dones[0], 0, "still here")
-	_screen.button("continue").pressed.emit()
-	check_eq(_dones[0], 1, "done")
-
-
-func test_a_lost_rover_says_what_was_lost() -> void:
-	_open(0, "destroyed", 7)
-	_screen.advance(60.0)
-	var text := _shown_text()
-	for part: String in ["Rover destroyed", "7 unbanked units lost", "Nothing was banked"]:
-		check(part in text, "%s in %s" % [part, text])
-	check_eq(Economy.amount("iron"), 0, "nothing earned")
+	check_eq(Economy.amount("iron"), 25, "20 x 1.25")
 
 
 func test_a_skipped_mission_has_an_empty_result() -> void:

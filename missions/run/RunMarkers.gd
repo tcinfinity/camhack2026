@@ -8,7 +8,7 @@ extends Node3D
 ## landing point is predicted from exactly that: a copy of the DISPLAYED rover is
 ## stepped forward to each command's arrival time, applying earlier commands on
 ## the way. On a flat road at constant speed a fresh command lands
-## Link.landing_distance(v) = 2 * v * delay ahead of the displayed rover; queued
+## Link.landing_distance(v) = v * (delay + FEED_DELAY) ahead of the displayed rover; queued
 ## speed changes and slopes move the markers, which is intended (§5.2).
 
 const CYAN := Color("5ce1e6")
@@ -79,6 +79,33 @@ func predict(displayed: Dictionary, seen_at: float) -> Dictionary:
 		out[e["id"]] = {"distance": ghost.distance, "x": ghost.x, "type": e["cmd"].get("type", "")}
 		ghost.apply(e["cmd"])
 	return out
+
+
+## Where the craft will be at link time `until`, given what Earth sees and every
+## command already sent: where a command arriving then takes effect.
+func craft_at(displayed: Dictionary, seen_at: float, until: float) -> RunRover:
+	var ghost := _copy_of(displayed)
+	var t := seen_at
+	for e in _sent:
+		var arrive: float = e["arrive_at"]
+		if arrive > until:
+			break
+		_step_for(ghost, arrive - t)
+		t = maxf(t, arrive)
+		ghost.apply(e["cmd"])
+	_step_for(ghost, until - t)
+	return ghost
+
+
+func _copy_of(displayed: Dictionary) -> RunRover:
+	return RunRover.from_state(displayed, level, end_distance)
+
+
+func _step_for(ghost: RunRover, seconds: float) -> void:
+	while seconds > 0.0:
+		var dt := minf(Tuning.RUN_MARKER_STEP_S, seconds)
+		ghost.step(dt)
+		seconds -= dt
 
 
 func _on_command_sent(entry: Dictionary) -> void:

@@ -13,12 +13,13 @@ extends RefCounted
 ##   shaft_x         the rig's column; the bot starts at (shaft_x, 0), heading down
 ##   strata          [{"kind": "regolith"|"sandstone"|"basalt"|"crust"|"magma", "to_m": m}]
 ##                   top down; each band runs to `to_m`
-##   deposits        [{"x", "y", "res": "iron"|"ice"|"lumenite"|"rare", "n": units}]
+##   deposits        [{"x", "y", "res": an Economy.RESOURCES id, "n": units}]
 ##   gas             [[x, y], ...]: gas pockets (sensed by gas_ahead; explode if drilled)
 ##   echoes          [{"x", "y", "contents": "rare"|"void"|"gas"}]: dense echoes; the
 ##                   contents stay "unknown" until probed or dug
 ##   cargo_max, hull, drill_tier (1..3), battery (capacity, 1 = standard),
 ##   shadow_m (radio shadow depth), time_scale (demo: < 1 is quicker),
+##   echo_res        the resource a "rare" echo holds (DigSites: the site's rarest)
 ##   consumables {id: count} (data/consumables.json; echo_probe works now)
 ##   sonar_s         seconds between pings
 ##   open            [[x, y], ...]: tunnel already dug
@@ -51,6 +52,7 @@ var charge := 1.0
 var hull := 3
 var cargo := {}   # resource -> units on board (unbanked)
 var cargo_max := 12
+var echo_res := "areite"  # what a "rare" dense echo holds: the site's rarest
 var banked := {}  # resource -> units safe at the surface
 var shadow_m := 0.0
 var consumables := {}
@@ -76,6 +78,7 @@ func _init(def: Dictionary) -> void:
 	height = int(def.get("height", 18))
 	shaft = Vector2i(int(def.get("shaft_x", 3)), 0)
 	cargo_max = int(def.get("cargo_max", 12))
+	echo_res = str(def.get("echo_res", echo_res))
 	hull = int(def.get("hull", 3))
 	_capacity = maxf(float(def.get("battery", 1.0)), 0.1)
 	var tier := clampi(int(def.get("drill_tier", 1)), 1, Tuning.DIG_DRILL_SPEED.size())
@@ -345,6 +348,39 @@ func dig_open(p: Vector2i) -> void:
 		_map(p + d)
 
 
+## What digging has changed here, in JSON-safe form for the save: tile indices dug,
+## mapped and probed, and the units left in each deposit.
+func memory() -> Dictionary:
+	var m := {"dug": [], "mapped": [], "probed": [], "ore": {}}
+	for i in _tiles.size():
+		var t := _tiles[i]
+		if t["dug"]:
+			m["dug"].append(i)
+		if t["mapped"]:
+			m["mapped"].append(i)
+		if t["echo"] != "" and t["echo"] != "unknown":
+			m["probed"].append(i)
+		if t["res"] != "":
+			m["ore"][str(i)] = t["n"]
+	return m
+
+
+## Applies memory() from an earlier dig of the same map.
+func recall(m: Dictionary) -> void:
+	for key: String in ["dug", "mapped", "probed"]:
+		for v: Variant in m.get(key, []):
+			var t := _tiles[int(v)]
+			if key != "probed":
+				t[key] = true
+			if key != "mapped" and t["echo"] != "":
+				t["echo"] = t["contents"]
+				if key == "dug" and t["contents"] == "rare":
+					t["res"] = echo_res
+	var ore: Dictionary = m.get("ore", {})
+	for i: String in ore:
+		_tiles[int(i)]["n"] = int(ore[i])
+
+
 ## Echo probe: reveals the nearest dense echo within the probe's reach (the tile ahead
 ## first). Returns its contents, or "" if there is none.
 func probe_echo() -> String:
@@ -429,7 +465,7 @@ func _finish_dig(target: Vector2i, events: Array[Dictionary]) -> void:
 	if t["echo"] != "":
 		t["echo"] = t["contents"]
 		if t["contents"] == "rare":
-			t["res"] = "rare"
+			t["res"] = echo_res
 			t["n"] = Tuning.DIG_ECHO_RARE_UNITS
 	dig_open(target)
 	pos = target

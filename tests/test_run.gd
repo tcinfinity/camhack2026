@@ -20,6 +20,7 @@ func before() -> void:
 
 
 func after() -> void:
+	Tuning.FEED_DELAY = 0.0
 	GameState.camera_tier = 1
 	if run != null:
 		run.free()
@@ -128,13 +129,23 @@ func test_visible_rover_is_drawn_from_delayed_telemetry() -> void:
 	_tick(10.0)
 	var shown: float = Link.displayed_state()["distance"]
 	var lag: float = run._rover.distance - shown
-	var expected := Tuning.RUN_SPEEDS[Tuning.RUN_START_STEP] * Link.delay
-	check_near(lag, expected, 2.5, "displayed rover is about v * delay behind")
+	var expected := Tuning.RUN_SPEEDS[Tuning.RUN_START_STEP] * Tuning.FEED_DELAY
+	check_near(lag, expected, 2.5, "displayed rover is about v * downlink delay behind")
 	check_near(run._rover_view.position.z, -shown, 0.001, "view follows displayed_state")
 
 
-func test_fresh_marker_lands_at_landing_distance() -> void:
+func test_fresh_marker_lands_at_landing_distance_with_a_live_feed() -> void:
+	_fresh_marker(0.0)
+
+
+func test_fresh_marker_lands_at_landing_distance_with_a_delayed_feed() -> void:
+	_fresh_marker(1.0)
+
+
+## `feed` is the feed delay as a fraction of d.
+func _fresh_marker(feed: float) -> void:
 	_start()
+	Tuning.FEED_DELAY = feed * Link.delay
 	_tick(4.0)  # flat road, constant speed
 	_press("move_left")
 	_tick(DT)
@@ -143,8 +154,10 @@ func test_fresh_marker_lands_at_landing_distance() -> void:
 	var got := _marker_distances()
 	check_eq(got.size(), 1, "one marker per command")
 	if got.size() == 1:
-		check_near(got[0] - float(shown["distance"]), Link.landing_distance(v), 2.0,
+		# The picture is FEED_DELAY old; the command takes delay to land.
+		check_near(got[0] - float(shown["distance"]), v * (Link.delay + Tuning.FEED_DELAY), 2.0,
 			"marker ahead of the displayed rover")
+	Tuning.FEED_DELAY = 0.0
 
 
 func test_queued_slow_down_pulls_later_markers_closer() -> void:
@@ -159,8 +172,9 @@ func test_queued_slow_down_pulls_later_markers_closer() -> void:
 	check_eq(got.size(), 2, "two markers")
 	if got.size() == 2:
 		var ahead: float = got[1] - float(Link.displayed_state()["distance"])
-		check(ahead < Link.landing_distance(v) - 2.0,
-			"lane marker %.1f m ahead, unslowed %.1f m" % [ahead, Link.landing_distance(v)])
+		# The feed itself is still d old (follow-up: it will follow FEED_DELAY).
+		var unslowed := v * (Link.delay + Tuning.FEED_DELAY)
+		check(ahead < unslowed - 2.0, "lane marker %.1f m ahead, unslowed %.1f m" % [ahead, unslowed])
 
 
 func test_markers_go_once_the_effect_is_on_screen() -> void:
@@ -527,10 +541,10 @@ func test_collected_ore_is_credited_when_earth_sees_it() -> void:
 func test_supply_crate_opens_when_passed_close() -> void:
 	_start()
 	_press("move_right")   # run_01: crate on the right at 130 m
+	var before := GameState.ore
 	while run._rover.distance < 135.0:
 		_tick(DT)
-	var before := GameState.ore
-	_tick(Link.delay + 0.5)
+	_tick(Tuning.FEED_DELAY + 0.5)
 	check_eq(GameState.ore - before, Tuning.RUN_CRATE_ORE, "crate ore credited when Earth sees it")
 
 
@@ -539,7 +553,7 @@ func test_hull_breach_restarts_at_the_checkpoint() -> void:
 	run._rover.distance = 300.0          # past the 250 m checkpoint
 	run._rover.hull = 1
 	run._rover.damage()
-	_tick(Link.delay + 0.3)
+	_tick(Tuning.FEED_DELAY + 0.3)
 	check(run._restart_in >= 0.0, "restart scheduled once Earth sees the breach")
 	_tick(Tuning.RUN_RESTART_S + 0.1)
 	check_near(run._rover.distance, 250.0, 6.0, "back at the checkpoint")
@@ -713,15 +727,35 @@ func test_signal_boost_halves_the_delay_for_5_s() -> void:
 	check_near(Link.delay_scale, 1.0, 0.001, "scale restored")
 
 
-func test_predictor_shows_the_true_rover_for_5_s() -> void:
+func test_predictor_shows_where_a_command_sent_now_lands_for_5_s() -> void:
+	for f: float in [0.0, 1.0]:
+		Tuning.FEED_DELAY = f
+		_start()
+		_tick(4.0)   # at a steady speed
+		run._rover.pick_powerup("predictor")
+		_send_and_arrive({"type": "use_powerup", "kind": "predictor"})
+		_tick(f + 0.3)
+		check(run._ghost.visible, "ghost shown")
+		var ghost_at: float = -run._ghost.position.z
+		check(ghost_at - run._rover.distance > 5.0, "ahead of the rover, not on it")
+		_tick(Link.delay)
+		check_near(run._rover.distance, ghost_at, 1.0,
+			"f=%.0f: a command sent then lands where the ghost stood" % f)
+		_tick(Tuning.RUN_PREDICTOR_S)
+		check(not run._ghost.visible, "ghost hidden again")
+		run.free()
+		run = null
+
+
+func test_predictor_ghost_follows_commands_already_in_flight() -> void:
 	_start()
+	_tick(4.0)
 	run._rover.pick_powerup("predictor")
 	_send_and_arrive({"type": "use_powerup", "kind": "predictor"})
-	check(run._ghost.visible, "ghost shown")
-	check_near(run._ghost.position.z, run._rover.get_true_state()["position"].z, 0.5,
-		"ghost at the TRUE position")
-	_tick(Tuning.RUN_PREDICTOR_S + 0.2)
-	check(not run._ghost.visible, "ghost hidden again")
+	_tick(0.3)
+	Link.send({"type": "lane_left"})
+	_tick(Link.delay - 0.1)
+	check_near(run._ghost.position.x, RunRover.lane_x(0), 0.05, "ghost already in the new lane")
 
 
 ## Time the signal-boost ramp takes at `delay` (plus a little).
@@ -809,7 +843,7 @@ func test_level_has_each_power_up_in_a_lane_tracked_as_powerup() -> void:
 	check_eq(kinds, ["booster", "predictor", "shield", "signal_boost"] as Array[String], "all four")
 
 
-func test_driving_through_a_crystal_fills_the_slot_and_earth_sees_it_late() -> void:
+func test_driving_through_a_crystal_fills_the_slot_and_earth_sees_it() -> void:
 	_start()
 	var crystal: Dictionary = {}
 	for item: Dictionary in run._course.items:
@@ -819,8 +853,7 @@ func test_driving_through_a_crystal_fills_the_slot_and_earth_sees_it_late() -> v
 	run._rover.distance = crystal["at"] - 1.0
 	_tick(0.2)
 	check_eq(run._rover.powerup, crystal["power"], "slot filled on Mars")
-	check_eq(str(Link.displayed_state().get("powerup", "")), "", "Earth doesn't know yet")
-	_tick(Link.delay + 0.3)
+	_tick(Tuning.FEED_DELAY + 0.3)   # live video: at once
 	check_eq(str(Link.displayed_state().get("powerup", "")), crystal["power"], "Earth sees it")
 
 

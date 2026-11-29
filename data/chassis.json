@@ -1,6 +1,10 @@
 {
-	"scrap_bot": {"name": "Scrap Bot", "cost": {}, "stats": {"hull": 2, "cargo": 8, "battery": 60, "camera_tier": 1, "speed_max": 2}},
-	"prospector": {"name": "Prospector", "cost": {"iron": 30, "ice": 10}, "stats": {"hull": 3, "cargo": 14, "battery": 90, "camera_tier": 1, "speed_max": 3}},
-	"hauler": {"name": "Hauler", "cost": {"iron": 80, "ice": 30, "lumenite": 5}, "stats": {"hull": 4, "cargo": 28, "battery": 120, "camera_tier": 1, "speed_max": 2}},
-	"pathfinder": {"name": "Pathfinder", "cost": {"iron": 120, "lumenite": 20, "rare": 2}, "stats": {"hull": 3, "cargo": 16, "battery": 150, "camera_tier": 2, "speed_max": 3}}
+	"scrap_bot": {"name": "Scrap Bot", "cost": {}, "stats": {"hull": 2, "cargo": 8, "battery": 60, "camera_tier": 1, "speed_max": 2}, "requires": {},
+		"preview": {"plating": {"color": "#8f7a6a", "metallic": 0.1, "roughness": 0.95}, "parts": ["patches"]}},
+	"prospector": {"name": "Prospector", "cost": {"iron": 30, "ice": 10}, "stats": {"hull": 3, "cargo": 14, "battery": 90, "camera_tier": 1, "speed_max": 3}, "requires": {"workshop": 1},
+		"preview": {}},
+	"hauler": {"name": "Hauler", "cost": {"iron": 80, "ice": 30, "lumenite": 5}, "stats": {"hull": 4, "cargo": 28, "battery": 120, "camera_tier": 1, "speed_max": 2}, "requires": {"workshop": 2},
+		"preview": {"plating": {"color": "#c9a24a", "metallic": 0.35, "roughness": 0.55}, "parts": ["armour"]}},
+	"pathfinder": {"name": "Pathfinder", "cost": {"iron": 120, "lumenite": 20, "areite": 2}, "stats": {"hull": 3, "cargo": 16, "battery": 150, "camera_tier": 2, "speed_max": 3}, "requires": {"workshop": 3},
+		"preview": {"plating": {"color": "#f1ead8", "metallic": 0.55, "roughness": 0.22}, "parts": ["light_bar"]}}
 }

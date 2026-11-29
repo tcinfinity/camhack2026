@@ -68,7 +68,7 @@ func _init() -> void:
 	delay.add_theme_constant_override("separation", 12)
 	_delta = HudStyle.floating(HudStyle.label("0.0s", 46, HudStyle.AMBER, "mono"), HudStyle.CAPS_SHADOW)
 	delay.add_child(_delta)
-	_delta_caption = HudStyle.text("ONE-WAY SIGNAL DELAY", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
+	_delta_caption = HudStyle.text("SIGNAL DELAY", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps_bold")
 	HudStyle.share_baseline(_delta_caption, _delta)
 	delay.add_child(_delta_caption)
 	add_child(delay)
@@ -86,7 +86,18 @@ func _show_tier(tier: int) -> void:
 	_tier_label.text = str(t["label"])
 
 
+## While the shown FeedView has a quality set, the badge names no tier.
+func _show_quality() -> void:
+	var feed: Variant = HUD.get("_feed")
+	if is_instance_valid(feed) and feed is FeedView and feed.quality >= 0.0:
+		_tier_name.text = "CAMERA"
+		_tier_label.text = feed.quality_label
+	elif _tier_name.text == "CAMERA":
+		_show_tier(GameState.camera_tier)
+
+
 func _process(_dt: float) -> void:
+	_show_quality()
 	var earth := HudStyle.earth_now()
 	_earth.text = "EARTH " + HudStyle.clock(earth)
 	# Frozen during a blackout, because displayed_age() keeps counting up.
@@ -104,7 +115,7 @@ func _process(_dt: float) -> void:
 	var text := "%.1fs" % Link.delay
 	if text != _shown_delay:
 		HudStyle.recolor(_delta, HudStyle.AMBER)
-		_delta_caption.text = "ONE-WAY SIGNAL DELAY"
+		_delta_caption.text = "SIGNAL DELAY"
 		if _shown_delay != "":
 			_do_pulse()
 		_shown_delay = text

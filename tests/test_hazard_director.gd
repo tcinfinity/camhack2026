@@ -27,9 +27,9 @@ func _run(seconds: float) -> void:
 		director.advance()
 
 
-func test_short_lead_is_raised_to_two_round_trips_plus_margin() -> void:
+func test_short_lead_is_raised_to_delay_plus_feed_delay_plus_margin() -> void:
 	var h := director.schedule({"type": "quake", "tiles": [], "lead": 1.0})
-	check_near(h["strike_at"] - h["warned_at"], 2.0 * 5.0 + 2.0, 0.001, "lead at 5 s delay")
+	check_near(h["strike_at"] - h["warned_at"], 5.0 + Tuning.FEED_DELAY + 2.0, 0.001, "lead at 5 s delay")
 
 
 func test_long_lead_is_kept() -> void:

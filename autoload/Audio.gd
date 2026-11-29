@@ -7,15 +7,44 @@ extends Node
 ##   Music - a delay whose time and feedback grow with Link.delay, so the music
 ##           drifts out of sync as the delay grows
 ##   SFX
+##   Comms - Houston's voice-over through RadioFilter: subtle near Earth, worse
+##           from Mars (narrower, more static, slight dropouts)
+##   Voice - the narrator, dry with a touch of room
+##   Solkin - the Martians: pitched down, with a long, wide echo
 ## Swap points for recorded audio: put a file path in SFX_FILES / MUSIC_FILES
 ## (or "audio" in story/radio.json) and it is used instead of the tone.
+## Voice-over clips are found by line id, else by text (VoiceLines); see voice().
 
 const MIX_RATE := 22050
 const SFX_FILES := {}    # id -> "res://audio/....ogg"
-const MUSIC_FILES := {}  # track -> "res://audio/....ogg"
+## track -> file. The tutorial (the launch) has its own theme; everything else
+## shares the soundtrack, which carries on between scenes without restarting.
+const TUTORIAL_THEME := "res://audio/music/dunes_of_tharsis.mp3"
+const SOUNDTRACK := "res://audio/music/beyond_the_red.mp3"
+const MUSIC_FILES := {
+	"launch": TUTORIAL_THEME,
+	"menu": SOUNDTRACK,
+	"run": SOUNDTRACK,
+	"mining": SOUNDTRACK,
+	"landing": SOUNDTRACK,
+	"dig": SOUNDTRACK,
+}
 const MUSIC_ROOTS := {"launch": 220.0, "run": 196.0, "mining": 174.6}
 const SFX_VOICES := 8
-const MUSIC_DB := -14.0
+const MUSIC_DB := -14.0        # the generated tones
+const MUSIC_FILE_DB := -11.0   # recorded tracks, under the voice-over
+const DROPOUT_S := 0.07        # how long a radio dropout lasts
+const DROPOUT_DB := -30.0
+const VOICE_TAIL_S := 0.4      # the silence a clip ends on: dropping it cuts nothing
+## The line each voice slider plays as its sample.
+const PREVIEW_LINES := {
+	"narration": "title:intro",
+	"radio": "radio:launch_e_tower",
+	"solkin": "solkin:run_to_the_mine:150",
+}
+
+## Scene cues (CB-005): Audio.cues.play / loop / stop. See audio/cues/Cues.gd.
+var cues: Cues
 
 var _sfx: Dictionary = {}   # id -> AudioStream
 var _players: Array[AudioStreamPlayer] = []
@@ -24,6 +53,17 @@ var _music: AudioStreamPlayer
 var _radio: AudioStreamPlayer
 var _music_track := ""
 var _music_delay: AudioEffectDelay
+var _voice: AudioStreamPlayer
+var _voice_queue: Array[Dictionary] = []  # {stream, id, role}
+var _line := {}                 # the one being said, {} = quiet
+var _line_t := 0.0              # how long it has been
+var _voice_role := ""
+var _static: AudioStreamPlayer
+var _radio_location := "menu"
+var _dropout_left := 0.0
+var _music_base_db := MUSIC_DB  # before ducking
+var _duck := 0.0                # dB taken off the music right now
+var _preview: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -41,14 +81,31 @@ func _ready() -> void:
 	_radio = AudioStreamPlayer.new()
 	_radio.bus = "Radio"
 	add_child(_radio)
+	_voice = AudioStreamPlayer.new()
+	_voice.finished.connect(_on_voice_finished)
+	add_child(_voice)
+	_static = AudioStreamPlayer.new()
+	_static.bus = "Comms"
+	_static.stream = _static_loop()
+	add_child(_static)
+	set_radio_location(_radio_location)
+	get_tree().node_added.connect(_on_node_added)
+	cues = Cues.new()
+	add_child(cues)   # after the buses: its players are on "SFX"
+	_preview = AudioStreamPlayer.new()
+	add_child(_preview)
+	var unattended := GameState.demo_mode or GameState.has_arg("--demo") or GameState.has_arg("--autoplay") \
+			or GameState.has_arg("--capture") or DisplayServer.get_name() == "headless"
+	AudioSettings.apply(AudioSettings.at_start(GraphicsSettings.current.volumes, unattended))
 	Link.delay_changed.connect(_on_delay_changed)
 	Link.radio_arrived.connect(_on_radio_arrived)
 	_on_delay_changed(Link.delay)
 
 
 ## Plays a one-shot placeholder sound. ids: "alarm", "packet", "impact", "pickup",
-## "powerup", "upload", "click".
-func sfx(id: String) -> void:
+## "powerup", "upload", "click", "coin" (a counter tick), "chime" (all counted).
+## `pitch` scales the playback rate.
+func sfx(id: String, pitch := 1.0) -> void:
 	if _silent():
 		return
 	var stream := _sfx_stream(id)
@@ -58,33 +115,264 @@ func sfx(id: String) -> void:
 	var p := _players[_next_player]
 	_next_player = (_next_player + 1) % _players.size()
 	p.stream = stream
+	p.pitch_scale = pitch
 	p.play()
 
 
-## Starts looping music for a mission ("launch", "run", "mining", "" to stop).
+## Starts looping music: a mission ("launch", "run", "mining", ...), "menu"
+## (splash, hub, cards) or "" to stop. A track that uses the file already
+## playing keeps playing from where it is.
 func music(track: String) -> void:
 	if track == _music_track:
 		return
+	var file: String = MUSIC_FILES.get(track, "")
+	var playing_file: String = MUSIC_FILES.get(_music_track, "")
 	_music_track = track
+	if file != "" and file == playing_file and _music.playing:
+		return
 	_music.stop()
 	if track == "" or _silent():
 		return
-	if MUSIC_FILES.has(track):
-		_music.stream = load(MUSIC_FILES[track])
+	if file != "":
+		var stream: AudioStream = load(file)
+		if stream is AudioStreamMP3:
+			(stream as AudioStreamMP3).loop = true
+		_music.stream = stream
+		_music_base_db = MUSIC_FILE_DB
 	else:
-		_music.stream = _music_loop(MUSIC_ROOTS.get(track, 196.0))
+		_music.stream = generated_track(track)
+		_music_base_db = MUSIC_DB
+	_music.volume_db = _music_base_db - _duck
 	_music.play()
 
 
+## The synthesised loop of a track with no file: a boss loop, else an arpeggio.
+func generated_track(track: String) -> AudioStream:
+	var boss := BossMusic.stream(track)
+	return boss if boss != null else _music_loop(MUSIC_ROOTS.get(track, 196.0))
+
+
+## The music's level now, ducking included.
+func music_db() -> float:
+	return _music.volume_db
+
+
+## Moves the music towards ducked (someone is speaking) or full by dt seconds:
+## down quickly, back up gently.
+func duck(dt: float, speaking: bool) -> void:
+	var target: float = Tuning.MUSIC_DUCK_DB if speaking else 0.0
+	var rate := Tuning.MUSIC_DUCK_DB / (Tuning.MUSIC_DUCK_IN_S if speaking else Tuning.MUSIC_DUCK_OUT_S)
+	_duck = move_toward(_duck, target, rate * dt)
+	_music.volume_db = _music_base_db - _duck
+
+
+## Plays a short sample at a slider's level. Returns the bus used.
+func preview(channel: String) -> String:
+	_preview.bus = {"music": "Music", "narration": "Voice", "radio": "Comms",
+			"solkin": "Solkin"}.get(channel, "SFX")
+	_preview.stream = preview_stream(channel)
+	if not _silent():
+		_preview.play()
+	return _preview.bus
+
+
+func preview_stream(channel: String) -> AudioStream:
+	var stream: AudioStream = null
+	if PREVIEW_LINES.has(channel):
+		stream = _voice_stream("", PREVIEW_LINES[channel])
+	return stream if stream != null else _sfx_stream("pickup")
+
+
+## The track id music() was last given ("" = silence).
+func music_track() -> String:
+	return _music_track
+
+
 func _on_radio_arrived(line_id: String, _lateness: float) -> void:
-	if _silent():
-		return
 	var path := RadioLines.audio(line_id)
 	if path != "" and ResourceLoader.exists(path):
 		_radio.stream = load(path)
+		if not _silent():
+			_radio.play()
+	elif voice(RadioLines.text(line_id), "control", "radio:" + line_id) <= 0.0:
+		_squelch()  # not recorded yet: the link still clicks
+
+
+## Speaks a line of dialogue with its recorded voice-over. role: "control"
+## (Houston, over the radio), "narrator" or "solkin". id: the line's stable id
+## (VoiceLines), so a changed line still plays. Houston and the Solkin wait for
+## whichever of them is speaking; the narrator (a new card or title) cuts in.
+## Returns the clip's length in seconds (0 when there is no clip), also in
+## headless runs, where nothing is played.
+func voice(text: String, role := "control", id := "") -> float:
+	var texts: Array[String] = [text]
+	var ids: Array[String] = [id]
+	return voice_lines(texts, role, ids)
+
+
+## Speaks several lines one after the other (a story card). Returns the total length.
+func voice_lines(texts: Array[String], role := "narrator", ids: Array[String] = []) -> float:
+	var lines: Array[Dictionary] = []
+	var total := 0.0
+	for i in texts.size():
+		var id: String = ids[i] if i < ids.size() else ""
+		var stream := _voice_stream(texts[i], id)
+		if stream != null:
+			lines.append({"stream": stream, "id": id if id != "" else texts[i], "role": role})
+			total += stream.get_length()
+	if role == "narrator" or _line.get("role", "narrator") == "narrator":
+		stop_voice()
+		_voice_queue.append_array(lines)
+		_next_voice()
+		return total
+	if lines.is_empty():
+		return total  # not recorded: nothing to cut for
+	# A teach page replaces the one before it: only the page on screen is read.
+	if str(lines[0]["id"]).begins_with("teach:"):
+		_voice_queue = _voice_queue.filter(func(l: Dictionary) -> bool: return not str(l["id"]).begins_with("teach:"))
+		if str(_line["id"]).begins_with("teach:"):
+			_voice_queue = lines + _voice_queue
+			_next_voice()
+			return total
+	_voice_queue.append_array(lines)
+	advance_voice(0.0)  # the one before may have finished its word
+	return total
+
+
+## A screen change: cuts the line being said and drops those waiting.
+func stop_voice() -> void:
+	if not _line.is_empty() and _line_t < _speaking_s(_line) - VOICE_TAIL_S:
+		_log("VOICE CUT %s %.1f s left" % [_line["id"], _speaking_s(_line) - _line_t])
+	for l in _voice_queue:
+		_log("VOICE CUT %s never said" % l["id"])
+	_voice_queue.clear()
+	_line = {}
+	if _voice != null:
+		_voice.stop()
+		_static.stop()
+
+
+## The id of the line being said ("" = quiet).
+func voice_line() -> String:
+	return str(_line.get("id", ""))
+
+
+func is_speaking() -> bool:
+	return _voice != null and _voice.playing
+
+
+## The bus the line being (or last) spoken uses.
+func voice_bus() -> String:
+	return {"control": "Comms", "narrator": "Voice", "solkin": "Solkin"}.get(_voice_role, "Voice")
+
+
+## Moves the line being said on by dt seconds. A waiting line starts when it
+## ends, or, after a countdown number, as soon as the word is out.
+func advance_voice(dt: float) -> void:
+	if _line.is_empty():
+		return
+	_line_t += dt
+	var length: float = (_line["stream"] as AudioStream).get_length()
+	if not _voice_queue.is_empty() and _speaking_s(_line) < length and _line_t >= _speaking_s(_line):
+		_next_voice()
+	elif _silent() and _line_t >= length:
+		_next_voice()  # no player to say it has finished
+
+
+## How long a line holds the channel: a countdown number's clip is mostly the
+## silence after the word, and the next number must land on its second.
+func _speaking_s(line: Dictionary) -> float:
+	var length: float = (line["stream"] as AudioStream).get_length()
+	return minf(Tuning.VOICE_COUNT_WORD_S, length) if line["id"] in Tuning.VOICE_COUNT_LINES else length
+
+
+## The demo soak reads these to check that no line is cut.
+func _log(what: String) -> void:
+	if GameState.has_arg("--soak"):
+		print(what)
+
+
+## Where Houston is heard from: a mission id, or "menu" (Earth's side).
+func set_radio_location(location: String) -> void:
+	_radio_location = location
+	var bus := AudioServer.get_bus_index("Comms")
+	RadioFilter.apply(bus, RadioFilter.strength(location))
+	_static.volume_db = RadioFilter.params(RadioFilter.strength(location))["static_db"]
+
+
+func radio_location() -> String:
+	return _radio_location
+
+
+## A mission scene (res://missions/<id>/...) sets the radio while it is in the tree.
+func _on_node_added(node: Node) -> void:
+	if not node is Mission:
+		return
+	var parts := node.scene_file_path.trim_prefix("res://").split("/")
+	if parts.size() < 2 or parts[0] != "missions":
+		return
+	var id := parts[1]
+	set_radio_location(id)
+	node.tree_exiting.connect(func() -> void:
+		if _radio_location == id:
+			set_radio_location("menu"), CONNECT_ONE_SHOT)
+
+
+func _next_voice() -> void:
+	_voice.volume_db = 0.0
+	_dropout_left = 0.0
+	_line_t = 0.0
+	if _voice_queue.is_empty():
+		_line = {}
+		_voice.stop()
+		_static.stop()
+		return
+	_line = _voice_queue.pop_front()
+	_voice_role = _line["role"]
+	_log("VOICE " + str(_line["id"]))
+	if _silent():
+		return
+	_voice.stream = _line["stream"]
+	_voice.bus = voice_bus()
+	_voice.play()
+	if _voice_role == "control":
+		_squelch()
+		_static.play()
 	else:
-		_radio.stream = _sfx_stream("radio")
+		_static.stop()
+
+
+func _on_voice_finished() -> void:
+	if _voice_role == "control":
+		_squelch()  # the key click as Houston lets go
+	_next_voice()
+
+
+func _squelch() -> void:
+	if _silent():
+		return
+	_radio.stream = _sfx_stream("radio")
 	_radio.play()
+
+
+## Ducks the music under any voice; slight radio dropouts while Houston talks.
+func _process(delta: float) -> void:
+	advance_voice(delta)
+	duck(delta, _voice.playing)
+	if not _voice.playing or _voice_role != "control":
+		return
+	if _dropout_left > 0.0:
+		_dropout_left -= delta
+		if _dropout_left <= 0.0:
+			_voice.volume_db = 0.0
+	elif randf() < RadioFilter.params(RadioFilter.strength(_radio_location))["dropouts_per_s"] * delta:
+		_dropout_left = DROPOUT_S
+		_voice.volume_db = DROPOUT_DB
+
+
+func _voice_stream(text: String, id := "") -> AudioStream:
+	var path := VoiceLines.clip(text, id)
+	return load(path) if path != "" else null
 
 
 ## Headless runs (tests, CI) have no listener, and a stream still playing at
@@ -105,7 +393,7 @@ func _on_delay_changed(d: float) -> void:
 
 
 func _make_buses() -> void:
-	for bus_name: String in ["Radio", "Music", "SFX"]:
+	for bus_name: String in ["Radio", "Music", "SFX", "Comms", "Voice", "Solkin"]:
 		if AudioServer.get_bus_index(bus_name) != -1:
 			continue
 		var idx := AudioServer.bus_count
@@ -122,12 +410,44 @@ func _make_buses() -> void:
 				dist.mode = AudioEffectDistortion.MODE_LOFI
 				dist.drive = 0.25
 				AudioServer.add_bus_effect(idx, dist)
+			"Comms":
+				RadioFilter.build(idx)
+				_add_lift(idx, Tuning.HOUSTON_GAIN_DB)
+			"Voice":
+				var room := AudioEffectReverb.new()
+				room.room_size = 0.25
+				room.wet = 0.08
+				room.dry = 1.0
+				AudioServer.add_bus_effect(idx, room)
+				_add_lift(idx, Tuning.NARRATOR_GAIN_DB)
+			"Solkin":
+				var shift := AudioEffectPitchShift.new()
+				shift.pitch_scale = 0.82
+				AudioServer.add_bus_effect(idx, shift)
+				var chorus := AudioEffectChorus.new()
+				chorus.wet = 0.35
+				AudioServer.add_bus_effect(idx, chorus)
+				var echo := AudioEffectReverb.new()
+				echo.room_size = 0.85
+				echo.spread = 1.0
+				echo.wet = 0.3
+				echo.dry = 0.9
+				AudioServer.add_bus_effect(idx, echo)
 			"Music":
 				_music_delay = AudioEffectDelay.new()
 				_music_delay.dry = 1.0
 				_music_delay.tap1_level_db = -8.0
 				_music_delay.tap2_active = false
 				AudioServer.add_bus_effect(idx, _music_delay)
+
+
+## The game's own gain for a voice, kept off the bus volume (the player's slider)
+## and limited so it never clips.
+func _add_lift(bus: int, gain_db: float) -> void:
+	var lift := AudioEffectHardLimiter.new()
+	lift.pre_gain_db = gain_db
+	lift.ceiling_db = -1.0
+	AudioServer.add_bus_effect(bus, lift)
 
 
 func _sfx_stream(id: String) -> AudioStream:
@@ -153,6 +473,13 @@ func _sfx_stream(id: String) -> AudioStream:
 				stream = _wav([[523.0, 0.06, 0.4], [659.0, 0.06, 0.4], [784.0, 0.06, 0.4], [1046.0, 0.14, 0.4]], "sine")
 			"upload":
 				stream = _wav([[400.0, 0.08, 0.35], [600.0, 0.08, 0.35], [900.0, 0.08, 0.35], [1200.0, 0.12, 0.35]], "square")
+			"uplink":   # cargo safe in orbit: two rising notes, the second ringing on
+				stream = _wav([[784.0, 0.11, 0.4], [1175.0, 0.09, 0.45], [1175.0, 0.2, 0.25]], "sine")
+			"coin":
+				stream = _wav([[1318.5, 0.035, 0.3], [1975.5, 0.11, 0.25]], "sine")
+			"chime":
+				stream = _wav([[1046.5, 0.09, 0.35], [1318.5, 0.09, 0.35], [1568.0, 0.09, 0.35],
+						[2093.0, 0.4, 0.3]], "sine")
 			"radio":
 				stream = _wav([[0.0, 0.07, 0.3], [1200.0, 0.05, 0.2]], "noise")
 	if stream != null:
@@ -189,6 +516,24 @@ func _wav(notes: Array, wave: String) -> AudioStreamWAV:
 	return wav
 
 
+## Two seconds of faint hiss, looped under Houston's lines.
+func _static_loop() -> AudioStreamWAV:
+	var data := PackedByteArray()
+	data.resize(2 * MIX_RATE * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2
+	for i in data.size() / 2:
+		data.encode_s16(i * 2, int(rng.randf_range(-1.0, 1.0) * 16000.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = MIX_RATE
+	wav.stereo = false
+	wav.data = data
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = data.size() / 2
+	return wav
+
+
 ## An 8-second soft arpeggio loop on `root` Hz.
 func _music_loop(root: float) -> AudioStreamWAV:
 	var steps := [0, 7, 12, 15, 12, 7, 3, 10]
@@ -216,5 +561,7 @@ func _notification(what: int) -> void:
 ## Stops music, radio and every sound effect.
 func _stop_all() -> void:
 	_music_track = ""
-	for p: AudioStreamPlayer in _players + [_music, _radio]:
+	_voice_queue.clear()
+	_line = {}
+	for p: AudioStreamPlayer in _players + [_music, _radio, _voice, _static, _preview]:
 		p.stop()

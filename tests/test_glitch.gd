@@ -59,6 +59,7 @@ func test_suppress_blocks_glitches() -> void:
 func test_no_glitch_in_a_banners_final_second() -> void:
 	HUD.banner("IMPACT IMMINENT", "danger", 3.0)
 	check(_g.can_glitch(), "allowed with 3 s left")
+	Link.advance(2.2)
 	HUD._banner.advance(2.2)
 	check(not _g.can_glitch(), "blocked in the final second")
 

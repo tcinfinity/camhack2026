@@ -1,63 +1,82 @@
 # Last Signal
 
-CamHack 2026 · theme: Out of Sync. You are mission control on Earth, driving a rover on Mars. **You see the past, you control the future.**
+CamHack 2026 · theme: **Out of Sync**.
+
+You are mission control on Earth, driving a rover on Mars. Every order takes time to arrive, so you steer for where things will be. Launch from Earth, cross an asteroid field, land in a dust storm, then work from a base: endless prospecting runs for ore and deep digs that you program with blocks.
+
+The video is live by default and only commands are delayed (`Tuning.FEED_DELAY = 0`; F9 changes it in play).
 
 Godot 4.7.2, GDScript only.
 
 ## Run
 
 ```sh
-tools/godot.sh --path .                       # full flow from the title
-tools/godot.sh --path . -- --demo             # short demo mode (~2 min)
-tools/godot.sh --path . -- --demo --autoplay  # the demo plays itself (attract mode)
-tools/godot.sh --path . -- --mission=run      # start at a mission: launch | run | mining
-tools/godot.sh --path . res://missions/run/Run.tscn   # one scene alone
-tools/check.sh                                # import + tests + headless boot (what CI runs)
+tools/godot.sh --path .                                    # the game, from the splash
+tools/godot.sh --path . --fullscreen -- --demo             # the short presentation version
+tools/godot.sh --path . -- --demo --autoplay               # the demo plays itself (about 3 minutes)
+tools/godot.sh --path . res://missions/run/Run.tscn        # one scene alone
+tools/check.sh                                             # import + tests + headless boot (what CI runs)
 ```
 
 `tools/godot.sh` uses `$GODOT`, then `~/Applications/Godot-4.7.2.app`, then `godot` on the PATH, then `/Applications/Godot.app`.
 
+### `--demo`
+
+Shorter missions, cards continue by themselves, New Game is selected on the splash, and the surface run banks and returns by itself if you do not. The flow is splash → launch → card → landing → globe → loadout → run → results → globe → loadout → dig → results → end card. CB-004 replaces the dig in the demo with a chase and a cliffhanger; that is **not on `main` yet**.
+
+### Flags (after `--`)
+
+| Flag | Does |
+|---|---|
+| `--demo` | the presentation version |
+| `--autoplay` | the game plays itself |
+| `--mission=<id>` | start at `launch`, `landing`, `run`, `dig` or `mining` (`run` here is the old story run, `mining` is no longer in the flow) |
+| `--step=<step>` | start at any step of the flow, e.g. `globe`, `loadout`, `results:dig` |
+| `--dev-panel` | open the dev panel at start |
+| `--run-echo` | turn on the Echo Hurler in prospecting runs |
+
+Scenes that run alone: `res://base/Base.tscn`, `res://bosses/MirrorArena.tscn`, `res://combat/CombatDemo.tscn`, `res://enemies/HurlerDemo.tscn`, `res://cutscenes/CutsceneDemo.tscn`, `res://cutscenes/CliffhangerDemo.tscn`, `res://mechanics/surfaces/IceDemo.tscn`.
+
 ## Controls
 
+| Where | Keys |
+|---|---|
+| Menus, cards, loadout, results | **Space** to continue; mouse |
+| Countdown and Mars burn | hold **Space**; **Enter** skips the ascent cutscene |
+| Asteroid field | **W A S D** steer |
+| Mars approach | **W / S** raise / lower the periapsis |
+| Landing | **W A S D** tilt, **Space / Shift** throttle up / down, **E** cut engines, **Enter** skips the entry cutscene |
+| Globe | drag to rotate, scroll to zoom, click a site; **Space** surface run, **G** deep dig (once a run has found a deposit), **Esc** close |
+| Surface run | **W / S** speed, **A / D** lane, **Space** jump, **E** power-up, **B** bank, **R** return |
+| Deep dig | drag blocks, **UPLOAD**, "Simulate on mapped area" |
+| Anywhere | **Esc** settings (graphics, frame rate, volume) |
+
+The arrow keys work as well as W A S D.
+
+### Developer keys
+
 | Key | Action |
 |---|---|
-| W / S | speed up / slow down (run), move (launch) |
-| A / D | lane left / right (run), move (launch) |
-| Space | throttle (launch), jump (run), continue (cards) |
-| E | use power-up |
-| mouse | drag blocks in the Mining editor; click a palette block to append it |
-| F1 | skip mission |
+| **Shift+Enter** / F1 | skip the current mission or screen |
+| `` ` `` or `§` | dev panel (delay, video delay, camera, skip, blackout, refill hull, glitch) |
+| **−** / **=** | delay multiplier down / up by 0.1 (×1.0 is the game as designed; it stays until changed) |
 | F2 / F3 | delay −/+ 0.5 s |
-| F4 | trigger blackout |
-| F5 | toggle true-position ghost |
+| F4 | blackout |
+| F5 | show the true position |
 | F6 | force a stream glitch |
-| F7 | spawn a falling rock |
-| F8 | cycle the camera tier Mk I → IV |
-| F9 | cycle the return delay ×1.0 / ×0.5 / ×0.0 |
-
-**Without the Fn row (MacBook):** these work alongside the F keys, everywhere (title, globe, cards, missions) and never reach the Mining editor.
-
-| Key | Action |
-|---|---|
-| ` (US) or § (UK), the key left of 1 | open / close the **dev panel** (mouse): delay slider, return delay, camera Mk I–IV, skip mission, trigger blackout, refill hull, force glitch, and a status line |
-| − / = | lower / raise the **delay multiplier** by 0.1 (×0.0 to ×1.5; a notification shows the new one-way delay). It stays across missions until you change it; ×1.0 is the game as designed |
-| Shift + Enter | skip the current mission or screen (same as F1) |
+| F7 | falling rock |
+| F8 | camera tier Mk I → IV |
+| F9 | video delay 0 → 0.5 → 2.0 s |
 
 ## Where things are
 
-- `agent-build-prompt.md`: the product brief. `docs/change-briefs/`: approved changes on top of it (CB-001, CB-002).
-- `docs/CONTRACTS.md`: the shared APIs (Link, HUD, FeedView, GameState, command and program formats).
-- `docs/STATUS.md`: milestones, owners, blockers, demo checklist.
-- `DECISIONS.md`: decisions and assumptions.
+- `docs/pitch/`: the [3-minute demo script](docs/pitch/demo-script.md) and the [pitch](docs/pitch/pitch.md).
+- `agent-build-prompt.md`: the product brief. `docs/change-briefs/`: approved changes, CB-001 to CB-004; the newest wins.
+- `docs/CONTRACTS.md`: the shared APIs. `autoload/Link.gd` is the delay engine; `autoload/Tuning.gd` holds every number.
+- `docs/STATUS.md`: milestones and what is left. `DECISIONS.md`: decisions and assumptions.
 - `docs/design/`: look and HUD references.
 - `AGENTS.md`: rules for the agents working on this repo.
 
 ## State
 
-Tag `demo-v0.4`. Flow: title → intro → site globe → Launch → Run to the Mine → Mining (Deep Canyon, level 4c with the solar-conjunction blackout) → end card, with story cards between.
-
-Change brief CB-001 is in: camera tiers Mk I–IV (F8 cycles them; Run upgrades to Mk II part-way), a low-sun lighting rig with a dirt-track road and canyon terrain, the panel-free HUD in Barlow, mining hazards with warnings, ABORT / RETREAT and sensor blocks, and the holographic site globe.
-
-In `--demo` the whole run takes a little over 2 minutes. Mining starts at 4c with a blind program loaded; wrap its move in `if rock ahead` (three drags) and upload before the conjunction.
-
-Left: a human playtest pass and balance; the objective block and loss-of-signal restyle; tier extras. Behind flags that are off: the Solkin encounter. Not built: upgrade shop, 2-player boss. See `docs/STATUS.md`.
+The demo path above works by tests and the autoplay run. The base, upgrades and logistics pages open from the globe's tabs; the combat, boss, Echo and ice work is partly built and mostly reached only through the scenes listed above. See `docs/STATUS.md`.

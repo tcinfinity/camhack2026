@@ -6,15 +6,30 @@ extends Control
 ## resource panel; a briefing card offering a surface run or, where a deposit
 ## is known, a deep dig, then `launch(site_id, kind)`. Drag to rotate, scroll
 ## to zoom a little. Text uses the HUD style (read only). Owner: A.
+## CB-003: the tab row opens BASE, UPGRADES and LOGISTICS over the globe;
+## LOADOUT launches the open (or first open) site's surface run.
+## CB-004: from chapter 3 (the first Echo) the globe page offers the chase.
+## #232: from chapter 6 it offers The Silence's readiness list, and in the final
+## chapter the volcanic site is on the globe; its list leads to `face_silence`.
 ##
 ## Run alone: tools/godot.sh --path . res://scenes/Globe.tscn
 ## Capture:   ... -- --capture=out/globe.png --capture-after=2 [--globe-select=deep_canyon]
 ##            [--globe-explored=deep_canyon] [--globe-deposit=deep_canyon] [--globe-prospect=ash_ridge]
+##            [--globe-page=base|upgrades|logistics]
 
 ## kind: "run" (surface run) or "dig" (deep dig).
 signal launch(site_id: String, kind: String)
+## CB-004: the player goes after the Echo.
+signal chase
+## The player engages The Silence (or goes to fit out for it).
+signal face_silence
 
 const SHADER := preload("res://fx/hologram_globe.gdshader")
+const BASE := "res://base/Base.tscn"
+const SILENCE_BRIEFING := "res://bosses/silence/SilenceBriefing.tscn"
+const SILENCE_SPOT := {"lat": -32.0, "lon": 22.0}  # the volcanic ground, apart from the sites
+const SILENCE_PIN := "silence"
+const LOGISTICS := "res://logistics/ShipmentsPanel.tscn"
 const BG_TOP := Color("0a0f1a")
 const BG_BOTTOM := Color("03050a")
 const SPIN := 0.07            # idle rotation, rad/s
@@ -22,14 +37,19 @@ const DRAG_RAD_PER_PX := 0.006
 const ZOOM_MIN := 4.2
 const ZOOM_MAX := 5.8
 const PIN_PICK_PX := 34.0
-const RESOURCE_NAMES := {"iron": "Iron", "ice": "Ice", "lumenite": "Lumenite", "rare": "Rare ore"}
+const RESOURCE_NAMES := Economy.NAMES
 const LABEL_GAP := 14.0
 const STATE_TEXT := {"locked": "LOCKED", "available": "AVAILABLE", "explored": "EXPLORED", "depleted": "DEPLETED"}
 
 var sites: Array[Dictionary] = []
 var selected := ""             # site id whose briefing is open
-var _resources: Label
+var page := "globe"            # "globe" | "base" | "upgrades" | "logistics"
+var tabs: HubTabs
+var _page: Control             # what covers the globe on other pages
+var _resources: ResourceStrip
 var hovered := ""
+var briefing: Control          # The Silence's readiness list while open
+var _silence_pin: MeshInstance3D
 var _view: SubViewport
 var _screen: TextureRect
 var _cam: Camera3D
@@ -50,10 +70,17 @@ var _t := 0.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sites = SiteCatalog.all()
+	if GameState.has_arg("--globe-chapter"):  # captures: the chase on offer
+		GameState.chapter = int(GameState.arg_value("--globe-chapter"))
 	_build_backdrop()
 	_build_world()
 	_build_overlay()
 	_build_briefing()
+	_build_silence_pin()
+	tabs = HubTabs.new()
+	tabs.pressed.connect(show_page)
+	add_child(tabs)
+	SiteRegistry.check_unlocks()
 	GameState.site_changed.connect(func(_id: String) -> void: _refresh_states())
 	_refresh_states()
 	Economy.changed.connect(_refresh_resources)
@@ -70,7 +97,7 @@ func _ready() -> void:
 	var deposit := GameState.arg_value("--globe-deposit")  # captures: hub states
 	if deposit != "":
 		GameState.story["deposits"] = [deposit]
-		Economy.earn({"iron": 42, "ice": 17, "lumenite": 6, "rare": 1})
+		Economy.earn({"iron": 42, "ice": 17, "lumenite": 6, "vantrium": 1})
 	var prospect := GameState.arg_value("--globe-prospect")
 	if prospect != "":
 		SiteRegistry.from_dict({prospect: {"found": true, "progress_m": 2000.0, "target_m": 5000.0}})
@@ -78,6 +105,58 @@ func _ready() -> void:
 	var pre := GameState.arg_value("--globe-select")
 	if pre != "":
 		select(pre)
+	var start := GameState.arg_value("--globe-page")
+	if start != "":
+		show_page(start)
+
+
+## What covers the globe, or null on the globe page.
+func page_node() -> Control:
+	return _page
+
+
+## A tab: "loadout" leaves for the loadout screen, the rest change the page.
+func show_page(which: String) -> void:
+	if which == "loadout":
+		show_page("globe")
+		proceed()
+		return
+	if which == page:
+		return
+	close_silence()
+	var from_base := page in ["base", "upgrades"]
+	page = which
+	tabs.show_active(page)
+	close_briefing()
+	_overlay.visible = page == "globe"
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if page == "globe" else SubViewport.UPDATE_DISABLED
+	if _page != null and not (from_base and page in ["base", "upgrades"]):
+		remove_child(_page)
+		_page.queue_free()
+		_page = null
+	if page == "globe":
+		_refresh_states()
+		_refresh_resources()
+		return
+	if _page == null:
+		_open_page()
+	if page != "logistics":
+		_page.show_tab(page)
+
+
+func _open_page() -> void:
+	if page == "logistics":
+		_page = LoadoutScreen.backdrop()
+		_page.mouse_filter = Control.MOUSE_FILTER_STOP
+		var panel: Control = (load(LOGISTICS) as PackedScene).instantiate()
+		panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_page.add_child(panel)
+	else:
+		_page = (load(BASE) as PackedScene).instantiate()
+	add_child(_page)
+	if page != "logistics":
+		_page.ui.tabs.visible = false
+	move_child(tabs, -1)
 
 
 ## Opens the briefing for an available or explored site and turns it to face
@@ -124,9 +203,38 @@ func close_briefing() -> void:
 	_brief.visible = false
 
 
+## The final fight's site is up: the final chapter, the fight not yet won.
+static func silence_on_globe() -> bool:
+	return _silence_listed() and GameState.chapter >= 7
+
+
+## The readiness list can be read: from the chapter that asks for it (CB-003 §6.1).
+static func _silence_listed() -> bool:
+	return not GameState.demo_mode and GameState.chapter >= 6 and not StoryDirector.flag("silence_defeated")
+
+
+## The readiness list over the hub.
+func open_silence() -> void:
+	if briefing != null or not _silence_listed():
+		return
+	close_briefing()
+	briefing = (load(SILENCE_BRIEFING) as PackedScene).instantiate()
+	briefing.site_open = silence_on_globe()
+	briefing.engage.connect(face_silence.emit)
+	briefing.back.connect(close_silence)
+	add_child(briefing)
+	Audio.sfx("click")
+
+
+func close_silence() -> void:
+	if briefing != null:
+		briefing.queue_free()
+		briefing = null
+
+
 ## Screen position of a site's pin (overlay coordinates) and whether it faces us.
 func pin_screen(site_id: String) -> Dictionary:
-	var head: Node3D = _pins.get(site_id)
+	var head: Node3D = _silence_pin if site_id == SILENCE_PIN else _pins.get(site_id)
 	if head == null or _cam == null:
 		return {"pos": Vector2.ZERO, "front": false}
 	var p := head.global_position
@@ -146,6 +254,8 @@ func _process(delta: float) -> void:
 		var head: Node3D = _pins[id]
 		if _state(id) == "available":
 			head.scale = Vector3.ONE * (1.0 + 0.15 * sin(_t * 4.0))
+	if _silence_pin != null:
+		_silence_pin.scale = Vector3.ONE * (1.4 + 0.4 * sin(_t * 3.0))
 	_overlay.queue_redraw()
 
 
@@ -176,6 +286,13 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if page != "globe":
+		return
+	if briefing != null:
+		if event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			close_silence()
+		return
 	if selected != "" and (event.is_action_pressed("primary") or event.is_action_pressed("ui_accept")):
 		get_viewport().set_input_as_handled()
 		confirm()
@@ -190,7 +307,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _click(at: Vector2) -> void:
 	var id := _pin_at(at)
-	if id != "":
+	if id == SILENCE_PIN:
+		open_silence()
+	elif id != "":
 		select(id)
 
 
@@ -205,6 +324,10 @@ func _pin_at(at: Vector2) -> String:
 		if d < best_d:
 			best_d = d
 			best = s["id"]
+	if _silence_pin != null:
+		var ps := pin_screen(SILENCE_PIN)
+		if ps["front"] and (ps["pos"] as Vector2).distance_to(at) < best_d:
+			best = SILENCE_PIN
 	return best
 
 
@@ -360,6 +483,24 @@ func _build_world() -> void:
 		_pins[s["id"]] = head
 
 
+## The volcanic site: a red pin of its own, not one of the mining sites.
+func _build_silence_pin() -> void:
+	if not silence_on_globe():
+		return
+	var dir := SiteCatalog.direction(SILENCE_SPOT)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = HudStyle.RED * 1.8
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.02
+	mesh.height = 0.04
+	_silence_pin = MeshInstance3D.new()
+	_silence_pin.mesh = mesh
+	_silence_pin.material_override = mat
+	_silence_pin.position = dir * 1.06
+	_pivot.add_child(_silence_pin)
+
+
 func _build_overlay() -> void:
 	_overlay = Control.new()
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -367,23 +508,41 @@ func _build_overlay() -> void:
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
 	var title := VBoxContainer.new()
-	title.position = Vector2(HudStyle.INSET, HudStyle.INSET - 8.0)
+	title.position = Vector2(HudStyle.INSET, 112.0)  # below the tabs
 	title.add_theme_constant_override("separation", 2)
 	title.add_child(HudStyle.text("Mars · Base", 13, HudStyle.AMBER, "caps"))
 	title.add_child(HudStyle.text("Choose a site", 30, HudStyle.TEXT, "bold"))
+	title.add_child(preload("res://story/NextGoal.tscn").instantiate())  # CB-003 §7.2
+	if _chase_open():
+		var hunt := _text_button("The Echo is out there · go after it", HudStyle.RED, chase.emit)
+		hunt.name = "Chase"
+		hunt.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		title.add_child(hunt)
+	if _silence_listed():
+		var final := _text_button("The Silence is waiting · face it" if silence_on_globe()
+				else "The Silence · readiness list", HudStyle.RED, open_silence)
+		final.name = "Silence"
+		final.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		title.add_child(final)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 14.0
 	title.add_child(gap)
 	title.add_child(HudStyle.text("In store", 11, HudStyle.TEXT_DIM, "caps"))
-	_resources = HudStyle.text("", 17, HudStyle.TEXT, "mono")
+	_resources = ResourceStrip.new()
+	_resources.columns = 3
 	title.add_child(_resources)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(title)
+	_overlay.add_child(title)
 	var hint := HudStyle.text("Drag to rotate · scroll to zoom · click a site", 12, HudStyle.TEXT_DIM, "caps")
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	hint.position = Vector2(HudStyle.INSET, -HudStyle.INSET)
 	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	add_child(hint)
+	_overlay.add_child(hint)
+
+
+## Chapter 3 has started and the Echo is still at large. Not in --demo.
+static func _chase_open() -> bool:
+	return not GameState.demo_mode and GameState.chapter >= 3 and not StoryDirector.flag("chase_won")
 
 
 func _build_briefing() -> void:
@@ -400,10 +559,7 @@ func _fit() -> void:
 
 
 func _refresh_resources() -> void:
-	var parts := PackedStringArray()
-	for r: String in Economy.RESOURCES:
-		parts.append("%s %d" % [RESOURCE_NAMES.get(r, r.capitalize()), Economy.amount(r)])
-	_resources.text = "   ".join(parts)
+	_resources.show_stock(Economy.inventory())
 
 
 func _refresh_states() -> void:
@@ -433,13 +589,14 @@ func _fill_briefing(s: Dictionary) -> void:
 	add.call(HudStyle.text("Briefing · danger %d / 5" % s["danger"], 12, HudStyle.AMBER, "caps"))
 	add.call(HudStyle.text(s["name"], 34, HudStyle.TEXT, "bold"))
 	var rows := [
-		["Resources", ", ".join(s.get("resources", [])) + "  ·  tier %s" % ["I", "II", "III"][int(s["resource_tier"]) - 1]],
 		["Known hazards", ", ".join(s.get("hazards", []))],
 		["Camera", "Mk %s or better" % ["I", "II", "III", "IV"][clampi(int(s.get("camera_tier", 1)), 1, 4) - 1]],
 		["Upgrades", ", ".join(s.get("upgrades", [])) if not (s.get("upgrades", []) as Array).is_empty() else "none needed"],
 	]
 	if _state(s["id"]) == "explored":
 		rows.append(["Explored", "%d%%" % roundi(GameState.site_explored(s["id"]) * 100.0)])
+	add.call(_minerals_row("Surface run scoops", s["surface"]))
+	add.call(_minerals_row("Deep dig mines · tier %s" % ["I", "II", "III"][int(s["resource_tier"]) - 1], s["dig"]))
 	for r: Array in rows:
 		var row := VBoxContainer.new()
 		row.add_theme_constant_override("separation", 0)
@@ -461,6 +618,24 @@ func _fill_briefing(s: Dictionary) -> void:
 	if not has_deposit(s["id"]):
 		add.call(HudStyle.text("Deep dig: no deposit found here yet", 12, HudStyle.TEXT_DIM, "caps"))
 	add.call(buttons)
+
+
+## An icon and name for each resource a site's run or dig gives.
+func _minerals_row(title: String, resources: Array) -> Control:
+	var row := VBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
+	row.add_child(HudStyle.text(title, 11, HudStyle.TEXT_DIM, "caps"))
+	var line := HFlowContainer.new()
+	line.custom_minimum_size.x = 380.0
+	line.add_theme_constant_override("h_separation", 16)
+	for r: String in resources:
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 6)
+		pair.add_child(ResourceIcon.make(r, 18))
+		pair.add_child(HudStyle.text(RESOURCE_NAMES[r], 17, ResourceIcon.color(r), "label"))
+		line.add_child(pair)
+	row.add_child(line)
+	return row
 
 
 ## A boxless text button: spaced caps with a thin underline.
@@ -536,6 +711,7 @@ func _label_layout() -> Dictionary:
 
 func _draw_overlay() -> void:
 	var o := _overlay
+	_draw_silence()
 	var layout := _label_layout()
 	for s in sites:
 		var id: String = s["id"]
@@ -578,7 +754,20 @@ func _draw_overlay() -> void:
 			state_text += " · %d%%" % roundi(explored * 100.0)
 		HudStyle.draw_text(o, f_small, at + Vector2(0.0, 32.0), state_text, 11, Color(col, a))
 		if id == hovered and st == "locked" and str(s.get("unlock", "")) != "":
-			HudStyle.draw_text(o, HudStyle.font("label"), at + Vector2(0.0, 50.0), str(s["unlock"]), 14, HudStyle.TEXT)
+			HudStyle.draw_text(o, HudStyle.font("label"), at + Vector2(0.0, 50.0), "  ·  ".join([str(s["unlock"]),
+					SiteRegistry.requirement_progress(id)]).trim_suffix("  ·  "), 14, HudStyle.TEXT)
+
+
+func _draw_silence() -> void:
+	if _silence_pin == null:
+		return
+	var ps := pin_screen(SILENCE_PIN)
+	if not ps["front"]:
+		return
+	var at: Vector2 = ps["pos"] + Vector2(18.0, 4.0)
+	HudStyle.draw_text(_overlay, HudStyle.font("caps_bold", 15), at, "THE SILENCE", 15, HudStyle.RED)
+	HudStyle.draw_text(_overlay, HudStyle.font("caps", 11), at + Vector2(0.0, 16.0),
+			"VOLCANIC · EXTREME", 11, HudStyle.AMBER)
 
 
 ## A found but unsurveyed site is only a "?" until it unlocks.

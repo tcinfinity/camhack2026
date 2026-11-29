@@ -1,0 +1,10 @@
+{
+	"cs_silence_site": {"text": "This is it. Every bad signal we've chased comes from down there.", "audio": ""},
+	"cs_silence_held": {"text": "I can see the Solkin. It's holding them right under the mountain.", "audio": ""},
+	"cs_silence_voice": {"text": "It's playing our own voices back at us. We're calling it the Silence.", "audio": ""},
+	"cs_silence_go": {"text": "You've got everything Earth could send. Go and bring them home.", "audio": ""},
+	"cs_epi_free": {"text": "The Silence is down, and the Solkin are walking free.", "audio": ""},
+	"cs_epi_link": {"text": "Hear that? The whole link's clean. Still late, but that's only the distance.", "audio": ""},
+	"cs_epi_thanks": {"text": "Hang on, there's more coming through. They sent it before they left.", "audio": ""},
+	"cs_epi_end": {"text": "You're very welcome. Last Signal, this is Houston, signing off.", "audio": ""}
+}

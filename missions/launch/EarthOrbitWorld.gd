@@ -16,9 +16,10 @@ const SKY_LOW := Color(0.13, 0.27, 0.52)
 const SKY_HIGH := Color(0.002, 0.003, 0.008)
 const FRAME_LEFT := 0.13          # radians
 const PIVOT_Y := 29.0            # height on the rocket that stays at the origin
-const UPPER_NOZZLE_Y := 21.4
+const UPPER_NOZZLE_Y := EarthRocket.UPPER_NOZZLE_Y
 
 var rocket := EarthRocket.new()
+var staging: EarthStaging
 var camera := Camera3D.new()
 var environment := Environment.new()
 
@@ -30,11 +31,9 @@ var _star_mat := StandardMaterial3D.new()
 var _plume_first: Array[MeshInstance3D] = []
 var _plume_upper: Array[MeshInstance3D] = []
 var _sparks: GPUParticles3D
-var _puff: GPUParticles3D
 var _engine_light := OmniLight3D.new()
 var _noise := FastNoiseLite.new()
 var _time := 0.0
-var _separated := false
 
 
 func _init() -> void:
@@ -64,16 +63,24 @@ func update(shot: String, t: float, look: Dictionary, dt: float) -> void:
 	var dark: float = look["sky"]
 	_attitude.rotation.z = -pitch
 	_planet.position.y = -(RADIUS + float(look["height"]))
-	_globe.rotate_z(dt * 0.006)
+	# The ground slides by below; leaving, the map is turned to its best side
+	# however long the orbit lasted (the shots dissolve over the change).
+	if shot == "coast":
+		_globe.basis = EarthMap.globe_basis(SUN_DIR.normalized())
+	else:
+		_globe.rotate_z(dt * 0.006)
 	environment.background_color = SKY_LOW.lerp(SKY_HIGH, dark)
 	_star_mat.albedo_color = Color(1, 1, 1, smoothstep(0.35, 1.0, dark))
 
+	staging.update(first, upper, sep, dt)
 	_separate(sep)
 	# The spent stage is long gone by the orbit shots.
 	rocket.first_stage.visible = shot in ["climb", "staging"]
 	var flicker := 1.0 + 0.15 * _noise.get_noise_1d(_time * 21.0)
-	_set_plumes(_plume_first, first, flicker)
-	_set_plumes(_plume_upper, upper, flicker)
+	# A cut engine sputters out; the jets of gas are EarthStaging's.
+	var sputter := 1.0 + 0.3 * _noise.get_noise_1d(_time * 60.0)
+	_set_plumes(_plume_first, staging.first, flicker if first > 0.02 else sputter)
+	_set_plumes(_plume_upper, staging.upper, flicker if upper > 0.02 else sputter)
 	_sparks.emitting = first > 0.05
 	_engine_light.light_energy = maxf(first * 5.0, upper * 2.5) * flicker
 	_engine_light.position.y = (UPPER_NOZZLE_Y if upper > first else -2.0) - PIVOT_Y - 2.0
@@ -83,26 +90,21 @@ func update(shot: String, t: float, look: Dictionary, dt: float) -> void:
 	_frame(shot, t, pitch, shake)
 
 
-## Called once when the rocket comes apart (and to put it back if skipped past).
+## The spent stage backing away from the second as it tumbles, both turned as
+## their Rcs says (sep < 0: still one rocket).
 func _separate(sep: float) -> void:
-	var stage := rocket.first_stage
-	if sep < 0.0:
-		stage.position = Vector3.ZERO
-		stage.rotation = Vector3.ZERO
-		return
-	# Falls back along the axis, drifting and slowly tumbling.
-	stage.position = Vector3(0.25 * sep * sep, -(1.6 * sep + 0.7 * sep * sep), 0.0)
-	stage.rotation.z = minf(sep * 0.05, 0.6)
-	if not _separated:
-		_separated = true
-		_puff.restart()
-		_puff.emitting = true
+	var drift := Vector3.ZERO
+	if sep >= 0.0:   # kicked back along the axis, drifting off to one side
+		drift = Vector3(0.25 * sep * sep, -(1.6 * sep + 0.7 * sep * sep), 0.0)
+	staging.spent_rcs.apply(drift)
+	staging.upper_rcs.apply()
 
 
 func _set_plumes(plumes: Array[MeshInstance3D], power: float, flicker: float) -> void:
 	for p in plumes:
 		p.visible = power > 0.02
-		p.scale = Vector3(1.0, (0.5 + 0.5 * power) * flicker, 1.0)
+		var width := 0.4 + 0.6 * minf(power * 1.6, 1.0)   # pinches in as it dies
+		p.scale = Vector3(width, (0.5 + 0.5 * power) * flicker, width)
 		(p.material_override as ShaderMaterial).set_shader_parameter("power", clampf(power * 1.4, 0.0, 1.0))
 
 
@@ -135,9 +137,16 @@ func _frame(shot: String, t: float, pitch: float, shake: Vector3) -> void:
 			pos = axis * (-46.0 - t * t * 4.0) + Vector3(0.0, 10.0 + t * 9.0, 26.0 + t * 6.0)
 			target = axis * (8.0 - t * 2.0) + Vector3(0.0, -t * t * 22.0, 0.0)
 	camera.position = pos + shake
-	camera.basis = Basis.looking_at(target + shake * 0.4 - camera.position)
+	var aim := (target + shake * 0.4 - camera.position).normalized()
+	var up := Vector3.UP
+	if shot == "coast":   # turn round to watch the whole Earth fall away
+		var round := smoothstep(0.4, 2.8, t)
+		aim = aim.slerp((_planet.position - camera.position).normalized(), round)
+		up = Vector3.UP.slerp(Vector3.RIGHT, round)
+	camera.basis = Basis.looking_at(aim, up)
 	# Turn a little right: the rocket sits left of the clock column.
-	camera.rotate_y(-FRAME_LEFT)
+	# Staging is long: turn further so both halves stay clear of the clock.
+	camera.rotate_y(-(FRAME_LEFT + (0.13 if shot == "staging" else 0.0)))
 	_stars.position = camera.position
 
 
@@ -209,11 +218,11 @@ func _build_planet() -> void:
 	var ground := ShaderMaterial.new()
 	ground.shader = PLANET_SHADER
 	ground.set_shader_parameter("noise", EarthFx.noise_texture(41, 0.022))
+	ground.set_shader_parameter("world_map", EarthMap.texture())
 	ground.set_shader_parameter("sun_dir", SUN_DIR.normalized())
 	ground.set_shader_parameter("radius", RADIUS)
 	_globe = _ball(RADIUS, 384, 192, ground)
-	# The cap under the rocket looks along the poles' axis, not at a pole.
-	_globe.rotation = Vector3(0.0, 0.7, 0.4)
+	_globe.basis = EarthMap.globe_basis(SUN_DIR.normalized())
 	_planet.add_child(_globe)
 	var air := ShaderMaterial.new()
 	air.shader = AIR_SHADER
@@ -237,15 +246,6 @@ func _build_rocket() -> void:
 	add_child(_attitude)
 	rocket.position.y = -PIVOT_Y
 	_attitude.add_child(rocket)
-	# The second-stage engine, hidden inside the interstage until separation.
-	var bell := EarthFx.lathe(PackedVector2Array([Vector2(1.15, UPPER_NOZZLE_Y),
-		Vector2(0.85, UPPER_NOZZLE_Y + 0.6), Vector2(0.45, UPPER_NOZZLE_Y + 1.7)]), 24)
-	var metal := ArtKit.material(Color("8a7a6a"), 0.35, 0.9)
-	metal.cull_mode = BaseMaterial3D.CULL_DISABLED
-	rocket.upper.add_child(ArtKit.part(bell, metal))
-	rocket.upper.add_child(ArtKit.part(ArtKit.cylinder(EarthRocket.RADIUS * 0.96, 0.3, 32),
-		ArtKit.material(Color("26272c"), 0.6, 0.4), Vector3(0, 23.15, 0)))
-
 	for spec: Array in [[1.8, 22.0], [0.9, 12.0]]:
 		_plume_first.append(_plume(rocket.first_stage, spec[0], spec[1], 0.0, Color(1.0, 0.93, 0.80),
 			Color(1.0, 0.45, 0.14)))
@@ -261,14 +261,7 @@ func _build_rocket() -> void:
 		"offsets": [0.0, 0.35, 1.0]})
 	rocket.first_stage.add_child(_sparks)
 
-	_puff = EarthFx.particles({"amount": 50, "life": 1.4, "direction": Vector3(1, 0, 0), "spread": 180.0,
-		"flatness": 0.85, "speed": Vector2(5.0, 11.0), "damping": Vector2(1.0, 2.5), "size": 1.0,
-		"grow": Vector2(0.6, 2.6), "local": true,
-		"colors": [Color(0.9, 0.93, 1.0, 0.35), Color(0.85, 0.9, 1.0, 0.0)]})
-	_puff.one_shot = true
-	_puff.explosiveness = 0.9
-	_puff.position.y = EarthRocket.STAGE_AT - 0.5
-	rocket.upper.add_child(_puff)
+	staging = EarthStaging.new(rocket)
 
 	_engine_light.light_color = Color("ffb066")
 	_engine_light.omni_range = 34.0

@@ -1,0 +1,55 @@
+{
+	"command_hab": {"name": "Command Hab", "about": "Where the crew lives and the uplink is run.", "start_tier": 1,
+		"tiers": [
+			{"cost": {}, "unlocks": "Base command", "plots": 7},
+			{"cost": {"iron": 60, "ice": 20}, "unlocks": "One more plot", "plots": 8},
+			{"cost": {"iron": 150, "ice": 60, "areite": 3}, "unlocks": "One more plot and the final chapter", "plots": 9}]},
+	"comms_array": {"name": "Comms Array", "about": "The dish that carries every command and every frame.", "start_tier": 1,
+		"tiers": [
+			{"cost": {}, "unlocks": "Dish downlink", "kbps": 32},
+			{"cost": {"iron": 40, "lumenite": 8}, "unlocks": "Laser comms: faster uploads", "kbps": 256, "unlock_ids": ["laser_comms"]},
+			{"cost": {"iron": 90, "lumenite": 20}, "unlocks": "Relay satellite uplink: less delay", "kbps": 1024, "unlock_ids": ["relay_uplink"], "flag": "relay_satellite", "flag_text": "Earth shipment: relay satellite"}]},
+	"optics_lab": {"name": "Optics Lab", "about": "Grinds better eyes for the camera.",
+		"tiers": [
+			{"cost": {"iron": 25, "lumenite": 4}, "unlocks": "Camera Mk II", "unlock_ids": ["camera_mk2"]},
+			{"cost": {"iron": 50, "lumenite": 12}, "unlocks": "Camera Mk III", "unlock_ids": ["camera_mk3"]},
+			{"cost": {"iron": 80, "lumenite": 20, "areite": 2}, "unlocks": "Camera Mk IV", "unlock_ids": ["camera_mk4"], "flag": "precision_optics", "flag_text": "Earth shipment: precision optics"}]},
+	"workshop": {"name": "Workshop", "about": "Builds and refits rovers.",
+		"tiers": [
+			{"cost": {"iron": 30}, "unlocks": "Prospector chassis and the trench shovel", "unlock_ids": ["prospector", "trench_shovel"]},
+			{"cost": {"iron": 70, "ice": 20}, "unlocks": "Hauler chassis and ice tyres", "unlock_ids": ["hauler", "ice_tyres"]},
+			{"cost": {"iron": 140, "lumenite": 15, "areite": 2}, "unlocks": "Pathfinder chassis", "unlock_ids": ["pathfinder"]}]},
+	"refinery": {"name": "Refinery", "about": "Sieves regolith into more of everything.",
+		"tiers": [
+			{"cost": {"iron": 30, "ice": 10}, "unlocks": "Yield x1.25"},
+			{"cost": {"iron": 70, "ice": 30}, "unlocks": "Yield x1.5"},
+			{"cost": {"iron": 130, "lumenite": 12}, "unlocks": "Yield x1.8"}]},
+	"water_plant": {"name": "Water Plant", "about": "Turns Polar Rim ice into water and fuel.",
+		"tiers": [
+			{"cost": {"iron": 40, "ice": 15}, "unlocks": "Ice into water", "unlock_ids": ["water"]},
+			{"cost": {"iron": 60, "ice": 40}, "unlocks": "Electrolysis: water into propellant", "unlock_ids": ["propellant"]},
+			{"cost": {"iron": 110, "ice": 80, "lumenite": 10}, "unlocks": "Coolant loop: Tachyon lance and deep-dig cooling", "unlock_ids": ["coolant"]}]},
+	"sensor_mast": {"name": "Sensor Mast", "about": "Sees what the camera cannot.",
+		"tiers": [
+			{"cost": {"iron": 35, "lumenite": 3}, "unlocks": "Lidar: the obstacle-ahead block", "unlock_ids": ["lidar"]},
+			{"cost": {"iron": 60, "lumenite": 10}, "unlocks": "Ground radar and auto-targeting", "flag": "unlocked_sensor_mast_t2", "flag_text": "the story: chapter 4", "unlock_ids": ["ground_radar", "auto_targeting"]},
+			{"cost": {"iron": 100, "lumenite": 18, "areite": 2}, "unlocks": "Dead-zone triangulation: earlier boss telegraphs", "unlock_ids": ["triangulation"]}]},
+	"armoury": {"name": "Armoury", "about": "Weapons. Expensive, and worth it when the Echoes come.",
+		"tiers": [
+			{"cost": {"iron": 90, "lumenite": 12}, "unlocks": "Rover cannon", "flag": "unlocked_armoury", "flag_text": "the story: chapter 3", "unlock_ids": ["rover_cannon"]},
+			{"cost": {"iron": 120, "lumenite": 18}, "unlocks": "Auto-turret", "unlock_ids": ["auto_turret"], "requires": {"sensor_mast": 2}},
+			{"cost": {"iron": 180, "lumenite": 40, "echo_shards": 3}, "unlocks": "Tachyon lance; orbital laser with Comms Array tier 3", "unlock_ids": ["tachyon_lance"], "requires": {"water_plant": 3}}]},
+	"return_launcher": {"name": "Return Launcher", "about": "Sends canisters home to Earth. Each launch burns propellant.",
+		"tiers": [
+			{"cost": {"iron": 100, "ice": 30}, "unlocks": "Send canisters to Earth", "unlock_ids": ["return_launch"]},
+			{"cost": {"iron": 140, "lumenite": 8}, "unlocks": "Bigger canisters", "unlock_ids": ["big_canisters"]},
+			{"cost": {"iron": 180, "lumenite": 16, "areite": 3}, "unlocks": "Faster transfer", "unlock_ids": ["fast_transfer"]}]},
+	"defence_grid": {"name": "Defence Grid", "about": "Turrets round the perimeter.",
+		"tiers": [
+			{"cost": {"iron": 60}, "unlocks": "Two base turrets"},
+			{"cost": {"iron": 90, "lumenite": 6}, "unlocks": "Four base turrets"},
+			{"cost": {"iron": 130, "lumenite": 12}, "unlocks": "Six base turrets"}]},
+	"greenhouse": {"name": "Greenhouse", "about": "A Solkin gift.",
+		"tiers": [
+			{"cost": {"ice": 20}, "unlocks": "Something green on Mars", "flag": "unlocked_greenhouse", "flag_text": "the Solkin's gift (chapter 4)"}]}
+}

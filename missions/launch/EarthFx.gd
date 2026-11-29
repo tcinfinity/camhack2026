@@ -187,8 +187,9 @@ static func particles(opts: Dictionary) -> GPUParticles3D:
 	return p
 
 
-## A solid of revolution from `profile` points (x = radius, y = height), smooth
-## shaded, UV.y running 0..1 from the first point to the last.
+## A shell of revolution from `profile` points (x = radius, y = height), smooth
+## shaded, front faces and normals outwards, UV.y running 0..1 from the first
+## point to the last. It has no end caps.
 static func lathe(profile: PackedVector2Array, segments := 32) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -207,10 +208,12 @@ static func lathe(profile: PackedVector2Array, segments := 32) -> ArrayMesh:
 			st.add_vertex(Vector3(cos(a) * profile[i].x, profile[i].y, sin(a) * profile[i].x))
 	var row := segments + 1
 	for i in rings - 1:
+		var up := profile[i + 1].y >= profile[i].y
 		for s in segments:
 			var a := i * row + s
 			var b := a + row
-			for k: int in [a, b, a + 1, a + 1, b, b + 1]:
+			# Godot's front faces are clockwise, so the order follows the way up.
+			for k: int in ([a, a + 1, b, a + 1, b + 1, b] if up else [a, b, a + 1, a + 1, b, b + 1]):
 				st.add_index(k)
 	return st.commit()
 

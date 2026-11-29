@@ -1,0 +1,178 @@
+class_name LavaViews
+extends Node3D
+## What the lava hazards look like: the arcing bomb and its flashing impact
+## marker, the hot patch it leaves, the flow pouring across, and the ash veil.
+
+const WARN := Color("ffe14d")   # warning markers: brighter than any lava behind them
+const FLASH_HZ := 4.0
+const ARC_M := 14.0
+const LIFT := 0.1
+## How far beyond the road's edge a flow's source crack opens.
+const SOURCE_OUT_M := 1.6
+
+var _veil: MeshInstance3D
+
+
+## For drivers with their own rules (bosses): the item make(), animate() and
+## strike() take, landing `seconds` from now. Set item.view to make()'s node.
+static func spec(type: String, lanes: Array[int], at: float, seconds: float,
+		side := "left") -> Dictionary:
+	return {"type": type, "lanes": lanes, "side": side, "at": at, "state": LavaHazards.WARNED,
+		"warned_at": Link.now, "strike_at": Link.now + seconds, "view": null}
+
+
+## Flowing lava covering one lane from `from` to `to` metres (add it yourself).
+func patch(level: RunLevel, lane: int, from: float, to: float) -> MeshInstance3D:
+	return LavaSheet.puddle(level, RunRover.lane_x(lane), (from + to) * 0.5,
+		Tuning.RUN_LANE_WIDTH * 0.5 - 0.15, (to - from) * 0.5)
+
+
+## The node for a warned item; its parts are animated by animate() and strike().
+func make(item: Dictionary, level: RunLevel) -> Node3D:
+	var root := Node3D.new()
+	add_child(root)
+	match item["type"]:
+		"lava_bomb":
+			var targets := []
+			for lane: int in item["lanes"]:
+				var x := RunRover.lane_x(lane)
+				var at: float = item["at"]
+				var shadow: Node3D = preload("res://art/shadow.tscn").instantiate()
+				shadow.position = _ground(level, x, at)
+				root.add_child(shadow)
+				var mark := _sheet(level, x, at, Tuning.RUN_LANE_WIDTH - 0.4,
+					LavaRules.PATCH_HALF_M, _marker_material(), LIFT)
+				root.add_child(mark)
+				var patch := LavaSheet.puddle(level, x, at, Tuning.RUN_LANE_WIDTH * 0.5 - 0.4,
+					LavaRules.PATCH_HALF_M)
+				patch.run(item["warned_at"], item["strike_at"], _end_of(item))
+				patch.visible = false
+				root.add_child(patch)
+				var body := LavaRock.new(0.85, lane + 1)
+				body.add_child(LavaSpray.smoke(1.3))
+				root.add_child(body)
+				targets.append({"lane": lane, "body": body, "shadow": shadow, "mark": mark,
+					"patch": patch, "end": _ground(level, x, at)})
+			root.set_meta("targets", targets)
+		"lava_flow":
+			var from_right: bool = item["side"] == "right"
+			var edge := Tuning.RUN_LANE_WIDTH * Tuning.RUN_LANES * 0.5
+			var width: float = Tuning.RUN_LANE_WIDTH * item["lanes"].size()
+			var side := 1.0 if from_right else -1.0
+			var mark := _sheet(level, side * (edge - width * 0.5), item["at"], width - 0.2,
+				LavaRules.FLOW_HALF_M, _marker_material(), LIFT)
+			root.add_child(mark)
+			# from a crack beyond that edge of the road to the last lane it closes
+			var flow := LavaSheet.flow(level, side * (edge + SOURCE_OUT_M),
+				side * (edge - width), item["at"], LavaRules.FLOW_HALF_M)
+			flow.run(item["warned_at"], item["strike_at"], _end_of(item))
+			root.add_child(flow)
+			root.set_meta("mark", mark)
+			root.set_meta("flow", flow)
+	return root
+
+
+## Every frame while warned or active. `origin` is where bombs leave from.
+func animate(item: Dictionary, _level: RunLevel, origin: Vector3) -> void:
+	var view: Node3D = item["view"]
+	var lead: float = maxf(item["strike_at"] - item["warned_at"], 0.01)
+	var k := clampf((Link.now - item["warned_at"]) / lead, 0.0, 1.0)
+	var flash := 0.2 + 0.6 * float(fmod(Link.now * FLASH_HZ * (1.0 + k), 1.0) < 0.5)
+	match item["type"]:
+		"lava_bomb":
+			for t: Dictionary in view.get_meta("targets"):
+				if is_instance_valid(t["body"]):
+					var body: Node3D = t["body"]
+					body.position = origin.lerp(t["end"], k) + Vector3(0.0, ARC_M * 4.0 * k * (1.0 - k), 0.0)
+					body.rotation = Vector3(k * 9.0, k * 5.0, 0.0)
+					_alpha(t["mark"], flash)
+		"lava_flow":
+			# the front itself is LavaSheet's, on the same clock
+			if item["state"] == LavaHazards.WARNED:
+				_alpha(view.get_meta("mark"), flash * 0.6)
+
+
+## The bomb lands or the flow starts.
+func strike(item: Dictionary) -> void:
+	var view: Node3D = item["view"]
+	match item["type"]:
+		"lava_bomb":
+			for t: Dictionary in view.get_meta("targets"):
+				t["body"].queue_free()
+				t["shadow"].visible = false
+				t["mark"].visible = false
+				t["patch"].visible = true
+				var splash := LavaSpray.splash(1.0)
+				splash.position = t["end"] + Vector3(0.0, 0.2, 0.0)
+				splash.emitting = true
+				view.add_child(splash)
+		"lava_flow":
+			view.get_meta("mark").visible = false
+
+
+## The ash around the feed: a noisy veil a few metres ahead of the camera.
+func veil(amount: float, camera: Camera3D) -> void:
+	if _veil == null:
+		if amount <= 0.0:
+			return
+		var quad := QuadMesh.new()
+		quad.size = Vector2(36.0, 22.0)
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://art/volcanic/ash_veil.gdshader")
+		mat.render_priority = -1   # command markers and warnings stay on top
+		_veil = MeshInstance3D.new()
+		_veil.mesh = quad
+		_veil.material_override = mat
+		_veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_veil)
+	_veil.visible = amount > 0.0
+	(_veil.material_override as ShaderMaterial).set_shader_parameter("amount", amount)
+	if camera != null:
+		# beyond the rover, so the player keeps sight of it
+		_veil.global_transform = camera.global_transform.translated_local(Vector3(0.0, 0.0, -13.0))
+
+
+## When the rules stop hurting (drivers of their own may not say).
+static func _end_of(item: Dictionary) -> float:
+	var end: float = item.get("end_at", 0.0)
+	return end if end > item["strike_at"] else item["strike_at"] + LavaRules.duration(item["type"])
+
+
+func _ground(level: RunLevel, x: float, d: float) -> Vector3:
+	return Vector3(x, RunTerrain.height(level, x, d), -d)
+
+
+## A strip following the ground, `width` across and 2 * `half` along the road.
+func _sheet(level: RunLevel, x: float, at: float, width: float, half: float, mat: Material,
+		lift: float) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var columns := maxi(ceili(width / 0.6), 1)
+	var rows := maxi(ceili(2.0 * half), 4)
+	for c in columns:
+		for r in rows:
+			for v: Vector2i in [Vector2i(c, r), Vector2i(c, r + 1), Vector2i(c + 1, r + 1),
+					Vector2i(c, r), Vector2i(c + 1, r + 1), Vector2i(c + 1, r)]:
+				var px := x - width * 0.5 + width * v.x / columns
+				var d := at - half + 2.0 * half * v.y / rows
+				st.add_vertex(Vector3(px, RunTerrain.height(level, px, d) + lift, -d))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+func _marker_material() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color(WARN, 0.6)
+	mat.disable_fog = true
+	mat.render_priority = 1
+	return mat
+
+
+func _alpha(mark: MeshInstance3D, alpha: float) -> void:
+	(mark.material_override as StandardMaterial3D).albedo_color.a = alpha

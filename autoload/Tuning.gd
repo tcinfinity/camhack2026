@@ -5,9 +5,16 @@ extends Node
 # --- Link -------------------------------------------------------------------
 const SNAPSHOT_HZ := 10.0
 const BANDWIDTH_BYTES_PER_S := 400.0  # program upload: transit = delay + size / this
-## Link.downlink_scale per mission (set by Mission on entering the tree).
-## 1.0 = telemetry as late as commands; 0.0 = live video, only commands late.
-const DOWNLINK_SCALE := {"launch": 1.0, "run": 1.0, "mining": 1.0}
+## CB-003 §0: age of the video feed in seconds, the ONE source of the downlink
+## delay for every mission (telemetry and radio). 0 = live video: only commands
+## are late. Landing distances and warning leads use d + FEED_DELAY.
+var FEED_DELAY := 0.0
+const TACHYON_DELAY := 0.1        # CB-003 §4.2: Tachyon lance, seconds
+const EARTH_MISSILE_DELAY := 3.0  # CB-003 §4.2: times Link.delay
+const ICE_PATCH_MAX_SECONDS := 2.0    # CB-003 §2.2
+const ICE_EXIT_CLEAR_SECONDS := 1.0
+const BUILD_COMPLETES_AFTER_RUNS := 1  # CB-003 §1.2: 0 = instant
+const GRAPHICS_QUALITY := "low"        # CB-003 §8: "low" | "high" | "ultra"
 
 # --- Camera tiers (CB-001 §1; owner A) ----------------------------------------
 ## Index = tier - 1. size (0,0) means the window size. Worker A owns the numbers.
@@ -55,6 +62,7 @@ const DIG_TILE_M := 8.0
 const DIG_DELAY := 5.0
 const LANDING_DELAY := 0.8            # relay through the orbiter
 const COMMAND_CONFIRMED_SHOW_S := 1.5 # how long a confirmed command stays listed (green)
+const COMMAND_STEP_MIN_S := 0.6     # status light: each colour shows at least this long
 
 # --- Feed / FX --------------------------------------------------------------
 const FEED_SIZE := Vector2i(320, 180)
@@ -79,20 +87,40 @@ const HUD_DIG_EDITOR_WIDTH := 620.0
 const LOADOUT_CONSUMABLE_SLOTS := 3
 const LOADOUT_DRIVE_S_PER_BATTERY := 1.0  # "battery" stat -> seconds, for the estimate
 const LOADOUT_AUTO_S := 2.5               # --autoplay: the screen presses Launch
-const RESULTS_SIEVE_S := 1.8
-const RESULTS_SEPARATE_S := 2.0
-const RESULTS_AUTO_CONTINUE_S := 2.5      # --autoplay: on the breakdown this long
+const LOST_AUTO_CONTINUE_S := 2.5         # --autoplay: on the "Rover lost" page this long
+const LOST_PRESS_GUARD_S := 0.8           # a Space meant for the rover does not dismiss it
+const BANKED_TIP_S := 0.7                 # "Back safe": the rear box tips...
+const BANKED_POUR_S := 2.6                # ...pours...
+const BANKED_SETTLE_S := 0.7              # ...and settles; then the rover turns
+const BANKED_AUTO_CONTINUE_S := 2.2       # --autoplay: on the turntable this long
+const BANKED_BEADS_MAX := 320
+const BANKED_BOUNCE_S := 0.36             # a landed piece's hops, dying away
+const BANKED_DING_GAP_S := 0.07           # the closest two counter dings come
 
 # --- Flow / story (A) --------------------------------------------------------
 const CARD_LINE_REVEAL_S := 0.7       # story card lines appear one by one
 const CARD_AUTO_CONTINUE_DEMO_S := 6.0  # --demo: cards continue by themselves
 const INTRO_CARD_S := 5.0             # intro title card when there is no video
 const INTRO_CARD_DEMO_S := 2.5
-const SPLASH_AUTO_S := 2.5            # --autoplay: the splash presses New Game
+const SPLASH_AUTO_S := 3.2            # --autoplay: New Game, after the spoken tagline
 const GLOBE_AUTO_SELECT_S := 2.0      # --autoplay: the globe opens Deep Canyon's briefing...
 const GLOBE_AUTO_LAUNCH_S := 1.8      # ...and launches it this much later
 const GLOBE_DEMO_SITE := "deep_canyon"  # the playable site (CB-001 §5.2 demo scope)
 const PROSPECT_DEMO_END_S := 45.0     # --autoplay: a prospect run still going then returns
+## Houston's radio filter (RadioFilter), 0..1 by mission id; "menu" = hub and
+## cards. Above 0.5 the link also drops out now and then.
+const RADIO_STRENGTH := {"menu": 0.2, "launch": 0.2, "landing": 0.75, "run": 0.8,
+		"mining": 0.85, "dig": 1.0}
+## Countdown numbers: the word takes this long; the rest of the clip is silence
+## the next line may start over.
+const VOICE_COUNT_LINES: Array[String] = ["radio:launch_e_t5", "radio:launch_e_t4"]
+const VOICE_COUNT_WORD_S := 0.9
+## The mix: voices are lifted (limited) and the music drops while one speaks.
+const NARRATOR_GAIN_DB := 4.0
+const HOUSTON_GAIN_DB := 4.0
+const MUSIC_DUCK_DB := 10.0
+const MUSIC_DUCK_IN_S := 0.25
+const MUSIC_DUCK_OUT_S := 0.9
 
 # --- HUD --------------------------------------------------------------------
 const NOTIFY_SLIDE_S := 0.2
@@ -112,8 +140,15 @@ const LAUNCH_GREEN_GRACE := 0.03       # a release this far outside the drawn ba
 const LAUNCH_PITCH_S := 2.5            # after liftoff the rocket pitches over and the camera moves behind
 const LAUNCH_CLIMB_S := 12.0           # climb out (debris, delay 0 -> 0.3)
 const LAUNCH_CLIMB_DEMO_S := 6.0
-const LAUNCH_FIELD_S := 40.0           # asteroid field (delay 0.2 -> 1.0)
-const LAUNCH_FIELD_DEMO_S := 18.0
+const LAUNCH_FIELD_S := 90.0           # asteroid field (delay 0.2 -> 1.0)
+const LAUNCH_FIELD_DEMO_S := 40.0      # 28 s guided + 12 s blind: the 240 s demo limit
+const LAUNCH_BLIND_S := 15.0           # the field's last stretch: no crosshair, harder and faster
+const LAUNCH_BLIND_DEMO_S := 12.0
+const LAUNCH_MARS_APPROACH_S := 30.0   # the last part of the field: Houston calls Mars, Mars grows
+const LAUNCH_MARS_APPROACH_DEMO_S := 18.0   # both start before the blind stretch
+const LAUNCH_SCENERY_ROCKS := 70        # distant rocks per scenery segment (never in the steering box)
+const LAUNCH_SCENERY_CLEAR_M := 22.0    # ... at least this far from the flight axis
+const LAUNCH_DUST := 220                # dust motes per segment
 const LAUNCH_BOX := Vector2(6.0, 3.5)  # the rocket moves within +-x, +-y
 const LAUNCH_STEER_SPEED := 8.0        # m/s
 const LAUNCH_STEER_ACCEL := 30.0       # m/s^2
@@ -127,7 +162,22 @@ const LAUNCH_ROCKET_RADIUS := 0.6      # hit radius of the rocket seen from behi
 const LAUNCH_SPAWN_Z := 65.0           # rocks appear this far ahead and fly at the camera
 const LAUNCH_ROCK_SPEED := 13.0        # m/s towards the rocket (5 s from spawn; CB-002: half speed)
 const LAUNCH_DEBRIS_EVERY := 2.6       # seconds between debris pieces in the climb
-const LAUNCH_ASTEROID_EVERY := 2.0     # seconds between asteroids in the field (CB-002: half density)
+const LAUNCH_ASTEROID_EVERY := 2.6     # seconds between asteroids in the gentle first stretch
+const LAUNCH_ASTEROID_EVERY_PEAK := 1.6   # ... and in the rush
+const LAUNCH_ASTEROID_EVERY_BLIND := 1.35  # ... closing to this by the end of the blind stretch
+const LAUNCH_ROCK_SPEED_BLIND := 15.0     # rocks spawned then are this fast by the end
+const LAUNCH_TRIO_AT := 0.75               # share of the blind stretch from which rocks come in threes
+const LAUNCH_RAMP_S := Vector2(40.0, 58.0)   # field seconds: gentle until x, the rush from y
+const LAUNCH_RAMP_DEMO_S := Vector2(11.0, 19.0)
+const LAUNCH_PAIR_AT := 0.6            # share of the ramp from which rocks come two at a time
+const LAUNCH_PAIR_GAP_M := 4.5         # ... at least this far apart, so there is room between them
+const LAUNCH_RETICLE_FLICKER_S := 2.0      # the crosshair flickers this long, then is off
+const LAUNCH_RETICLE_FLICKER_HZ := 7.0
+const LAUNCH_RETICLE_RADIUS := 0.75      # targeting crosshair, metres
+const LAUNCH_RETICLE_INSIDE_M := 0.5     # the ship counts as inside it this close
+const LAUNCH_RETICLE_GREEN_S := 1.0      # ... and it stays green this long once at rest
+const LAUNCH_RETICLE_LOOK_S := 4.0       # red for rocks arriving within this
+const LAUNCH_MOVE_NOW_MARGIN_S := 0.3     # "move now" pauses this long before the last moment to steer
 const LAUNCH_EASY_ROCK_M := 75.0       # the tutorial's easy asteroid starts this far out (5.8 s)
 const LAUNCH_EASY_ROCK_SIZE := 1.4
 const LAUNCH_EASY_ROCK_CALM_S := 6.0   # random asteroids start this long after it appears
@@ -141,10 +191,12 @@ const LAUNCH_RESTART_S := 2.0          # banner time before a checkpoint restart
 const LAUNCH_SHAKE_S := 0.35
 const LAUNCH_GLITCH_NEAR_M := 2.0      # rocks passing this close to the displayed rocket block glitches
 const LAUNCH_SHAKE_M := 0.3
+const ARRIVAL_TEACH_AT_S := 1.0       # pause to explain the burn, once the display is up
+const ARRIVAL_TEACH_LAYER := 21       # the gauge sits above the teach dim (layer 20)
 
 # --- Earth launch and landing (E) ------------------------------------------
 const EARTH_COUNT_S := 20.0          # the countdown starts at T-minus this
-const EARTH_COUNT_DEMO_S := 6.0
+const EARTH_COUNT_DEMO_S := 9.8      # room for the pad line before "Five"
 const EARTH_PROMPT_AT_S := 10.0      # "Hold SPACE to launch" from T-minus this
 const EARTH_IGNITION_AT_S := 3.0     # engines light; the count holds here until SPACE is held
 const EARTH_RECYCLE_S := 6.0         # SPACE let go during ignition: back to T-minus this
@@ -165,33 +217,124 @@ const EARTH_TMI_GREEN := Vector2(0.92, 1.08)  # release in here
 const EARTH_TMI_MAX := 1.2            # the computer cuts the engine here
 const EARTH_TMI_COAST_S := 4.0        # watching the Earth fall away
 const EARTH_TMI_COAST_DEMO_S := 2.0
+const EARTH_TRANSIT_S := 3.5          # the "in transit" card before the field
+const EARTH_TRANSIT_DEMO_S := 2.0
+const EARTH_DISSOLVE_S := 1.2         # cross-dissolve between camera shots
+const EARTH_DISSOLVE_DEMO_S := 0.6
+const EARTH_TMI_FADE_S := 2.0         # the burn display fades in this slowly
+const EARTH_TMI_FADE_DEMO_S := 1.0
+## Mission-elapsed seconds at each cut: high cameras, staging, second stage,
+## orbit, the burn (some orbits later) and the transit (96 days).
+const EARTH_MET := {"climb": 65.0, "staging": 160.0, "upper": 330.0, "orbit": 530.0,
+		"tmi": 9660.0, "transit": 8294400.0}
+const FIELD_QUALITY := Vector2(0.7, 0.35)  # camera quality entering and leaving the field
+# Mars arrival: trim the periapsis into the capture corridor, then burn into orbit.
+const ARRIVAL_DELAY := 1.5            # s
+const ARRIVAL_PERIAPSIS_KM := 620.0   # where the field leaves it
+const ARRIVAL_TARGET_KM := 300.0
+const ARRIVAL_CORRIDOR_KM := 60.0     # either side of the target
+const ARRIVAL_TRIM_KM_S := 100.0      # km of periapsis per second of thrust
+const ARRIVAL_TRIM_S := 14.0          # the window before the insertion burn
+const ARRIVAL_TRIM_DEMO_S := 8.0
+const ARRIVAL_FLIP_S := 6.0           # end over end on the jets, engine first
+const ARRIVAL_FLIP_DEMO_S := 2.6
+const ARRIVAL_BURN_S := 5.0
+const ARRIVAL_BURN_DEMO_S := 3.0
+const ARRIVAL_ORBIT_S := 6.0          # settle on the jets while the orbit closes
+const ARRIVAL_ORBIT_DEMO_S := 3.4
+const ARRIVAL_CALL_S := 3.0           # "Captured", this far into the orbit part
+const ARRIVAL_CALL_DEMO_S := 0.5      # ... early enough to be heard out
+const ARRIVAL_CLOSED := 0.62          # share of the orbit part at which the line closes
+## Mission-elapsed seconds on the clock in each part (about 203 days out).
+const ARRIVAL_MET := {"approach": 17560800.0, "flip": 17567400.0, "burn": 17568000.0, "orbit": 17571600.0}
+const MARS_QUALITY := 0.3             # camera quality at Mars
+# Entry cutscene and "prepare for landing", before the landing controls.
+const ENTRY_S := 8.0
+const ENTRY_DEMO_S := 3.5
+const ENTRY_PREPARE_S := 4.0
+const ENTRY_PREPARE_DEMO_S := 2.5
+const LANDING_QUALITY := 0.55         # camera quality on the way down
 const EARTH_SHAKE_M := 0.5           # camera shake at full thrust on the pad
 const EARTH_FADE_IN_S := 0.6         # the tutorial fades in after the Earth part
 
 # Mars dust-storm landing (CB-002 §1.4). Metres, seconds, radians.
 const LANDING_START_ALT_M := 110.0
-const LANDING_START_ALT_DEMO_M := 50.0
-const LANDING_START_DRIFT := Vector2(1.6, -0.9)  # m/s: right, screen-up
-const LANDING_GRAVITY := 3.71         # Mars, once the engines are cut
-const LANDING_VY_MIN := -10.0         # descent rate at throttle 0 ...
-const LANDING_VY_MAX := 1.0           # ... and at throttle 1
-const LANDING_START_LEVEL := 0.36     # about -6 m/s
-const LANDING_LEVEL_RATE := 0.25      # throttle share per second held
-const LANDING_VY_ACCEL := 3.0         # how fast the descent rate follows the throttle
-const LANDING_TILT_RATE := 0.21       # rad/s while a WASD key is held (12 deg/s)
+const LANDING_START_ALT_DEMO_M := 65.0
+const LANDING_START_DRIFT := Vector2(0.9, -0.5)  # m/s: right, screen-up
+const LANDING_START_DESCENT := 6.0    # m/s down at the start
+const LANDING_GRAVITY := 3.71         # Mars
+const LANDING_THRUST := 8.0           # m/s^2 up at full throttle (hover is 46 %)
+const LANDING_START_LEVEL := 0.3
+const LANDING_LEVEL_RATE := 0.6       # throttle share per second held
+const LANDING_FUEL_S := 12.0          # seconds of full throttle in the tank ...
+const LANDING_FUEL_DEMO_S := 9.0      # ... on the shorter --demo descent
+const LANDING_TILT_RATE := 0.3        # rad/s while a WASD key is held (17 deg/s)
 const LANDING_TILT_MAX := 0.42        # 24 deg
 const LANDING_SELF_LEVEL := 0.12      # 1/s the tilt bleeds off by itself
 const LANDING_TILT_ACCEL := 3.7       # sideways m/s^2 per sin(tilt)
 const LANDING_DRAG := 0.03            # 1/s on the drift
-const LANDING_WIND := 0.28            # m/s^2 of the strongest gust
-const LANDING_GUST_TILT := 0.045      # rad/s a gust can roll the lander
+# Gusts: one every period, each from a new side, announced WARN seconds ahead.
+# Each shoves the lander sideways and rolls it over for the first KICK seconds.
+const LANDING_GUST_FIRST_S := 2.5
+const LANDING_GUST_PERIOD_S := 4.5
+const LANDING_GUST_PERIOD_DEMO_S := 4.0
+const LANDING_GUST_WARN_S := 1.8     # at least this, and never less than ...
+const LANDING_GUST_REACT_S := 1.5    # ... this to choose, after both delays
+const LANDING_GUST_RAMP_S := 0.4
+const LANDING_WIND := 0.55            # m/s^2 of the strongest gust
+const LANDING_GUST_KICK := 0.22       # rad/s it rolls the lander ...
+const LANDING_GUST_KICK_S := 1.1      # ... for this long
+const LANDING_PAD_M := 8.0            # touch down this close to the pad's centre for "soft"
+const LANDING_PAD_CRASH_M := 30.0     # past this it is rocks
 # Touchdown limits: [descent m/s, drift m/s, tilt rad]. Beyond "hard" is a crash.
 const LANDING_SOFT := Vector3(3.8, 1.5, 0.17)
 const LANDING_HARD := Vector3(6.5, 4.0, 0.36)
 const LANDING_HARD_DAMAGE := 1        # hull lost in a hard landing
-const LANDING_OUTCOME_S := 4.0        # the result on screen before moving on
-const LANDING_OUTCOME_DEMO_S := 2.0
+const LANDING_OUTCOME_S := 5.5        # the result on screen (and heard) before moving on
+const LANDING_OUTCOME_DEMO_S := 5.5
 const LANDING_RETRY_S := 3.0          # banner after a crash, then from the descent start
+
+# Chase finale (CB-004, missions/chase/). Distances are metres of road.
+const CHASE_VARIANT := "encounter"     # "encounter" (it comes from ahead) | "pursuit" (from behind)
+const CHASE_SECONDS := 38.0            # then the rover has "escaped" (not while a missile is in the air)
+const CHASE_DELAY := 0.8               # d for lane changes and jumps
+const CHASE_MISSILE_LEAD := 9.0        # boss 1: call it well in advance. Placing the marker to the blast: Earth link plus flight
+const CHASE_MISSILES := 3
+const CHASE_HITS_TO_DESTROY := 2       # the first real hit only hurts it
+const CHASE_GAP_M := 12.0              # the pursuer's usual distance behind the rover
+const CHASE_RAM_GAP_M := 3.0           # closer than this it rams, then drops back
+const CHASE_GAP_RECOVER_MPS := 0.8     # it drops back this fast after closing
+const CHASE_GAIN_MPS := 0.4            # at cruising speed it creeps in this fast (twice, slower)
+const CHASE_DROP_MPS := 1.0            # at top speed the rover wins it back this fast
+const CHASE_MIN_GAP_M := 7.0           # it creeps no closer than this
+const CHASE_SPEED_PROMPT_M := 1.5      # gained this much: "press W"
+const CHASE_CHARGE_MPS := 3.0          # no missiles left: it closes this fast and catches the rover
+const CHASE_HAZARD_CLOSE_M := 5.0      # a hazard hit lets it close this much ...
+const CHASE_HAZARD_SPEED := 7.0        # ... and drops the rover to this speed (m/s)
+const CHASE_MISS_CLOSE_M := 4.0        # a missed missile lets it close this much
+const CHASE_FOLLOW_LAG_S := 1.2        # it takes the rover's lane this much later
+const CHASE_BLAST_HALF_M := 16.0       # half the marked stretch of lane; longer than the gap
+const CHASE_END_HOLD_S := 3.0          # a lost chase: the outcome on screen before finished()
+# The kill: a beat, then the rover zooms off up a cleared road, camera held.
+const CHASE_OFF_BEAT_S := 0.6
+const CHASE_OFF_S := 4.0
+const CHASE_OFF_DEMO_S := 2.8
+const CHASE_OFF_M := 170.0             # this far up the road, into the haze
+const CHASE_TRACK_LOOPS := 4           # of levels/chase/chase_loop.json: more than a run can drive
+# The "encounter" variant: it walks up from ahead, the rover stops, it charges, the rover flees.
+const CHASE_ENC_APPEAR_M := 81.0       # it appears this far ahead
+const CHASE_ENC_WALK_MPS := 2.0
+const CHASE_ENC_RUN_MPS := 6.0         # its charge: slow enough to read the run cycle
+const CHASE_ENC_APPROACH_S := 3.0      # driving on before Earth stops the rover
+const CHASE_ENC_STOP_S := 2.0          # from cruising speed to a stop
+const CHASE_ENC_LOOK_S := 2.8          # stopped, the camera up for a better look
+const CHASE_ENC_CLOSE_M := 3.0         # it charges to this far ahead, then the turn
+const CHASE_ENC_SECONDS := 32.0        # of chase once turned, then it has "escaped"
+const CHASE_ENC_GAP_M := 15.0          # behind the rover after the turn (low on screen)
+const CHASE_ENC_FLOOR_M := 5.0         # never closer while missiles remain
+
+# --- Combat (WS-2) ----------------------------------------------------------
+const RELAY_DELAY_MULT := 0.6    # CB-003 §4.2: orbital laser, times Link.delay
 
 # --- Run (B) ----------------------------------------------------------------
 const RUN_DELAY_START := 1.0          # playtest (Timothy): 1.5 -> 2.5 s was too hard
@@ -256,6 +399,8 @@ const RUN_PAD_LANE := 1                # uplink pads sit in this lane; BANK reac
 const RUN_PAD_LENGTH_M := 6.0
 const RUN_BATTERY_PER_S := 0.5         # Loadout "battery" units used per second
 const RUN_BATTERY_LOW := 0.25          # share left at which Earth is warned
+const RUN_RETURN_SALVAGE_SHARE := 0.5   # RETURN saves this share of the unbanked hold; pads save all (to be confirmed)
+const RUN_REACH_SAFETY := 0.9           # the HUD promises this share of the battery's flat-road range
 const RUN_RETURN_M := 160.0            # RETURN: extraction this far beyond where the command lands
 const RUN_RETURN_RECALL_M := 60.0      # ... with the recall booster
 const RUN_CANISTER_S := 2.0            # a banked canister climbs out of sight in this long
@@ -280,11 +425,40 @@ const RUN_KMH_PER_MPS := 3.6
 const RUN_CAPTURE_SEND_S := 0.5      # --run-send spacing
 const RUN_WRECK_DECEL := 10.0          # m/s^2 when the hull is gone
 const RUN_RESTART_S := 2.5             # banner time before a checkpoint restart
+const RUN_TUTORIAL_END_S := 3.2       # stood at the cave while Houston speaks
 const RUN_TRACK_RANGE_M := 75.0        # HUD brackets on items this close to the displayed rover
 const RUN_ITEM_HIDE_BEHIND_M := 1.5    # road items hide once the displayed rover is this far past them
 const RUN_ITEM_END_GAP_M := 12.0       # no items this close to the mine
+# CB-005 difficulty (RunDifficulty): level 0 = first run and --demo
+const RUN_DIFF_MAX_LEVEL := 8
+const RUN_DIFF_SITE := {"ash_ridge": 1, "polar_rim": 2}   # levels on top of the runs done
+const RUN_DIFF_EXTRA_ROCK := 0.12      # per level: chance that a chunk gets one more rock ...
+const RUN_DIFF_EXTRA_ROCK_MAX := 0.75  # ... up to this
+const RUN_DIFF_ROW_GAP_M := 30.0       # an added rock keeps this clear of every other hazard
+const RUN_DIFF_TIER_HEAD_M := 80.0     # per level: the harder chunk tiers come this much sooner
+const RUN_DIFF_SPEED := 0.02           # per level, on the speed multiplier (same cap)
+const RUN_DIFF_DELAY_S := 0.04         # per level, on the one-way delay (same cap)
+const RUN_DIFF_DEEP_FROM_M := 600.0    # this far into a run the road is one level harder ...
+const RUN_DIFF_DEEP_EVERY_M := 300.0   # ... and one more every this far
+# [metres into the run, what one scooped unit is worth from there] (not in --demo)
+const RUN_RICHNESS: Array = [[0.0, 1], [500.0, 2], [1200.0, 3]]
+const RUN_RICHER_SHOW_S := 3.5         # the "RICHER GROUND" title stays this long
+const RUN_AIM_OFFSET_M := 3.0          # an aimed asteroid lands this far ahead/behind, or dead on
+const RUN_AIM_HIT_M := 4.0             # ... and hits every lane within this far along the road
+const RUN_AIM_SIZE := 2.2              # ... and is this much bigger
+const RUN_DROP_CHANCE := 0.35          # an impact leaves something this often
+const RUN_DROP_POWER_SHARE := 0.3      # ... a power-up crate rather than a chunk (flag "powerups")
+const RUN_DROP_UNITS := 2              # minerals in a meteor chunk
+const RUN_DROP_SPARE_S := 0.5          # flung this much further than a warning needs
+const RUN_DROP_SIZE := 0.8
+const RUN_DIFF_LAVA := {"lava_flow": 3, "ash_cloud": 4}   # volcanic sites: first level with each
+const RUN_WARN_S := 1.5                # hazards are warned d + FEED_DELAY + this ahead
 const RUN_SHAKE_S := 0.4               # camera shake when Earth sees a hit
 const RUN_SHAKE_M := 0.25
+const RUN_IMPACT_NEAR_M := 12.0        # CB-005 impacts: full shake and dust this close to the camera ...
+const RUN_IMPACT_FAR_M := 65.0         # ... none this far
+const RUN_IMPACT_DUST_S := 1.8         # the dust blast is gone after this long
+const RUN_IMPACT_FOG := Vector2(2.0, 30.0)  # fog begin/end at the thickest
 const RUN_FALL_S := 6.0                # sky hazards trigger this long before the rover would reach them
 const RUN_FALL_HEIGHT := 28.0
 const RUN_FALL_HIT_M := 3.5            # a falling rock hits the rover within this distance along its lane
@@ -315,6 +489,92 @@ const RUN_SOLKIN_GRACE_S := 0.6        # replies still count this long after the
 const RUN_SOLKIN_ORE := 3              # gift for a good reply
 const RUN_SOLKIN_X := 7.5              # the Solkin stands this far from the road centre
 const RUN_STORM_FADE_MPS := 45.0       # metres of fog distance per second while it thickens or clears
+
+## Echo minibosses (CB-003 §5, enemies/)
+## The miniboss (CB-005 step 7): where in a surface run it waits on each site and
+## how much armour it has. A site not listed has none.
+const ECHO_BOSS_SITES := {
+	"plains_of_dust": {"at": 450.0, "hp": 60},
+	"ash_ridge": {"at": 400.0, "hp": 80},
+	"deep_canyon": {"at": 350.0, "hp": 100},
+	"polar_rim": {"at": 500.0, "hp": 80},  # throws are warned earlier on ice
+}
+const ECHO_ANNOUNCE_M := 90.0          # warned this far before it
+const ECHO_STAYS_S := Vector2(30.0, 45.0)
+const ECHO_HURLER_HP := 100.0          # off a site (the demo scene, tests)
+# It rears up on a steady beat; only then do shots bite.
+const ECHO_OPEN_FIRST_S := 3.0
+const ECHO_OPEN_EVERY_S := 5.0
+const ECHO_OPEN_S := 1.8
+const ECHO_ARMOUR_MULT := 0.1          # damage share while hunched
+const ECHO_SHARDS_DROPPED := 2         # for driving it off ...
+const ECHO_REWARD := {"iron": 30, "lumenite": 5}  # ... and this, straight to the stores
+const ECHO_LANCE_COOLANT := 3          # units carried for the Tachyon lance
+# It holds a throw until a neighbouring lane is free of rocks this far round the strike.
+const ECHO_CLEAR_BEFORE_M := 30.0
+const ECHO_CLEAR_AFTER_M := 20.0
+const ECHO_FIRST_ATTACK_S := 2.0
+const ECHO_ATTACK_GAP_S := 2.5         # one attack at a time, this long after the last landed
+const ECHO_BOULDER_LEAD_S := 4.0       # wanted warnings; raised to d + FEED_DELAY + margin
+const ECHO_ROCK_LEAD_S := 3.5
+const ECHO_BOULDER_ROLL_MPS := 10.0    # how fast it is drawn rolling towards the rover
+const ECHO_DIG_DEPLOY_S := 0.8
+const ECHO_DIG_LASTS_S := 3.0
+const ECHO_DIG_RELOAD_S := 8.0
+const ECHO_TRENCH_FIRST_M := 60.0      # authored trenches start this far beyond the rover ...
+const ECHO_TRENCH_EVERY_M := 45.0
+const ECHO_TRENCH_LENGTH_M := 14.0
+const ECHO_TRENCH_LANES: Array[int] = [1, 0, 2]   # ... the lanes taking turns
+const RUN_ITEM_DRAW_AHEAD_M := 220.0   # trench grooves are drawn this far ahead
+
+## The Silence, the final boss (CB-005, bosses/silence/)
+const SILENCE_SPEED_STEP := 1          # the rover's speed for the whole fight
+const SILENCE_HULL := 3                # least hull, whatever the chassis
+const SILENCE_DELAY := 1.4             # d in the bombardment
+const SILENCE_STATIC_DELAY := 1.7      # d once the jammer attacks the feed
+const SILENCE_SURGE_DELAY := 2.6       # d just before IN SYNC
+const SILENCE_DELAY_RATE := 0.4        # d changes no faster than this (s per s)
+const SILENCE_MISS_DELAY := 0.15       # each missed missile adds this ...
+const SILENCE_MISS_DELAY_MAX := 0.6    # ... up to this
+const SILENCE_NODE_DELAY := 0.1        # each node destroyed takes this off
+const SILENCE_PULSE_DELAY := 0.8       # a jammer pulse adds this ...
+const SILENCE_PULSE_EVERY_S := 19.0
+const SILENCE_PULSE_WARN_S := 3.0
+const SILENCE_PULSE_HOLD_S := 6.0      # ... for this long, ramps included
+const SILENCE_LEAD_S := 4.0            # wanted warning; raised to d + pulse + f + margin
+const SILENCE_MARGIN_S := 1.5          # CB-003 §5.3
+const SILENCE_SYNC_LEAD_S := 1.7       # warnings while the link is live
+## Seconds between one volley's last strike and the next one's first, by phase
+## (bombardment, static, surge, in sync). Under 0.7 a lane change cannot fit.
+const SILENCE_GAP_S: Array[float] = [1.5, 1.3, 1.2, 1.1]
+const SILENCE_FLOOD_S := 4.5           # a flooded lane stays this long
+const SILENCE_DEAF_S := 3.5            # a lane with no uplink stays this long
+const SILENCE_CLEAR_S := 4.0           # an interceptor clears its lane for this long
+const SILENCE_TITAN_FIRST_S := 24.0    # the first wall across all three lanes ...
+const SILENCE_TITAN_EVERY_S := 30.0    # ... and then this often
+const SILENCE_TITAN_AIM_S := 2.5       # time to choose a lane for the interceptor
+const SILENCE_TURRET_COOL_S := 12.0    # the auto-turret shoots one rock this often
+## Phase 1: shield nodes, struck by Earth missiles.
+const SILENCE_NODES := 4
+const SILENCE_NODE_BEAT_S := 2.8       # the front node holds a lane this long ...
+const SILENCE_NODE_SLIDE_S := 0.6      # ... the first part of it on the move
+const SILENCE_NODE_LANES: Array[int] = [0, 1, 2, 1]
+const SILENCE_MISSILES_NEEDED := 6     # readiness: Earth missiles shipped
+## Phase 2: the marked copy, struck by the laser array.
+const SILENCE_SHIELD_HITS := 3         # laser hits + 1; one fewer per lost attempt
+const SILENCE_MARK_LATE_S := 1.8
+const SILENCE_MARK_EARLY_S := 0.4
+const SILENCE_MARK_TRUST := 3          # trust for the early, certain mark
+const SILENCE_MARK_CHANCE := 0.6       # chance of a mark at no trust
+const SILENCE_REACT_S := 1.4
+## Phase 3: the core, struck by the Tachyon lance down the rover's own lane.
+const SILENCE_SURGE_S := 9.0
+const SILENCE_SYNC_S := 20.0
+const SILENCE_CORE_HITS := 5           # at most one a beat, of about 8
+const SILENCE_CORE_BEAT_S := 2.4
+const SILENCE_CORE_SLIDE_S := 0.35
+const SILENCE_LANCE_RELOAD_S := 1.2
+const SILENCE_TRUST_NEEDED := 2        # readiness
 
 # --- Mining (C) -------------------------------------------------------------
 const MINING_DELAY := 5.0
@@ -380,6 +640,13 @@ const DIG_BATTERY_UNITS := 60.0    # Loadout battery that is one DigWorld charge
 const DIG_RESULT_HOLD_S := 2.0     # Earth sees the end this long before the results
 const DIG_STRANDED_S := 6.0        # below the shadow with no program for this long: lost
 const DIG_AUTOPLAY_AFTER_S := 3.0  # --autoplay uploads the level's program then
+## CB-005: layered, top-down digs (docs/CONTRACTS.md §15). RADIO_SHADOW_M above is
+## the side-on dig's and goes when the layered dig replaces it.
+const RADIO_SHADOW_DEPTH := 60.0   # m: the L3/L4 boundary; no command arrives below it
+const DIG_LAYER_SIZE := Vector2i(20, 14)  # tiles in one layer
+const SONAR_PING_INTERVAL := 4.0   # s between automatic sonar pings on a dig
+const AUTODIG_YIELD_MULT := 0.5    # background auto-dig pays this much (not scheduled)
+const DIG_TUTORIAL_DELAY := 0.8    # s: the L1 cave tutorial, relayed through the orbiter
 
 # --- Sieving (C) ------------------------------------------------------------
 const REFINERY_MULT: Array[float] = [1.0, 1.25, 1.5, 1.8]  # yield multiplier by refinery tier 0..3
@@ -388,3 +655,20 @@ const REFINERY_MULT: Array[float] = [1.0, 1.25, 1.5, 1.8]  # yield multiplier by
 ## Picks the demo value when the game runs with --demo.
 func pick(normal: Variant, demo: Variant) -> Variant:
 	return demo if GameState.demo_mode else normal
+
+# --- Ice and Polar Rim (CB-003 §2; WS-4) ------------------------------------
+# Keep WS-4 values in this block at the end of the file (fewer merge conflicts).
+const ICE_NOTICE_S := 2.0              # ICE · LOW GRIP about this long ahead ...
+const ICE_NOTICE_MARGIN_S := 0.5       # ... and always this much more than d + FEED_DELAY
+const POLAR_BATTERY_DRAIN_MULT := 1.5  # cold drains the battery faster
+
+# --- Lava hazards (CB-005; volcanic environment) ----------------------------
+const LAVA_NOTICE_S := 3.0             # warned at least this long ahead (and d + f + 2 s)
+const LAVA_PATCH_S := 4.0              # a lava bomb's patch stays hot this long
+const LAVA_FLOW_S := 4.0               # a flow runs this long ...
+const LAVA_FLOW_EARLY_S := 1.5         # ... starting this long before the rover would arrive
+const LAVA_ADVANCE_S := 1.6            # the flow's front crosses in this long, arriving at the strike
+const LAVA_COOL_S := 1.8               # a spent flow or patch crusts to black in this long
+const LAVA_ASH_S := 3.0                # an ash cloud blinds the feed this long
+const LAVA_ASH_FADE_S := 0.5
+const LAVA_FAIR_GAP_S := 1.0           # roads keep a lane open within this time at top speed
