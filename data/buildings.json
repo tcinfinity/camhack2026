@@ -18,7 +18,7 @@
 		"tiers": [
 			{"cost": {"iron": 30}, "unlocks": "Prospector chassis and the trench shovel", "unlock_ids": ["prospector", "trench_shovel"]},
 			{"cost": {"iron": 70, "ice": 20}, "unlocks": "Hauler chassis and ice tyres. Drill Mk II for digs", "unlock_ids": ["hauler", "ice_tyres", "drill_mk2"]},
-			{"cost": {"iron": 140, "lumenite": 15, "areite": 2}, "unlocks": "Pathfinder chassis", "unlock_ids": ["pathfinder"]}]},
+			{"cost": {"iron": 140, "lumenite": 15, "areite": 2}, "unlocks": "Pathfinder chassis. Repeating background digs", "unlock_ids": ["pathfinder", "auto_dig"]}]},
 	"refinery": {"name": "Refinery", "about": "Sieves regolith into more of everything.",
 		"tiers": [
 			{"cost": {"iron": 30, "ice": 10}, "unlocks": "Yield x1.25"},

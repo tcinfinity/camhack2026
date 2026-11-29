@@ -65,6 +65,7 @@ const RunDebrief := preload("res://story/RunDebrief.gd")
 const EchoDebrief := preload("res://story/EchoDebrief.gd")
 const ChaseTalk := preload("res://story/ChaseTalk.gd")
 const ChaseWarm := preload("res://missions/chase/ChaseWarm.gd")
+const DigReport := preload("res://scenes/DigReport.gd")
 const LOADOUT := "res://scenes/Loadout.tscn"
 const RESULTS := "res://scenes/Results.tscn"
 const MISSIONS: Array[String] = ["launch", "landing", "run", "chase"]  # the demo's
@@ -411,6 +412,7 @@ func _advance_one_run() -> void:
 	Shipments.advance()
 	Buildings.complete_pending()
 	WaterPlant.after_run()
+	AutoDig.resolve_after_run()  # the hub reports it
 	StoryDirector.on_event("run_finished")
 
 
@@ -575,6 +577,9 @@ func _show_globe() -> void:
 		Cutscene.play("recap")  # before any chapter cutscene still unseen
 	_recap = false
 	_play_chapter_cutscenes()
+	var digs := [] if GameState.demo_mode else AutoDig.take_reports()
+	if not digs.is_empty():
+		globe.add_child(DigReport.new(digs))
 	if not debrief.is_empty():
 		globe.add_child(RunDebrief.new(debrief))
 	# Both sit at the bottom centre, so the Echo waits while a run is talked about.
