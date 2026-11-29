@@ -26,9 +26,9 @@ static func ground_material() -> ShaderMaterial:
 ## Recolours a MarsEnvironment (sky, sun, haze), and again after a camera change.
 static func dress(env: MarsEnvironment) -> void:
 	_recolour(env)
-	GameState.camera_tier_changed.connect(func(_tier: int) -> void:
-		if is_instance_valid(env):
-			_recolour(env))
+	var again := func(_tier: int) -> void: _recolour(env)
+	GameState.camera_tier_changed.connect(again)
+	env.tree_exiting.connect(func() -> void: GameState.camera_tier_changed.disconnect(again))
 
 
 static func _recolour(env: MarsEnvironment) -> void:
