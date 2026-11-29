@@ -48,6 +48,7 @@ var _shown_hull := Tuning.HULL_MAX
 var _seen: Array[Dictionary] = []   # hits not on the feed yet
 var _dodged := -1              # hazard id autoplay has answered
 var _old_feed_delay := 0.0
+var _old_camera_tier := 1
 var _ended_at := -1.0
 
 
@@ -62,6 +63,7 @@ func _ready() -> void:
 	Combat.auto_step = false   # stepped here, after the boss has moved
 	if GameState.has_arg("--trust"):
 		GameState.solkin_trust = int(GameState.arg_value("--trust", "1"))
+	_old_camera_tier = GameState.camera_tier
 	GameState.camera_tier = CAMERA_TIER
 	_level.append_chunk({"slope": 0.0, "length": 100000.0})
 	HUD.clear()
@@ -86,6 +88,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Tuning.FEED_DELAY = _old_feed_delay
+	GameState.camera_tier = _old_camera_tier
 	Link.command_arrived.disconnect(_on_command_arrived)
 	Combat.impact.disconnect(_on_impact)
 	Combat.reset()
