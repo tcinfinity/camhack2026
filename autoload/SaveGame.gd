@@ -73,6 +73,7 @@ func snapshot() -> Dictionary:
 		"water": GameState.water,
 		"propellant": GameState.propellant,
 		"chapter": GameState.chapter,
+		"shipments": Shipments.to_dict(),
 	}
 
 
@@ -99,6 +100,7 @@ func restore(d: Dictionary) -> void:
 	GameState.water = int(d.get("water", 0))
 	GameState.propellant = int(d.get("propellant", 0))
 	GameState.chapter = int(d.get("chapter", 1))
+	Shipments.from_dict(d.get("shipments", {}))
 
 
 ## A fresh game: empty inventory, the free loadout, no prospects or story.
@@ -111,6 +113,7 @@ func new_game() -> void:
 	GameState.unlocked_missions.assign(["launch"])
 	GameState.story = {}
 	GameState.reset_base()
+	Shipments.from_dict({})
 	GameState.camera_tier = 1
 	GameState.reset()
 
