@@ -51,9 +51,9 @@ func update() -> void:
 		if not _shots.has(n):
 			var node := _build(w, 0.95)
 			node.position = shot["pos"] + Vector3.UP * LIFT
-			var ring := _ring(maxf(w.aoe, MIN_RADIUS), 0.08, 0.8)
-			node.add_child(ring)
-			_shots[n] = {"node": node, "ring": ring, "handle": HUD.track(node, "info", "", LABEL_BOX)}
+			var closing := ring(maxf(w.aoe, MIN_RADIUS), 0.08, 0.8)
+			node.add_child(closing)
+			_shots[n] = {"node": node, "ring": closing, "handle": HUD.track(node, "info", "", LABEL_BOX)}
 		var view: Dictionary = _shots[n]
 		var share := clampf(left / maxf(Combat.lead_time(w.id), 0.001), 0.0, 1.0)
 		(view["ring"] as Node3D).scale = Vector3.ONE * lerpf(1.0, CLOSE_FROM, share)
@@ -75,35 +75,35 @@ func _build(w: Weapon, alpha: float) -> Node3D:
 	var node := Node3D.new()
 	add_child(node)
 	var radius := maxf(w.aoe, MIN_RADIUS)
-	node.add_child(_ring(radius, 0.18, alpha))
-	node.add_child(_part(_box(Vector3(0.22, 0.04, 0.22)), alpha))
+	node.add_child(ring(radius, 0.18, alpha))
+	node.add_child(part(box(Vector3(0.22, 0.04, 0.22)), alpha))
 	if w.beam:
-		var strip := _part(_box(Vector3(radius * 0.5, 0.02, BEAM_LENGTH)), alpha * 0.45)
+		var strip := part(box(Vector3(radius * 0.5, 0.02, BEAM_LENGTH)), alpha * 0.45)
 		node.add_child(strip)
 	return node
 
 
-func _ring(radius: float, width: float, alpha: float) -> MeshInstance3D:
+static func ring(radius: float, width: float, alpha: float) -> MeshInstance3D:
 	var torus := TorusMesh.new()
 	torus.inner_radius = radius - width
 	torus.outer_radius = radius
 	torus.rings = 32
 	torus.ring_segments = 4
-	var ring := _part(torus, alpha)
-	ring.scale.y = 0.2
-	return ring
+	var mesh := part(torus, alpha)
+	mesh.scale.y = 0.2
+	return mesh
 
 
-func _box(size: Vector3) -> BoxMesh:
-	var box := BoxMesh.new()
-	box.size = size
-	return box
+static func box(size: Vector3) -> BoxMesh:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	return mesh
 
 
-func _part(mesh: Mesh, alpha: float) -> MeshInstance3D:
+static func part(mesh: Mesh, alpha: float, color := CYAN) -> MeshInstance3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.disable_fog = true
-	mat.albedo_color = Color(CYAN, alpha)
+	mat.albedo_color = Color(color, alpha)
 	return ArtKit.part(mesh, mat)
