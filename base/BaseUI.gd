@@ -62,6 +62,7 @@ func _init() -> void:
 	_houston.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_houston.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_houston)
+	add_child(preload("res://base/GoalCard.gd").new())  # the hub has its own
 
 
 ## The hub keeps this screen between tabs: news already shown is not repeated.
@@ -162,8 +163,7 @@ func refresh() -> void:
 		_said.append("The %s is built." % Buildings.info(id).get("name", id))
 	var line := " ".join(_said)
 	if line == "":
-		var goal := "" if GameState.demo_mode else StoryDirector.next_goal()  # --demo never moves it
-		line = goal if goal != "" else "Point at a plot to build."
+		line = "Point at a plot to build."  # the goal is on the goal card
 	if not open:
 		line = StoryText.text("radio", "base_locked")
 	_houston.text = "%s  ·  %s" % [Strings.MISSION_CONTROL, line]

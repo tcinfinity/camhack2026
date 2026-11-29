@@ -62,7 +62,7 @@ func test_the_demo_hub_shows_no_stale_goal_after_the_run() -> void:
 
 func test_normal_play_shows_the_next_goal() -> void:
 	await _go("globe")
-	check("NEXT: drive a surface run" in _visible_text())
+	check("Drive a surface run" in _visible_text())  # on the goal card
 
 
 # 4: selecting a building must not leave the UPGRADES tab stuck
