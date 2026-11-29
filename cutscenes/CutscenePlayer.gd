@@ -32,6 +32,7 @@ var _replies: VBoxContainer
 var _skip_hint: Label
 var _radio: Control
 var _cued := -1.0
+var _glitch := {}             # the scripted glitch now on the feed
 var _held := 0.0              # how long a choice has been waiting
 var _seen := false
 var _over := false
@@ -81,7 +82,7 @@ func _process(delta: float) -> void:
 
 ## Moves the cutscene on by dt seconds.
 func advance(dt: float) -> void:
-	if _over or dt <= 0.0:
+	if _over or dt <= 0.0 or _menu_open():
 		return
 	if _waiting():
 		_held += dt
@@ -98,7 +99,7 @@ func advance(dt: float) -> void:
 		t = float(_choice()["t"])
 	for cue in script_.cues_between(_cued, t):
 		if cue.has("line"):
-			_radio.show_line(RadioLines.text(cue["line"]), float(cue.get("late", Link.delay)))
+			_radio.show_line(RadioLines.text(cue["line"]), float(cue.get("late", Tuning.FEED_DELAY)))
 			Audio.sfx("packet")
 		else:
 			Audio.sfx(cue["sfx"])
@@ -128,7 +129,7 @@ func choose(index: int) -> bool:
 
 ## The player's skip: refused on the first viewing.
 func request_skip() -> bool:
-	if not (_seen or GameState.demo_mode) or _over:
+	if not (_seen or GameState.demo_mode) or _over or _menu_open():
 		return false
 	skip()
 	return true
@@ -140,6 +141,8 @@ func skip() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _menu_open():
+		return  # its keys are its own
 	if event.is_action_pressed("primary"):
 		request_skip()
 		get_viewport().set_input_as_handled()
@@ -157,6 +160,12 @@ func _finish() -> void:
 	HUD.visible = _hud_was_visible
 	finished.emit(id)
 	queue_free()
+
+
+## The Esc settings menu over us.
+func _menu_open() -> bool:
+	var menu: SettingsMenu = get_tree().root.find_child("SettingsMenu", true, false)
+	return menu != null and menu.is_open()
 
 
 ## Our feed leaving the tree clears the HUD's; give the mission's back.
@@ -198,13 +207,18 @@ func _apply() -> void:
 		node.visible = state["visible"]
 		node.position = state["pos"]
 		node.rotation.y = deg_to_rad(state["yaw"])
-		if node is SolkinActor:
+		if node is EchoActor:
+			node.set_gesture(state["gesture"])
+			node.set_flicker(t, state["flicker"])
+		elif node is SolkinActor:
 			var glow := 0.0
 			for i in _pulses.size():
 				if _speakers[i] == actor_id:
 					glow = maxf(glow, _pulses[i].glow(t))
 			node.set_glow(glow)
 			node.set_gesture(state["gesture"])
+
+	_apply_glitch()
 
 	var sub := script_.subtitle_at(t)
 	_subtitle.text = str(sub.get("text", ""))
@@ -221,12 +235,27 @@ func _apply() -> void:
 	_skip_hint.visible = _seen or GameState.demo_mode
 
 
+## Link is paused, so the feed's own glitch timer never runs out: start and end
+## each one here. suppress() ends a running glitch.
+func _apply_glitch() -> void:
+	var g := script_.glitch_at(t)
+	if g == _glitch:
+		return
+	if not _glitch.is_empty():
+		_feed.glitch.suppress(0.0)
+	_glitch = g
+	if not g.is_empty() and GameState.flag("glitches"):
+		_feed.glitch.trigger(true, str(g.get("kind", "shift")))
+
+
 func _build_world() -> void:
 	_feed = FeedView.new()
 	add_child(_feed)
 	match str(script_.data.get("set", "roadside")):
 		"roadside":
 			_feed.world.add_child(RoadsideSet.build())
+		"ridge":
+			_feed.world.add_child(RoadsideSet.ridge())
 	_camera = Camera3D.new()
 	_camera.current = true
 	_camera.far = 600.0
@@ -236,10 +265,15 @@ func _build_world() -> void:
 		match str(a.get("kind", "")):
 			"solkin":
 				node = SolkinActor.new()
+			"echo":
+				node = EchoActor.new()
+			"rock":
+				node = (load("res://art/rock.tscn") as PackedScene).instantiate()
 			"rover":
 				node = (load("res://art/rover.tscn") as PackedScene).instantiate()
 			_:
 				node = Node3D.new()
+		node.scale = Vector3.ONE * float(a.get("scale", 1.0))
 		_feed.world.add_child(node)
 		_actors[a.get("id", "")] = node
 	_feed.suppress_glitch(script_.duration + 60.0)  # Link is paused, so for all of it
@@ -282,7 +316,12 @@ func _build_overlay() -> void:
 	_radio.set_process(false)
 
 	_skip_hint = HudStyle.text("Space · skip", 15, HudStyle.TEXT_DIM, "caps")
-	_skip_hint.position = Vector2(HudStyle.INSET, 26.0)
+	# Top right: the "Esc for settings" hint has the top left.
+	_skip_hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_skip_hint.offset_left = -HudStyle.INSET - 200.0
+	_skip_hint.offset_right = -HudStyle.INSET
+	_skip_hint.offset_top = 26.0
+	_skip_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ui.add_child(_skip_hint)
 	HudStyle.ignore_mouse(ui)
 
