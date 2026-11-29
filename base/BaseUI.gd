@@ -13,6 +13,7 @@ const CARD_W := 250.0
 const CYCLE_S := 1.4   # the fan shows each option in turn until one is picked
 const TOP := 112.0     # below the hub tabs
 const BOTTOM := 84.0   # above Houston's line
+const Upgrades := preload("res://base/UpgradeTree.gd")
 
 ## plot -> screen position of the top of what stands there (Base sets it).
 var anchor: Callable
@@ -33,8 +34,7 @@ var _tag_lines: VBoxContainer
 var _card_row: HBoxContainer
 var _reason: Label
 var _cycle := 0.0
-var _upgrades: PanelContainer
-var _upgrade_lines: VBoxContainer
+var _upgrades: Upgrades  # the UPGRADES tab's graph
 var _stores: VBoxContainer
 var _houston: Label
 var _said: PackedStringArray = []
@@ -51,8 +51,8 @@ func _init() -> void:
 	add_child(tabs)
 	_build_tag()
 	_build_menu()
-	_upgrades = _panel(Control.PRESET_CENTER, 560.0)
-	_upgrade_lines = _upgrades.get_child(0).get_child(0)
+	_upgrades = Upgrades.new()
+	add_child(_upgrades)
 	_stores = VBoxContainer.new()
 	_stores.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, int(HudStyle.INSET))
 	_stores.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -157,8 +157,9 @@ func refresh() -> void:
 	if menu_open:
 		_fill_menu()
 	if _upgrades.visible:
-		_fill_upgrades()
+		_upgrades.refresh()
 	_fill_stores()
+	_stores.visible = not _upgrades.visible  # the graph lists them itself
 	for id: String in Buildings.take_finished():
 		_said.append("The %s is built." % Buildings.info(id).get("name", id))
 	var line := " ".join(_said)
@@ -335,17 +336,6 @@ func _mark_focus() -> void:
 	pointed.emit()
 
 
-func _fill_upgrades() -> void:
-	_clear(_upgrade_lines)
-	_add(_upgrade_lines, "Upgrades", 26, HudStyle.TEXT, "bold", false, 560.0)
-	for table: String in ["chassis", "modules"]:
-		_add(_upgrade_lines, "Chassis" if table == "chassis" else "Modules", 13, HudStyle.AMBER, "caps", false, 560.0)
-		for entry: Dictionary in Loadout.table(table).values():
-			var locked := Buildings.requirement(entry.get("requires", {}))
-			_add(_upgrade_lines, "%s · %s" % [entry["name"], "Open" if locked == "" else "LOCKED · " + locked],
-					17, HudStyle.TEXT if locked == "" else HudStyle.TEXT_DIM, "label", false, 560.0)
-
-
 func _fill_stores() -> void:
 	_clear(_stores)
 	_add(_stores, "Stores", 13, HudStyle.AMBER, "caps", true)
@@ -355,23 +345,6 @@ func _fill_stores() -> void:
 	var transit := Shipments.in_transit().size()
 	if transit > 0:
 		_add(_stores, "Shipments in transit %d" % transit, 18, HudStyle.AMBER, "medium", true)
-
-
-## A panel holding a column whose first child is the text column.
-func _panel(preset: Control.LayoutPreset, width: float) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", HudStyle.panel(HudStyle.BORDER, HudStyle.PANEL_BG, 22.0))
-	panel.custom_minimum_size.x = width
-	panel.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, int(HudStyle.INSET))
-	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.visible = false
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
-	column.add_child(VBoxContainer.new())
-	panel.add_child(column)
-	add_child(panel)
-	return panel
 
 
 func _add(to: VBoxContainer, content: String, size: int, color := HudStyle.TEXT, kind := "label",

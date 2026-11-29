@@ -51,6 +51,7 @@ func test_base_opens_over_the_globe_and_closes_again() -> void:
 	check(_globe.page_node() != null and _globe.page_node().has_method("pick"), "the diorama")
 	check_eq(_text().count("BASE\n"), 1, "still one tab row")
 	_press("upgrades")
+	_globe.page_node().ui._upgrades.select("item:prospector")
 	check("Needs Workshop tier 1" in _text())
 	check_eq(_globe.find_children("World", "SubViewport", true, false).size(), 1, "one base, not two")
 	_press("globe")

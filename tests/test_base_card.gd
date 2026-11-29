@@ -198,6 +198,7 @@ func test_leaving_mid_introduction_unpauses() -> void:
 
 func test_a_locked_upgrade_shows_the_exact_requirement() -> void:
 	base.show_tab("upgrades")
+	base.ui._upgrades.select("item:prospector")
 	check("Prospector" in _text())
 	check("Needs Workshop tier 1" in _text())
 
