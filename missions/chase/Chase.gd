@@ -16,14 +16,11 @@ const View := preload("res://missions/chase/ChaseView.gd")
 const Interceptor := preload("res://combat/Interceptor.gd")
 const HINTS := "A/D lane · SPACE jump · 1 2 3 call a missile\nIt follows your tracks: steer out late"
 const INPUT_COMMANDS := {"move_left": "lane_left", "move_right": "lane_right", "primary": "jump"}
-const HAZARDS: Array = [["rock", 1, 55], ["rock", 0, 85], ["crack", 1, 115], ["rock", 2, 145],
-	["rock", 1, 228], ["crack", 0, 255], ["rock", 2, 290], ["rock", 0, 365], ["crack", 1, 395],
-	["rock", 2, 425], ["rock", 1, 460]]   # [type, lane, metres]
 const CUE_LEAVE_S := 0.6       # aim for the lane change to act this long before the blast
 const CUE_EARLY_S := 1.0       # "steer out" shows this long before the key is due
 const READY_LINE_S := 4.0
 const STANDALONE_RESTART_S := 6.0
-const AUTOPLAY_STRIKES: Array[float] = [10.0, 22.0]   # seconds: when it marks
+const AUTOPLAY_STRIKES: Array[float] = [11.0, 22.0]   # seconds: when it marks
 const AUTOPLAY_DODGE_M := 9.0
 
 var rules: Rules
@@ -49,9 +46,7 @@ func _ready() -> void:
 	autoplay = autoplay or GameState.has_arg("--autoplay")
 	_old_feed_delay = Tuning.FEED_DELAY
 	Tuning.FEED_DELAY = maxf(float(GameState.arg_value("--feed-delay", str(Tuning.FEED_DELAY))), 0.0)
-	var hazards: Array[Dictionary] = []
-	for h: Array in HAZARDS:
-		hazards.append({"type": h[0], "lane": h[1], "at": float(h[2])})
+	var hazards := track_hazards()
 	rules = Rules.new(hazards)
 	_start_state = rules.state()
 	Link.reset(Tuning.CHASE_DELAY)
@@ -80,6 +75,16 @@ func _exit_tree() -> void:
 	if rules != null and Link.command_arrived.is_connected(rules.apply):
 		Link.command_arrived.disconnect(rules.apply)
 	HUD.clear()
+
+
+## The dusk track's hazards (levels/chase/), one entry per lane.
+static func track_hazards() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for h: Dictionary in ChaseArena.level(Tuning.CHASE_TRACK_LOOPS).hazards:
+		for lane: float in h["lanes"]:
+			out.append({"type": "rock" if h["type"] == "rock" else "crack", "lane": int(lane),
+				"at": float(h["at"])})
+	return out
 
 
 func get_true_state() -> Dictionary:
@@ -221,7 +226,7 @@ func _end(how: String) -> void:
 	seen_outcome = how
 	var title: String = {"destroyed": "THE ECHO IS DOWN", "escaped": "YOU PULLED CLEAR",
 		"caught": "IT CAUGHT THE ROVER"}[how]
-	HUD.banner(title, "critical" if how == "caught" else "warning", STANDALONE_RESTART_S)
+	HUD.banner(title, "critical" if how == "caught" else "warning")
 	Link.radio("chase_" + how)
 
 

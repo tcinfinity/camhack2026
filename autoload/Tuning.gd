@@ -270,6 +270,7 @@ const CHASE_MISS_CLOSE_M := 4.0        # a missed missile lets it close this muc
 const CHASE_FOLLOW_LAG_S := 1.2        # it takes the rover's lane this much later
 const CHASE_BLAST_HALF_M := 16.0       # half the marked stretch of lane; longer than the gap
 const CHASE_END_HOLD_S := 3.0          # the outcome on screen before finished()
+const CHASE_TRACK_LOOPS := 4           # of levels/chase/chase_loop.json: more than a run can drive
 
 # --- Combat (WS-2) ----------------------------------------------------------
 const RELAY_DELAY_MULT := 0.6    # CB-003 §4.2: orbital laser, times Link.delay
