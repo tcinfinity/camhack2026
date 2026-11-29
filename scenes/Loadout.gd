@@ -190,6 +190,9 @@ func _build() -> void:
 	second.add_child(_module_column())
 	if kind == "run" and not GameState.demo_mode:
 		first.add_child(_weapon_column())
+		var earth := EarthSupport.block(COLUMN_W)
+		if earth != null:
+			second.add_child(earth)
 	# Consumables are for digs, but anything still carried is in the price.
 	if kind == "dig":
 		first.add_child(_consumable_column())
@@ -500,6 +503,9 @@ func _wear_for_capture(ids: PackedStringArray) -> void:
 	GameState.buildings = {"armoury": 3, "workshop": 3, "sensor_mast": 3, "optics_lab": 3,
 			"water_plant": 3, "comms_array": 3}
 	Loadout.from_dict({})
+	if "earth" in ids:  # a delivery of everything
+		GameState.story.merge({"earth_missiles": 4, "orbital_interceptor": true, "laser_array": true}, true)
+		ids.remove_at(ids.find("earth"))
 	for id in ids:
 		if Loadout.table("chassis").has(id):
 			Loadout.set_chassis(id)
