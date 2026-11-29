@@ -18,9 +18,6 @@ const PATHS := [
 	[Vector2(-4, -40), Vector2(-25, -70), 2.6],
 ]
 
-## Where the marker lights glow (Godot space), filled by build().
-var lamps: Array[Vector3] = []
-
 var _noise := FastNoiseLite.new()
 var _rng := RandomNumberGenerator.new()
 
@@ -182,4 +179,3 @@ func _lights(root: Node3D) -> void:
 		var g := height(x, y)
 		K.rod(root, Vector3(x, y, g - 0.2), Vector3(x, y, g + 1.4), 0.05, "hull2")
 		K.ball(root, x, y, g + 1.5, 0.13, "amber")
-		lamps.append(K.at(x, y, g + 1.5))

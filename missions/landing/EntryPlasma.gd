@@ -63,14 +63,6 @@ func _init() -> void:
 	set_heat(0.0, 0.0)
 
 
-## Graphics quality: Ultra's plasma light casts shadows (the capsule's own
-## shadow streams back through the glow); the sparks and embers follow
-## GraphicsQuality's particle share.
-func set_quality(q: int) -> void:
-	_light.shadow_enabled = q == GraphicsSettings.ULTRA
-	GraphicsQuality.authored(_light, ["shadow_enabled"])
-
-
 ## The material for the capsule's heat shield: it glows with the heat.
 func shield_material() -> StandardMaterial3D:
 	return _shield

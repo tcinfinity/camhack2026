@@ -28,14 +28,16 @@ static func drops(amount: int, lifetime: float, speed_min: float, speed_max: flo
 	drop.height = size * 3.6
 	drop.radial_segments = 6
 	drop.rings = 3
-	var mat := LavaFX.glow_material(Color.WHITE, 0.9)   # HDR, so the glow picks it up
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = Color(1.9, 1.9, 1.9)   # HDR, so the glow picks it up
 	drop.material = mat
 	p.mesh = drop
 	if _drop_ramp == null:
 		_drop_ramp = Gradient.new()
-		_drop_ramp.offsets = PackedFloat32Array([0.0, 0.18, 0.45, 0.8, 1.0])
-		_drop_ramp.colors = PackedColorArray([Color("ffe9a8"), Color("ffb340"), Color("ff6a12"),
+		_drop_ramp.offsets = PackedFloat32Array([0.0, 0.35, 0.75, 1.0])
+		_drop_ramp.colors = PackedColorArray([Color("ffb340"), Color("ff6a12"),
 			Color("b8260a"), Color("3a0b05")])
 	p.color_ramp = _drop_ramp
 	return p

@@ -79,12 +79,12 @@ static func alpha_at(ahead: float) -> float:
 ## as the tier goes up (they must stay quieter than the command markers).
 static func tier_scale() -> float:
 	var scales: Array[float] = Tuning.RUN_GUIDE_TIER_ALPHA
-	return scales[clampi(GraphicsSettings.look_tier(GameState.camera_tier), 1, scales.size()) - 1]
+	return scales[clampi(GameState.camera_tier, 1, scales.size()) - 1]
 
 
 func _dash(x: float, d0: float, d1: float, shown: float, strength: float) -> void:
 	var widths: Array[float] = Tuning.RUN_GUIDE_TIER_WIDTH
-	var w := Tuning.RUN_GUIDE_WIDTH_M * 0.5 * widths[clampi(GraphicsSettings.look_tier(GameState.camera_tier), 1, widths.size()) - 1]
+	var w := Tuning.RUN_GUIDE_WIDTH_M * 0.5 * widths[clampi(GameState.camera_tier, 1, widths.size()) - 1]
 	var a0 := Color(CYAN, alpha_at(d0 - shown) * strength)
 	var a1 := Color(CYAN, alpha_at(d1 - shown) * strength)
 	var p0 := Vector3(x, RunTerrain.height(level, x, d0) + LIFT, -d0)

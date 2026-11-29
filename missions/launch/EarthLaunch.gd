@@ -345,7 +345,7 @@ func render(dt: float) -> void:
 				_dissolve.grab(_feed, _dissolve_s)   # still the old shot's last frame
 			_shown_shot = shot
 		_leave_pad()
-		_feed.set_quality(SceneLook.feed_quality(QUALITY[shot]))
+		_feed.set_quality(QUALITY[shot])
 		_orbit.update(shot, _shot_time(), _look(), dt)
 		_rumble.set_level(maxf(engine, maxf(_orbit.staging.first, _orbit.staging.upper)), 0.3)
 		_sound_staging()

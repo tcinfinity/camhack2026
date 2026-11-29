@@ -13,9 +13,6 @@ const MODEL := preload("res://art/enemies/martian_boss_game.glb")
 const HEIGHT := 2.4
 const GAITS: Array[String] = ["idle", "walk", "run"]
 const BLEND_S := 0.25   # between gaits
-const EYE_LIGHT := Color("ff3a1e")
-## Per quality, Low .. Ultra: [energy, range m].
-const EYE_LIGHTS: Array = [[0.0, 0.0], [0.5, 2.5], [0.8, 3.2], [1.1, 4.0]]
 
 # Gait shape. Lengths are in the model's own metres (it is 3.09 tall before
 # scaling to HEIGHT), angles in radians, `cadence` in strides (two steps) per
@@ -45,7 +42,6 @@ var _move := 1.0        # 0 standing .. 1 moving
 var _run := 1.0         # 0 walk .. 1 run
 var _duty := 0.4
 var _planted := {"l": true, "r": true}
-var _eye_light := OmniLight3D.new()
 
 
 func _init() -> void:
@@ -63,48 +59,10 @@ func _init() -> void:
 		var id := _skeleton.get_bone_name(i)
 		_bone[id] = i
 		_rest[id] = _skeleton.get_bone_global_rest(i).origin
-	_add_eye_light(model)
 
 
 func _ready() -> void:
 	animate(0.0)
-
-
-func _enter_tree() -> void:
-	if not GameState.camera_tier_changed.is_connected(_on_look_changed):
-		GameState.camera_tier_changed.connect(_on_look_changed)
-	set_quality(GraphicsSettings.level())
-
-
-func _exit_tree() -> void:
-	if GameState.camera_tier_changed.is_connected(_on_look_changed):
-		GameState.camera_tier_changed.disconnect(_on_look_changed)
-
-
-func _on_look_changed(_tier: int) -> void:
-	set_quality(GraphicsSettings.level())
-
-
-## The eye light for graphics quality `q`.
-func set_quality(q: int) -> void:
-	var look: Array = EYE_LIGHTS[clampi(q, 0, EYE_LIGHTS.size() - 1)]
-	_eye_light.light_energy = look[0]
-	_eye_light.omni_range = maxf(look[1], 0.1)
-	_eye_light.visible = float(look[0]) > 0.0
-
-
-func _add_eye_light(model: Node3D) -> void:
-	var eyes := model.find_child("Eyes", true, false) as MeshInstance3D
-	var at := Vector3(0.0, HEIGHT * 0.88, -0.25)
-	if eyes != null:
-		at = model.transform * eyes.get_aabb().get_center() + Vector3(0.0, 0.0, -0.3)
-	_eye_light.name = "EyeLight"
-	_eye_light.light_color = EYE_LIGHT
-	_eye_light.omni_attenuation = 1.5
-	_eye_light.shadow_enabled = false
-	_eye_light.position = at
-	_eye_light.set_meta(GraphicsQuality.MANAGED, true)   # set_quality does it
-	add_child(_eye_light)
 
 
 func play(id: String) -> void:

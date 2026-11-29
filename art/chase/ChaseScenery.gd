@@ -3,9 +3,7 @@ extends Node3D
 ## Everything the chase looks like (CB-004): add it to feed.world, give it the
 ## camera, and call follow() each frame with the drawn rover distance. It brings
 ## its own MarsEnvironment (dressed for dusk), the looping ChaseArena, the Run's
-## distant ranges and motes, the ridge ahead and, on Ultra, a light drifting
-## dust haze. The air is clear and the view long; BossLook ("dusk") sets the
-## look for the graphics quality on top (see bosses/BossLook.gd).
+## distant ranges and motes, a drifting dust haze and the ridge ahead.
 ##
 ##   var scenery := ChaseScenery.new()
 ##   feed.world.add_child(scenery)
@@ -21,21 +19,19 @@ const HAZE := Color("84524c")
 const SUN := Color("ffab74")
 const AMBIENT := Color("6c628c")
 const SUN_ROTATION := Vector3(-8.0, 128.0, 0.0)
-const FOG_DENSITY := 0.5            # clear air: the far ground still reads
+const FOG_DENSITY := 0.78           # thicker than the Run: dust in the air
 const SATURATION := 0.88
-const FOG_BEGIN_M := 70.0
-const FOG_END_M := 460.0
+const FOG_BEGIN_M := 18.0
+const FOG_END_M := 165.0
 const HORIZON_TINT := Color(0.5, 0.36, 0.42)   # multiplies the Run's daytime ranges
-const PUFF := Color(0.7, 0.42, 0.36, 0.1)
-const PUFFS := 28                   # Ultra only
+const PUFF := Color(0.7, 0.42, 0.36, 0.2)
 
 var env: MarsEnvironment
 var arena: ChaseArena
 var ridge: ChaseRidge
 var _camera: Camera3D
 var _horizon: RunHorizon
-var _haze: CPUParticles3D          # Ultra only
-var look := BossLook.new()
+var _haze: CPUParticles3D
 
 
 func setup(camera: Camera3D) -> void:
@@ -46,7 +42,6 @@ func setup(camera: Camera3D) -> void:
 	arena = ChaseArena.new()
 	add_child(arena)
 	var atmosphere := RunAtmosphere.new()
-	atmosphere.ground_y = 0.0   # the arena floor (its camera rides higher than the Run's)
 	add_child(atmosphere)
 	atmosphere.setup(env, camera)
 	# Connected after the rig and the atmosphere, so it has the last word.
@@ -59,15 +54,7 @@ func setup(camera: Camera3D) -> void:
 	add_child(ridge)
 	_haze = _make_haze()
 	add_child(_haze)
-	add_child(look)
-	look.applied.connect(_on_look_applied)
-	look.setup(env, camera, "dusk")
 	follow(0.0)
-
-
-func _on_look_applied(quality: int) -> void:
-	_haze.visible = quality == GraphicsSettings.ULTRA
-	_haze.emitting = _haze.visible
 
 
 func _exit_tree() -> void:
@@ -117,8 +104,7 @@ func _dusk(_tier: int) -> void:
 func _make_haze() -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = "Haze"
-	p.amount = PUFFS
-	p.set_meta(GraphicsQuality.MANAGED, true)   # shown on Ultra only
+	p.amount = 60
 	p.lifetime = 9.0
 	p.preprocess = 9.0
 	p.local_coords = false

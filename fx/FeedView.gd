@@ -83,8 +83,8 @@ func _fit() -> void:
 		return
 	if quality >= 0.0:
 		set_quality(quality)
-	elif Tuning.CAMERA_TIERS[GraphicsSettings.look_tier(tier) - 1].get("size", Tuning.FEED_SIZE) == Vector2i.ZERO:
-		_set_render_size(_tier_size(Tuning.CAMERA_TIERS[GraphicsSettings.look_tier(tier) - 1]))
+	elif Tuning.CAMERA_TIERS[tier - 1].get("size", Tuning.FEED_SIZE) == Vector2i.ZERO:
+		_set_render_size(_tier_size(Tuning.CAMERA_TIERS[tier - 1]))
 
 
 ## Resizes the render target, unless the picture is frozen (loss of signal or a
@@ -183,13 +183,11 @@ func force_glitch() -> void:
 func apply_tier(new_tier: int) -> void:
 	tier = clampi(new_tier, 1, Tuning.CAMERA_TIERS.size())
 	if quality >= 0.0:
-		set_quality(quality)   # same picture; picks up a new graphics quality's AA
 		return
-	# The picture at the graphics quality's floor; the glitches stay the camera's.
-	var t: Dictionary = Tuning.CAMERA_TIERS[GraphicsSettings.look_tier(tier) - 1]
+	var t: Dictionary = Tuning.CAMERA_TIERS[tier - 1]
 	_set_render_size(_tier_size(t))
 	_apply_look(t)
-	glitch.rate = float(Tuning.CAMERA_TIERS[tier - 1].get("glitch_rate", 1.0))
+	glitch.rate = float(t.get("glitch_rate", 1.0))
 	apply_render_scale()
 
 
@@ -231,29 +229,15 @@ func _apply_look(t: Dictionary) -> void:
 	_post.set_shader_parameter("dither_strength", float(t.get("dither", 0.0)))
 	_post.set_shader_parameter("grain", float(t.get("grain", 0.0)))
 	_post.set_shader_parameter("scanline_strength", float(t.get("scanlines", 0.0)))
-	var aa := _quality_aa(t.get("aa", ""))
-	world.msaa_3d = {"msaa2": Viewport.MSAA_2X, "msaa4": Viewport.MSAA_4X}.get(aa, Viewport.MSAA_DISABLED)
+	var aa: String = t.get("aa", "")
+	world.msaa_3d = Viewport.MSAA_2X if aa == "msaa2" else Viewport.MSAA_DISABLED
 	world.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == "fxaa" else Viewport.SCREEN_SPACE_AA_DISABLED
-
-
-## The tier's anti-aliasing at the graphics quality (GraphicsSettings): the
-## native tier's MSAA drops to FXAA on Low and doubles to 4x on Ultra; the
-## low-resolution tiers keep theirs (part of the look).
-static func _quality_aa(aa: String) -> String:
-	if aa != "msaa2":
-		return aa
-	match GraphicsSettings.level():
-		GraphicsSettings.LOW:
-			return "fxaa"
-		GraphicsSettings.ULTRA:
-			return "msaa4"
-	return aa
 
 
 ## The player's resolution scale (GraphicsSettings), on native-size tiers only:
 ## the low-resolution tiers are the look, not a cost to cut.
 func apply_render_scale() -> void:
-	var native: bool = Tuning.CAMERA_TIERS[GraphicsSettings.look_tier(tier) - 1].get("size", Tuning.FEED_SIZE) == Vector2i.ZERO
+	var native: bool = Tuning.CAMERA_TIERS[tier - 1].get("size", Tuning.FEED_SIZE) == Vector2i.ZERO
 	GraphicsSettings.current.scale_viewport(world, native)
 
 

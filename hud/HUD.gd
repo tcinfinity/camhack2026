@@ -23,13 +23,8 @@ const TOP := 40.0       # screen top to the link block
 const BOTTOM := 48.0    # screen bottom to the lowest text line
 const STACK_GAP := 28.0 # mining: between the uplink queue and the status panel
 ## The craft commands fly to, by mode (the in-flight header).
-const CRAFT_NAMES := {"launch": "ROCKET", "landing": "LANDER", "dig": "DRILL BOT",
-		"dig_layers": "ROVER"}
+const CRAFT_NAMES := {"launch": "ROCKET", "landing": "LANDER", "dig": "DRILL BOT"}
 const BANNER_TOP := 34.0
-const BANNER_TOP_TITLED := 112.0  # dig_layers: under DigHud's layer title
-const DIG_MAP_LEFT := 340.0  # dig_layers: right of the layer stack
-const DIG_MAP_CENTRE := 740.0
-const DIG_NOTES_TOP := 212.0  # below a banner
 const OBJECTIVE_GAP := 24.0  # mining: link block to objective, objective to notifications
 const BANNER_CLEAR := 28.0  # banner ends to the link block / block editor
 
@@ -81,27 +76,19 @@ func _process(_delta: float) -> void:
 
 
 ## "" hides the HUD. "launch" | "landing" | "run" | "mining" | "dig" pick which
-## panels show and where. "dig_layers" is the CB-005 dig: DigHud draws its own
-## rover numbers and title, so no status block; the banner sits under the title,
-## notes left of the map, the radio line under DigHud's tile key.
+## panels show and where.
 func set_mode(mode: String) -> void:
 	_mode = mode
 	visible = mode != ""
 	if mode == "":
 		_teach.cancel()
 	_status_panel.set_mode(mode)
-	_status_panel.visible = mode != "dig_layers"
 	_status_panel.set_align_left(_editor_mode())
 	_objective.set_align_left(_editor_mode())
 	_queue.set_craft(CRAFT_NAMES.get(mode, "ROVER"))
-	var layered := mode == "dig_layers"
-	_notes.set_left(_editor_mode() or layered)
-	if layered:
-		_notes.offset_left = DIG_MAP_LEFT  # the layer stack has the left edge
-	_radio.bottom = 16.0 if layered else _radio.BOTTOM
-	_link_panel.sonar_only = layered
+	_notes.set_left(_editor_mode())
 	# Mining: centred between the uplink queue and the block editor.
-	_los.centre_x = {"mining": 0.4375, "dig": 0.33, "dig_layers": 0.4625}.get(mode, 0.5)
+	_los.centre_x = 0.4375 if mode == "mining" else (0.33 if mode == "dig" else 0.5)
 	_place_panels()
 
 
@@ -346,15 +333,13 @@ func _place_banner() -> void:
 	var right := _frame.size.x - left
 	_radio.centre = -1.0
 	var radio_width: float = _radio.WIDTH
-	if _mode == "dig_layers":
-		_radio.centre = DIG_MAP_CENTRE + (_frame.size.x - 1600.0) * 0.5
 	if _editor_mode():
 		right = _editor_left() - BANNER_CLEAR
 		var queue_end := HudStyle.INSET + _queue.size.x
 		_radio.centre = (queue_end + _editor_left()) * 0.5
 		radio_width = minf(radio_width, _editor_left() - queue_end - BANNER_CLEAR)
 	_radio.width = radio_width
-	_banner.position = Vector2(left, BANNER_TOP_TITLED if _mode == "dig_layers" else BANNER_TOP)
+	_banner.position = Vector2(left, BANNER_TOP)
 	_banner.size = Vector2(maxf(right - left, 200.0), _banner.HEIGHT)
 	_radio.place()
 
@@ -364,7 +349,7 @@ func _place_banner() -> void:
 ## notifications start under it.
 func _place_objective() -> void:
 	_objective.size = _objective.get_combined_minimum_size()
-	_notes.top = DIG_NOTES_TOP if _mode == "dig_layers" else _notes.TOP
+	_notes.top = _notes.TOP
 	if _editor_mode():
 		var y := TOP + _link_panel.get_combined_minimum_size().y + OBJECTIVE_GAP
 		_objective.position = Vector2(HudStyle.INSET, y)

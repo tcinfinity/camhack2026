@@ -3,26 +3,14 @@ extends RefCounted
 ## The set for a meeting by the road: a dirt track running along -Z, boulders,
 ## drifts and distant mesas under the shared Mars sky. Seeded, so every viewing
 ## (and capture) is the same place.
-##
-## The haze is light and far (the rig's fog never closes fully here), so a far
-## ring of hills and big mesas fills the view out to the horizon. Graphics
-## quality: the rig's (MarsEnvironment) plus dust drifting across the road
-## (SceneLook.motes: none on Low, most on Ultra).
-
-const FOG_BEGIN := 60.0
-const FOG_END := 900.0
-const FOG_MOST := 0.6
 
 
 static func build() -> Node3D:
 	var root := Node3D.new()
 	root.name = "Roadside"
-	var env := MarsEnvironment.new()
-	env.set_visibility(FOG_BEGIN, FOG_END)
-	env.environment.fog_density = FOG_MOST
-	root.add_child(env)
+	root.add_child(MarsEnvironment.new())
 	var ground := PlaneMesh.new()
-	ground.size = Vector2(3000.0, 3000.0)
+	ground.size = Vector2(500.0, 500.0)
 	root.add_child(ArtKit.part(ground, ArtKit.material(Dressing.GROUND_A, 0.95)))
 	var track := PlaneMesh.new()
 	track.size = Vector2(7.0, 500.0)
@@ -38,24 +26,17 @@ static func build() -> Node3D:
 	# [kind, count, nearest |x|, furthest |x|, nearest z, furthest z]
 	for row: Array in [["boulder", 26, 6.0, 30.0, 8.0, -70.0], ["dirt", 40, 4.5, 30.0, 10.0, -90.0],
 			["crater", 6, 9.0, 30.0, 0.0, -80.0], ["hill", 14, 35.0, 80.0, -20.0, -150.0],
-			["mesa", 9, 40.0, 110.0, -100.0, -180.0], ["hill", 18, 60.0, 260.0, -160.0, -420.0],
-			["mesa", 16, 80.0, 420.0, -250.0, -700.0]]:
+			["mesa", 9, 40.0, 110.0, -100.0, -180.0]]:
 		for i in int(row[1]):
 			var piece := Dressing.make(row[0], rng)
 			var side := -1.0 if i % 2 == 0 else 1.0
 			piece.position.x += side * rng.randf_range(row[2], row[3])
 			piece.position.z = rng.randf_range(row[5], row[4])
-			if float(row[5]) < -200.0:   # the far ring: bigger, to read at that range
-				piece.scale *= rng.randf_range(2.5, 4.0)
 			# Leave the Solkin's spot beside the road clear.
 			if piece.position.distance_to(Vector3(5.0, 0.0, -9.0)) > 7.0:
 				root.add_child(piece)
 			else:
 				piece.free()
-	var motes := SceneLook.motes(60, Vector3(16.0, 2.5, 18.0), Color(1.0, 0.85, 0.7, 0.4), 0.08,
-		Vector3(1.2, 0.05, 0.3), 9.0)
-	motes.position = Vector3(0.0, 2.0, -6.0)
-	root.add_child(motes)
 	return root
 
 

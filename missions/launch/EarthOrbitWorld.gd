@@ -6,11 +6,6 @@ extends Node3D
 ##
 ## EarthLaunch calls update() with the cut it wants; nothing here reads input.
 ## The upper stage stays at the origin (+x is downrange) and the Earth moves.
-##
-## Graphics quality: Low has short sun shadows and no light from the engine on
-## the rocket's skin beyond the plume; High is the tuned look; Ultra blooms the
-## plumes and the sun wider (a lower glow threshold and more bloom), softens the
-## grade and lets the engine light cast shadows down the stages.
 
 const PLANET_SHADER := preload("res://missions/launch/earth_planet.gdshader")
 const AIR_SHADER := preload("res://missions/launch/earth_atmosphere.gdshader")
@@ -39,7 +34,6 @@ var _sparks: GPUParticles3D
 var _engine_light := OmniLight3D.new()
 var _noise := FastNoiseLite.new()
 var _time := 0.0
-var _sun := DirectionalLight3D.new()
 
 
 func _init() -> void:
@@ -52,36 +46,6 @@ func _init() -> void:
 	camera.near = 0.5
 	camera.far = 20000.0
 	add_child(camera)
-
-
-func _enter_tree() -> void:
-	GameState.camera_tier_changed.connect(_on_look_changed)
-	apply_quality()
-
-
-func _exit_tree() -> void:
-	GameState.camera_tier_changed.disconnect(_on_look_changed)
-
-
-func _on_look_changed(_tier: int) -> void:
-	apply_quality()
-
-
-## The graphics quality's share of this scene (see the header); safe to repeat.
-func apply_quality() -> void:
-	var q := GraphicsSettings.level()
-	var ultra := q == GraphicsSettings.ULTRA
-	_sun.directional_shadow_max_distance = SceneLook.pick([80.0, 120.0, 140.0, 200.0])
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS \
-		if q == GraphicsSettings.LOW else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	_engine_light.visible = q >= GraphicsSettings.MEDIUM
-	_engine_light.shadow_enabled = ultra
-	GraphicsQuality.authored(_engine_light, ["shadow_enabled"])
-	environment.glow_bloom = 0.12 if ultra else 0.06
-	environment.glow_hdr_threshold = 0.9 if ultra else 1.05
-	environment.glow_intensity = 1.1 if ultra else 0.9
-	SceneLook.grade(environment, 1.04, 0.92, 1.03)
-	GraphicsQuality.authored(environment, ["glow_bloom"])
 
 
 ## shot: "climb" | "staging" | "upper" | "orbit" | "burn" | "coast".
@@ -205,12 +169,13 @@ func _build_sky() -> void:
 	we.environment = environment
 	add_child(we)
 
-	_sun.light_color = Color("ffe3c4")
-	_sun.light_energy = 1.9
-	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 140.0
-	_sun.basis = Basis.looking_at(-Vector3(0.75, 0.35, 0.55).normalized())
-	add_child(_sun)
+	var sun := DirectionalLight3D.new()
+	sun.light_color = Color("ffe3c4")
+	sun.light_energy = 1.9
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 140.0
+	sun.basis = Basis.looking_at(-Vector3(0.75, 0.35, 0.55).normalized())
+	add_child(sun)
 	var earthshine := DirectionalLight3D.new()
 	earthshine.light_color = Color("5c8fe0")
 	earthshine.light_energy = 0.55

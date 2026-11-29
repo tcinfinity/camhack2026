@@ -8,7 +8,7 @@ extends Node3D
 ## things on height(x, d), not RunTerrain.height (they differ near the seam).
 
 const PATH := "res://levels/chase/chase_loop.json"
-const COPIES := 5          # two behind, the one being driven, two ahead: a long view
+const COPIES := 3          # one behind, the one being driven, one ahead
 const BLEND_M := 30.0      # the start of the chunk fades in from the terrain past its end
 
 static var _mesh: ArrayMesh
@@ -109,6 +109,6 @@ func _init() -> void:
 ## Moves the copies so ground lies behind and well ahead of `distance`.
 func follow(distance: float) -> void:
 	var length := loop_length()
-	var first := floori(distance / length) - (COPIES - 1) / 2
+	var first := floori(distance / length) - 1
 	for i in get_child_count():
 		(get_child(i) as Node3D).position.z = -(first + i) * length

@@ -2,11 +2,6 @@ extends RefCounted
 ## The set for the first Lumenite: a dug chamber deep under the site, dark but
 ## for the bot's lamp, with a seam of Lumenite ("Seam") in the far wall at
 ## z = -7. Seeded, so every viewing is the same place.
-##
-## Graphics quality (GraphicsQuality does the environment and the lamp shadows;
-## Low drops the dusty air and the shadows): dust hangs in the air, so the
-## bot's lamp and the seam throw beams through it and the blocks cast shadows;
-## dust motes drift in the lamplight (SceneLook.motes: none on Low).
 
 const ROCK := Color("6a3a28")
 const SHADE := Color("3a2018")
@@ -26,12 +21,6 @@ static func build() -> Node3D:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.glow_enabled = true
 	env.glow_intensity = 0.8
-	env.glow_bloom = 0.04
-	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.02
-	env.volumetric_fog_albedo = Color("b08a74")
-	env.volumetric_fog_anisotropy = 0.4
-	env.volumetric_fog_length = 24.0
 	var world := WorldEnvironment.new()
 	world.environment = env
 	root.add_child(world)
@@ -67,13 +56,7 @@ static func build() -> Node3D:
 	lamp.light_energy = 2.2
 	lamp.omni_range = 9.0
 	lamp.position = Vector3(0.6, 2.4, 0.5)
-	lamp.shadow_enabled = true
-	lamp.light_volumetric_fog_energy = 1.5
 	root.add_child(lamp)
-	var motes := SceneLook.motes(50, Vector3(3.5, 2.0, 6.0), Color(1.0, 0.86, 0.7, 0.45), 0.04,
-		Vector3(0.1, 0.02, -0.05), 12.0)
-	motes.position = Vector3(0.0, 2.0, -1.0)
-	root.add_child(motes)
 	return root
 
 

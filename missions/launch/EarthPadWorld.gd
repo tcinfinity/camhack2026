@@ -8,15 +8,6 @@ extends Node3D
 ## EarthLaunch calls update() every frame; nothing here reads input or time of
 ## its own except for flicker. y = 0 is the pad deck; the rocket's engines sit
 ## at y = MOUNT_H on the launch mount.
-##
-## Graphics quality (GraphicsSettings; GraphicsQuality already drops AO, fog and
-## bloom on Low and thins the smoke): Low also loses the heat haze, the motes
-## and the far shadows; Medium keeps the haze; High is the tuned look; Ultra is
-## the dawn of the reference: warm haze that takes the sky's colour, light
-## shafts from the sun and the floodlights, a soft far blur, a softer warmer
-## grade, and at ignition incandescent fire rolling out of the flame trench,
-## embers, a slow cloud that hangs round the pad lit orange from below, and the
-## fire casting the tower's shadow.
 
 const SKY_SHADER := preload("res://missions/launch/earth_sky.gdshader")
 const MOUNT_H := 4.5
@@ -40,15 +31,6 @@ var _flame_core: GPUParticles3D
 var _plumes: Array[MeshInstance3D] = []
 var _haze: MeshInstance3D
 var _fire_light := OmniLight3D.new()
-var _sun := DirectionalLight3D.new()
-var _spots: Array[SpotLight3D] = []
-var _motes: CPUParticles3D
-var _blur := SceneLook.far_blur(230.0, 420.0, 0.045)
-# Ultra only (built on demand, freed below Ultra).
-var _fireballs: Array[GPUParticles3D] = []
-var _embers: GPUParticles3D
-var _cloud: GPUParticles3D
-var _deck_light: OmniLight3D
 var _time := 0.0
 var _look := CAM_LOOK
 var _noise := FastNoiseLite.new()
@@ -71,62 +53,6 @@ func _init() -> void:
 	camera.position = CAM_POS
 	camera.basis = Basis.looking_at(CAM_LOOK - CAM_POS)
 	add_child(camera)
-
-
-func _enter_tree() -> void:
-	GameState.camera_tier_changed.connect(_on_look_changed)
-	apply_quality()
-
-
-func _exit_tree() -> void:
-	GameState.camera_tier_changed.disconnect(_on_look_changed)
-
-
-func _on_look_changed(_tier: int) -> void:
-	apply_quality()
-
-
-## The graphics quality's share of this scene (see the header); safe to repeat.
-func apply_quality() -> void:
-	var q := GraphicsSettings.level()
-	var ultra := q == GraphicsSettings.ULTRA
-	_haze.visible = q >= GraphicsSettings.MEDIUM
-	_sun.directional_shadow_max_distance = SceneLook.pick([110.0, 170.0, 220.0, 300.0])
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS \
-		if q == GraphicsSettings.LOW else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	_sun.light_volumetric_fog_energy = 2.4 if ultra else 1.0
-	for spot in _spots:
-		spot.light_volumetric_fog_energy = 4.0 if ultra else 2.5
-	# Dawn haze: a light depth haze far out that takes the sky's colour and
-	# glows towards the sun (never a wall: the far shore stays in view).
-	environment.fog_density = SceneLook.pick([0.01, 0.01, 0.06, 0.16])
-	environment.fog_depth_begin = 260.0 if ultra else 400.0
-	environment.fog_depth_end = 3600.0
-	environment.fog_aerial_perspective = 0.4 if ultra else 0.0
-	environment.fog_sun_scatter = 0.25 if ultra else 0.0
-	environment.fog_light_color = Color("c99a8c") if ultra else Color("8a6a72")
-	environment.volumetric_fog_density = 0.0032 if ultra else 0.002
-	environment.volumetric_fog_anisotropy = 0.75 if ultra else 0.5
-	environment.volumetric_fog_length = 200.0 if ultra else 160.0
-	environment.glow_bloom = 0.1 if ultra else 0.04
-	environment.glow_hdr_threshold = 0.92 if ultra else 1.1
-	SceneLook.grade(environment, 1.0, 0.9, 1.05)
-	GraphicsQuality.authored(environment, ["glow_bloom"])
-	camera.attributes = _blur if ultra else null
-	_fire_light.shadow_enabled = ultra
-	GraphicsQuality.authored(_fire_light, ["shadow_enabled"])
-	SceneLook.set_motes(_motes)
-	if ultra and _cloud == null:
-		_build_ultra_fx()
-	elif not ultra and _cloud != null:
-		var gone: Array[Node] = [_cloud, _embers, _deck_light]
-		gone.append_array(_fireballs)
-		for n in gone:
-			n.queue_free()
-		_fireballs.clear()
-		_cloud = null
-		_embers = null
-		_deck_light = null
 
 
 ## engine 0..1 thrust; altitude of the rocket above the mount; count is the
@@ -163,13 +89,6 @@ func update(engine: float, altitude: float, count: float, dt: float) -> void:
 		b.emitting = ground_fire
 		b.amount_ratio = clampf(engine * (1.0 - altitude / 40.0), 0.05, 1.0)
 	_trail.emitting = lit and altitude > 3.0
-	if _cloud != null:
-		for f in _fireballs:
-			f.emitting = ground_fire
-			f.amount_ratio = clampf(engine * (1.0 - altitude / 30.0), 0.05, 1.0)
-		_embers.emitting = ground_fire
-		_cloud.emitting = engine > 0.3 and altitude < 45.0
-		_deck_light.light_energy = engine * 14.0 * flicker * clampf(1.0 - altitude / 50.0, 0.0, 1.0)
 	(_haze.material_override as ShaderMaterial).set_shader_parameter("power", engine)
 	_haze.position.y = maxf(altitude + MOUNT_H - 5.0, 3.0)
 	_haze.basis = Basis.looking_at(_haze.position - camera.position)
@@ -231,13 +150,14 @@ func _build_sky() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = environment
 	add_child(we)
-	_sun.light_color = Color("ffa665")
-	_sun.light_energy = 2.1
-	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 220.0
-	_sun.basis = Basis.looking_at(-SUN_DIR)
-	_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
-	add_child(_sun)
+	var sun := DirectionalLight3D.new()
+	sun.light_color = Color("ffa665")
+	sun.light_energy = 2.1
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 220.0
+	sun.basis = Basis.looking_at(-SUN_DIR)
+	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	add_child(sun)
 
 
 func _build_ground() -> void:
@@ -355,7 +275,6 @@ func _build_scenery() -> void:
 		spot.spot_angle = 22.0
 		spot.light_volumetric_fog_energy = 2.5
 		add_child(spot)
-		_spots.append(spot)
 	for at: Vector3 in [Vector3(20, GROUND_Y, -30), Vector3(-28, GROUND_Y, -26), Vector3(-8, GROUND_Y, -48)]:
 		add_child(ArtKit.part(ArtKit.cylinder(0.18, 60.0, 8), pole, at + Vector3(0, 30, 0)))
 	var dark := ArtKit.material(Color("1c1a1f"), 0.9)
@@ -450,55 +369,3 @@ func _build_fx() -> void:
 	_haze = EarthFx.haze(Vector2(13.0, 13.0))
 	_haze.position = Vector3(0, 3.0, 4.0)
 	add_child(_haze)
-
-	# Dust and insects caught in the low sun and the floodlights (none on Low).
-	_motes = SceneLook.motes(70, Vector3(30.0, 6.0, 22.0), Color(1.0, 0.86, 0.68, 0.32), 0.13,
-		Vector3(0.8, 0.1, 0.3), 12.0)
-	_motes.position = Vector3(8.0, 4.0, 40.0)
-	add_child(_motes)
-
-
-## Ultra: fire in the trench, embers, the cloud hanging over the pad and the
-## light of the fire on the deck and the smoke.
-func _build_ultra_fx() -> void:
-	# Incandescent gas rolling out of both ends of the flame trench: additive and
-	# over-bright, so the wide bloom turns the foot of the cloud into fire.
-	for side: float in [-1.0, 1.0]:
-		var fire := EarthFx.particles({"amount": 90, "life": 1.1, "direction": Vector3(side, 0.18, 0.12),
-			"spread": 26.0, "speed": Vector2(12.0, 26.0), "damping": Vector2(9.0, 14.0),
-			"gravity": Vector3(0.0, 3.0, 0.0), "size": 4.2, "grow": Vector2(0.6, 2.6), "glow": true,
-			"box": Vector3(0.8, 0.4, 1.6), "turbulence": 1.5,
-			"colors": [Color(4.0, 2.6, 1.2, 0.0), Color(3.6, 1.7, 0.45, 0.55), Color(1.6, 0.45, 0.1, 0.25),
-				Color(0.5, 0.12, 0.03, 0.0)], "offsets": [0.0, 0.1, 0.5, 1.0]})
-		fire.position = Vector3(side * 2.2, 0.9, 0.0)
-		fire.set_meta(GraphicsQuality.MANAGED, true)
-		add_child(fire)
-		_fireballs.append(fire)
-	_embers = EarthFx.particles({"amount": 140, "life": 1.8, "direction": Vector3(0, 0.6, 0.2),
-		"spread": 75.0, "speed": Vector2(10.0, 24.0), "damping": Vector2(0.5, 1.5),
-		"gravity": Vector3(0.0, -9.8, 0.0), "size": 0.28, "grow": Vector2(1.0, 0.4), "glow": true,
-		"box": Vector3(3.0, 0.4, 2.0),
-		"colors": [Color(6.0, 3.6, 1.4, 1.0), Color(4.0, 1.5, 0.3, 0.9), Color(1.2, 0.3, 0.05, 0.0)],
-		"offsets": [0.0, 0.5, 1.0]})
-	_embers.position = Vector3(0, 1.0, 0.0)
-	_embers.set_meta(GraphicsQuality.MANAGED, true)
-	add_child(_embers)
-	# The cloud that builds up round the pad and hangs there, lit by the fire.
-	_cloud = EarthFx.particles({"amount": 70, "life": 16.0, "direction": Vector3(0, 0.25, 1),
-		"spread": 180.0, "flatness": 0.6, "speed": Vector2(4.0, 11.0), "damping": Vector2(1.0, 2.0),
-		"gravity": Vector3(0.7, 0.45, 0.0), "size": 12.0, "grow": Vector2(0.5, 2.6),
-		"box": Vector3(10.0, 2.0, 8.0), "turbulence": 0.8,
-		"colors": [Color(1.2, 0.95, 0.75, 0.0), Color(1.15, 1.0, 0.92, 0.5), Color(1.0, 0.98, 1.0, 0.35),
-			Color(0.95, 0.95, 1.0, 0.0)], "offsets": [0.0, 0.12, 0.6, 1.0]})
-	_cloud.position = Vector3(0, 3.0, 0.0)
-	_cloud.set_meta(GraphicsQuality.MANAGED, true)
-	add_child(_cloud)
-	# Fire light low in the trench mouth, on the deck and the underside of the smoke.
-	_deck_light = OmniLight3D.new()
-	_deck_light.light_color = Color("ff7a2a")
-	_deck_light.light_energy = 0.0
-	_deck_light.omni_range = 45.0
-	_deck_light.omni_attenuation = 1.6
-	_deck_light.light_volumetric_fog_energy = 3.0
-	_deck_light.position = Vector3(0, 0.6, 6.0)
-	add_child(_deck_light)

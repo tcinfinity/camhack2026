@@ -62,9 +62,7 @@ func _ready() -> void:
 	add_child(_feed)
 	_world = LandingWorld.new()
 	_feed.world.add_child(_world)
-	_feed.set_quality(SceneLook.feed_quality(Tuning.LANDING_QUALITY))
-	# The picture is drawn at least at the graphics quality's camera floor.
-	GameState.camera_tier_changed.connect(_on_look_changed)
+	_feed.set_quality(Tuning.LANDING_QUALITY)
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)
@@ -80,10 +78,6 @@ func _ready() -> void:
 		_start_intro()
 	else:
 		_storm()
-
-
-func _on_look_changed(_tier: int) -> void:
-	_feed.set_quality(SceneLook.feed_quality(Tuning.LANDING_QUALITY))
 
 
 ## The lander waits, hidden, while the entry plays.

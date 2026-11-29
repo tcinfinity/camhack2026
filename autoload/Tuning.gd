@@ -13,7 +13,7 @@ const TACHYON_DELAY := 0.1        # CB-003 §4.2: Tachyon lance, seconds
 const EARTH_MISSILE_DELAY := 3.0  # CB-003 §4.2: times Link.delay
 const ICE_PATCH_MAX_SECONDS := 2.0    # CB-003 §2.2
 const ICE_EXIT_CLEAR_SECONDS := 1.0
-const BUILD_COMPLETES_AFTER_RUNS := 0  # 0 = instant (playtest 2026-11-29)
+const BUILD_COMPLETES_AFTER_RUNS := 1  # CB-003 §1.2: 0 = instant
 const GRAPHICS_QUALITY := "low"        # CB-003 §8: "low" | "high" | "ultra"
 
 # --- Camera tiers (CB-001 §1; owner A) ----------------------------------------
@@ -66,8 +66,8 @@ const COMMAND_STEP_MIN_S := 0.6     # status light: each colour shows at least t
 
 # --- Feed / FX --------------------------------------------------------------
 const FEED_SIZE := Vector2i(320, 180)
-const MARS_FOG_BEGIN := 40.0  # metres; MarsEnvironment defaults (clear air: see far)
-const MARS_FOG_END := 320.0
+const MARS_FOG_BEGIN := 10.0  # metres; MarsEnvironment defaults
+const MARS_FOG_END := 110.0
 const GLITCH_INTERVAL_MIN := 6.0
 const GLITCH_INTERVAL_MAX := 15.0
 const GLITCH_DURATION_MIN := 0.1
@@ -488,7 +488,7 @@ const RUN_SOLKIN_CPS := 16.0           # message typing speed, characters per se
 const RUN_SOLKIN_GRACE_S := 0.6        # replies still count this long after the message finishes
 const RUN_SOLKIN_ORE := 3              # gift for a good reply
 const RUN_SOLKIN_X := 7.5              # the Solkin stands this far from the road centre
-const RUN_STORM_FADE_MPS := 165.0      # metres of fog distance per second while it thickens or clears (about 1.7 s from clear air)
+const RUN_STORM_FADE_MPS := 45.0       # metres of fog distance per second while it thickens or clears
 
 ## Echo minibosses (CB-003 §5, enemies/)
 ## The miniboss (CB-005 step 7): where in a surface run it waits on each site and

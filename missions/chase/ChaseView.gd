@@ -44,7 +44,7 @@ var _off_s := Tuning.CHASE_OFF_S
 func build(hazards: Array[Dictionary]) -> void:
 	level.append_chunk({"slope": 0.0, "length": ChaseArena.loop_length() * Tuning.CHASE_TRACK_LOOPS})
 	_camera.fov = Tuning.RUN_CAM_FOV
-	_camera.far = 1500.0
+	_camera.far = 600.0
 	add_child(_camera)
 	_camera.current = true
 	add_child(_scenery)

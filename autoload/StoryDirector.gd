@@ -111,7 +111,8 @@ func _arm_goal() -> String:
 	var goals: Dictionary = _load().get("after_chase", {})
 	if int(tier_of.call("armoury")) >= 1:
 		return str(goals.get("fit", ""))
-	return str(goals.get("build", ""))
+	var pending: Dictionary = GameState.story.get("building_pending", {})
+	return str(goals.get("building" if pending.has("armoury") else "build", ""))
 
 
 func _advance() -> void:

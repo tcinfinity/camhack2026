@@ -4,11 +4,6 @@ extends Node3D
 ## spawn(); it plays itself and frees itself. set_progress() poses it by hand.
 ## Connect `shake` to a ChaseShake for the camera.
 ##
-## Graphics quality (GraphicsSettings): from Medium up an effect can light the
-## ground round it (_add_light); on Ultra that light casts shadows while the
-## effect also flashes the screen. Subclasses draw more or fewer parts by
-## quality (by_quality).
-##
 ## Fairness (GlitchFX's guards, from the FeedView's `glitch`): with a hazard
 ## about to arrive, in a warning banner's last second, in a blackout or with
 ## the "glitches" flag off there is no screen flash or shake and the clouds
@@ -28,7 +23,6 @@ var _shake := 0.0
 var _flash: ColorRect
 var _guarded := false
 var _started := false
-var _light: OmniLight3D         # Medium and up, see _add_light
 
 
 func advance(delta: float) -> void:
@@ -95,41 +89,6 @@ func _update() -> void:
 ## Opacity factor for clouds and fireballs.
 func _density() -> float:
 	return THIN if _guarded else 1.0
-
-
-## The entry of `per_quality` (Low, Medium, High, Ultra) for the graphics quality.
-static func by_quality(per_quality: Array) -> Variant:
-	return per_quality[clampi(GraphicsSettings.level(), 0, per_quality.size() - 1)]
-
-
-## From Medium up: a light at the effect, `range_m` across; pose it with
-## _set_light(). Nothing on Low.
-func _add_light(color: Color, range_m: float, at := Vector3.ZERO) -> void:
-	if GraphicsSettings.level() < GraphicsSettings.MEDIUM:
-		return
-	_light = OmniLight3D.new()
-	_light.name = "Light"
-	_light.light_color = color
-	_light.omni_range = range_m
-	_light.omni_attenuation = 1.4
-	_light.light_energy = 0.0
-	_light.shadow_enabled = false
-	_light.set_meta(GraphicsQuality.MANAGED, true)   # shadows are set here
-	_light.position = at
-	add_child(_light)
-
-
-## The light's strength now (0 hides it). On Ultra it casts shadows while the
-## effect flashes the screen (one per volley: they are costly).
-func _set_light(energy: float) -> void:
-	if _light == null:
-		return
-	_light.light_energy = maxf(energy, 0.0)
-	_light.visible = energy > 0.01
-	var ultra := GraphicsSettings.level() == GraphicsSettings.ULTRA
-	var shadow := _light.visible and _flash_peak > 0.0 and ultra
-	if _light.shadow_enabled != shadow:
-		_light.shadow_enabled = shadow
 
 
 ## An unshaded, see-through part with its own material.

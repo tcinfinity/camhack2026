@@ -35,8 +35,6 @@ func test_the_dig_flag_opens_it_and_so_does_an_old_save_with_a_building() -> voi
 
 
 func test_an_empty_plot_offers_the_buildings_of_its_district() -> void:
-	StoryDirector.set_flag("unlocked_armoury")
-	StoryDirector.set_flag("unlocked_greenhouse")
 	var offered := Buildings.options("refinery")
 	check_eq(offered[0], "refinery", "its own building first")
 	offered.sort()
@@ -48,7 +46,7 @@ func test_a_building_stands_on_the_plot_it_was_put_on() -> void:
 	Economy.from_dict({"iron": 500})
 	Buildings.build_on("workshop", "refinery")
 	check_eq(Buildings.plot_of("workshop"), "refinery")
-	check_eq(Buildings.on_plot("refinery"), "workshop", "stands there at once")
+	check_eq(Buildings.on_plot("refinery"), "workshop", "under construction already")
 	check_eq(Buildings.on_plot("workshop"), "")
 	check_eq(Buildings.options("refinery"), [], "taken")
 	check("workshop" not in Buildings.options("workshop"), "already placed")

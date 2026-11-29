@@ -2,41 +2,25 @@ class_name PolarLook
 extends RefCounted
 ## The Polar Rim's look (CB-003 §2.1): white and blue-grey, frost haze, glossy
 ## pale-blue ice. Colours and fog are in levels/sites/polar_rim/site.json.
-##
-## The site's haze is pushed out (FOG_REACH times the site's distances, and
-## never fully opaque) so the rim stays in view. Graphics quality: the snow's
-## detail (snow_ground.gdshader) follows it: Low plain snow, Medium the wind
-## drifts, High the tuned look, Ultra wind ripples that catch the low sun and
-## ice crystals glinting; Ultra also adds a soft far blur and a wider bloom.
 
 const GROUND := preload("res://art/polar/snow_ground.gdshader")
 const LIFT := 0.05     # ice above the road mesh
 const ROW_M := 0.5
 const COLUMNS := 8
-const FOG_REACH := 4.0   # the haze starts and closes this much further out than site.json
-const FOG_MOST := 0.7    # and is never more opaque than this
-const VOLUMETRIC := 0.0012
-const SUN_SCATTER := 0.05
-
-static var _ground: ShaderMaterial
-static var _blur := SceneLook.far_blur(120.0, 220.0, 0.035)
 
 
 static func colour(hex: String) -> Color:
 	return Color.from_string(hex, Color.MAGENTA)
 
 
-## The material for RunRoad meshes on this site (one, shared: the quality's
-## detail is set on it by dress()).
+## The material for RunRoad meshes on this site.
 static func ground_material() -> ShaderMaterial:
-	if _ground == null:
-		var t: Dictionary = PolarSite.data()["terrain"]
-		_ground = ShaderMaterial.new()
-		_ground.shader = GROUND
-		for key: String in ["road", "ground_dark", "ground_light"]:
-			_ground.set_shader_parameter(key, colour(t[key]))
-	_ground.set_shader_parameter("detail", GraphicsSettings.level())
-	return _ground
+	var t: Dictionary = PolarSite.data()["terrain"]
+	var mat := ShaderMaterial.new()
+	mat.shader = GROUND
+	for key: String in ["road", "ground_dark", "ground_light"]:
+		mat.set_shader_parameter(key, colour(t[key]))
+	return mat
 
 
 ## Recolours a MarsEnvironment (sky, sun, haze), and again after a camera change.
@@ -51,19 +35,7 @@ static func _recolour(env: MarsEnvironment) -> void:
 	var site := PolarSite.data()
 	var haze := colour(site["fog"]["colour"])
 	var horizon := colour(site["sky"]["horizon"])
-	env.set_visibility(float(site["fog"]["begin"]) * FOG_REACH, float(site["fog"]["end"]) * FOG_REACH)
-	env.environment.fog_density = FOG_MOST
-	# Snow throws the low sun back: a thin glow in the air, not a white-out.
-	env.environment.volumetric_fog_density = VOLUMETRIC
-	env.environment.fog_sun_scatter = minf(env.environment.fog_sun_scatter, SUN_SCATTER)
-	var ultra := GraphicsSettings.level() == GraphicsSettings.ULTRA
-	if ultra:
-		env.environment.glow_bloom = 0.1
-	if _ground != null:
-		_ground.set_shader_parameter("detail", GraphicsSettings.level())
-	var cam := env.get_viewport().get_camera_3d() if env.is_inside_tree() else null
-	if cam != null:
-		cam.attributes = _blur if ultra else null
+	env.set_visibility(float(site["fog"]["begin"]), float(site["fog"]["end"]))
 	env.environment.fog_light_color = haze
 	env.environment.volumetric_fog_albedo = haze
 	env.environment.ambient_light_color = colour(site["ambient"])

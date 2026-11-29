@@ -141,7 +141,6 @@ func restore(save_data: Dictionary) -> void:
 	GameState.propellant = int(d.get("propellant", 0))
 	GameState.chapter = int(d.get("chapter", 1))
 	Shipments.from_dict(d.get("shipments", {}))
-	Buildings.finish_pending()  # saved while builds took a run
 
 
 ## A fresh game: empty inventory, the free loadout, no prospects or story.

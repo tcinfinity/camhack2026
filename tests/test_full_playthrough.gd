@@ -182,7 +182,7 @@ func test_it_builds_through_the_base_screen() -> void:
 	tree.root.add_child(base)
 	var d := _driver()
 	check(d.build_at_base(base, "optics_lab"), "a new building, on a free plot")
-	check_eq(Buildings.tier("optics_lab"), 1, "built")
+	check(Buildings.tier("optics_lab") == 1 or GameState.story.get(Buildings.PENDING, {}).has("optics_lab"), "started")
 	check(not d.build_at_base(base, "armoury"), "a locked one says so")
 	base.free()
 	d.free()

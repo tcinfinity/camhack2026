@@ -37,19 +37,24 @@ func _refusal(id: String) -> String:
 
 func _raise(id: String) -> void:
 	Buildings.build(id)
+	Buildings.complete_pending()
 
 
-func test_a_build_is_paid_and_finished_at_once() -> void:
+func test_a_build_is_paid_at_once_and_finishes_after_one_run() -> void:
 	var changes: Array = []
 	var on_changed := func(id: String, t: int) -> void: changes.append([id, t])
 	Buildings.building_changed.connect(on_changed)
 	Buildings.build("armoury")
 	check_eq(Economy.amount("iron"), 60, "paid")
-	check_eq(Buildings.tier("armoury"), 1, "built")
-	check_eq(Buildings.pending(), [], "nothing waits")
-	check(Buildings.unlocked("rover_cannon"))
+	check_eq(Buildings.tier("armoury"), 0, "not built yet")
+	check_eq(Buildings.pending(), [{"id": "armoury", "tier": 1, "runs_left": 1}], "under construction")
+	check(not Buildings.unlocked("rover_cannon"), "a scaffold unlocks nothing")
+	Buildings.complete_pending()
+	check_eq(Buildings.tier("armoury"), 1)
+	check_eq(Buildings.pending(), [])
+	check(Buildings.unlocked("rover_cannon"), "built after one run")
 	check(not Buildings.unlocked("auto_turret"))
-	check_eq(changes, [["armoury", 1]])
+	check_eq(changes, [["armoury", 0], ["armoury", 1]], "scaffold, then built")
 	check_eq(Buildings.take_finished(), ["armoury"], "for Houston")
 	check_eq(Buildings.take_finished(), [], "said once")
 	Buildings.building_changed.disconnect(on_changed)
@@ -70,14 +75,21 @@ func test_can_build_says_why_not() -> void:
 	Buildings.build("armoury")
 	check_eq(Economy.amount("iron"), 39, "nothing taken")
 	check_eq(Buildings.pending(), [])
+	Economy.from_dict({"iron": 100})
+	Buildings.build("armoury")
+	check_eq(_refusal("armoury"), "Under construction")
+	Buildings.build("armoury")
+	check_eq(Economy.amount("iron"), 60, "not paid twice")
 
 
-func test_a_tier_needs_its_buildings_built() -> void:
+func test_a_tier_needs_its_buildings_built_not_just_started() -> void:
 	_raise("command_hab")  # tier 2: a second plot
 	_raise("armoury")
 	check_eq(_refusal("armoury"), "Needs Sensor Mast tier 2")
 	_raise("sensor_mast")
-	_raise("sensor_mast")
+	Buildings.build("sensor_mast")
+	check_eq(_refusal("armoury"), "Needs Sensor Mast tier 2")
+	Buildings.complete_pending()
 	check_eq(_refusal("armoury"), "")
 
 
@@ -97,6 +109,7 @@ func test_shipment_gates_echo_shards_and_the_top_tier() -> void:
 func test_a_new_building_needs_a_free_plot() -> void:
 	Buildings.build("sensor_mast")
 	check_eq(_refusal("armoury"), "No free plot: upgrade the Command Hab")
+	Buildings.complete_pending()
 	check_eq(_refusal("sensor_mast"), "", "upgrading needs no new plot")
 
 
@@ -109,13 +122,16 @@ func test_a_locked_upgrade_names_the_exact_requirement() -> void:
 	check_eq(Buildings.requirement({}), "")
 
 
-func test_an_old_save_with_a_build_in_progress_loads_as_built() -> void:
+func test_construction_survives_a_save() -> void:
+	Buildings.build("sensor_mast")
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.snapshot()))
-	saved["story"]["building_pending"] = {"sensor_mast": {"tier": 1, "runs_left": 1}}
+	SaveGame.new_game()
+	check_eq(Buildings.pending(), [], "a new game")
+	check_eq(Buildings.tier("command_hab"), 1, "the hab stands from the start")
 	SaveGame.restore(saved)
+	check_eq(Buildings.pending(), [{"id": "sensor_mast", "tier": 1, "runs_left": 1}])
+	Buildings.complete_pending()
 	check_eq(Buildings.tier("sensor_mast"), 1)
-	check_eq(Buildings.pending(), [])
-	check_eq(Buildings.take_finished(), ["sensor_mast"], "Houston says so")
 
 
 ## data/buildings.json against the CB-003 §1.3 table.

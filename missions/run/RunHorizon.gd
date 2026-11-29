@@ -48,7 +48,7 @@ func follow(camera_pos: Vector3, ground_y: float) -> void:
 ## Recolours the ridges for a tier: each vertex is pulled into that tier's haze
 ## by its share.
 func _tint(tier: int) -> void:
-	var haze: Color = HAZE_BY_TIER[clampi(GraphicsSettings.look_tier(tier), 1, HAZE_BY_TIER.size()) - 1]
+	var haze: Color = HAZE_BY_TIER[clampi(tier, 1, HAZE_BY_TIER.size()) - 1]
 	var arrays := (mesh as ArrayMesh).surface_get_arrays(0)
 	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	for i in colours.size():

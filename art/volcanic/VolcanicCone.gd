@@ -2,8 +2,7 @@ class_name VolcanicCone
 extends Node3D
 ## An erupting cone beside the track: a black basalt flank with lava running
 ## down it, a glowing crater, a lava fountain and a tall ash column. The origin
-## is the middle of its base. The rim glows with the crater's heat, a halo hangs
-## over the crater, and from High up (LavaFX) the crater lights the flank.
+## is the middle of its base.
 
 const ROCK := Color("140d0d")
 const SIDES := 18
@@ -38,19 +37,6 @@ func _init(cone_radius := 15.0, cone_height := 20.0, preset := "cinder", seed_va
 	add_child(_spit(60, 2.2, 6.0, 13.0, 24.0, 0.0))    # a steady spatter ...
 	add_child(_spit(44, 2.8, 10.0, 18.0, 15.0, 0.85))  # ... and gouts
 	add_child(_ash())
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * radius * 1.5
-	quad.material = LavaFX.halo_material(Color(1.0, 0.42, 0.1, 0.7), 1.0)
-	var halo := MeshInstance3D.new()
-	halo.mesh = quad
-	halo.position.y = height + radius * 0.15
-	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(halo)
-	var light := LavaLight.new(LavaFX.LIGHT, 9.0, radius * 1.4, GraphicsSettings.HIGH)
-	light.position.y = height + 2.5
-	light.distance_fade_begin = 140.0
-	light.distance_fade_length = 40.0
-	add_child(light)
 
 
 ## Where lava bombs leave from, in this node's space.
@@ -78,12 +64,9 @@ func _flank(jag: Array[float]) -> MeshInstance3D:
 					_point(i, t0, jag), _point(i + 1, t1, jag), _point(i + 1, t0, jag)]:
 				st.add_vertex(v)
 	st.generate_normals()
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://art/volcanic/cone_rock.gdshader")
-	mat.set_shader_parameter("rock", ROCK)
-	mat.set_shader_parameter("warm", VolcanicLook.colour(VolcanicLook.preset(_name)["lava"]["warm"]))
-	mat.set_shader_parameter("height", height)
-	return ArtKit.part(st.commit(), LavaFX.track(mat))
+	var mat := ArtKit.material(ROCK, 0.9, 0.0)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return ArtKit.part(st.commit(), mat)
 
 
 ## A tongue of lava from the rim down side `i`, `reach` of the way to the foot.
@@ -189,12 +172,13 @@ static func puff_material() -> StandardMaterial3D:
 	return mat
 
 
-## A glowing round billboard for sparks and embers: `tint` times `gain` times
-## the lava's gain (HDR, so glow picks it up; LavaFX keeps it per quality).
-static func glow_material(tint: Color, gain: float) -> StandardMaterial3D:
-	var mat := LavaFX.glow_material(Color(tint, 1.0), gain)
+## A glowing round billboard for sparks and embers (HDR, so glow picks it up).
+static func glow_material(tint: Color, energy: float) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.render_priority = UNDER_VEIL
+	mat.albedo_color = Color(tint.r * energy, tint.g * energy, tint.b * energy)
 	mat.albedo_texture = _soft_texture()
 	return mat

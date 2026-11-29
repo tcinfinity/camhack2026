@@ -65,7 +65,7 @@ func _ready() -> void:
 	feed.world.add_child(_rover_view)
 	_camera = Camera3D.new()
 	_camera.fov = Tuning.RUN_CAM_FOV
-	_camera.far = 1500.0
+	_camera.far = 600.0
 	feed.world.add_child(_camera)
 	_camera.make_current()
 	_snow = PolarLook.snow()

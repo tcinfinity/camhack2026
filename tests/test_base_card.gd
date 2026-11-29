@@ -64,7 +64,7 @@ func test_every_building_has_a_plot_and_shows_its_state() -> void:
 func test_an_empty_plot_is_lit_and_offers_a_build_button() -> void:
 	base.select("workshop")
 	check_eq(base.world.highlighted, "workshop")
-	check("Empty plot" in _text() and "3 buildings fit here" in _text(), _text())
+	check("Empty plot" in _text() and "4 buildings fit here" in _text(), _text())
 	check(base.ui.build_button.is_visible_in_tree())
 	check_eq(base.world.previewed, "", "no hologram until BUILD")
 
@@ -73,8 +73,8 @@ func test_build_fans_out_what_fits_with_icon_costs_and_a_hologram() -> void:
 	base.select("workshop")
 	base.ui.build_button.pressed.emit()
 	check(base.ui.menu_open)
-	check_eq(base.ui.cards.size(), 3)
-	for wanted: String in ["Workshop", "Refinery", "Armoury",
+	check_eq(base.ui.cards.size(), 4)
+	for wanted: String in ["Workshop", "Refinery", "Greenhouse", "Armoury",
 			"Prospector chassis and the trench shovel", "30"]:
 		check(wanted in _text(), wanted)
 	check("iron" in _icons() and "lumenite" in _icons(), str(_icons()))
@@ -92,7 +92,7 @@ func test_the_fan_cycles_until_one_is_picked() -> void:
 	check_eq(base.ui.preview_id(), base.ui.choices[2], "stays on the pick")
 
 
-func test_confirming_builds_the_pick_on_that_plot_at_once() -> void:
+func test_confirming_builds_the_pick_on_that_plot_and_it_finishes_after_a_run() -> void:
 	base.select("workshop")
 	base.ui.open_menu()
 	base.ui.choose(base.ui.choices.find("armoury"))
@@ -100,6 +100,10 @@ func test_confirming_builds_the_pick_on_that_plot_at_once() -> void:
 	check(not base.ui.menu_open)
 	check_eq(base.world.previewed, "")
 	check_eq(Buildings.on_plot("workshop"), "armoury")
+	check_eq(base.world.state_of("workshop"), "scaffold")
+	check("Under construction" in _text(), _text())
+	check(base.ui.build_button.disabled, "already building")
+	Buildings.complete_pending()
 	check_eq(base.world.state_of("workshop"), "tier1")
 	check("Armoury is built" in _text(), "Houston confirms")
 	check(Buildings.unlocked("rover_cannon"))
@@ -129,29 +133,17 @@ func test_keys_walk_the_plots_and_the_fan() -> void:
 	check(not base.ui.menu_open)
 	_key("primary")
 	_key("primary")
-	check(Buildings.on_plot("workshop") != "", "accept again confirms")
+	check_eq(Buildings.pending().size(), 1, "accept again confirms")
 
 
-func test_a_story_locked_building_is_not_on_the_menu_until_the_story_opens_it() -> void:
+func test_a_story_gate_shows_on_the_card_and_blocks_confirm() -> void:
 	GameState.story.erase("unlocked_armoury")
-	base.select("workshop")
-	check("2 buildings fit here" in _text(), _text())
-	base.ui.open_menu()
-	check_eq(base.ui.choices, ["workshop", "refinery"] as Array[String])
-	check("Armoury" not in _text() and "Greenhouse" not in _text(), _text())
-	base.ui.close_menu()
-	StoryDirector.set_flag("unlocked_armoury")
-	base.ui.open_menu()
-	check("armoury" in base.ui.choices and "greenhouse" not in base.ui.choices, str(base.ui.choices))
-
-
-func test_a_tier_lock_on_a_standing_building_shows_its_reason() -> void:
-	GameState.buildings["armoury"] = 1
-	base.refresh()
+	StoryDirector.on_event("landed")
 	base.select("armoury")
 	base.ui.open_menu()
 	check(base.ui.confirm_button.disabled)
-	check("Needs Sensor Mast tier 2" in _text(), _text())
+	check("Needs the story: chapter 3" in _text(), _text())
+	check(StoryDirector.next_goal() in _text())
 
 
 func test_before_lumenite_the_base_is_bare_with_a_hint_and_no_upgrades() -> void:

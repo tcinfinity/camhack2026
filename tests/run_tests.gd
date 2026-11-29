@@ -7,13 +7,6 @@ extends SceneTree
 func _initialize() -> void:
 	# Autoloads are not in the tree yet during _initialize; wait one frame.
 	await process_frame
-	# Tests run at Low, where each camera tier is drawn as itself, whatever
-	# graphics quality this machine has saved (tests that need another level set
-	# it themselves and put it back). Not saved to the settings file.
-	# Loaded here, not named: naming it would compile it before the autoloads exist.
-	var settings: Variant = load("res://autoload/GraphicsSettings.gd").get("current")
-	settings.quality = 0   # GraphicsSettings.LOW
-	settings.apply(self)
 	var failed := 0
 	var total := 0
 	var files: Array[String] = []

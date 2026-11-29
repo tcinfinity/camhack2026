@@ -5,9 +5,6 @@ extends Node3D
 ## throttle, a glow at the throat and exhaust smoke; near the ground, dust
 ## curls up round the corners where the legs are. The node sits on the camera,
 ## -y pointing down the view. Owner: E.
-##
-## Graphics quality: on High and Ultra the flames light their own bells and
-## struts (one light between the four engines; brighter on Ultra).
 
 const SHADER := preload("res://missions/landing/descent_plume.gdshader")
 # Just inside the corners of the picture (camera 74 deg tall, 16:9).
@@ -32,7 +29,6 @@ var _smoke: Array[GPUParticles3D] = []
 var _dust: Array[GPUParticles3D] = []
 var _noise := FastNoiseLite.new()
 var _clock := 0.0
-var _light := OmniLight3D.new()
 
 
 func _init() -> void:
@@ -58,11 +54,6 @@ func _init() -> void:
 		add_child(strut)
 		_build_plume(at + Vector3(0.0, -0.18, 0.0))
 		_build_clouds(at, out)
-	_light.light_color = Color("ffa050")
-	_light.omni_range = 3.2
-	_light.omni_attenuation = 1.2
-	_light.position = Vector3(0.0, -1.75, 0.0)
-	add_child(_light)
 	update(0.0, false, 0.0, 0.0)
 
 
@@ -81,9 +72,6 @@ func update(level: float, burning: bool, near: float, dt: float) -> void:
 		var layer := LAYERS[i % LAYERS.size()]
 		_materials[i].set_shader_parameter("power", float(layer["power"]) * (0.55 + 0.6 * thrust) * flicker)
 		_materials[i].set_shader_parameter("clock", _clock + i * 0.37)
-	var q := GraphicsSettings.level()
-	_light.visible = lit and q >= GraphicsSettings.HIGH
-	_light.light_energy = thrust * flicker * (5.0 if q == GraphicsSettings.ULTRA else 3.0)
 	for g in _glows:
 		g.visible = lit
 		g.scale = Vector3.ONE * (0.5 + thrust) * flicker

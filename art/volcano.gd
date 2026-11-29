@@ -3,8 +3,7 @@ extends Node3D
 ## a glowing summit caldera. It sits beyond the depth fog, so its flanks are an
 ## unshaded silhouette coloured just darker than the haze the feed actually
 ## shows at the current camera tier (lit, the sun and ACES turn it orange).
-## erupting = true sets it off (VolcanoPlume: a fountain of fire, lava thrown
-## high and an ash column, by graphics quality); the caldera glows hot always.
+## erupting = true adds a taller lava plume.
 
 const SLOPE := Color("6b3324")
 const LAVA := Color("ff8a3d")
@@ -17,11 +16,7 @@ const TIER_HAZE: Array[float] = [0.9, 0.8, 0.68]
 
 var erupting := false: set = _set_erupting
 
-## The crater in this node's space (the plume is placed there in world space:
-## Run scales this node unevenly).
-const CRATER := Vector3(0.0, 25.6, 0.0)
-
-var _plume: VolcanoPlume
+var _plume: Node3D
 var _flank_mats: Array[StandardMaterial3D] = []
 
 
@@ -51,28 +46,31 @@ func _ready() -> void:
 	crater.bottom_radius = 15.0
 	crater.height = 0.8
 	crater.radial_segments = 16
-	var glow := LavaFX.glow_material(LAVA, 1.0)
-	glow.disable_fog = true
-	add_child(ArtKit.part(crater, glow, Vector3(0.0, 25.2, 0.0)))
-	_plume = VolcanoPlume.new(1.7, Color(0.36, 0.27, 0.22))
-	_plume.top_level = true
-	_plume.erupting = erupting
+	add_child(_no_fog(LowPoly.part(crater, LAVA, Vector3(0.0, 25.2, 0.0), 2.0)))
+	_plume = Node3D.new()
+	for i in 3:
+		var jet := PrismMesh.new()
+		jet.size = Vector3(3.0 - i * 0.6, 7.0 + i * 3.0, 3.0 - i * 0.6)
+		var piece := LowPoly.part(jet, LAVA, Vector3(-3.0 + 3.0 * i, 29.0 + i * 1.5, 0.0), 2.5)
+		_plume.add_child(_no_fog(piece))
+	_plume.visible = erupting
 	add_child(_plume)
 	GameState.camera_tier_changed.connect(_tint)
 	_tint(GameState.camera_tier)
 
 
-func _process(_delta: float) -> void:
-	_plume.global_position = to_global(CRATER)
-
-
 func _tint(tier: int) -> void:
-	var haze: Color = HAZE_BY_TIER[clampi(GraphicsSettings.look_tier(tier), 1, HAZE_BY_TIER.size()) - 1]
+	var haze: Color = HAZE_BY_TIER[clampi(tier, 1, HAZE_BY_TIER.size()) - 1]
 	for i in _flank_mats.size():
 		_flank_mats[i].albedo_color = SLOPE.lerp(haze, TIER_HAZE[i])
 
 
 func _set_erupting(on: bool) -> void:
 	erupting = on
-	if _plume != null and _plume.erupting != on:
-		_plume.erupting = on
+	if _plume != null:
+		_plume.visible = on
+
+
+func _no_fog(mi: MeshInstance3D) -> MeshInstance3D:
+	(mi.material_override as StandardMaterial3D).disable_fog = true
+	return mi

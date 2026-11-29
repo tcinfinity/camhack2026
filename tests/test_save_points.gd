@@ -63,7 +63,7 @@ func test_what_is_done_at_the_hub_is_saved_at_once() -> void:
 	check_eq(int(_saved("economy")["iron"]), 200, "resources")
 	Buildings.build("workshop")
 	await _frames()
-	check(_saved("buildings").has("workshop"), "a build")
+	check(_saved("story").get("building_pending", {}).has("workshop"), "a build under way")
 	Loadout.set_chassis("prospector")
 	await _frames()
 	check_eq(_saved("loadout")["chassis"], "prospector", "the loadout")

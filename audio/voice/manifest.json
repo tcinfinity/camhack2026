@@ -937,11 +937,11 @@
 	},
 	{
 		"file": "radio_base_intro_build.mp3",
-		"hash": "801af62ccad6",
+		"hash": "2cd96babcede",
 		"id": "radio:base_intro_build",
 		"role": "control",
-		"speak": "Point at a plot and press Build, then pick what goes there.",
-		"text": "Point at a plot and press Build, then pick what goes there.",
+		"speak": "Point at a plot and press Build, then pick what goes there. It'll be ready after your next run.",
+		"text": "Point at a plot and press Build, then pick what goes there. It'll be ready after your next run.",
 		"voiced_by": "kokoro:am_michael|0.95"
 	},
 	{
@@ -1527,15 +1527,6 @@
 		"role": "control",
 		"speak": "That big one is aimed at where you're going to be, and changing lane won't help. Press W to speed up or S to slow down, away from the flashing ring.",
 		"text": "That big one is aimed at where you're going to be, and changing lane won't help. Press W to speed up or S to slow down, away from the flashing ring.",
-		"voiced_by": "kokoro:am_michael|0.95"
-	},
-	{
-		"file": "teach_run_fire.mp3",
-		"hash": "d5b128a33427",
-		"id": "teach:run_fire",
-		"role": "control",
-		"speak": "You are armed. Press F to fire at the rock ahead in your lane. The shot goes through the Link, so it lands late. Fire early, and lead anything that moves.",
-		"text": "You are armed. Press F to fire at the rock ahead in your lane. The shot goes through the Link, so it lands late. Fire early, and lead anything that moves.",
 		"voiced_by": "kokoro:am_michael|0.95"
 	},
 	{

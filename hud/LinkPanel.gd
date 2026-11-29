@@ -19,8 +19,6 @@ var _delta: Label
 var _delta_caption: Label
 var _shown_delay := ""
 var _pulse: Tween
-## CB-005 dig: no camera underground, so the badge names none.
-var sonar_only := false
 
 
 func _init() -> void:
@@ -82,14 +80,10 @@ func _ready() -> void:
 	_show_tier(GameState.camera_tier)
 
 
-## The badge names the rover's camera; the label says what the feed is drawn
-## at, which the graphics quality may raise (GraphicsSettings.look_tier).
 func _show_tier(tier: int) -> void:
-	var n := Tuning.CAMERA_TIERS.size()
-	var t: Dictionary = Tuning.CAMERA_TIERS[clampi(tier, 1, n) - 1]
-	var drawn: Dictionary = Tuning.CAMERA_TIERS[clampi(GraphicsSettings.look_tier(tier), 1, n) - 1]
+	var t: Dictionary = Tuning.CAMERA_TIERS[clampi(tier, 1, Tuning.CAMERA_TIERS.size()) - 1]
 	_tier_name.text = "CAM " + str(t["name"])
-	_tier_label.text = str(drawn["label"])
+	_tier_label.text = str(t["label"])
 
 
 ## While the shown FeedView has a quality set, the badge names no tier.
@@ -104,11 +98,6 @@ func _show_quality() -> void:
 
 func _process(_dt: float) -> void:
 	_show_quality()
-	if sonar_only:
-		_tier_name.text = "CAM — · SONAR ONLY"
-		_tier_label.text = ""
-	elif _tier_name.text == "CAM — · SONAR ONLY":
-		_show_tier(GameState.camera_tier)
 	var earth := HudStyle.earth_now()
 	_earth.text = "EARTH " + HudStyle.clock(earth)
 	# Frozen during a blackout, because displayed_age() keeps counting up.
