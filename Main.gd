@@ -18,6 +18,9 @@ extends Node
 ##                   DemoPilot flies Launch and drives the run; the landing, the
 ##                   dig and the loadout have their own --autoplay); prints a DEMO timing
 ##                   report at the end card
+##   --full          with --autoplay: the full-game soak in normal play
+##                   (tools/FullPlaythrough.gd makes the hub's choices; there is
+##                   no end card, and the dig and cliffhanger lead to the hub)
 ##   --soak          with --autoplay: quit at the end card (exit 1 if the run
 ##                   passes SOAK_LIMIT_S of game time). Used by tests/test_demo_soak.gd
 ##   --step=<step>   start at any step in STEPS, e.g. results:dig (captures)
@@ -58,6 +61,7 @@ var _screen: Control = null
 var _screens: CanvasLayer
 var _started_at := 0.0  # wall clock of the first mission, for the end card
 var _autoplay := false
+var _full := false  # --autoplay --full: normal play, tools/FullPlaythrough chooses
 var _scenes := {}  # mission id -> PackedScene, loaded ahead of time
 var _site := Tuning.GLOBE_DEMO_SITE  # the site the globe launched
 var _game_t := 0.0       # game seconds since start (sum of frame deltas)
@@ -82,6 +86,11 @@ func _ready() -> void:
 	Debug.skip_mission.connect(_on_debug_skip)
 	Cutscene.cutscene_finished.connect(_on_cutscene_finished)
 	_autoplay = GameState.has_arg("--autoplay")
+	_full = _autoplay and GameState.has_arg("--full") and not GameState.demo_mode
+	if _full:
+		var driver: Node = load("res://tools/FullPlaythrough.gd").new()
+		driver.main = self
+		add_child(driver)
 	var start := GameState.arg_value("--mission")
 	if start not in SCENES:
 		start = GameState.arg_value("--step")
@@ -109,6 +118,16 @@ func _on_debug_skip() -> void:
 		skip()
 
 
+## The card or hub page up now, or null in a mission.
+func screen() -> Control:
+	return _screen
+
+
+## Game seconds since start, as the DEMO report counts them.
+func game_time() -> float:
+	return _game_t
+
+
 ## Finish the mission or continue past the screen, any cutscene over it included.
 func skip() -> void:
 	Cutscene.skip_all()
@@ -129,7 +148,7 @@ func _process(delta: float) -> void:
 	_game_t += delta
 	_track_frame()
 	_end_long_demo_run(delta)
-	if _autoplay and GameState.has_arg("--soak") and _game_t > SOAK_LIMIT_S:
+	if _autoplay and not _full and GameState.has_arg("--soak") and _game_t > SOAK_LIMIT_S:
 		push_error("Main: soak run passed %.0f s of game time at step %s" % [SOAK_LIMIT_S, step])
 		get_tree().quit(1)
 
@@ -199,9 +218,9 @@ func _after(from: String) -> String:
 			var won: bool = GameState.results.get("chase", {}).get("reason", "") == "destroyed"
 			return "cliffhanger" if won or GameState.demo_mode else "globe"
 		"cliffhanger":
-			return "end" if GameState.demo_mode or _autoplay else "globe"
+			return "end" if GameState.demo_mode or (_autoplay and not _full) else "globe"
 		"results:dig":
-			return "end" if GameState.demo_mode or _autoplay else "globe"
+			return "end" if GameState.demo_mode or (_autoplay and not _full) else "globe"
 		"end":
 			return "splash"
 	# A mission: prospecting runs and digs are sieved, the rest have story cards.
@@ -319,7 +338,7 @@ func _hub_kind() -> String:
 
 ## --autoplay: nobody sends RETURN outside --demo, so make sure the run ends.
 func _end_long_demo_run(delta: float) -> void:
-	if _mission == null or step != "run" or not _autoplay:
+	if _mission == null or step != "run" or not _autoplay or _full:
 		return
 	_mission_t += delta
 	if _mission_t < Tuning.PROSPECT_DEMO_END_S or not RunState.active or RunState.kind != "prospect":
@@ -422,7 +441,7 @@ func _show_globe() -> void:
 		_kind = kind
 		_next(), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	_play_chapter_cutscenes()
-	if _autoplay:
+	if _autoplay and not _full:
 		var kind := _kind
 		var tree := get_tree()
 		tree.create_timer(Tuning.GLOBE_AUTO_SELECT_S).timeout.connect(func() -> void:
@@ -435,7 +454,7 @@ func _show_globe() -> void:
 ## CB-003 §7: a chapter's cutscene, once, over the hub. Not in --demo, nor when
 ## the flow plays itself.
 func _play_chapter_cutscenes() -> void:
-	if GameState.demo_mode or _autoplay:
+	if GameState.demo_mode or (_autoplay and not _full):
 		return
 	for id in StoryDirector.unseen_cutscenes():
 		Cutscene.play(id)
