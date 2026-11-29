@@ -1,0 +1,219 @@
+extends Node3D
+## The 3D base diorama (CB-003 §1.1, docs/design/11-base-hub-mk4.png): terrain,
+## the buildings on their plots, the sunset rig, drifting dust and a slowly
+## swaying camera. Goes inside a FeedView, so it renders at the camera tier.
+## Owner: WS-1.
+
+const SKY_SHADER := preload("res://art/base/base_sky.gdshader")
+## The Blender camera: 27 mm on a 36 mm sensor, shifted to look a little right.
+const CAMERA_FOV := 67.4
+const CAMERA_SHIFT_X := 0.13
+const CAMERA_FROM := Vector3(-6, 15, 50)
+const CAMERA_TARGET := Vector3(2, 2.5, -30)
+const ORBIT_DEG := 6.0      # sway either side of the reference view
+const ORBIT_PERIOD_S := 70.0
+const DAY_PERIOD_S := 360.0 # sunset -> night -> sunset; 0 = the reference sunset
+const DEVIL_AT := Vector3(-62, 0, -150)   # the dust devil on the horizon
+const SUN_DIR := Vector3(0.325, 0.11, -0.94)    # where the sky draws the sun
+const LIGHT_DIR := Vector3(0.325, 0.17, -0.94)  # a little higher, so the ground is lit
+
+var camera: Camera3D
+var environment: Environment
+var time := 0.0
+var _sun: DirectionalLight3D
+var _sky := ShaderMaterial.new()
+var _plots := {}   # id -> Node3D holding the plot's current look
+var _states := {}  # id -> "empty" | "scaffold" | "tierN"
+
+
+func _init() -> void:
+	add_child(BaseTerrain.new().build())
+	for id: String in BaseArt.PLOTS:
+		var holder := Node3D.new()
+		holder.name = "Plot_" + id
+		add_child(holder)
+		_plots[id] = holder
+		set_building(id, 0, false)
+	_build_rig()
+	_build_dust()
+	camera = Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_FRUSTUM
+	camera.keep_aspect = Camera3D.KEEP_WIDTH
+	camera.near = 0.5
+	camera.far = 2000.0
+	camera.size = 2.0 * camera.near * tan(deg_to_rad(CAMERA_FOV) * 0.5)
+	camera.frustum_offset = Vector2(CAMERA_SHIFT_X * camera.size, 0.0)
+	camera.current = true
+	add_child(camera)
+	_place_camera(0.0)
+
+
+func _ready() -> void:
+	apply_tier(GameState.camera_tier)
+	GameState.camera_tier_changed.connect(apply_tier)
+
+
+func _process(delta: float) -> void:
+	time += delta
+	_place_camera(time)
+	if DAY_PERIOD_S > 0.0:
+		set_night(0.5 - 0.5 * cos(TAU * time / DAY_PERIOD_S))
+
+
+## Shows `tier` (0 = nothing built) on the plot; `constructing` adds the scaffold
+## and hologram for the next one.
+func set_building(id: String, tier: int, constructing: bool) -> void:
+	if not _plots.has(id):
+		return
+	var state := "scaffold" if constructing else ("tier%d" % tier if tier > 0 else "empty")
+	var key := "%s:%d" % [state, tier]
+	var holder: Node3D = _plots[id]
+	if holder.get_meta("key", "") == key:
+		return
+	holder.set_meta("key", key)
+	_states[id] = state
+	for child in holder.get_children():
+		holder.remove_child(child)
+		child.free()
+	if tier > 0:
+		holder.add_child(BaseArt.building(id, tier))
+	if constructing:
+		holder.add_child(BaseArt.scaffold(id, tier > 0))
+	elif tier == 0 and id != "comms_array":
+		holder.add_child(BaseArt.empty_plot(id))
+
+
+func state_of(id: String) -> String:
+	return _states.get(id, "")
+
+
+func plot(id: String) -> Node3D:
+	return _plots.get(id)
+
+
+## Day/night tint: 0 = the sunset of the reference, 1 = deepest night.
+func set_night(night: float) -> void:
+	_sky.set_shader_parameter("brightness", lerpf(1.0, 0.22, night))
+	_sun.light_energy = lerpf(2.4, 0.5, night)
+	_sun.light_color = Color("ffd3ae").lerp(Color("9fb0ff"), night)
+	environment.ambient_light_energy = lerpf(0.75, 0.45, night)
+	environment.ambient_light_color = Color("c99a8c").lerp(Color("6a6c9c"), night)
+	environment.fog_light_color = Color("c98d76").lerp(Color("2a2438"), night)
+
+
+## The camera tier switches the costly features, as MarsEnvironment does.
+func apply_tier(tier: int) -> void:
+	var t: Dictionary = Tuning.CAMERA_TIERS[clampi(tier, 1, Tuning.CAMERA_TIERS.size()) - 1]
+	_sun.shadow_enabled = bool(t.get("shadows", false))
+	environment.ssao_enabled = bool(t.get("ssao", false))
+	environment.volumetric_fog_enabled = bool(t.get("volumetric", false))
+	environment.glow_intensity = float(t.get("glow", 0.6))
+
+
+func _place_camera(t: float) -> void:
+	var a := deg_to_rad(ORBIT_DEG) * sin(TAU * t / ORBIT_PERIOD_S)
+	var pivot := Vector3(0, 0, -5)
+	var from := pivot + (CAMERA_FROM - pivot).rotated(Vector3.UP, a)
+	var to := pivot + (CAMERA_TARGET - pivot).rotated(Vector3.UP, a)
+	camera.transform = Transform3D(Basis.looking_at(to - from), from)
+
+
+func _build_rig() -> void:
+	_sky.shader = SKY_SHADER
+	_sky.set_shader_parameter("sun_dir", SUN_DIR.normalized())
+	var sky := Sky.new()
+	sky.sky_material = _sky
+	environment = Environment.new()
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
+	environment.tonemap_exposure = 0.95
+	environment.tonemap_white = 6.0
+	environment.glow_enabled = true
+	environment.glow_hdr_threshold = 1.1
+	environment.glow_bloom = 0.03
+	environment.fog_enabled = true
+	environment.fog_mode = Environment.FOG_MODE_DEPTH
+	environment.fog_depth_begin = 50.0
+	environment.fog_depth_end = 520.0
+	environment.fog_density = 0.72
+	environment.fog_sky_affect = 0.0
+	environment.fog_sun_scatter = 0.15
+	environment.volumetric_fog_density = 0.0035
+	environment.volumetric_fog_albedo = Color("e8b89a")
+	environment.volumetric_fog_anisotropy = 0.6
+	environment.volumetric_fog_length = 140.0
+	environment.volumetric_fog_sky_affect = 0.0
+	environment.ssao_radius = 1.6
+	environment.ssao_intensity = 2.0
+	var world_env := WorldEnvironment.new()
+	world_env.environment = environment
+	add_child(world_env)
+	_sun = DirectionalLight3D.new()
+	_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	_sun.basis = Basis.looking_at(-LIGHT_DIR.normalized())
+	_sun.directional_shadow_max_distance = 200.0
+	_sun.shadow_blur = 1.5
+	add_child(_sun)
+	var fill := DirectionalLight3D.new()  # cool light from the sky behind the camera
+	fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	fill.light_color = Color("b9a6c8")
+	fill.light_energy = 0.45
+	fill.rotation_degrees = Vector3(-35, -25, 0)
+	add_child(fill)
+	set_night(0.0)
+
+
+## A soft round sprite that drifts: motes over the base and the dust devil.
+func _particles(amount: int, size: float, colour: Color) -> CPUParticles3D:
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1, 1, 1, 1))
+	grad.set_color(1, Color(1, 1, 1, 0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.albedo_texture = tex
+	mat.albedo_color = colour
+	var quad := QuadMesh.new()
+	quad.size = Vector2(size, size)
+	quad.material = mat
+	var p := CPUParticles3D.new()
+	p.mesh = quad
+	p.amount = amount
+	p.lifetime = 12.0
+	p.preprocess = 12.0
+	p.gravity = Vector3.ZERO
+	p.scale_amount_min = 0.4
+	p.scale_amount_max = 1.2
+	add_child(p)
+	return p
+
+
+func _build_dust() -> void:
+	var motes := _particles(220, 0.16, Color(1.0, 0.86, 0.72, 0.5))
+	motes.position = Vector3(0, 7, 0)
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	motes.emission_box_extents = Vector3(45, 7, 35)
+	motes.direction = Vector3(1, 0.05, 0.2)
+	motes.spread = 15.0
+	motes.initial_velocity_min = 0.4
+	motes.initial_velocity_max = 1.6
+	var devil := _particles(260, 9.0, Color(0.82, 0.56, 0.43, 0.16))
+	devil.position = DEVIL_AT
+	devil.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	devil.emission_sphere_radius = 2.5
+	devil.direction = Vector3.UP
+	devil.spread = 7.0
+	devil.initial_velocity_min = 1.5
+	devil.initial_velocity_max = 3.5
+	devil.lifetime = 9.0
+	devil.preprocess = 9.0
+
