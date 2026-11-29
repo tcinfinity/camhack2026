@@ -57,7 +57,6 @@ const PROSPECT_ROLL_EVERY_M := 100.0
 const PROSPECT_CHANCE_STEP := 0.08    # chance grows by this per roll
 const PROSPECT_PITY := 1.5            # found for certain by threshold x this
 const SITE_UNLOCK_DISTANCE_M := 3000.0  # total surveyed distance to unlock a found prospect
-const RADIO_SHADOW_M := 80.0          # deep digs: no commands below this depth
 const DIG_TILE_M := 8.0
 const DIG_DELAY := 5.0
 const LANDING_DELAY := 0.8            # relay through the orbiter
@@ -614,10 +613,6 @@ const MINING_QUAKE_SHAKE_S := 3.0  # the grid shakes over the last seconds befor
 const MINING_QUAKE_SHAKE_M := 0.12
 
 # --- Dig (C) -----------------------------------------------------------------
-const DIG_STRATA: Array = [
-	{"kind": "regolith", "to_m": 16}, {"kind": "sandstone", "to_m": 64},
-	{"kind": "basalt", "to_m": 104}, {"kind": "crust", "to_m": 128}, {"kind": "magma", "to_m": 144},
-]
 const DIG_TIME_S := {"regolith": 2.0, "sandstone": 4.0, "basalt": 7.0, "crust": 10.0,
 	"magma_margin": 12.0}  # per tile, drill tier 1
 const DIG_DRILL_SPEED: Array[float] = [1.0, 0.65, 0.45]  # time multiplier by drill tier 1..3
@@ -631,18 +626,13 @@ const DIG_COST_PER_DIG_S := 0.006  # battery (0..1) per second of digging
 const DIG_COST_MOVE := 0.005
 const DIG_COST_EXTRACT := 0.01
 const DIG_SONAR_RADIUS := 3        # tiles mapped around the bot by a ping
-const DIG_SONAR_PERIOD_S := 4.0
 const DIG_PROBE_RADIUS := 6.0      # tiles the echo probe reaches
-const DIG_ECHO_RARE_UNITS := 3     # rare ore inside a "rare" dense echo
-const DIG_SONAR_PERIOD_DEMO_S := 2.0
 const DIG_TIME_SCALE_DEMO := 0.25  # --demo: every action this much of its time
-const DIG_LINK_AT_SHADOW := 0.25   # link strength just above the radio shadow (1 at the rig)
 const DIG_BATTERY_UNITS := 60.0    # Loadout battery that is one DigWorld charge (the Scrap Bot)
 const DIG_RESULT_HOLD_S := 2.0     # Earth sees the end this long before the results
 const DIG_STRANDED_S := 6.0        # below the shadow with no program for this long: lost
 const DIG_AUTOPLAY_AFTER_S := 3.0  # --autoplay uploads the level's program then
-## CB-005: layered, top-down digs (docs/CONTRACTS.md §15). RADIO_SHADOW_M above is
-## the side-on dig's and goes when the layered dig replaces it.
+## CB-005: layered, top-down digs (docs/CONTRACTS.md §15).
 const RADIO_SHADOW_DEPTH := 60.0   # m: the L3/L4 boundary; no command arrives below it
 const DIG_LAYER_SIZE := Vector2i(20, 14)  # tiles in one layer
 const SONAR_PING_INTERVAL := 4.0   # s between automatic sonar pings on a dig
@@ -650,6 +640,7 @@ const AUTODIG_YIELD_MULT := 0.5    # background auto-dig pays this much (not sch
 const DIG_TUTORIAL_DELAY := 0.8    # s: the L1 cave tutorial, relayed through the orbiter
 const DIG_LIFT_S := 2.0             # the shaft lift, per layer travelled
 const DIG_WEAR_PER_DIG_S := 0.002   # drill wear (0..1) per second of digging
+const DIG_AUTOPLAY_STEP_S := 0.4    # --autoplay presses the next dig command this often
 
 # --- Sieving (C) ------------------------------------------------------------
 const REFINERY_MULT: Array[float] = [1.0, 1.25, 1.5, 1.8]  # yield multiplier by refinery tier 0..3

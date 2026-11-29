@@ -160,32 +160,6 @@ func test_new_sensor_blocks_are_in_the_palette_and_dropdown() -> void:
 		check(c in conds, c)
 
 
-func test_a_dig_editor_offers_dig_blocks_and_shows_dig_programs() -> void:
-	var dig := BlockEditor.new("dig")
-	tree.root.add_child(dig)
-	for op: String in ["turn_up", "turn_down", "extract", "return_to_shaft", "use"]:
-		check(op in dig.palette.ops, "palette has %s" % op)
-	check(not "move_to_safe_tile" in dig.palette.ops, "no mining-only blocks")
-	var program := [
-		{"op": "if", "cond": {"cond": "depth_gt", "n": 75}, "then": [{"op": "use", "item": "echo_probe"}], "else": []},
-		{"op": "repeat_until", "cond": {"any": ["cargo_full", {"cond": "battery_lt", "n": 20}]}, "body": []},
-		{"op": "if", "cond": "gas_ahead", "then": [{"op": "turn_down"}], "else": []},
-	]
-	dig.set_program(program)
-	check_eq(dig.program, program, "conditions are kept as written")
-	check_eq(BlockRow.cond_text(program[0]["cond"]), "depth > 75 m")
-	check_eq(BlockRow.cond_text(program[1]["cond"]), "cargo full or battery < 20%")
-	dig.drop({"kind": "new", "op": "drill"}, [], 0)
-	check_eq(dig.program[0], {"op": "drill", "n": 1}, "dig drills count tiles")
-	dig.drop({"kind": "new", "op": "if"}, [], 0)
-	check_eq(dig.program[0]["cond"], "gas_ahead", "a dig if starts on a dig condition")
-	var sent: Array = []
-	dig.upload_requested.connect(func(_p: Array, n: String) -> void: sent.append(n))
-	dig.upload()
-	check_eq(sent, ["DIG_DEEP v1"], "dig upload name")
-	dig.free()
-
-
 func test_a_layered_dig_editor_offers_flat_moves_the_shaft_and_the_lift() -> void:
 	var dig := BlockEditor.new("dig_layers")
 	tree.root.add_child(dig)
@@ -208,6 +182,16 @@ func test_a_layered_dig_editor_offers_flat_moves_the_shaft_and_the_lift() -> voi
 	# A layer condition loaded from JSON keeps its dropdown and its meaning.
 	var program: Array = JSON.parse_string('[{"op":"if","cond":{"cond":"on_layer","n":4},"then":[],"else":[]}]')
 	dig.set_program(program)
+	var written := [{"op": "if", "cond": {"cond": "depth_gt", "n": 75}, "then": [], "else": []},
+		{"op": "repeat_until", "cond": {"any": ["cargo_full", {"cond": "battery_lt", "n": 20}]}, "body": []}]
+	check_eq(BlockRow.cond_text(written[0]["cond"]), "depth > 75 m")
+	check_eq(BlockRow.cond_text(written[1]["cond"]), "cargo full or battery < 20%")
+	dig.set_program(written)
+	check_eq(dig.program, written, "conditions are kept as written")
+	dig.drop({"kind": "new", "op": "repeat_until"}, [], 0)
+	check_eq(dig.program[0]["cond"], "cargo_full", "a dig loop starts on a dig condition")
+	dig.set_program(program)
+	await tree.process_frame
 	var picks := dig.row([0]).find_children("*", "OptionButton", true, false)
 	check_eq(picks.size(), 1)
 	check_eq((picks[0] as OptionButton).text, "on layer 4")

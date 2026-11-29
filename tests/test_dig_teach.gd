@@ -3,8 +3,7 @@ extends "res://tests/TestCase.gd"
 
 const DigTeach := preload("res://missions/dig/DigTeach.gd")
 const DT := 1.0 / 60.0
-const IDS: Array[String] = ["dig_teach_program", "dig_teach_map", "dig_teach_upload",
-	"dig_teach_watch", "dig_teach_shadow"]
+const IDS: Array[String] = ["dig_teach_map"]
 
 var dig: Node = null
 var beats: Array[String] = []
@@ -49,10 +48,7 @@ func test_each_part_of_the_dig_is_taught_once_in_order() -> void:
 	GameState.story["teach_first_dig"] = true
 	await _start()
 	_tick(8.0)
-	check_eq(beats, IDS.slice(0, 3), "before anything is uploaded")
-	dig.editor().upload()
-	_tick(20.0)
-	check_eq(beats, IDS, "then while it runs")
+	check_eq(beats, IDS, "the sonar")
 	check_eq(ringed.count(true), IDS.size(), "each one rings something: %s" % [ringed])
 	check(not GameState.story.has("teach_first_dig"), "not again")
 

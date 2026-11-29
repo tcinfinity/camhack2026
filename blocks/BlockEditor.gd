@@ -14,11 +14,10 @@ extends PanelContainer
 signal upload_requested(program: Array, program_name: String)
 ## "abort" | "retreat" (CB-001 §5.3): the mission sends it through Link.
 signal interrupt_requested(type: String)
-## Dig editor only (CB-002 §5.2): dry-run the program, or use a consumable by hand.
+## Dig editor only (CB-002 §5.2): dry-run the program.
 signal simulate_requested
-signal consumable_requested(item: String)
 
-## "" (mining), "dig" (side-on) or "dig_layers" (CB-005).
+## "" (mining) or "dig_layers" (the deep dig, CB-005).
 var kind := ""
 var program: Array = []
 var palette: BlockPalette
@@ -29,7 +28,6 @@ var _name_label: Label
 var _footer: Label
 var _state_label: Label
 var _upload_button: Button
-var _probe_button: Button
 var _note_label: Label
 var _interrupts := {}  # "abort" | "retreat" -> Button
 var _rows := {}  # ProgramModel.path_key(block path) -> BlockRow
@@ -60,13 +58,11 @@ func _init(editor_kind := "") -> void:
 	clear.pressed.connect(func() -> void: set_program([]))
 	head.add_child(clear)
 
-	var ops: Array[String] = BlockPalette.OPS
-	if is_dig():
-		ops = BlockPalette.LAYER_OPS if kind == "dig_layers" else BlockPalette.DIG_OPS
-	palette = BlockPalette.new(self, ops)
+	palette = BlockPalette.new(self, BlockPalette.LAYER_OPS if is_dig() else BlockPalette.OPS)
 	col.add_child(palette)
-	col.add_child(HudStyle.label("drag blocks below · drag back to the palette to delete", 11,
-		HudStyle.TEXT_DIM, "label"))
+	if not is_dig():  # the dig's column is short
+		col.add_child(HudStyle.label("drag blocks below · drag back to the palette to delete", 11,
+			HudStyle.TEXT_DIM, "label"))
 
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -99,10 +95,6 @@ func _init(editor_kind := "") -> void:
 		sim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sim.pressed.connect(func() -> void: simulate_requested.emit())
 		dig_row.add_child(sim)
-		_probe_button = _make_plain_button("", HudStyle.AMBER)
-		_probe_button.pressed.connect(func() -> void: consumable_requested.emit("echo_probe"))
-		dig_row.add_child(_probe_button)
-		set_probes(0)
 		_note_label = HudStyle.label("", 13, HudStyle.TEXT_DIM, "label")
 		_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		col.add_child(_note_label)
@@ -167,7 +159,7 @@ func delete_block(path: Array) -> void:
 
 
 func is_dig() -> bool:
-	return kind == "dig" or kind == "dig_layers"
+	return kind == "dig_layers"
 
 
 func _new_block(op: String) -> Dictionary:
@@ -182,16 +174,8 @@ func _new_block(op: String) -> Dictionary:
 		"repeat_until":
 			block["cond"] = "cargo_full"
 		"use":
-			if kind == "dig_layers":
-				block["item"] = "deep_sonar"
+			block["item"] = "deep_sonar"
 	return block
-
-
-## Dig: echo probes left to use by hand.
-func set_probes(count: int) -> void:
-	if _probe_button != null:
-		_probe_button.text = "ECHO PROBE ×%d" % count
-		_probe_button.disabled = count <= 0
 
 
 ## Dig: what the dry run found, or that the bot did not hear an upload.

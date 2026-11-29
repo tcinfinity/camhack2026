@@ -18,15 +18,6 @@ const COND_ITEMS := [
 	["eruption warning", "eruption_warning", false], ["no eruption warning", "eruption_warning", true],
 	["debris overhead", "debris_overhead", false], ["no debris overhead", "debris_overhead", true],
 ]
-## Dig condition dropdown entries (CONTRACTS §13).
-const DIG_COND_ITEMS := [
-	["gas ahead", "gas_ahead", false], ["no gas ahead", "gas_ahead", true],
-	["hard rock ahead", "hard_rock_ahead", false], ["no hard rock ahead", "hard_rock_ahead", true],
-	["ore here", "ore_here", false], ["no ore here", "ore_here", true],
-	["cargo full", "cargo_full", false], ["cargo not full", "cargo_full", true],
-	["signal lost", "signal_lost", false], ["signal ok", "signal_lost", true],
-	["at shaft", "at_base", false], ["not at shaft", "at_base", true],
-]
 ## Layered dig conditions (CONTRACTS §15).
 const LAYER_COND_ITEMS := [
 	["gas ahead", "gas_ahead", false], ["no gas ahead", "gas_ahead", true],
@@ -45,7 +36,7 @@ const DEEPEST_LAYER := 5
 const ITEM_NAMES := {"echo_probe": "echo probe", "deep_sonar": "deep sonar",
 	"brace_kit": "brace kit", "cooling_pack": "cooling pack", "signal_buoy": "signal buoy"}
 const NAMES := {
-	"turn_up": "TURN UP", "turn_down": "TURN DOWN", "extract": "EXTRACT", "brace": "BRACE TUNNEL",
+	"extract": "EXTRACT", "brace": "BRACE TUNNEL",
 	"return_to_shaft": "RETURN TO SHAFT", "use": "USE",
 	"go_to_shaft": "GO TO SHAFT", "lift_to": "LIFT TO",
 	"forward": "FORWARD", "turn_left": "TURN LEFT", "turn_right": "TURN RIGHT",
@@ -87,7 +78,7 @@ func _init(owner_editor: Node, block_path: Array, data: Dictionary) -> void:
 	if block.has("cond"):
 		var items: Array = COND_ITEMS
 		if editor.is_dig():
-			items = LAYER_COND_ITEMS if editor.kind == "dig_layers" else DIG_COND_ITEMS
+			items = LAYER_COND_ITEMS
 		if items.any(func(i: Array) -> bool: return _same_cond(i[1], block["cond"])):
 			_add_condition(row, items)
 		else:

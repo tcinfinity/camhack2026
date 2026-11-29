@@ -11,10 +11,14 @@ const FOG := preload("res://missions/dig/dig_fog.gdshader")
 const VIGNETTE := preload("res://missions/dig/dig_vignette.gdshader")
 const TILE := 40.0
 const FOG_MARGIN := 2  # tiles of haze beyond the layer
+const DISCOVERY_S := 6.0
 ## The map's centre on a 1600 x 900 screen: right of the layer stack, left of the panel.
 const CENTRE := Vector2(740.0, 440.0)
 
 var survey := {}
+var title := ""  # drawn only when there is no HUD chrome to draw it
+var news_head := ""   # the latest event, "" once it has had its time
+var discovery := ""   # a mineral just found for the first time, "" after its time
 var path: Array[Vector2i] = []  # where the program or the commands will take the rover
 ## Where the rover probably is by now; drawn only when the map is delayed.
 var estimate := Vector2i(-1, -1)
@@ -24,6 +28,10 @@ var _fog := ColorRect.new()
 var _vignette := ColorRect.new()
 var _marks := Control.new()
 var _time := 0.0
+var _news_sub := ""
+var _news_color := HudStyle.TEXT
+var _news_left := 0.0
+var _discovery_left := 0.0
 
 
 func _init() -> void:
@@ -62,6 +70,20 @@ func set_path(cells: Array) -> void:
 	_marks.queue_redraw()
 
 
+## What just happened, said over the map. kind: a HUD kind.
+func show_news(head: String, sub: String, kind: String, seconds: float) -> void:
+	news_head = head
+	_news_sub = sub
+	_news_color = HudStyle.kind_color(kind)
+	_news_left = seconds
+
+
+## A mineral found for the first time: a card over the map.
+func discover(resource: String) -> void:
+	discovery = resource
+	_discovery_left = DISCOVERY_S
+
+
 ## The layer's grid on screen.
 func map_rect() -> Rect2:
 	var dims := Vector2(survey.get("size", Tuning.DIG_LAYER_SIZE)) * TILE
@@ -78,6 +100,12 @@ func cell_center(cell: Vector2i) -> Vector2:
 
 
 func _process(delta: float) -> void:
+	_news_left -= delta
+	if _news_left <= 0.0:
+		news_head = ""
+	_discovery_left -= delta
+	if _discovery_left <= 0.0:
+		discovery = ""
 	_time += delta
 	_marks.queue_redraw()  # the ping ring moves
 
@@ -241,6 +269,7 @@ func _draw_marks() -> void:
 		_marks.draw_dashed_line(cell_center(path[i - 1]), cell_center(path[i]), Palette.SHAFT, 2.0, 6.0)
 		_marks.draw_circle(cell_center(path[i]), 3.5, Palette.SHAFT)
 	_draw_rover(rover, survey["heading"])
+	_draw_messages()
 	if Tuning.FEED_DELAY > 0.0 and estimate != survey["rover"] and survey["tiles"].has(estimate):
 		var r := cell_rect(estimate).grow(-2.0)
 		var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
@@ -260,6 +289,28 @@ func _draw_rover(c: Vector2, heading: int) -> void:
 	var side := f.orthogonal()
 	_marks.draw_colored_polygon(PackedVector2Array([c + f * 8.0, c - f * 5.0 + side * 8.0,
 		c - f * 5.0 - side * 8.0]), Palette.ROVER_MARK)
+
+
+## The title (without the HUD's), the news under it and the discovery card.
+func _draw_messages() -> void:
+	var map := map_rect()
+	var left := map.position.x
+	if title != "":
+		_text(Vector2(left, 60), title, 20, HudStyle.TEXT, "caps", HORIZONTAL_ALIGNMENT_CENTER, map.size.x)
+	if news_head != "":
+		_text(Vector2(left, 120), news_head, 18, _news_color, "caps_bold", HORIZONTAL_ALIGNMENT_CENTER, map.size.x)
+		_text(Vector2(left, 140), _news_sub, 15, HudStyle.TEXT, "label", HORIZONTAL_ALIGNMENT_CENTER, map.size.x)
+	if discovery == "":
+		return
+	var col := ResourceIcon.color(discovery)
+	var card := Rect2(map.get_center() - Vector2(190, 200), Vector2(380, 108))
+	_marks.draw_rect(card, Color(Palette.BACKGROUND, 0.94))
+	_marks.draw_rect(card, col, false, 2.0)
+	ResourceIcon.paint(_marks, discovery, Rect2(card.position + Vector2(24, 22), Vector2(64, 64)))
+	var x := card.position.x + 110.0
+	_text(Vector2(x, card.position.y + 38.0), "NEW MINERAL", 14, HudStyle.TEXT_DIM, "caps_bold")
+	_text(Vector2(x, card.position.y + 74.0), str(Economy.NAMES[discovery]).to_upper(), 30, col, "bold")
+	_text(Vector2(x, card.position.y + 96.0), "first sample aboard", 14, HudStyle.TEXT, "label")
 
 
 ## Names what the map has found: the gas, the basalt, unstable rock and a cave.

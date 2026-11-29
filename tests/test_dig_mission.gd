@@ -1,18 +1,24 @@
 extends "res://tests/TestCase.gd"
-## The deep dig mission end to end, headless (CB-002 §5): upload through Link, step
-## the clock by hand, and check what Earth is shown.
+## The layered dig mission end to end, headless (CB-005 §5): commands through Link,
+## the clock stepped by hand, and what Earth is shown.
 
 const SCENE := "res://missions/dig/Dig.tscn"
 const DT := 1.0 / 30.0
 
 var mission: Node
 var results: Array = []
+var states: Array = []
+var _snap := {}
 
 
 func before() -> void:
+	_snap = SaveGame.snapshot()
 	Link.auto_step = false
 	GameState.reset()
-	GameState.story.erase("digs")
+	GameState.story = {}
+	GameState.buildings = {}
+	for site: String in GameState.sites:
+		GameState.sites[site].erase("dig")
 	Loadout.from_dict({})
 	results = []
 	_open()
@@ -26,20 +32,27 @@ func after() -> void:
 	HUD.set_mode("")
 	Link.reset(0.0)
 	Link.auto_step = true
-	Loadout.from_dict({})
-	GameState.story.erase("digs")
-	GameState.reset()
 	GameState.demo_mode = false
+	SaveGame.restore(_snap)
 
 
 func _open() -> void:
+	states = []
 	mission = load(SCENE).instantiate()
 	mission.finished.connect(func(r: Dictionary) -> void: results.append(r))
+	mission.dig_hud_changed.connect(func(s: Dictionary) -> void: states.append(s))
 	tree.root.add_child(mission)
 
 
+func _reopen(buildings: Dictionary) -> void:
+	mission.free()
+	RunState.finish("returned")
+	GameState.buildings = buildings
+	_open()
+
+
 func _run(seconds: float) -> void:
-	for i in int(seconds / DT):
+	for i in roundi(seconds / DT):
 		if not results.is_empty():
 			return
 		Link.advance(DT)
@@ -47,101 +60,135 @@ func _run(seconds: float) -> void:
 		mission._process(DT)
 
 
-## Runs until `done` returns true; returns the seconds it took (or `limit`).
 func _until(done: Callable, limit: float) -> float:
 	var t := 0.0
 	while t < limit and not done.call():
-		_run(1.0)
-		t += 1.0
+		_run(0.5)
+		t += 0.5
 	return t
 
 
-func _program() -> Array:
-	return mission.level()["program"]
-
-
-func test_the_bot_waits_for_the_upload_to_arrive() -> void:
-	var start: Vector2i = mission.world().pos
-	check(mission.editor().program == _program(), "the level's program is in the editor")
-	mission.editor().upload()
+func test_a_command_moves_the_rover_only_once_it_has_arrived() -> void:
+	var w: DigState = mission.world()
+	mission.send("east")
+	check_eq(Link.command_states()[0]["state"], "sent")
 	_run(Tuning.DIG_DELAY - 0.5)
-	check_eq(mission.world().pos, start, "still parked while the upload is in flight")
-	_run(3.0)
-	check_eq(mission.get_true_state()["program_state"], "running", "running after arrival")
-	check(mission.world().pos != start or mission.world().busy(), "digging")
+	check_eq(w.rover_cell, w.shaft, "still parked while it is in flight")
+	check_eq(mission.view().path, [w.shaft, w.shaft + Vector2i.RIGHT] as Array[Vector2i], "previewed")
+	_run(2.0)
+	check_eq(w.rover_cell, w.shaft + Vector2i.RIGHT)
+	check_eq(mission.view().survey["rover"], w.rover_cell, "and Earth is shown it")
+	check(Link.command_states().is_empty() or Link.command_states()[0]["state"] != "sent")
 
 
-func test_the_level_program_brings_areite_and_the_echo_home() -> void:
-	mission.editor().upload()
-	var t := _until(func() -> bool: return not results.is_empty(), 200.0)
-	check_eq(results.size(), 1, "finished once (after %d s)" % t)
+func test_commands_that_arrive_together_are_done_in_turn() -> void:
+	var w: DigState = mission.world()
+	for i in 3:
+		mission.send("east")
+	_run(Tuning.DIG_DELAY + Tuning.DIG_MOVE_S * 3.0 + 1.0)
+	check_eq(w.rover_cell, w.shaft + Vector2i(3, 0))
+
+
+func test_abort_drops_what_is_waiting_and_retreat_comes_home() -> void:
+	var w: DigState = mission.world()
+	for i in 4:
+		mission.send("east")
+	_run(Tuning.DIG_DELAY + Tuning.DIG_MOVE_S * 6.0)
+	mission.send("retreat")
+	_until(func() -> bool: return not results.is_empty(), 60.0)
+	check(w.at_shaft(), "home")
+	check_eq(results.size(), 1)
+	check_eq(results[0]["reason"], "returned")
+
+
+func test_lifting_to_the_surface_ends_the_dig_with_what_was_banked() -> void:
+	_run(1.0)
+	check(results.is_empty(), "sitting at the shaft is not the end")
+	var w: DigState = mission.world()
+	mission._autoplay_t = 0.0  # what --autoplay sends: the pilot's commands
+	_until(func() -> bool: return not results.is_empty(), 200.0)
+	check_eq(results.size(), 1)
 	if results.size() != 1:
 		return
 	var r: Dictionary = results[0]
-	check_eq(r["reason"], "returned", "home")
-	check_eq(r["resources"].get("areite", 0), 3, "areite")
-	check_eq(r["resources"].get("solite", 0), 3, "the echo was the site's rarest")
-	check_eq(r["ore"], 6, "units")
-	check_eq(r["kind"], "dig", "kind")
+	check_eq(r["reason"], "returned")
+	check_eq(r["kind"], "dig")
+	check(r["resources"].get("lumenite", 0) > 0, "the tutorial cave's seam: %s" % r["resources"])
+	check_eq(r["ore"], mission.get_true_state()["banked"])
+	check_eq(r["background"], false)
+	check_eq(w.layer, 0)
+	check(GameState.story.get("lumenite_found", false), "the discovery")
 	check(not RunState.active, "the run is closed")
-	_run(10.0)
-	check_eq(results.size(), 1, "only once")
 
 
-func test_demo_mode_shows_the_blind_stretch_and_the_reveal_in_about_40_seconds() -> void:
-	mission.free()
-	RunState.finish("returned")
-	GameState.demo_mode = true
-	_open()
-	_run(Tuning.DIG_AUTOPLAY_AFTER_S)
-	mission.editor().upload()
-	var seen_echo := -1.0
-	var seen_deep := false
-	var t := Tuning.DIG_AUTOPLAY_AFTER_S
-	while results.is_empty() and t < 80.0:
-		_run(0.5)
-		t += 0.5
-		var seen := Link.displayed_state()
-		if seen_echo < 0.0 and "rare" in seen.get("echo_log", []):
-			seen_echo = t
-		seen_deep = seen_deep or float(seen.get("depth", 0.0)) >= Tuning.RADIO_SHADOW_M
-	check(seen_deep, "Earth sees the bot below the shadow")
-	check(seen_echo > 0.0, "Earth sees the echo reveal")
-	check(t >= 25.0 and t <= 45.0, "demo dig length: %.1f s" % t)
+func test_a_locked_layer_is_refused_on_earth_with_its_requirement() -> void:
+	mission.send("lift", 3)
+	check_eq(Link.in_flight_commands().size(), 0, "nothing sent")
+	check_eq(mission.view().news_head, "LIFT REFUSED")
 
 
-func test_nothing_reaches_the_bot_below_the_radio_shadow() -> void:
-	mission.editor().upload()
-	var w: DigWorld = mission.world()
-	_until(func() -> bool: return w.in_shadow(), 120.0)
-	check(w.in_shadow(), "below 80 m")
-	var program_before: String = mission.get_true_state()["program_name"]
-	mission.upload([{"op": "turn_up"}], "TOO LATE")
+func test_nothing_reaches_the_rover_below_the_radio_shadow() -> void:
+	var w: DigState = mission.world()
+	w.layer = 4
+	mission.send("east")
 	_run(Tuning.DIG_DELAY + 1.0)
-	check(w.in_shadow(), "still down there when it arrived")
-	check_eq(mission.get_true_state()["program_name"], program_before, "the old program keeps running")
-	check_eq(mission.get_true_state()["missed"], 1, "and Earth is told it was not heard")
+	check_eq(w.rover_cell, w.shaft, "it did not hear")
+	check_eq(mission.get_true_state()["missed"], 1, "and Earth is told")
 
 
-func test_a_probe_by_hand_works_while_the_link_is_up() -> void:
-	var w: DigWorld = mission.world()
-	check(not w.in_shadow(), "starts above the shadow")
-	var probes: int = w.consumables.get("echo_probe", 0)
-	check(probes > 0, "carries a probe")
-	mission.use_consumable("echo_probe")
-	check_eq(w.consumables["echo_probe"], probes, "not before it arrives")
-	_run(Tuning.DIG_DELAY + 1.0)
-	# Nothing within reach from the start: the probe is kept, and Earth is told.
-	check_eq(w.consumables["echo_probe"], probes, "nothing in reach, not spent")
-	_run(Tuning.DIG_DELAY + 1.0)
-	check_eq(Link.displayed_state().get("unused", 0), 1, "Earth hears it found nothing")
-	mission.upload([{"op": "drill", "n": 3}], "CLOSER")
-	_until(func() -> bool: return mission.get_true_state()["program_state"] == "done", 60.0)
-	check(not w.in_shadow(), "still in touch")
-	mission.use_consumable("echo_probe")
-	_run(Tuning.DIG_DELAY * 2.0 + 1.0)
-	check_eq(w.consumables["echo_probe"], probes - 1, "spent")
-	check_eq(Link.displayed_state()["echo_log"], ["rare"], "Earth sees what is in the echo")
+func test_an_idle_rover_below_the_shadow_is_lost() -> void:
+	mission.world().layer = 4
+	_until(func() -> bool: return not results.is_empty(), Tuning.DIG_STRANDED_S + 10.0)
+	check_eq(results.size(), 1)
+	if results.size() == 1:
+		check_eq(results[0]["reason"], "destroyed")
+
+
+func test_programs_are_locked_until_the_base_has_autonomy() -> void:
+	mission.upload([{"op": "forward"}], "P1")
+	check_eq(Link.in_flight_commands().size(), 0)
+	mission.controls().set_mode("program")
+	check_eq(mission.controls().mode, "manual", "the tab stays shut")
+	_reopen({"sensor_mast": 1})
+	mission.controls().set_mode("program")
+	check_eq(mission.controls().mode, "program")
+	mission.upload([{"op": "forward", "n": 2}, {"op": "go_to_shaft"}], "P1")
+	_until(func() -> bool: return not results.is_empty(), 60.0)
+	check_eq(results.size(), 1, "the program ends the dig at the shaft")
+	check_eq(results[0]["reason"], "returned")
+
+
+func test_simulate_previews_without_revealing_or_moving() -> void:
+	var known: int = mission.view().survey["tiles"].size()
+	mission.editor().set_program([{"op": "forward", "n": 9}])
+	mission.simulate()
+	var path: Array = mission.view().path
+	check(path.size() > 1, "a preview path")
+	for cell: Vector2i in path:
+		check(mission.view().survey["tiles"].has(cell), "only known tiles: %s" % cell)
+	check_eq(mission.view().survey["tiles"].size(), known)
+	check_eq(mission.world().rover_cell, mission.world().shaft)
+	check_eq(Link.in_flight_commands().size(), 0, "nothing sent")
+
+
+func test_the_hud_is_given_the_contract_dictionary() -> void:
+	_run(0.5)
+	check(not states.is_empty(), "emitted")
+	var s: Dictionary = states[-1]
+	for key: String in ["site_title", "layer", "layers", "shadow_m", "mode", "program_locked", "battery",
+			"cargo", "cargo_max", "drill_tier", "counts"]:
+		check(s.has(key), key)
+	check_eq(s["layer"], 1)
+	check_eq(s["shadow_m"], Tuning.RADIO_SHADOW_DEPTH)
+	check_eq(s["mode"], "manual")
+	check_eq(s["program_locked"], true)
+	check_eq(s["layers"].size(), 5)
+	var third: Dictionary = s["layers"][2]
+	check_eq([third["id"], third["locked"], third["reason"], third["depth_m"]], [3, true, "Needs Drill Mk II", [40.0, 60.0]])
+	check(s["layers"][0]["explored"] > 0.0 and s["layers"][0]["explored"] < 1.0)
+	var count := states.size()
+	_run(0.5)
+	check_eq(states.size(), count, "only when something changes")
 
 
 func test_leaving_the_dig_early_closes_the_run() -> void:
@@ -151,78 +198,28 @@ func test_leaving_the_dig_early_closes_the_run() -> void:
 	_open()
 
 
-func test_the_picture_on_earth_is_the_sonar_one_delay_late() -> void:
-	_run(1.0)
-	var first: int = mission.view().survey["tiles"].size()
-	var mapped_on_mars: int = mission.world().survey()["tiles"].size()
-	check_eq(first, mapped_on_mars, "the starting picture is the surveyed area")
-	mission.editor().upload()
-	_until(func() -> bool: return mission.world().survey()["tiles"].size() > mapped_on_mars, 30.0)
-	check_eq(mission.view().survey["tiles"].size(), first, "not shown yet")
-	_run(Tuning.DIG_DELAY + Tuning.DIG_SONAR_PERIOD_S + 1.0)
-	check(mission.view().survey["tiles"].size() > first, "the new tiles arrive later")
-
-
-func test_simulate_previews_without_revealing_or_moving() -> void:
-	var start: Vector2i = mission.world().pos
-	var known: int = mission.view().survey["tiles"].size()
-	mission.simulate()
-	var path: Array = mission.view().path
-	check(path.size() > 1, "a preview path")
-	for step: Dictionary in path:
-		var p: Vector2i = step["pos"]
-		check(mission.view().survey["tiles"].has(p.x + p.y * mission.world().width), "only known tiles: %s" % p)
-	check_eq(mission.view().survey["tiles"].size(), known, "nothing revealed")
-	check_eq(mission.world().pos, start, "the bot did not move")
-	check_eq(Link.in_flight_commands().size(), 0, "nothing sent")
-
-
-func test_a_bot_with_no_program_below_the_shadow_is_lost_with_its_cargo() -> void:
-	mission.upload([{"op": "drill", "n": 3}, {"op": "turn_down"}, {"op": "drill", "n": 2}], "DOWN")
-	_until(func() -> bool: return not results.is_empty(), 200.0)
-	check_eq(results.size(), 1, "the dig ends")
-	if results.size() == 1:
-		check_eq(results[0]["reason"], "destroyed", "lost")
-		check_eq(results[0]["ore"], 0, "nothing came home")
-
-
-func test_dig_news_sits_in_the_header_clear_of_the_rig_and_the_map() -> void:
-	mission.editor().upload()
-	_until(func() -> bool: return "rare" in Link.displayed_state().get("echo_log", []), 120.0)
-	var view: Control = mission.view()
-	check_eq(view.news_head, "ECHO PROBE · RARE ORE", "the reveal is announced")
-	check(HUD._notes._notes.is_empty(), "not as a HUD chip, which lands on the derrick")
-	var area: Rect2 = view.news_rect()
-	var rig: Rect2 = view.rig_rect()
-	var map := Rect2(view.ORIGIN, Vector2(25, 18) * view.TILE)
-	check(not area.intersects(rig), "clear of the derrick: %s / %s" % [area, rig])
-	check(not area.intersects(map), "clear of the map")
-	check(area.end.x <= 1600.0 - HudStyle.INSET - Tuning.HUD_DIG_EDITOR_WIDTH, "left of the editor")
-	view._process(10.0)
-	check_eq(view.news_head, "", "and it goes away")
-
-
 func test_the_first_lumenite_seen_is_a_discovery_once() -> void:
-	GameState.story.erase("lumenite_found")
 	mission._show_news({"minerals": {"iron": 2}})
 	check(not GameState.story.get("lumenite_found", false), "iron is no news")
 	mission._show_news({"minerals": {"lumenite": 2}})
 	check(GameState.story.get("lumenite_found", false), "flagged for the base")
-	check_eq(mission._view.discovery, "lumenite", "highlighted")
-	mission._view.discovery = ""
+	check_eq(mission.view().discovery, "lumenite", "highlighted")
+	mission.view().discovery = ""
 	mission._show_news({"minerals": {"lumenite": 4}})
-	check_eq(mission._view.discovery, "", "only the first time")
-	GameState.story.erase("lumenite_found")
+	check_eq(mission.view().discovery, "", "only the first time")
 
 
-## A mined-out site can only send the bot home with nothing. That still has to
-## end the dig: there is no other way out of it.
-func test_a_bot_that_comes_home_empty_handed_ends_the_dig() -> void:
-	mission.editor().set_program([{"op": "return_to_shaft"}])
-	mission.editor().upload()
-	var t := _until(func() -> bool: return not results.is_empty(), 200.0)
-	check_eq(results.size(), 1, "finished (after %d s)" % t)
-	if results.size() != 1:
-		return
-	check_eq(results[0]["reason"], "returned")
-	check_eq(results[0]["ore"], 0, "nothing aboard")
+## AutoDig is another worker's: the button takes the program there if it exists.
+func test_a_program_can_be_left_running_in_the_background() -> void:
+	_reopen({"sensor_mast": 1})
+	mission.leave_running()
+	check(results.is_empty(), "nothing uploaded yet")
+	mission.upload([{"op": "wait"}], "P1")
+	mission.leave_running()
+	if ResourceLoader.exists("res://missions/dig/AutoDig.gd"):
+		check_eq(results.size(), 1, "the dig is left")
+		check_eq(results[0]["background"], true)
+		check(load("res://missions/dig/AutoDig.gd").status("deep_canyon")["running"])
+		load("res://missions/dig/AutoDig.gd").stop("deep_canyon")
+	else:
+		check(results.is_empty(), "nowhere to leave it")

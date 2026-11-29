@@ -25,7 +25,8 @@ extends RefCounted
 ##   use(item: String) -> bool     {"op": "use", "item": id}; false = not used
 ## Layered digs (CONTRACTS §15) add "go_to_shaft" (repeats like return_to_shaft, which
 ## stays as an alias), act({"op": "lift_to", "n": layer}) and check() of
-## {"cond": "on_layer", "n": layer}.
+## {"cond": "on_layer", "n": layer}. "turn_up" and "turn_down" still reach act(),
+## which treats them as blocked.
 ## A block's "cond" may be a string, such a dictionary, or {"any": [cond, ...]}.
 ##
 ## `forward n` and `wait n` take n steps. Control blocks (repeat, repeat_until, if) take
