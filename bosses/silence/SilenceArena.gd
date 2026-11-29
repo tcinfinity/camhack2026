@@ -92,7 +92,7 @@ func _ready() -> void:
 	if later > 0:
 		fight.skip_to(clampi(later, 0, Fight.SYNC))
 	_show_phase(fight.phase)
-	Audio.music("run")
+	Audio.music("final_boss")
 
 
 func _exit_tree() -> void:
@@ -239,6 +239,7 @@ func _show_phase(phase: int) -> void:
 
 func _end(outcome: Dictionary) -> void:
 	_over_for = 0.0
+	Audio.music("run")   # the battle track fades out over the end banner
 	var ending: Array = ENDINGS[outcome["reason"]]
 	HUD.banner(ending[0], "warning" if outcome["won"] else "critical")
 	if ending[1] != "":

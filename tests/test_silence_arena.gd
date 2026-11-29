@@ -74,3 +74,12 @@ func test_an_earth_missile_shakes_the_screen() -> void:
 	check_eq(shake._shake.strength, 0.0, "still")
 	arena._on_event({"type": "node", "hit": true, "lane": 1, "left": 3})
 	check(shake._shake.strength > 0.0, "shaken")
+
+
+func test_the_fight_has_the_battle_track_until_it_is_over() -> void:
+	Audio.music("menu", 0.0)
+	_open(true)
+	check_eq(Audio.music_track(), "final_boss", "in the fight")
+	_play_out()
+	check_eq(Audio.music_track(), "run", "won: back to the soundtrack")
+	Audio.music("", 0.0)
