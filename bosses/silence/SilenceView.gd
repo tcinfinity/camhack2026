@@ -12,12 +12,13 @@ const VIOLET := Color("b45cff")
 const CYAN := Color("7ff6ff")
 const OBSIDIAN := Color("140c1e")
 const LAVA := Color("ff7a24")
-const ROCK := Color("2a1712")
 const WARN := Color("ff3b1f")
 const BOSS_AHEAD_M := 46.0     # nearer than the heat haze, which would tear it
 const NODE_HEIGHT := 2.2
 const BOULDER_MPS := 18.0      # how fast boulders and waves come at the rover
 const WAVE_MPS := 24.0
+const FLOOD_FAR_M := 52.0      # a flood wells up this far ahead ...
+const FLOOD_M := 60.0          # ... and runs this far back, past the rover
 const ARC_M := 9.0
 const LANE_W := Tuning.RUN_LANE_WIDTH
 
@@ -198,6 +199,7 @@ func _make_strike(s: Dictionary, warned_at: float) -> Dictionary:
 	match kind:
 		"rock", "bomb":
 			node.add_child(_lava_rock(0.95 if kind == "rock" else 0.8, 9))
+			node.add_child(LavaSpray.smoke(1.3))
 			ground = _ring(WARN)
 			label = "LAVA ROCK" if kind == "rock" else "ERUPTION BOMB"
 		"boulder":
@@ -212,10 +214,7 @@ func _make_strike(s: Dictionary, warned_at: float) -> Dictionary:
 			label = "SHOCKWAVE · JUMP"
 			box = Vector3(LANE_W * 3.0, 1.4, 1.0)
 		"flood":
-			var lava := MeshInstance3D.new()
-			lava.mesh = _flow_mesh(LANE_W * 0.95, 60.0)
-			lava.material_override = VolcanicLook.lava_material("hell", LANE_W * 0.95, 2.0)
-			node.add_child(lava)
+			node = LavaSheet.channel(LANE_W * 0.5 - LavaSheet.MARGIN_M, FLOOD_FAR_M, FLOOD_M, "hell")
 			ground = _stripe(LAVA, 60.0, 0.3)
 			label = "LAVA FLOOD"
 			box = Vector3(LANE_W, 0.6, 6.0)
@@ -253,6 +252,9 @@ func _draw_strike(a: Dictionary, d: float, speed: float, left: float, seen: floa
 			node.position = start.lerp(hit + Vector3.UP * 0.8, k) + Vector3.UP * (4.0 * ARC_M * k * (1.0 - k))
 			node.rotation = Vector3(k * 7.0, k * 4.0, 0.0)
 			node.visible = left > 0.0
+			if left <= 0.0 and not a.has("landed"):
+				a["landed"] = true
+				_land(hit)
 		"boulder":
 			node.position = spot(lane, d, BOULDER_MPS * left, 1.35)
 			node.rotation.x = left * BOULDER_MPS / 1.35
@@ -261,9 +263,24 @@ func _draw_strike(a: Dictionary, d: float, speed: float, left: float, seen: floa
 		"wave":
 			node.position = spot(1, d, WAVE_MPS * left, 0.0)
 			node.visible = WAVE_MPS * left < BOSS_AHEAD_M
-		"flood", "deaf":
+		"flood":
+			var until := float(s["until"])
+			# it keeps pace with the rover while live; spent, it stays put and cools
+			if seen < until:
+				node.position = spot(lane, d, 0.0, 0.04)
+			(node as LavaSheet).pose(FLOOD_M * LavaSheet.front_at(seen, a["warned_at"], s["t"]),
+					LavaSheet.heat_at(seen, until))
+			ground.position = spot(lane, d, 12.0, 0.36)   # the warning stays above the lava
+			ground.visible = seen < float(s["t"]) and fmod(seen * 4.0, 1.0) < 0.6
+			if seen >= until:
+				HUD.untrack(a["track"])
+				return
+			if seen >= float(s["t"]):
+				left = until - seen
+				text += " · CLEARS"
+		"deaf":
 			var on: bool = seen >= float(s["t"])
-			node.position = spot(lane, d, 0.0 if s["kind"] == "flood" else 4.0, 0.16)
+			node.position = spot(lane, d, 4.0, 0.16)
 			node.visible = on
 			ground.position = spot(lane, d, 12.0, 0.12)
 			ground.visible = not on and fmod(seen * 4.0, 1.0) < 0.6
@@ -272,6 +289,22 @@ func _draw_strike(a: Dictionary, d: float, speed: float, left: float, seen: floa
 				text += " · CLEARS"
 	var where := "" if s["lane"] < 0 else " · LANE %d" % (lane + 1)
 	HUD.update_track(a["track"], "%s%s · %.1f s" % [text, where, left])
+
+
+## A rock comes down: a splash, and a puddle that is black again at once (the
+## rules hurt only at the moment it lands).
+func _land(at: Vector3) -> void:
+	var splash := LavaSpray.splash(1.0)
+	splash.position = at + Vector3.UP * 0.2
+	splash.emitting = true
+	var puddle := LavaSheet.puddle(null, 0.0, 0.0, LANE_W * 0.5 - 0.4, 1.4, "hell")
+	puddle.position = at
+	puddle.run(Link.now, Link.now, Link.now + 0.2)
+	for node: Node3D in [splash, puddle]:
+		add_child(node)
+		var life := node.create_tween()
+		life.tween_interval(Tuning.LAVA_COOL_S + 0.6)
+		life.tween_callback(node.queue_free)
 
 
 func _drop(a: Dictionary) -> void:
@@ -304,15 +337,7 @@ func _glow(colour: Color, energy: float) -> StandardMaterial3D:
 
 
 func _lava_rock(radius: float, knots: int) -> Node3D:
-	var root := Node3D.new()
-	root.add_child(ArtKit.part(ArtKit.sphere(radius, radius * 2.0, 9), ArtKit.material(ROCK, 0.95)))
-	var hot := _glow(LAVA, 3.2)
-	for i in knots:   # molten seams all round, so it rolls visibly
-		var y := 1.0 - 2.0 * (i + 0.5) / knots
-		var ring := sqrt(1.0 - y * y)
-		root.add_child(ArtKit.part(ArtKit.sphere(radius * 0.2, radius * 0.3, 7), hot,
-				Vector3(cos(i * 2.4) * ring, y, sin(i * 2.4) * ring) * radius * 0.93))
-	return root
+	return LavaRock.new(radius, knots)
 
 
 func _flat(colour: Color, alpha: float) -> StandardMaterial3D:
@@ -340,18 +365,6 @@ func _stripe(colour: Color, length: float, alpha: float) -> Node3D:
 	var root := Node3D.new()
 	root.add_child(ArtKit.part(box, _flat(colour, alpha), Vector3.UP * 0.1))
 	return root
-
-
-## A strip down the road with UVs for the flowing lava shader.
-func _flow_mesh(width: float, length: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for v: Vector2 in [Vector2(0, -8), Vector2(0, length - 8), Vector2(1, length - 8),
-			Vector2(0, -8), Vector2(1, length - 8), Vector2(1, -8)]:
-		st.set_uv(v)
-		st.set_normal(Vector3.UP)
-		st.add_vertex(Vector3((v.x - 0.5) * width, 0.06, -v.y))
-	return st.commit()
 
 
 ## The jammer's static over a lane: thin violet slats standing in the road.

@@ -67,6 +67,29 @@ static func puddle(level: RunLevel, x: float, at: float, half_x: float, half_z: 
 	return sheet
 
 
+## A level channel in its own space, for a flood that is not tied to the road's
+## ground: `half` metres either side, from its source `far` metres ahead (-Z)
+## back `length` metres. Pose it yourself.
+static func channel(half: float, far: float, length_m: float, preset := "cinder") -> LavaSheet:
+	var sheet := LavaSheet.new()
+	sheet.length = length_m
+	sheet._build(null, preset, Vector2(-0.3, length_m + 0.25), half + MARGIN_M,
+		func(uv: Vector2) -> Vector2: return Vector2(uv.y, far - uv.x))
+	sheet._mat.set_shader_parameter("half_size", Vector2(length_m, half))
+	sheet._dress(Vector2(0.0, far - length_m * 0.5), Vector2(half, length_m * 0.5), null)
+	sheet.set_process(false)
+	sheet.pose(0.0, 1.0)
+	return sheet
+
+
+## Sets the front (metres from the source) and heat by hand.
+func pose(front_m: float, heat_now: float) -> void:
+	_mat.set_shader_parameter("front_m", front_m)
+	_mat.set_shader_parameter("heat", heat_now)
+	_embers.emitting = heat_now > 0.6 and front_m > 1.0
+	_shimmer.visible = false
+
+
 ## Sets the times; until then the sheet sits fully spread and molten.
 func run(warned: float, strike: float, end: float) -> void:
 	warned_at = warned
@@ -107,8 +130,7 @@ func _build(level: RunLevel, preset: String, along: Vector2, half: float,
 				lerpf(-half, half, float(r) / rows))
 			var p: Vector2 = place.call(uv)
 			st.set_uv(uv)
-			st.add_vertex(Vector3(p.x, RunTerrain.height(level, p.x, p.y) + LavaViews.LIFT + 0.02,
-				-p.y))
+			st.add_vertex(Vector3(p.x, _ground(level, p) + LavaViews.LIFT + 0.02, -p.y))
 	for r in rows:
 		for c in columns:
 			var i := r * (columns + 1) + c
@@ -124,9 +146,13 @@ func _build(level: RunLevel, preset: String, along: Vector2, half: float,
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+static func _ground(level: RunLevel, p: Vector2) -> float:
+	return RunTerrain.height(level, p.x, p.y) if level != null else 0.0
+
+
 ## Embers lifting off the melt and the air shimmering above it.
 func _dress(centre: Vector2, half: Vector2, level: RunLevel) -> void:
-	var ground := RunTerrain.height(level, centre.x, centre.y)
+	var ground := _ground(level, centre)
 	_embers = CPUParticles3D.new()
 	_embers.position = Vector3(centre.x, ground + 0.3, -centre.y)
 	_embers.amount = maxi(roundi(half.x * half.y * 5.0), 8)
