@@ -13,7 +13,7 @@ const TACHYON_DELAY := 0.1        # CB-003 §4.2: Tachyon lance, seconds
 const EARTH_MISSILE_DELAY := 3.0  # CB-003 §4.2: times Link.delay
 const ICE_PATCH_MAX_SECONDS := 2.0    # CB-003 §2.2
 const ICE_EXIT_CLEAR_SECONDS := 1.0
-const BUILD_COMPLETES_AFTER_RUNS := 1  # CB-003 §1.2: 0 = instant
+const BUILD_COMPLETES_AFTER_RUNS := 0  # 0 = instant (playtest 2026-11-29)
 const GRAPHICS_QUALITY := "low"        # CB-003 §8: "low" | "high" | "ultra"
 
 # --- Camera tiers (CB-001 §1; owner A) ----------------------------------------

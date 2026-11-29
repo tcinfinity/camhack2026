@@ -937,11 +937,11 @@
 	},
 	{
 		"file": "radio_base_intro_build.mp3",
-		"hash": "2cd96babcede",
+		"hash": "801af62ccad6",
 		"id": "radio:base_intro_build",
 		"role": "control",
-		"speak": "Point at a plot and press Build, then pick what goes there. It'll be ready after your next run.",
-		"text": "Point at a plot and press Build, then pick what goes there. It'll be ready after your next run.",
+		"speak": "Point at a plot and press Build, then pick what goes there.",
+		"text": "Point at a plot and press Build, then pick what goes there.",
 		"voiced_by": "kokoro:am_michael|0.95"
 	},
 	{

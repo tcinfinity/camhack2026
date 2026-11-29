@@ -7,7 +7,7 @@ const STEPS := 40
 
 var _snap := {}
 var _rng := RandomNumberGenerator.new()
-var _seen := {"pending": 0, "transit": 0, "owned": 0}
+var _seen := {"transit": 0, "owned": 0}
 
 
 func before() -> void:
@@ -54,7 +54,6 @@ func _game() -> String:
 
 
 func _note() -> void:
-	_seen["pending"] += Buildings.pending().size()
 	_seen["transit"] += Shipments.in_transit().size()
 	_seen["owned"] += Loadout.garage_dict()["modules"].size()
 
