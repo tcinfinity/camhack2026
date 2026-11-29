@@ -36,7 +36,7 @@ const SCENES := {
 }
 const RESULTS := "res://scenes/Results.tscn"
 const ChaseWarm := preload("res://missions/chase/ChaseWarm.gd")
-const TITLE_S := 2.0
+const TITLE_S := 0.9  # Timothy: the cards between sections ran too long
 const SITE := "deep_canyon"
 ## Shown when the run was skipped or lost, so the haul page is never empty.
 const STOCK_HAUL := {"kind": "prospect", "site_id": SITE, "distance": 430.0, "banked": 4,
