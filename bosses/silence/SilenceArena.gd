@@ -39,12 +39,16 @@ const END_HOLD_S := 4.0
 const CAMERA_TIER := 3
 const STRIKE_KEYS: Array[int] = [KEY_1, KEY_2, KEY_3]
 const INTERCEPT_KEYS: Array[int] = [KEY_J, KEY_K, KEY_L]
+## The weapons are on the HUD's weapons bar with their keys; the hints keep the driving.
 const HINTS: Array[String] = [
-	"A/D lane · SPACE jump · 1 2 3 missile\nJ K L interceptor",
-	"A/D lane · SPACE jump · 1 2 3 laser\nJ K L interceptor",
-	"A/D lane · SPACE jump\nJ K L interceptor",
+	"A/D lane · SPACE jump",
+	"A/D lane · SPACE jump",
+	"A/D lane · SPACE jump",
 	"LIVE · A/D lane · SPACE jump\nE fires the lance down YOUR lane",
 ]
+## The weapons bar: [id, name, key], in order.
+const WEAPONS: Array = [[Fight.MISSILE, "Missiles", "1 2 3"], [Fight.LASER, "Laser", "1 2 3"],
+	[Fight.INTERCEPTOR, "Interceptor", "J K L"], [Fight.LANCE, "Lance", "E"]]
 const BANNERS: Array = [
 	["THE SILENCE", "danger"], ["THE FEED IS LYING", "danger"],
 	["THE JAMMER IS SURGING", "critical"], ["0.0 s · IN SYNC", "warning"],
@@ -105,7 +109,7 @@ func _ready() -> void:
 		add_child(cut)
 	_shown = fight.state()
 	HUD.clear()
-	HUD.set_mode("run")
+	HUD.set_mode("boss")
 	_build_world()
 	var later := int(GameState.arg_value("--phase", "0"))
 	if later > 0:
@@ -310,14 +314,13 @@ func _draw_markers(d: float) -> void:
 		if not _markers.has(id):
 			var node := Node3D.new()
 			var torus := TorusMesh.new()
-			torus.inner_radius = 1.1
-			torus.outer_radius = 1.35
+			torus.inner_radius = 1.25
+			torus.outer_radius = 1.33
 			node.add_child(ArtKit.part(torus, ArtKit.material(View.CYAN, 0.5, 0.0, 2.0)))
 			_feed.world.add_child(node)
-			_markers[id] = {"node": node, "track": HUD.track(node, "info", "", {"size": Vector3(2.4, 1.0, 2.4)})}
+			# no tag: the weapons bar counts it down
+			_markers[id] = {"node": node, "track": -1}
 		_markers[id]["node"].position = _view.spot(m["lane"], d, Fight.AHEAD_M)
-		HUD.update_track(_markers[id]["track"], "EARTH MISSILE · L%d · %.1f s"
-				% [m["lane"] + 1, maxf(m["lands_at"] + Tuning.FEED_DELAY - Link.now, 0.0)])
 	for id: int in _markers.keys():
 		if not live.has(id):
 			HUD.untrack(_markers[id]["track"])
@@ -327,8 +330,6 @@ func _draw_markers(d: float) -> void:
 
 func _update_hud() -> void:
 	var phase: int = _shown["phase"]
-	var wall: Dictionary = fight.arsenal.info(Fight.INTERCEPTOR)
-	var spare := "Interceptors %d" % wall["ammo"]
 	var detail: String
 	var progress: float
 	var sub: String
@@ -336,25 +337,65 @@ func _update_hud() -> void:
 		Fight.BOMBARDMENT:
 			detail = "Missile where the front node WILL be"
 			progress = 1.0 - float(_shown["nodes"]) / Tuning.SILENCE_NODES
-			sub = "Nodes %d · missiles %d · %s" % [_shown["nodes"], fight.missiles, spare]
+			sub = _left(int(_shown["nodes"]), "node")
 		Fight.STATIC:
-			var laser: String = fight.arsenal.can_fire(Fight.LASER)["reason"]
-			if laser == "COOLING":
-				laser = "%.0f s" % fight.arsenal.info(Fight.LASER)["cooldown_left"]
 			detail = "Laser the one the Solkin mark"
-			progress = 0.25
-			sub = "Shield %d · laser %s · %s" % [_shown["shield_hits"], laser if laser != "" else "READY", spare]
+			progress = 1.0 - float(_shown["shield_hits"]) / Tuning.SILENCE_SHIELD_HITS
+			sub = "Shield: " + _left(int(_shown["shield_hits"]), "hit")
 		Fight.SURGE:
 			detail = "Stay alive"
 			progress = 0.5
-			sub = spare
+			sub = ""
 		_:
 			detail = "Drive into the core's lane. Press E"
 			progress = 1.0 - float(_shown["core_hits"]) / Tuning.SILENCE_CORE_HITS
-			sub = "Core %d · IN SYNC %.0f s" % [_shown["core_hits"], fight.sync_left()]
-	HUD.set_objective("THE SILENCE · %s" % Fight.NAMES[phase], detail, progress, sub)
+			sub = "IN SYNC %.0f s more" % fight.sync_left()
+	HUD.set_objective("OBJECTIVE", detail, -1.0, sub)
+	HUD.set_boss("THE SILENCE · %s" % Fight.NAMES[phase], Fight.NAMES.size(), phase,
+			0.0 if _shown["over"] and fight.outcome.get("won", false) else 1.0 - progress)
+	HUD.set_weapons(weapon_slots())
 	HUD.set_status({"hull": _shown["hull"], "hull_max": maxi(fight.rover.hull, int(_shown["hull"])),
 		"shield_armed": _shown["shield"], "speed": float(_shown["speed"]) * 3.6})
+
+
+## The HUD's weapons bar: every weapon of the fight, greyed outside its phase.
+func weapon_slots() -> Array:
+	var phase: int = _shown["phase"]
+	var live := fight.outcome.is_empty()
+	var out := []
+	for w: Array in WEAPONS:
+		var id: String = w[0]
+		var slot := {"id": id, "name": w[1], "key": w[2], "ready": 1.0, "count": -1, "lands_in": -1.0}
+		match id:
+			Fight.MISSILE:
+				slot["available"] = live and phase == Fight.BOMBARDMENT and fight.missiles > 0
+				slot["count"] = fight.missiles
+				slot["ready"] = 1.0 - fight.reload_left(id) / maxf(Combat.weapon(id).reload, 0.01)
+				for m in fight.flying:
+					var t: float = maxf(m["lands_at"] + Tuning.FEED_DELAY - Link.now, 0.0)
+					slot["lands_in"] = t if slot["lands_in"] < 0.0 else minf(slot["lands_in"], t)
+			Fight.LANCE:
+				if not fight.lance:
+					continue
+				slot["available"] = live and phase == Fight.SYNC
+				slot["ready"] = 1.0 - fight.reload_left(id) / Tuning.SILENCE_LANCE_RELOAD_S
+			_:
+				var info: Dictionary = fight.arsenal.info(id)
+				var data := EarthArsenal.data(id)
+				var full := float(data.get("orbit_s", data["cooldown"])) if info["ammo"] == 0 \
+						else float(data["cooldown"])
+				slot["available"] = live and EarthArsenal.owned(id) > 0 \
+						and (phase == Fight.STATIC if id == Fight.LASER else phase != Fight.SYNC)
+				slot["count"] = info["ammo"]
+				slot["ready"] = 1.0 - float(info["cooldown_left"]) / maxf(full, 0.01)
+				slot["lands_in"] = _orbit.countdown(id)
+		out.append(slot)
+	return out
+
+
+## "1 node left", "3 nodes left".
+static func _left(n: int, noun: String) -> String:
+	return "%d %s%s left" % [n, noun, "" if n == 1 else "s"]
 
 
 func _stream(d: float) -> void:
@@ -409,10 +450,10 @@ func _build_world() -> void:
 	_orbit = ArsenalView.new(fight.arsenal, func(lane: int, at: float) -> Vector3:
 		return Vector3(RunRover.lane_x(lane), 0.2, -at))
 	_orbit.glitch = _feed.glitch
+	_orbit.quiet = true   # the weapons bar counts strikes down
 	world.add_child(_orbit)
 	var board := CanvasLayer.new()
 	board.layer = 9
 	add_child(board)
 	var rhythm := Rhythm.new(fight)
-	rhythm.position = Vector2(48.0, 200.0)
 	board.add_child(rhythm)

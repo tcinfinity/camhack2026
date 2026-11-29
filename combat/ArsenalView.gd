@@ -22,6 +22,9 @@ const POST_M := 2.4            # corner beacons: the flat mark is thin far away
 
 ## The feed's glitch for the blasts to kick, if the mission has one.
 var glitch: GlitchFX
+## A mission with its own weapons bar sets this: no launch inset and no
+## world tag, only the mark, the strike and countdown().
+var quiet := false
 ## Tests set this to false and call update().
 var auto_step := true
 var sfx := ArsenalSfx.new()
@@ -149,7 +152,7 @@ func _on_fired(s: Dictionary) -> void:
 	var mark := _build_mark(s, color)
 	node.add_child(mark)
 	var d := {"strike": s, "node": node, "mark": mark, "cues": {},
-		"track": HUD.track(mark, "info", "", {"size": LABEL_BOX})}
+		"track": -1 if quiet else HUD.track(mark, "info", "", {"size": LABEL_BOX})}
 	if s["weapon"] == LASER:
 		d["beam"] = _beam(node, 1.0, color)
 		d["core"] = _beam(node, 0.35, Color.WHITE)
@@ -165,7 +168,8 @@ func _on_fired(s: Dictionary) -> void:
 		d["rods"] = rods
 		sfx.play("call")
 	_drawn[s["id"]] = d
-	_inset.start(s, _arsenal.info(s["weapon"])["name"], color)
+	if not quiet:
+		_inset.start(s, _arsenal.info(s["weapon"])["name"], color)
 
 
 func _build_mark(s: Dictionary, color: Color) -> Node3D:
@@ -173,19 +177,19 @@ func _build_mark(s: Dictionary, color: Color) -> Node3D:
 	mark.position = _road(s, s["at"]) + Vector3.UP * LIFT
 	var width := Tuning.RUN_LANE_WIDTH * WIDTH
 	var length: float = s["half_m"] * 2.0
-	mark.add_child(TargetMarkers.part(TargetMarkers.box(Vector3(width, 0.04, length)), 0.2, color))
+	mark.add_child(TargetMarkers.part(TargetMarkers.box(Vector3(width, 0.04, length)), 0.08, color))
 	for side: float in [-0.5, 0.5]:
-		var edge := TargetMarkers.part(TargetMarkers.box(Vector3(0.14, 0.08, length)), 0.95, color)
+		var edge := TargetMarkers.part(TargetMarkers.box(Vector3(0.05, 0.08, length)), 0.95, color)
 		edge.position.x = side * width
 		mark.add_child(edge)
-		var end := TargetMarkers.part(TargetMarkers.box(Vector3(width, 0.08, 0.3)), 0.95, color)
+		var end := TargetMarkers.part(TargetMarkers.box(Vector3(width, 0.08, 0.1)), 0.95, color)
 		end.position.z = side * length
 		mark.add_child(end)
 		for corner: float in [-0.5, 0.5]:
-			var post := TargetMarkers.part(TargetMarkers.box(Vector3(0.16, POST_M, 0.16)), 0.9, color)
+			var post := TargetMarkers.part(TargetMarkers.box(Vector3(0.06, POST_M, 0.06)), 0.9, color)
 			post.position = Vector3(corner * width, POST_M * 0.5, side * length)
 			mark.add_child(post)
-	var closing := TargetMarkers.ring(1.3, 0.12, 0.9)
+	var closing := TargetMarkers.ring(1.3, 0.05, 0.9)
 	(closing.material_override as StandardMaterial3D).albedo_color = Color(color, 0.9)
 	closing.name = "Closing"
 	mark.add_child(closing)
@@ -198,6 +202,8 @@ func _pose_mark(d: Dictionary, left: float) -> void:
 	var closing: Node3D = d["mark"].get_node("Closing")
 	closing.scale = Vector3.ONE * lerpf(1.0, TargetMarkers.CLOSE_FROM, left / lead)
 	closing.scale.y = 0.2
+	if d["track"] < 0:
+		return
 	HUD.update_track(d["track"], "%s · LANE %d · %.1f s"
 			% [_arsenal.info(s["weapon"])["name"].to_upper(), s["lane"] + 1, left])
 

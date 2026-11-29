@@ -11,6 +11,7 @@ extends VBoxContainer
 const MODE_ROWS := {
 	"launch": ["hull"],
 	"run": ["speed", "slope", "powerup", "hull", "ore"],
+	"boss": ["speed", "hull"],   # a boss road: no slope, power-up slot or ore
 	"mining": ["battery", "hull", "ore"],
 	"landing": ["hull"],
 	"dig": ["cargo", "depth", "battery", "hull"],

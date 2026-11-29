@@ -157,6 +157,12 @@ func node_settled(t: float) -> bool:
 	return fposmod(t, Tuning.SILENCE_NODE_BEAT_S) >= Tuning.SILENCE_NODE_SLIDE_S
 
 
+## Seconds until the missiles or the lance can be called again (0 = ready).
+func reload_left(id: String) -> float:
+	var at := _missile_ready_at if id == MISSILE else (_lance_ready_at if id == LANCE else 0.0)
+	return maxf(at - Link.now, 0.0)
+
+
 ## Seconds from a missile call to its impact, at the delay now.
 func missile_lead() -> float:
 	return Link.transit_time("earth") + Combat.weapon(MISSILE).flight_time
