@@ -118,6 +118,77 @@ func test_the_hub_builds_what_the_step_needs_once_it_can() -> void:
 	d.free()
 
 
+## Pacing is read off milestones: noted when the game first does them, even if
+## an earlier step of the arc is still open.
+func test_a_milestone_is_noted_when_it_happens_not_when_its_step_is_due() -> void:
+	var d := _driver()
+	d.skip_to("second_site")
+	StoryDirector.set_flag("chase_won")
+	GameState.results["run"] = {"reason": "returned", "site_id": "deep_canyon", "distance": 900.0}
+	d.on_step("run", "results:run")
+	d.on_step("results:run", "globe")
+	var noted: Array = d.lines.filter(func(l: String) -> bool: return l.begins_with("FULL milestone echo_chase "))
+	check_eq(noted.size(), 1, "once")
+	check(str(noted).contains("runs 1"), "after the run that did it")
+	check(d.lines.any(func(l: String) -> bool: return l.begins_with("FULL run 1 ")), "each run is listed")
+	d.free()
+
+
+## A competent player builds what the arc will need as soon as it can be paid
+## for, not only once that step comes round.
+func test_the_hub_builds_ahead_of_the_step() -> void:
+	var d := _driver()
+	d.skip_to("second_site")
+	StoryDirector.set_flag("lumenite_found")
+	GameState.buildings["optics_lab"] = 1
+	Economy.from_dict({"iron": 500, "ice": 200, "lumenite": 50})
+	check_eq(d.plan_hub(), {"do": "build", "id": "water_plant"})
+	d.free()
+
+
+## Lumenite is under the first site, not on it: short of lumenite, dig again.
+func test_the_hub_digs_for_what_only_a_dig_gives() -> void:
+	var d := _driver()
+	d.skip_to("first_upgrade")
+	GameState.story["deposits"] = ["deep_canyon"]
+	StoryDirector.set_flag("lumenite_found")
+	Economy.from_dict({"iron": 100, "lumenite": 2})
+	check_eq(d.plan_hub(), {"do": "launch", "site": "deep_canyon", "kind": "dig"})
+	Economy.from_dict({"lumenite": 2})
+	GameState.buildings["optics_lab"] = 1
+	check_eq(d.plan_hub()["kind"], "run", "iron is on the surface")
+	d.free()
+
+
+## A dig that brought nothing home says the shaft is worked out (the autoplay's
+## program cannot mine it twice).
+func test_the_hub_does_not_go_back_to_a_dry_dig() -> void:
+	var d := _driver()
+	d.skip_to("first_upgrade")
+	GameState.story["deposits"] = ["deep_canyon"]
+	StoryDirector.set_flag("lumenite_found")
+	Economy.from_dict({"iron": 100})
+	GameState.results["dig"] = {"reason": "returned", "site_id": "deep_canyon", "ore": 0}
+	d.on_step("dig", "results:dig")
+	check_eq(d.plan_hub()["kind"], "run")
+	d.free()
+
+
+## Built through the base screen itself, so a change to it shows up here.
+func test_it_builds_through_the_base_screen() -> void:
+	StoryDirector.set_flag("lumenite_found")
+	Economy.from_dict({"iron": 200, "ice": 50, "lumenite": 20})
+	var base: Control = load("res://base/Base.tscn").instantiate()
+	tree.root.add_child(base)
+	var d := _driver()
+	check(d.build_at_base(base, "optics_lab"), "a new building, on a free plot")
+	check(Buildings.tier("optics_lab") == 1 or GameState.story.get(Buildings.PENDING, {}).has("optics_lab"), "started")
+	check(not d.build_at_base(base, "armoury"), "a locked one says so")
+	base.free()
+	d.free()
+	HUD.clear()
+
+
 ## The child stops at its first missing step (exit 2) or, once the arc is whole,
 ## finishes it (exit 0). Either way the opening plays and nothing errors.
 func test_full_soak_plays_the_real_flow_and_names_where_it_stops() -> void:
