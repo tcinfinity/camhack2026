@@ -161,20 +161,6 @@ func _build_graph_panel() -> void:
 	head.add_child(_store)
 	_shards = HudStyle.label("", 15, HudStyle.TEXT_DIM)
 	head.add_child(_shards)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(gap)
-	for entry: Array in [["Built", HudStyle.GREEN], ["Available", HudStyle.CYAN], ["Locked", Color(HudStyle.TEXT, 0.4)]]:
-		var swatch := HBoxContainer.new()
-		swatch.add_theme_constant_override("separation", 6)
-		var dot := ColorRect.new()
-		dot.color = entry[1]
-		dot.custom_minimum_size = Vector2(9, 9)
-		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		swatch.add_child(dot)
-		swatch.add_child(HudStyle.label(entry[0], 13, HudStyle.TEXT_DIM, "caps"))
-		head.add_child(swatch)
-
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_scroll)
@@ -291,6 +277,26 @@ func _build_nodes() -> void:
 		_heads[Graph.COLUMNS[i]] = head
 		_canvas.add_child(head)
 	_canvas.custom_minimum_size = Vector2(Graph.COLUMNS.size() * COL_W + 8.0, y - ROW_GAP + 4.0)
+	_build_legend(_canvas.custom_minimum_size.y)
+
+
+## Under the field kit, where the graph is empty: in the header it pushed a
+## late game's panel wide, under the goal card.
+func _build_legend(bottom: float) -> void:
+	var legend := VBoxContainer.new()
+	legend.add_theme_constant_override("separation", 2)
+	legend.position = Vector2(4.0, bottom - 66.0)
+	for entry: Array in [["Built", HudStyle.GREEN], ["Available", HudStyle.CYAN], ["Locked", Color(HudStyle.TEXT, 0.4)]]:
+		var swatch := HBoxContainer.new()
+		swatch.add_theme_constant_override("separation", 6)
+		var dot := ColorRect.new()
+		dot.color = entry[1]
+		dot.custom_minimum_size = Vector2(9, 9)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		swatch.add_child(dot)
+		swatch.add_child(HudStyle.label(entry[0], 13, HudStyle.TEXT_DIM, "caps"))
+		legend.add_child(swatch)
+	_canvas.add_child(legend)
 
 
 func _hover(key: String) -> void:

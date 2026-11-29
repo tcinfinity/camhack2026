@@ -218,7 +218,7 @@ func _build_menu() -> void:
 	_card_row.add_theme_constant_override("separation", 12)
 	_card_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	menu.add_child(_card_row)
-	_reason = HudStyle.text("", 17, HudStyle.RED, "medium")
+	_reason = HudStyle.floating(HudStyle.label("", 17, HudStyle.RED, "medium"), 3.0)
 	_reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(_reason)
 	var bar := HBoxContainer.new()
