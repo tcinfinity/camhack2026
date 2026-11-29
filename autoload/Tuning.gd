@@ -253,6 +253,23 @@ const LANDING_OUTCOME_S := 4.0        # the result on screen before moving on
 const LANDING_OUTCOME_DEMO_S := 2.0
 const LANDING_RETRY_S := 3.0          # banner after a crash, then from the descent start
 
+# Chase finale (CB-004, missions/chase/). Distances are metres of road.
+const CHASE_SECONDS := 35.0            # then the rover has "escaped" (not while a missile is in the air)
+const CHASE_DELAY := 0.8               # d for lane changes and jumps
+const CHASE_MISSILE_LEAD := 6.0        # placing the marker to the blast: Earth link plus flight
+const CHASE_MISSILES := 3
+const CHASE_HITS_TO_DESTROY := 2       # the first real hit only hurts it
+const CHASE_GAP_M := 12.0              # the pursuer's usual distance behind the rover
+const CHASE_RAM_GAP_M := 3.0           # closer than this it rams, then drops back
+const CHASE_GAP_RECOVER_MPS := 0.8     # it drops back this fast after closing
+const CHASE_CHARGE_MPS := 3.0          # no missiles left: it closes this fast and catches the rover
+const CHASE_HAZARD_CLOSE_M := 5.0      # a hazard hit lets it close this much ...
+const CHASE_HAZARD_SPEED := 7.0        # ... and drops the rover to this speed (m/s)
+const CHASE_MISS_CLOSE_M := 4.0        # a missed missile lets it close this much
+const CHASE_FOLLOW_LAG_S := 1.2        # it takes the rover's lane this much later
+const CHASE_BLAST_HALF_M := 16.0       # half the marked stretch of lane; longer than the gap
+const CHASE_END_HOLD_S := 3.0          # the outcome on screen before finished()
+
 # --- Combat (WS-2) ----------------------------------------------------------
 const RELAY_DELAY_MULT := 0.6    # CB-003 §4.2: orbital laser, times Link.delay
 
