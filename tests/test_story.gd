@@ -164,15 +164,19 @@ func test_every_building_gate_can_be_met() -> void:
 	for c: Dictionary in _d.chapters():
 		for f: String in c.get("sets", []):
 			given[f] = int(c["n"])
+		for id: String in c.get("unlocks", []):
+			given["unlocked_" + id] = int(c["n"])
 	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/buildings.json"))
 	for id: String in table:
 		for tier: Dictionary in table[id]["tiers"]:
 			if tier.has("flag"):
 				check(tier["flag"] in from_earth or given.has(tier["flag"]), "%s waits for %s" % [id, tier["flag"]])
 	_to_chapter(3)
-	check(not _d.flag("greenhouse_gift"))
+	check(_d.flag("unlocked_armoury"), "chapter 3 opens the Armoury")
+	check(not _d.flag("unlocked_greenhouse") and not _d.flag("unlocked_sensor_mast_t2"))
 	_d.on_event("shipment_sent")
-	check(_d.flag("greenhouse_gift"), "the Solkin's gift comes with chapter 4")
+	check(_d.flag("unlocked_greenhouse") and _d.flag("unlocked_sensor_mast_t2"), "chapter 4's gifts")
+	check(_d.flag("greenhouse_gift"), "the older name, still read until #152 lands")
 
 
 func test_the_label_shows_the_goal_and_hides_when_there_is_none() -> void:
