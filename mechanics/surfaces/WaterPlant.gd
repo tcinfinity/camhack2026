@@ -42,3 +42,14 @@ static func run(recipe_id: String, batches := 1) -> Dictionary:
 		GameState.water = int(out["water"])
 		GameState.propellant = int(out["propellant"])
 	return {"ok": made["ok"], "reason": made["reason"]}
+
+
+## After each run or dig: with electrolysis and a Return Launcher to feed, the
+## plant works towards one launch's propellant, using only the ice that takes.
+static func after_run() -> void:
+	if Buildings.tier("return_launcher") < 1 \
+			or Buildings.tier("water_plant") < int(recipes()["electrolysis"]["tier"]):
+		return
+	while GameState.propellant < int(Shipments.data()["propellant"]):
+		if not run("electrolysis")["ok"] and not run("melt")["ok"]:
+			return

@@ -235,6 +235,7 @@ func _advance_one_run() -> void:
 		return
 	Shipments.advance()
 	Buildings.complete_pending()
+	WaterPlant.after_run()
 	StoryDirector.on_event("run_finished")
 
 
