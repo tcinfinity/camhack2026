@@ -45,6 +45,9 @@ var _core: Node3D
 var _mark_track := -1
 var _core_track := -1
 var _node_track := -1
+## One world tag for what lands next (the HUD weapons bar and banners say the rest).
+var _threat_track := -1
+var _threat := {}
 var _spin := 0.0
 var _boss_light := OmniLight3D.new()
 var _node_light := OmniLight3D.new()
@@ -153,6 +156,28 @@ func update(shown: Dictionary, delta: float) -> void:
 			_drop(a)
 		else:
 			_draw_strike(a, d, speed, maxf(float(s["t"]) - seen, 0.0), seen)
+	_tag_threat()
+
+
+## Tags the strike that lands soonest; the others go untagged.
+func _tag_threat() -> void:
+	var best := {}
+	for a in _strikes:
+		if float(a.get("left", -1.0)) >= 0.0 and (best.is_empty() or a["left"] < best["left"]):
+			best = a
+	if best.is_empty() or not is_same(best, _threat):
+		HUD.untrack(_threat_track)
+		_threat_track = -1
+		_threat = best
+		if not best.is_empty():
+			_threat_track = HUD.track(best["target"], "hazard", best["text"], {"size": best["box"]})
+	elif _threat_track >= 0:
+		HUD.update_track(_threat_track, best["text"])
+
+
+## The strike the world tag is on, or {}.
+func tagged_threat() -> Dictionary:
+	return _threat
 
 
 ## Where a lane is, `ahead` metres in front of the drawn rover at `d`.
@@ -165,6 +190,7 @@ func _exit_tree() -> void:
 	HUD.untrack(_mark_track)
 	HUD.untrack(_core_track)
 	HUD.untrack(_node_track)
+	HUD.untrack(_threat_track)
 
 
 # --- Warm-up (SilenceWarm) ---------------------------------------------------
@@ -281,14 +307,14 @@ func _make_strike(s: Dictionary, warned_at: float) -> Dictionary:
 			node.add_child(_lava_rock(0.95 if kind == "rock" else 0.8, 9))
 			node.add_child(LavaSpray.smoke(1.3))
 			ground = _ring(WARN)
-			label = "LAVA ROCK" if kind == "rock" else "ERUPTION BOMB"
+			label = "ROCK" if kind == "rock" else "BOMB"
 		"boulder":
 			node.add_child(_lava_rock(1.35, 16))
 			ground = _stripe(WARN, 30.0, 0.14)
 			label = "BOULDER"
 		"wave":
 			wave.start(float(s["t"]))   # the ground itself; the node is only the HUD's mark
-			label = "SHOCKWAVE · JUMP"
+			label = "SHOCKWAVE"
 			box = Vector3(LANE_W * 3.0, 1.4, 1.0)
 		"flood":
 			node = LavaSheet.channel(LANE_W * 0.5 - LavaSheet.MARGIN_M, FLOOD_FAR_M, FLOOD_M, "hell")
@@ -298,14 +324,14 @@ func _make_strike(s: Dictionary, warned_at: float) -> Dictionary:
 		"deaf":
 			node.add_child(_curtain())
 			ground = _stripe(VIOLET, 40.0, 0.4)
-			label = "DEAD LANE · NO UPLINK"
+			label = "DEAD LANE"
 			box = Vector3(LANE_W, 3.0, 2.0)
 	add_child(node)
 	if ground != null:
 		add_child(ground)
 	var target := ground if kind in ["rock", "bomb"] else node
-	var track := HUD.track(target, "hazard", label, {"size": box})
-	return {"s": s, "node": node, "ground": ground, "track": track, "label": label,
+	return {"s": s, "node": node, "ground": ground, "target": target, "box": box, "label": label,
+		"left": -1.0, "text": label,
 		"warned_at": warned_at, "from": Vector3.ZERO}
 
 
@@ -350,7 +376,7 @@ func _draw_strike(a: Dictionary, d: float, speed: float, left: float, seen: floa
 			ground.position = spot(lane, d, 12.0, 0.36)   # the warning stays above the lava
 			ground.visible = seen < float(s["t"]) and fmod(seen * 4.0, 1.0) < 0.6
 			if seen >= until:
-				HUD.untrack(a["track"])
+				a["left"] = -1.0
 				return
 			if seen >= float(s["t"]):
 				left = until - seen
@@ -365,7 +391,8 @@ func _draw_strike(a: Dictionary, d: float, speed: float, left: float, seen: floa
 				left = maxf(float(s["until"]) - seen, 0.0)
 				text += " · CLEARS"
 	var where := "" if s["lane"] < 0 else " · LANE %d" % (lane + 1)
-	HUD.update_track(a["track"], "%s%s · %.1f s" % [text, where, left])
+	a["left"] = left
+	a["text"] = "%s%s · %.1f s" % [text, where, left]
 
 
 ## A rock comes down: a splash, and a puddle that is black again at once (the
@@ -385,7 +412,10 @@ func _land(at: Vector3) -> void:
 
 
 func _drop(a: Dictionary) -> void:
-	HUD.untrack(a["track"])
+	if is_same(a, _threat):
+		HUD.untrack(_threat_track)
+		_threat_track = -1
+		_threat = {}
 	a["node"].queue_free()
 	if a["ground"] != null:
 		a["ground"].queue_free()
@@ -430,18 +460,23 @@ func _flat(colour: Color, alpha: float) -> StandardMaterial3D:
 func _ring(colour: Color) -> Node3D:
 	var root := Node3D.new()
 	var torus := TorusMesh.new()
-	torus.inner_radius = 0.95
-	torus.outer_radius = 1.25
+	torus.inner_radius = 1.12   # a thin line (a third of the old ring) with a soft halo
+	torus.outer_radius = 1.22
 	root.add_child(ArtKit.part(torus, _flat(colour, 0.95), Vector3.UP * 0.1))
-	root.add_child(ArtKit.part(ArtKit.cylinder(0.95, 0.04, 20), _flat(colour, 0.3), Vector3.UP * 0.08))
+	root.add_child(ArtKit.part(ArtKit.cylinder(1.12, 0.04, 20), _flat(colour, 0.12), Vector3.UP * 0.08))
 	return root
 
 
 func _stripe(colour: Color, length: float, alpha: float) -> Node3D:
+	# A faint wash of the lane, edged by two thin lines.
 	var box := BoxMesh.new()
 	box.size = Vector3(LANE_W * 0.85, 0.04, length)
 	var root := Node3D.new()
-	root.add_child(ArtKit.part(box, _flat(colour, alpha), Vector3.UP * 0.1))
+	root.add_child(ArtKit.part(box, _flat(colour, alpha * 0.35), Vector3.UP * 0.1))
+	for side: float in [-0.5, 0.5]:
+		var edge := BoxMesh.new()
+		edge.size = Vector3(0.06, 0.05, length)
+		root.add_child(ArtKit.part(edge, _flat(colour, 0.85), Vector3(side * LANE_W * 0.85, 0.12, 0.0)))
 	return root
 
 

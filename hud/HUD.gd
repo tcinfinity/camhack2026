@@ -19,6 +19,7 @@ const TrackerScript := preload("res://hud/Tracker.gd")
 const LossOfSignalScript := preload("res://hud/LossOfSignal.gd")
 const ObjectiveScript := preload("res://hud/Objective.gd")
 const TeachScript := preload("res://hud/TeachOverlay.gd")
+const WeaponBarScript := preload("res://hud/WeaponBar.gd")
 const TOP := 40.0       # screen top to the link block
 const BOTTOM := 48.0    # screen bottom to the lowest text line
 const STACK_GAP := 28.0 # mining: between the uplink queue and the status panel
@@ -50,6 +51,7 @@ var _los: Control
 var _objective: Control
 var _teach: CanvasLayer
 var _glitch_tag: Label
+var _weapons: Control
 
 
 
@@ -80,7 +82,8 @@ func _process(_delta: float) -> void:
 		_glitch_tag.text = "PACKET LOSS · FRAME %07d REBUILT" % glitch.frame_id
 
 
-## "" hides the HUD. "launch" | "landing" | "run" | "mining" | "dig" pick which
+## "" hides the HUD. "launch" | "landing" | "run" | "boss" | "mining" | "dig" pick which
+## ("boss" is "run" without the slope, power-up and ore rows)
 ## panels show and where. "dig_layers" is the CB-005 dig: DigHud draws its own
 ## rover numbers and title, so no status block; the banner sits under the title,
 ## notes left of the map, the radio line under DigHud's tile key.
@@ -99,7 +102,6 @@ func set_mode(mode: String) -> void:
 	_notes.set_left(_editor_mode() or layered)
 	if layered:
 		_notes.offset_left = DIG_MAP_LEFT  # the layer stack has the left edge
-	_radio.bottom = 16.0 if layered else _radio.BOTTOM
 	_link_panel.sonar_only = layered
 	# Mining: centred between the uplink queue and the block editor.
 	_los.centre_x = {"mining": 0.4375, "dig": 0.33, "dig_layers": 0.4625}.get(mode, 0.5)
@@ -122,6 +124,7 @@ func clear() -> void:
 	_status = {}
 	_status_panel.clear()
 	_queue.set_hints("")
+	_weapons.set_slots([])
 
 
 ## Called by FeedView. The HUD projects tracked nodes through feed.project().
@@ -320,6 +323,9 @@ func _build() -> void:
 	_frame.add_child(_los)
 
 	# "PACKET LOSS · FRAME ####### REBUILT", under the link block.
+	_weapons = WeaponBarScript.new()
+	_frame.add_child(_weapons)
+
 	_glitch_tag = HudStyle.text("", HudStyle.LABEL, HudStyle.CYAN, "caps_bold")
 	_glitch_tag.position = Vector2(HudStyle.INSET, TOP + _link_panel.get_combined_minimum_size().y + 12.0)
 	_glitch_tag.visible = false
@@ -390,6 +396,7 @@ func _editor_left() -> float:
 ## right third belongs to the block editor, so the status panel sits
 ## bottom-left and the commands stack above it.
 func _place_panels() -> void:
+	_place_weapons()
 	_place_banner()
 	_place_objective()
 	var h := _frame.size.y
@@ -402,6 +409,29 @@ func _place_panels() -> void:
 	else:
 		_status_panel.position = Vector2(_frame.size.x - HudStyle.INSET - _status_panel.size.x, status_y)
 		_queue.position = Vector2(HudStyle.INSET, h - BOTTOM - _queue.size.y)
+
+
+## The weapons bar (WeaponBar.gd): one slot per weapon, bottom centre; an
+## empty array hides it. Slot keys: id, name, key, ready (0..1), count (-1 = no
+## limit), available, lands_in (-1 = nothing in the air). The radio line moves
+## up over it.
+func set_weapons(slots: Array) -> void:
+	var was: bool = _weapons.visible
+	_weapons.set_slots(slots)
+	if _weapons.visible != was:
+		_place_panels()
+	else:
+		_weapons.place(_frame.size)
+
+
+func _place_weapons() -> void:
+	_weapons.place(_frame.size)
+	if _mode == "dig_layers":
+		_radio.bottom = 16.0
+	elif _weapons.visible:
+		_radio.bottom = _weapons.BOTTOM + _weapons.HEIGHT + 10.0
+	else:
+		_radio.bottom = _radio.BOTTOM
 
 
 ## The loss-of-signal card names the last program uploaded and when;
