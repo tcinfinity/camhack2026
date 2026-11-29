@@ -111,9 +111,9 @@ func test_buildings_shipments_story_and_cutscene() -> void:
 	check_eq(story.next_goal(), "", "no goal yet")
 	var done := []
 	cut.cutscene_finished.connect(func(id: String) -> void: done.append(id), CONNECT_ONE_SHOT)
-	cut.play("first_solkin")
+	cut.play("no_such_cutscene")
 	await tree.process_frame
-	check_eq(done, ["first_solkin"], "awaiting callers do not hang")
+	check_eq(done, ["no_such_cutscene"], "awaiting callers do not hang")
 
 
 func test_surfaces_combat_bosses_and_enemies() -> void:
