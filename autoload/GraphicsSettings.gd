@@ -1,6 +1,6 @@
 class_name GraphicsSettings
 extends RefCounted
-## The player's graphics and frame-rate settings: saved to user://settings.cfg and
+## The player's graphics, frame-rate and volume settings: saved to user://settings.cfg and
 ## applied to the window and the renderer. The Esc menu (SettingsMenu) edits them.
 ##
 ## Quality presets only change how expensive the effects are (shadow maps, ambient
@@ -42,6 +42,7 @@ var display := 0          # index into DISPLAY_NAMES
 var vsync := true
 var max_fps := 0          # 0 = unlimited (VSync still caps it when on)
 var show_fps := false
+var volumes := AudioSettings.defaults()  # channel -> 0..1, see AudioSettings
 
 
 func load_file(path := PATH) -> void:
@@ -54,6 +55,8 @@ func load_file(path := PATH) -> void:
 	vsync = bool(cfg.get_value("graphics", "vsync", vsync))
 	max_fps = maxi(int(cfg.get_value("graphics", "max_fps", max_fps)), 0)
 	show_fps = bool(cfg.get_value("graphics", "show_fps", show_fps))
+	for id: String in volumes:
+		volumes[id] = clampf(float(cfg.get_value("audio", id, volumes[id])), 0.0, 1.0)
 
 
 func save_file(path := PATH) -> void:
@@ -64,6 +67,8 @@ func save_file(path := PATH) -> void:
 	cfg.set_value("graphics", "vsync", vsync)
 	cfg.set_value("graphics", "max_fps", max_fps)
 	cfg.set_value("graphics", "show_fps", show_fps)
+	for id: String in volumes:
+		cfg.set_value("audio", id, volumes[id])
 	if cfg.save(path) != OK:
 		push_warning("GraphicsSettings: could not save %s" % path)
 

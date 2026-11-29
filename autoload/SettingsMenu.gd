@@ -1,7 +1,7 @@
 class_name SettingsMenu
 extends CanvasLayer
-## Esc anywhere: pauses the game and opens graphics and frame-rate settings
-## (GraphicsSettings). Esc or Resume closes it. Changes apply at once and are
+## Esc anywhere: pauses the game and opens graphics, frame-rate and volume
+## settings (GraphicsSettings). Esc or Resume closes it. Changes apply at once and are
 ## saved. Also draws the optional FPS counter and the "Press Esc for settings"
 ## hint at the top left. Created by Controls, so it exists in every scene.
 
@@ -15,6 +15,7 @@ const HINT_SIZE := 14
 
 var _root: Control
 var _rows: Dictionary = {}   # setting id -> OptionButton
+var _sliders: Dictionary = {}  # audio channel -> HSlider
 var _resume: Button
 var _fps: Label
 ## "Press Esc for settings", top left in every scene; hidden while the menu is open.
@@ -93,6 +94,30 @@ func _on_node_added(node: Node) -> void:
 
 # --- settings -----------------------------------------------------------------
 
+## Sets one audio channel (0..1) at once; release_volume() saves it.
+func set_volume(id: String, v: float) -> void:
+	GraphicsSettings.current.volumes[id] = v
+	AudioSettings.set_channel(id, v)
+	_sync_slider(id)
+
+
+## A slider was let go: save, and let the player hear the level.
+func release_volume(id: String) -> void:
+	GraphicsSettings.current.save_file(save_path)
+	Audio.preview(id)
+
+
+## Shows what is playing (in --demo that is the game's mix, not the saved one).
+func _sync_slider(id: String) -> void:
+	var bus := AudioServer.get_bus_index(AudioSettings.CHANNELS[id][1][0])
+	var s: HSlider = _sliders[id]
+	var v := float(GraphicsSettings.current.volumes[id])
+	if bus != -1:
+		v = 0.0 if AudioServer.is_bus_mute(bus) else db_to_linear(AudioServer.get_bus_volume_db(bus))
+	s.set_value_no_signal(v)
+	(s.get_meta("value_label") as Label).text = "%d%%" % roundi(s.value * 100.0)
+
+
 ## Sets one setting by id and option index, applies and saves (also used by tests).
 func choose(id: String, index: int) -> void:
 	var g := GraphicsSettings.current
@@ -125,6 +150,8 @@ func _sync() -> void:
 	_select("max_fps", fps_i if fps_i != -1 else GraphicsSettings.FPS_CAPS.size() - 1)
 	_select("show_fps", 0 if g.show_fps else 1)
 	_fps.visible = g.show_fps
+	for id: String in _sliders:
+		_sync_slider(id)
 
 
 func _select(id: String, index: int) -> void:
@@ -189,6 +216,9 @@ func _build() -> void:
 	note.custom_minimum_size.x = WIDTH
 	box.add_child(note)
 	box.add_child(_rule())
+	_add_sliders(box, "Volume", ["master", "music", "sfx"])
+	_add_sliders(box, "Voices", ["narration", "radio", "solkin"])
+	box.add_child(_rule())
 
 	var foot := HBoxContainer.new()
 	box.add_child(foot)
@@ -237,6 +267,39 @@ func _build_hint() -> void:
 	row.add_child(HudStyle.text("for settings", HINT_SIZE, HudStyle.TEXT_DIM, "caps_bold"))
 	add_child(row)
 	hint = row
+
+
+func _add_sliders(box: VBoxContainer, title: String, ids: Array) -> void:
+	box.add_child(HudStyle.text(title, 13, HudStyle.CYAN, "caps"))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 2)
+	box.add_child(grid)
+	for id: String in ids:
+		var l := HudStyle.text(AudioSettings.CHANNELS[id][0], 16, HudStyle.TEXT, "label")
+		l.custom_minimum_size.x = 150.0
+		grid.add_child(l)
+		var s := HSlider.new()
+		s.min_value = 0.0
+		s.max_value = 1.0
+		s.step = 0.05
+		s.value = 1.0
+		s.custom_minimum_size = Vector2(220.0, 22.0)
+		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		grid.add_child(s)
+		var value := HudStyle.text("100%", 13, HudStyle.TEXT_DIM, "mono")
+		value.custom_minimum_size.x = 46.0
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		grid.add_child(value)
+		s.set_meta("value_label", value)
+		s.value_changed.connect(func(v: float) -> void: set_volume(id, v))
+		s.drag_ended.connect(func(_changed: bool) -> void: release_volume(id))
+		s.gui_input.connect(func(e: InputEvent) -> void:  # keys end no drag
+			if e.is_action_released("ui_left") or e.is_action_released("ui_right"):
+				release_volume(id))
+		_sliders[id] = s
 
 
 func _add_row(grid: GridContainer, id: String, title: String, options: PackedStringArray) -> void:

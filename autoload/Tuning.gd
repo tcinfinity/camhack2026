@@ -110,6 +110,12 @@ const PROSPECT_DEMO_END_S := 45.0     # --autoplay: a prospect run still going t
 ## cards. Above 0.5 the link also drops out now and then.
 const RADIO_STRENGTH := {"menu": 0.2, "launch": 0.2, "landing": 0.75, "run": 0.8,
 		"mining": 0.85, "dig": 1.0}
+## The mix: voices are lifted (limited) and the music drops while one speaks.
+const NARRATOR_GAIN_DB := 4.0
+const HOUSTON_GAIN_DB := 4.0
+const MUSIC_DUCK_DB := 10.0
+const MUSIC_DUCK_IN_S := 0.25
+const MUSIC_DUCK_OUT_S := 0.9
 
 # --- HUD --------------------------------------------------------------------
 const NOTIFY_SLIDE_S := 0.2

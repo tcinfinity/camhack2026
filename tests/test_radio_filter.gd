@@ -63,7 +63,7 @@ func test_only_houston_goes_through_the_radio() -> void:
 	var voice := AudioServer.get_bus_index("Voice")
 	for i in AudioServer.get_bus_effect_count(voice):
 		var fx := AudioServer.get_bus_effect(voice, i)
-		check(fx is AudioEffectReverb, "the narrator has only the room")
+		check(fx is AudioEffectReverb or fx is AudioEffectHardLimiter, "the narrator: room and level only")
 
 
 func _low_pass() -> AudioEffectLowPassFilter:

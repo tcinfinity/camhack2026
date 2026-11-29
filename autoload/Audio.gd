@@ -35,6 +35,12 @@ const MUSIC_DB := -14.0        # the generated tones
 const MUSIC_FILE_DB := -11.0   # recorded tracks, under the voice-over
 const DROPOUT_S := 0.07        # how long a radio dropout lasts
 const DROPOUT_DB := -30.0
+## A sample of each voice channel's slider: [recorded line, role].
+const PREVIEW_LINES := {
+	"narration": "Earth sends. Mars answers. Late.",
+	"radio": "Tower clear.",
+	"solkin": "",
+}
 
 var _sfx: Dictionary = {}   # id -> AudioStream
 var _players: Array[AudioStreamPlayer] = []
@@ -49,6 +55,9 @@ var _voice_role := ""
 var _static: AudioStreamPlayer
 var _radio_location := "menu"
 var _dropout_left := 0.0
+var _music_base_db := MUSIC_DB  # before ducking
+var _duck := 0.0                # dB taken off the music right now
+var _preview: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -75,6 +84,11 @@ func _ready() -> void:
 	add_child(_static)
 	set_radio_location(_radio_location)
 	get_tree().node_added.connect(_on_node_added)
+	_preview = AudioStreamPlayer.new()
+	add_child(_preview)
+	var unattended := GameState.demo_mode or GameState.has_arg("--demo") or GameState.has_arg("--autoplay") \
+			or GameState.has_arg("--capture") or DisplayServer.get_name() == "headless"
+	AudioSettings.apply(AudioSettings.at_start(GraphicsSettings.current.volumes, unattended))
 	Link.delay_changed.connect(_on_delay_changed)
 	Link.radio_arrived.connect(_on_radio_arrived)
 	_on_delay_changed(Link.delay)
@@ -116,11 +130,55 @@ func music(track: String) -> void:
 		if stream is AudioStreamMP3:
 			(stream as AudioStreamMP3).loop = true
 		_music.stream = stream
-		_music.volume_db = MUSIC_FILE_DB
+		_music_base_db = MUSIC_FILE_DB
 	else:
 		_music.stream = _music_loop(MUSIC_ROOTS.get(track, 196.0))
-		_music.volume_db = MUSIC_DB
+		_music_base_db = MUSIC_DB
+	_music.volume_db = _music_base_db - _duck
 	_music.play()
+
+
+## The music's level now, ducking included.
+func music_db() -> float:
+	return _music.volume_db
+
+
+## Moves the music towards ducked (someone is speaking) or full by dt seconds:
+## down quickly, back up gently.
+func duck(dt: float, speaking: bool) -> void:
+	var target: float = Tuning.MUSIC_DUCK_DB if speaking else 0.0
+	var rate := Tuning.MUSIC_DUCK_DB / (Tuning.MUSIC_DUCK_IN_S if speaking else Tuning.MUSIC_DUCK_OUT_S)
+	_duck = move_toward(_duck, target, rate * dt)
+	_music.volume_db = _music_base_db - _duck
+
+
+## Plays a short sample at a slider's level. Returns the bus used.
+func preview(channel: String) -> String:
+	_preview.bus = {"music": "Music", "narration": "Voice", "radio": "Comms",
+			"solkin": "Solkin"}.get(channel, "SFX")
+	_preview.stream = preview_stream(channel)
+	if not _silent():
+		_preview.play()
+	return _preview.bus
+
+
+func preview_stream(channel: String) -> AudioStream:
+	var stream: AudioStream = null
+	if channel == "solkin":
+		stream = _voice_stream(_solkin_sample())
+	elif PREVIEW_LINES.has(channel):
+		stream = _voice_stream(PREVIEW_LINES[channel])
+	return stream if stream != null else _sfx_stream("pickup")
+
+
+## The first Solkin message of the story run.
+func _solkin_sample() -> String:
+	var level: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://levels/run_01.json"))
+	if level is Dictionary:
+		for e: Dictionary in level.get("events", []):
+			if e.get("type", "") == "solkin":
+				return str(e.get("message", ""))
+	return ""
 
 
 ## The track id music() was last given ("" = silence).
@@ -233,8 +291,9 @@ func _squelch() -> void:
 	_radio.play()
 
 
-## Slight dropouts on a bad link, while Houston is talking.
+## Ducks the music under any voice; slight radio dropouts while Houston talks.
 func _process(delta: float) -> void:
+	duck(delta, _voice.playing)
 	if not _voice.playing or _voice_role != "control":
 		return
 	if _dropout_left > 0.0:
@@ -287,12 +346,14 @@ func _make_buses() -> void:
 				AudioServer.add_bus_effect(idx, dist)
 			"Comms":
 				RadioFilter.build(idx)
+				_add_lift(idx, Tuning.HOUSTON_GAIN_DB)
 			"Voice":
 				var room := AudioEffectReverb.new()
 				room.room_size = 0.25
 				room.wet = 0.08
 				room.dry = 1.0
 				AudioServer.add_bus_effect(idx, room)
+				_add_lift(idx, Tuning.NARRATOR_GAIN_DB)
 			"Solkin":
 				var shift := AudioEffectPitchShift.new()
 				shift.pitch_scale = 0.82
@@ -312,6 +373,15 @@ func _make_buses() -> void:
 				_music_delay.tap1_level_db = -8.0
 				_music_delay.tap2_active = false
 				AudioServer.add_bus_effect(idx, _music_delay)
+
+
+## The game's own gain for a voice, kept off the bus volume (the player's slider)
+## and limited so it never clips.
+func _add_lift(bus: int, gain_db: float) -> void:
+	var lift := AudioEffectHardLimiter.new()
+	lift.pre_gain_db = gain_db
+	lift.ceiling_db = -1.0
+	AudioServer.add_bus_effect(bus, lift)
 
 
 func _sfx_stream(id: String) -> AudioStream:
@@ -424,5 +494,5 @@ func _notification(what: int) -> void:
 func _stop_all() -> void:
 	_music_track = ""
 	_voice_queue.clear()
-	for p: AudioStreamPlayer in _players + [_music, _radio, _voice, _static]:
+	for p: AudioStreamPlayer in _players + [_music, _radio, _voice, _static, _preview]:
 		p.stop()
