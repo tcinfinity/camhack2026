@@ -523,7 +523,7 @@ const SILENCE_REACT_S := 1.4
 ## Phase 3: the core, struck by the Tachyon lance down the rover's own lane.
 const SILENCE_SURGE_S := 9.0
 const SILENCE_SYNC_S := 20.0
-const SILENCE_CORE_HITS := 6
+const SILENCE_CORE_HITS := 5           # at most one a beat, of about 8
 const SILENCE_CORE_BEAT_S := 2.4
 const SILENCE_CORE_SLIDE_S := 0.35
 const SILENCE_LANCE_RELOAD_S := 1.2

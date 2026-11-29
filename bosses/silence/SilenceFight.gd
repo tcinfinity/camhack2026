@@ -30,6 +30,7 @@ const LASER := "laser_array"
 const FIRST_VOLLEY_S := 2.0     # breathing space after the lead, at a phase start
 const SYNC_FIRST_S := 4.0       # commands still in flight clear the link
 const STATIC_SLIDE_S := 0.5
+const AHEAD_M := 24.0           # the nodes, copies and core keep this far ahead
 
 var rover := RunRover.new()
 var hazards := Hazards.new()
@@ -60,6 +61,7 @@ var _relief := 0.0
 var _pulse_said := false
 var _missile_ready_at := 0.0
 var _lance_ready_at := 0.0
+var _core_beat_hit := -1         # the beat the core was last hit in
 
 
 ## `loadout` is {hull, shield, turret, lance}; `attempts` earlier defeats weaken
@@ -244,7 +246,8 @@ func _orbit(id: String, lane: int) -> String:
 	if why != "":
 		return why
 	var lead: float = arsenal.info(id)["lead_s"]
-	arsenal.fire(id, lane, rover.distance + rover.speed * lead)
+	var ahead := AHEAD_M if id == LASER else 0.0
+	arsenal.fire(id, lane, rover.distance + rover.speed * lead + ahead)
 	return ""
 
 
@@ -271,8 +274,10 @@ func core_lane(t: float) -> int:
 	return lane
 
 
+## One hit closes it until it has moved on.
 func core_open(t: float) -> bool:
-	return fposmod(t - phase_started, Tuning.SILENCE_CORE_BEAT_S) >= Tuning.SILENCE_CORE_SLIDE_S
+	return fposmod(t - phase_started, Tuning.SILENCE_CORE_BEAT_S) >= Tuning.SILENCE_CORE_SLIDE_S \
+			and floori((t - phase_started) / Tuning.SILENCE_CORE_BEAT_S) != _core_beat_hit
 
 
 func fire_lance() -> String:
@@ -294,6 +299,7 @@ func _lance_hit() -> void:
 	var hit := core_open(Link.now) and rover.occupied_lane() == core_lane(Link.now)
 	if hit:
 		core_hits -= 1
+		_core_beat_hit = floori((Link.now - phase_started) / Tuning.SILENCE_CORE_BEAT_S)
 	_events.append({"type": "core", "hit": hit, "left": core_hits})
 	if core_hits <= 0:
 		_end(true, "core_destroyed")
@@ -304,21 +310,22 @@ func _lance_hit() -> void:
 func _advance_phase() -> void:
 	if phase == BOMBARDMENT:
 		if nodes <= 0:
-			_enter(STATIC)
+			skip_to(STATIC)
 		elif missiles <= 0 and flying.is_empty():
 			_end(false, "out_of_missiles")
 	elif phase == STATIC:
 		if shield_hits <= 0:
-			_enter(SURGE)
+			skip_to(SURGE)
 		elif Arsenal.owned(LASER) <= 0:
 			_end(false, "no_laser")
 	elif phase == SURGE and Link.now - phase_started >= Tuning.SILENCE_SURGE_S:
-		_enter(SYNC)
+		skip_to(SYNC)
 	elif phase == SYNC and sync_left() <= 0.0:
 		_end(false, "sync_lost")
 
 
-func _enter(next: int) -> void:
+## Moves on to phase `next` (the phases call it; captures may skip ahead).
+func skip_to(next: int) -> void:
 	phase = next
 	phase_started = Link.now
 	hazards.clear()
