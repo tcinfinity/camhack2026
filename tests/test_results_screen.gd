@@ -49,7 +49,7 @@ func test_the_refinery_tier_raises_the_yield() -> void:
 
 
 func test_sieve_then_separator_then_the_breakdown() -> void:
-	_open(20)
+	_open(20, "destroyed")
 	check_eq(_screen.stage(), "sieve", "first")
 	check(_screen.button("continue").text.begins_with("SKIP"), "the button skips while it works")
 	_screen.advance(Tuning.RESULTS_SIEVE_S + 0.01)
@@ -64,7 +64,7 @@ func test_sieve_then_separator_then_the_breakdown() -> void:
 
 
 func test_the_button_skips_the_animation_first_then_continues() -> void:
-	_open(20)
+	_open(20, "destroyed")
 	_screen.button("continue").pressed.emit()
 	check_eq(_screen.stage(), "yield", "skipped to the breakdown")
 	check_eq(_dones[0], 0, "still here")

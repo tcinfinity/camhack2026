@@ -1,8 +1,10 @@
 class_name ResultsScreen
 extends Control
-## After a run or dig (CB-002 §2.3): the banked regolith goes through the sieve,
-## then the separator, into one bin per resource. The yields are Sieve.process()
-## and are earned as the screen opens, so quitting mid-animation loses nothing.
+## After a run or dig (CB-002 §2.3). The yields are Sieve.process() and are earned
+## as the screen opens, so quitting mid-animation loses nothing. A craft that came
+## back gets the "Back safe" page: it tips its box into a hopper and the counters
+## tick up (BankedSequence, BankedScene). A lost one keeps the sieve page: banked
+## regolith through the sieve and separator into one bin per resource.
 ## CONTINUE (Space) skips the animation, then emits `done`. Owner: D.
 ##
 ## Set `result` (RunState.finish()) and `refinery_tier` before adding it.
@@ -22,7 +24,14 @@ const GRAINS := 60
 var result := {}
 var refinery_tier := 0
 
+var sequence: BankedSequence  # null on the sieve page
+var scene: BankedScene        # likewise
+var dings := 0                # counter ticks heard, and final chimes
+var chimes := 0
+
 var _yields := {}
+var _ticked := 0
+var _last_ding := -1.0
 var _t := 0.0
 var _idle := 0.0   # time on the finished breakdown, for --autoplay
 var _sent := false
@@ -38,8 +47,12 @@ func _ready() -> void:
 		_sample()
 	_yields = Sieve.process(int(result.get("banked", 0)), str(result.get("site_id", "")), refinery_tier)
 	Economy.earn(_yields)
-	add_child(LoadoutScreen.backdrop())
-	_build()
+	if result.get("reason", "returned") == "returned":
+		sequence = BankedSequence.new(_yields)
+		_build_banked()
+	else:
+		add_child(LoadoutScreen.backdrop())
+		_build()
 	_refresh()
 
 
@@ -49,16 +62,24 @@ func _process(delta: float) -> void:
 
 ## Moves the animation on by `delta` seconds.
 func advance(delta: float) -> void:
-	if stage() == "yield":
+	if _is_final():
 		_idle += delta
-		if GameState.has_arg("--autoplay") and _idle >= Tuning.RESULTS_AUTO_CONTINUE_S:
+		var wait := Tuning.BANKED_AUTO_CONTINUE_S if sequence != null else Tuning.RESULTS_AUTO_CONTINUE_S
+		if GameState.has_arg("--autoplay") and _idle >= wait:
 			_finish()
 	_t += delta
 	_refresh()
+	_sound()
 
 
-## "sieve" | "separate" | "yield"
+func time() -> float:
+	return _t
+
+
+## Back safe: "tip" | "pour" | "settle" | "turn". Lost: "sieve" | "separate" | "yield".
 func stage() -> String:
+	if sequence != null:
+		return BankedSequence.stage(_t)
 	if _t < Tuning.RESULTS_SIEVE_S:
 		return "sieve"
 	return "separate" if _t < Tuning.RESULTS_SIEVE_S + Tuning.RESULTS_SEPARATE_S else "yield"
@@ -70,17 +91,118 @@ func button(id: String) -> Button:
 
 ## F1 / Shift+Enter: straight on.
 func proceed() -> void:
-	_t = Tuning.RESULTS_SIEVE_S + Tuning.RESULTS_SEPARATE_S
-	_refresh()
+	_skip()
 	_finish()
 
 
 func _press() -> void:
-	if stage() == "yield":
+	if _is_final():
 		_finish()
+	else:
+		_skip()
+
+
+## The animation is over and the totals stand.
+func _is_final() -> bool:
+	return stage() == ("turn" if sequence != null else "yield")
+
+
+func _skip() -> void:
+	if _is_final():
 		return
-	_t = Tuning.RESULTS_SIEVE_S + Tuning.RESULTS_SEPARATE_S
+	_t = BankedSequence.end_s() if sequence != null else Tuning.RESULTS_SIEVE_S + Tuning.RESULTS_SEPARATE_S
+	_ticked = _total(_yields)  # no dings for what was skipped
 	_refresh()
+	_sound()
+
+
+## A coin ding as the counters climb, rising in pitch, and a chime at the end.
+func _sound() -> void:
+	if sequence == null or _total(_yields) == 0:
+		return
+	var now := _total(sequence.shown(_t))
+	if now > _ticked and _t - _last_ding >= Tuning.BANKED_DING_GAP_S:
+		_ticked = now
+		_last_ding = _t
+		dings += 1
+		Audio.sfx("coin", 1.0 + 0.8 * now / _total(_yields))
+	if chimes == 0 and stage() in ["settle", "turn"]:
+		chimes = 1
+		Audio.sfx("chime")
+
+
+static func _total(amounts: Dictionary) -> int:
+	var n := 0
+	for r: String in amounts:
+		n += int(amounts[r])
+	return n
+
+
+## The 3D scene full screen at native resolution, words and counters over it.
+func _build_banked() -> void:
+	var holder := SubViewportContainer.new()
+	holder.stretch = true
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(holder)
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	view.msaa_3d = Viewport.MSAA_4X
+	holder.add_child(view)
+	scene = BankedScene.new()
+	view.add_child(scene)
+	scene.setup(sequence, Loadout.chassis, Loadout.modules)
+
+	var head := VBoxContainer.new()
+	head.position = Vector2(HudStyle.INSET, HudStyle.INSET)
+	head.add_child(HudStyle.text(_where(), 13, HudStyle.AMBER, "caps"))
+	head.add_child(HudStyle.text(HEADLINES["returned"], 44, HudStyle.TEXT, "bold"))
+	var banked := int(result.get("banked", 0))
+	head.add_child(HudStyle.text("%d units banked safely" % banked if banked > 0
+			else "Nothing was banked, so there is nothing to sieve", 20, HudStyle.TEXT))
+	var left := int(result.get("lost", 0))
+	if left > 0:
+		head.add_child(HudStyle.text("%d unbanked units left behind" % left, 17, HudStyle.AMBER))
+	add_child(head)
+
+	var foot := VBoxContainer.new()
+	foot.add_theme_constant_override("separation", 18)
+	foot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	foot.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	foot.offset_bottom = -HudStyle.INSET
+	add_child(foot)
+	var bins := HBoxContainer.new()
+	bins.alignment = BoxContainer.ALIGNMENT_CENTER
+	bins.add_theme_constant_override("separation", 64)
+	for r: String in Economy.RESOURCES:
+		var bin := HBoxContainer.new()
+		bin.add_theme_constant_override("separation", 12)
+		bin.add_child(ResourceIcon.make(r, 48))
+		var words := VBoxContainer.new()
+		words.add_theme_constant_override("separation", 0)
+		words.add_child(HudStyle.text(Globe.RESOURCE_NAMES[r], 13, ResourceIcon.color(r), "caps_bold"))
+		_counts[r] = HudStyle.text("+0", 34, HudStyle.TEXT, "mono")
+		_counts[r].custom_minimum_size.x = 90.0
+		words.add_child(_counts[r])
+		# The sieve's breakdown: what this site's regolith gives.
+		var rate: float = Sieve.yields(str(result.get("site_id", ""))).get(r, 0.0) \
+				* Tuning.REFINERY_MULT[clampi(refinery_tier, 0, Tuning.REFINERY_MULT.size() - 1)]
+		words.add_child(HudStyle.text("%s per 10 sieved" % String.num(rate, 1), HudStyle.SMALL, HudStyle.TEXT_DIM))
+		bin.add_child(words)
+		bins.add_child(bin)
+	foot.add_child(bins)
+	_stage_label = HudStyle.text("", 13, HudStyle.CYAN, "caps_bold")
+	_stage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	foot.add_child(_stage_label)
+	foot.add_child(_continue_button())
+
+
+func _where() -> String:
+	var site: String = result.get("site_id", "")
+	var where: String = SiteCatalog.site(site).get("name", site.capitalize())
+	if result.get("kind", "") != "dig" and result.has("distance"):
+		where += " · %.1f km" % (float(result["distance"]) / 1000.0)
+	return where
 
 
 func _finish() -> void:
@@ -105,22 +227,18 @@ func _build() -> void:
 	page.add_theme_constant_override("separation", 14)
 	centre.add_child(page)
 
-	var reason: String = result.get("reason", "returned")
-	var site: String = result.get("site_id", "")
-	var where: String = SiteCatalog.site(site).get("name", site.capitalize())
-	if result.get("kind", "") != "dig" and result.has("distance"):
-		where += " · %.1f km" % (float(result["distance"]) / 1000.0)
-	page.add_child(_line(where, 13, HudStyle.AMBER, "caps"))
-	page.add_child(_line(HEADLINES.get(reason, "Results"), 40,
-			HudStyle.TEXT if reason == "returned" else HudStyle.RED, "bold"))
+	var reason: String = result.get("reason", "destroyed")
+	page.add_child(_line(_where(), 13, HudStyle.AMBER, "caps"))
+	page.add_child(_line(HEADLINES.get(reason, "Results"), 40, HudStyle.RED, "bold"))
 	var banked := int(result.get("banked", 0))
 	page.add_child(_line("%d units banked" % banked if banked > 0
 			else "Nothing was banked, so there is nothing to sieve", 20, HudStyle.TEXT))
 	var lost := int(result.get("lost", 0))
 	if lost > 0:
-		page.add_child(_line("%d unbanked units lost with the rover" % lost, 20, HudStyle.AMBER))
-	if reason != "returned":
-		page.add_child(_line("Its paid modules and chassis are gone", HudStyle.SMALL, HudStyle.TEXT_DIM))
+		page.add_child(_line("%d unbanked units lost" % lost, 20, HudStyle.AMBER))
+	# A run says whether the craft was lost; a dig loses it unless it returned.
+	page.add_child(_line("Its paid modules and chassis are gone" if result.get("craft_lost", true)
+			else "Rover recovered: its modules and chassis are kept", HudStyle.SMALL, HudStyle.TEXT_DIM))
 
 	_stage_label = _line("", 13, HudStyle.CYAN, "caps_bold")
 	page.add_child(_stage_label)
@@ -140,7 +258,10 @@ func _build() -> void:
 		bin.add_child(_counts[r])
 		bins.add_child(bin)
 	page.add_child(bins)
+	page.add_child(_continue_button())
 
+
+func _continue_button() -> Button:
 	_continue = Button.new()
 	_continue.flat = true
 	_continue.focus_mode = Control.FOCUS_NONE
@@ -150,7 +271,7 @@ func _build() -> void:
 	for state: String in ["normal", "hover", "pressed", "focus"]:
 		_continue.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	_continue.pressed.connect(_press)
-	page.add_child(_continue)
+	return _continue
 
 
 func _line(content: String, size: int, color: Color, kind := "label") -> Label:
@@ -166,11 +287,19 @@ func _separated() -> float:
 
 func _refresh() -> void:
 	var now := stage()
+	_continue.text = "CONTINUE · SPACE" if _is_final() else "SKIP · SPACE"
+	if sequence != null:
+		_stage_label.text = {"tip": "Tipping the box", "pour": "Collecting",
+				"settle": "Added to store", "turn": "Added to store"}[now].to_upper()
+		var shown := sequence.shown(_t)
+		for r: String in _counts:
+			_counts[r].text = "+%d" % shown[r]
+		scene.update(_t)
+		return
 	_stage_label.text = {"sieve": "Sieving", "separate": "Separating", "yield": "Added to store"}[now]
 	var k := _separated()
 	for r: String in _counts:
 		_counts[r].text = "+%d" % roundi(_yields[r] * k)
-	_continue.text = "CONTINUE · SPACE" if now == "yield" else "SKIP · SPACE"
 	_plant.queue_redraw()
 
 
@@ -224,6 +353,9 @@ static func _scatter(i: int) -> float:
 
 ## Captures and standalone runs only.
 func _sample() -> void:
+	Loadout.set_chassis("prospector")
+	for m: String in ["shield", "cargo_bay", "sensors"]:
+		Loadout.toggle_module(m)
 	var lost := GameState.has_arg("--results-lost")
 	result = {"reason": "destroyed" if lost else "returned", "site_id": "deep_canyon",
 			"kind": "prospect", "distance": 1840.0, "banked": 34, "lost": 6 if lost else 0}

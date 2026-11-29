@@ -69,8 +69,9 @@ func _ready() -> void:
 
 
 ## Plays a one-shot placeholder sound. ids: "alarm", "packet", "impact", "pickup",
-## "powerup", "upload", "click".
-func sfx(id: String) -> void:
+## "powerup", "upload", "click", "coin" (a counter tick), "chime" (all counted).
+## `pitch` scales the playback rate.
+func sfx(id: String, pitch := 1.0) -> void:
 	if _silent():
 		return
 	var stream := _sfx_stream(id)
@@ -80,6 +81,7 @@ func sfx(id: String) -> void:
 	var p := _players[_next_player]
 	_next_player = (_next_player + 1) % _players.size()
 	p.stream = stream
+	p.pitch_scale = pitch
 	p.play()
 
 
@@ -268,6 +270,11 @@ func _sfx_stream(id: String) -> AudioStream:
 				stream = _wav([[523.0, 0.06, 0.4], [659.0, 0.06, 0.4], [784.0, 0.06, 0.4], [1046.0, 0.14, 0.4]], "sine")
 			"upload":
 				stream = _wav([[400.0, 0.08, 0.35], [600.0, 0.08, 0.35], [900.0, 0.08, 0.35], [1200.0, 0.12, 0.35]], "square")
+			"coin":
+				stream = _wav([[1318.5, 0.035, 0.3], [1975.5, 0.11, 0.25]], "sine")
+			"chime":
+				stream = _wav([[1046.5, 0.09, 0.35], [1318.5, 0.09, 0.35], [1568.0, 0.09, 0.35],
+						[2093.0, 0.4, 0.3]], "sine")
 			"radio":
 				stream = _wav([[0.0, 0.07, 0.3], [1200.0, 0.05, 0.2]], "noise")
 	if stream != null:
