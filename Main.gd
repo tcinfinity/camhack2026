@@ -109,6 +109,7 @@ func _process(delta: float) -> void:
 
 func _go(to: String) -> void:
 	_record_step()
+	Audio.stop_voice()  # nothing is said over into the next screen
 	_clear_screen()
 	step = to
 	step_changed.emit(step)

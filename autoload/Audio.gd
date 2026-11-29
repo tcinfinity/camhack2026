@@ -35,6 +35,7 @@ const MUSIC_DB := -14.0        # the generated tones
 const MUSIC_FILE_DB := -11.0   # recorded tracks, under the voice-over
 const DROPOUT_S := 0.07        # how long a radio dropout lasts
 const DROPOUT_DB := -30.0
+const VOICE_TAIL_S := 0.4      # the silence a clip ends on: dropping it cuts nothing
 ## The line each voice slider plays as its sample.
 const PREVIEW_LINES := {
 	"narration": "title:intro",
@@ -50,7 +51,9 @@ var _radio: AudioStreamPlayer
 var _music_track := ""
 var _music_delay: AudioEffectDelay
 var _voice: AudioStreamPlayer
-var _voice_queue: Array[AudioStream] = []
+var _voice_queue: Array[Dictionary] = []  # {stream, id, role}
+var _line := {}                 # the one being said, {} = quiet
+var _line_t := 0.0              # how long it has been
 var _voice_role := ""
 var _static: AudioStreamPlayer
 var _radio_location := "menu"
@@ -175,20 +178,20 @@ func music_track() -> String:
 
 
 func _on_radio_arrived(line_id: String, _lateness: float) -> void:
-	if _silent():
-		return
 	var path := RadioLines.audio(line_id)
 	if path != "" and ResourceLoader.exists(path):
 		_radio.stream = load(path)
-		_radio.play()
+		if not _silent():
+			_radio.play()
 	elif voice(RadioLines.text(line_id), "control", "radio:" + line_id) <= 0.0:
 		_squelch()  # not recorded yet: the link still clicks
 
 
-## Speaks a line of dialogue with its recorded voice-over, cutting off whatever
-## was being said. role: "control" (Houston, over the radio), "narrator" or
-## "solkin". id: the line's stable id (VoiceLines), so a changed line still
-## plays. Returns the clip's length in seconds (0 when there is no clip), also in
+## Speaks a line of dialogue with its recorded voice-over. role: "control"
+## (Houston, over the radio), "narrator" or "solkin". id: the line's stable id
+## (VoiceLines), so a changed line still plays. Houston and the Solkin wait for
+## whichever of them is speaking; the narrator (a new card or title) cuts in.
+## Returns the clip's length in seconds (0 when there is no clip), also in
 ## headless runs, where nothing is played.
 func voice(text: String, role := "control", id := "") -> float:
 	var texts: Array[String] = [text]
@@ -198,23 +201,49 @@ func voice(text: String, role := "control", id := "") -> float:
 
 ## Speaks several lines one after the other (a story card). Returns the total length.
 func voice_lines(texts: Array[String], role := "narrator", ids: Array[String] = []) -> float:
-	stop_voice()
+	var lines: Array[Dictionary] = []
 	var total := 0.0
 	for i in texts.size():
-		var stream := _voice_stream(texts[i], ids[i] if i < ids.size() else "")
+		var id: String = ids[i] if i < ids.size() else ""
+		var stream := _voice_stream(texts[i], id)
 		if stream != null:
-			_voice_queue.append(stream)
+			lines.append({"stream": stream, "id": id if id != "" else texts[i], "role": role})
 			total += stream.get_length()
-	_voice_role = role
-	_next_voice()
+	if role == "narrator" or _line.get("role", "narrator") == "narrator":
+		stop_voice()
+		_voice_queue.append_array(lines)
+		_next_voice()
+		return total
+	if lines.is_empty():
+		return total  # not recorded: nothing to cut for
+	# A teach page replaces the one before it: only the page on screen is read.
+	if str(lines[0]["id"]).begins_with("teach:"):
+		_voice_queue = _voice_queue.filter(func(l: Dictionary) -> bool: return not str(l["id"]).begins_with("teach:"))
+		if str(_line["id"]).begins_with("teach:"):
+			_voice_queue = lines + _voice_queue
+			_next_voice()
+			return total
+	_voice_queue.append_array(lines)
+	advance_voice(0.0)  # the one before may have finished its word
 	return total
 
 
+## A screen change: cuts the line being said and drops those waiting.
 func stop_voice() -> void:
+	if not _line.is_empty() and _line_t < _speaking_s(_line) - VOICE_TAIL_S:
+		_log("VOICE CUT %s %.1f s left" % [_line["id"], _speaking_s(_line) - _line_t])
+	for l in _voice_queue:
+		_log("VOICE CUT %s never said" % l["id"])
 	_voice_queue.clear()
+	_line = {}
 	if _voice != null:
 		_voice.stop()
 		_static.stop()
+
+
+## The id of the line being said ("" = quiet).
+func voice_line() -> String:
+	return str(_line.get("id", ""))
 
 
 func is_speaking() -> bool:
@@ -224,6 +253,32 @@ func is_speaking() -> bool:
 ## The bus the line being (or last) spoken uses.
 func voice_bus() -> String:
 	return {"control": "Comms", "narrator": "Voice", "solkin": "Solkin"}.get(_voice_role, "Voice")
+
+
+## Moves the line being said on by dt seconds. A waiting line starts when it
+## ends, or, after a countdown number, as soon as the word is out.
+func advance_voice(dt: float) -> void:
+	if _line.is_empty():
+		return
+	_line_t += dt
+	var length: float = (_line["stream"] as AudioStream).get_length()
+	if not _voice_queue.is_empty() and _speaking_s(_line) < length and _line_t >= _speaking_s(_line):
+		_next_voice()
+	elif _silent() and _line_t >= length:
+		_next_voice()  # no player to say it has finished
+
+
+## How long a line holds the channel: a countdown number's clip is mostly the
+## silence after the word, and the next number must land on its second.
+func _speaking_s(line: Dictionary) -> float:
+	var length: float = (line["stream"] as AudioStream).get_length()
+	return minf(Tuning.VOICE_COUNT_WORD_S, length) if line["id"] in Tuning.VOICE_COUNT_LINES else length
+
+
+## The demo soak reads these to check that no line is cut.
+func _log(what: String) -> void:
+	if GameState.has_arg("--soak"):
+		print(what)
 
 
 ## Where Houston is heard from: a mission id, or "menu" (Earth's side).
@@ -255,11 +310,18 @@ func _on_node_added(node: Node) -> void:
 func _next_voice() -> void:
 	_voice.volume_db = 0.0
 	_dropout_left = 0.0
-	if _voice_queue.is_empty() or _silent():
-		_voice_queue.clear()
+	_line_t = 0.0
+	if _voice_queue.is_empty():
+		_line = {}
+		_voice.stop()
 		_static.stop()
 		return
-	_voice.stream = _voice_queue.pop_front()
+	_line = _voice_queue.pop_front()
+	_voice_role = _line["role"]
+	_log("VOICE " + str(_line["id"]))
+	if _silent():
+		return
+	_voice.stream = _line["stream"]
 	_voice.bus = voice_bus()
 	_voice.play()
 	if _voice_role == "control":
@@ -284,6 +346,7 @@ func _squelch() -> void:
 
 ## Ducks the music under any voice; slight radio dropouts while Houston talks.
 func _process(delta: float) -> void:
+	advance_voice(delta)
 	duck(delta, _voice.playing)
 	if not _voice.playing or _voice_role != "control":
 		return
@@ -488,5 +551,6 @@ func _notification(what: int) -> void:
 func _stop_all() -> void:
 	_music_track = ""
 	_voice_queue.clear()
+	_line = {}
 	for p: AudioStreamPlayer in _players + [_music, _radio, _voice, _static, _preview]:
 		p.stop()

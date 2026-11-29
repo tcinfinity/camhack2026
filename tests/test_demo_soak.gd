@@ -29,6 +29,11 @@ func test_demo_flow_plays_itself_within_210_s() -> void:
 		elif line.begins_with("DEMO result "):
 			var parts := line.trim_prefix("DEMO result ").split(" ", false, 1)
 			results[parts[0]] = JSON.parse_string(parts[1])
+	# Main/Audio log every voice line, and any that was cut or dropped.
+	for line in log_text.split("\n"):
+		check(not line.begins_with("VOICE CUT "), line)
+	for id: String in ["launch_e_pad", "landing_storm", "landing_relay", "landing_cutoff"]:
+		check(log_text.contains("VOICE radio:%s\n" % id), id + " is spoken")
 	check(total > 0.0, "the run reached the end card")
 	check(total <= BUDGET_S, "demo game time %.1f s <= %.0f s" % [total, BUDGET_S])
 	check_eq(site_line, "DEMO site %s explored 1.00" % Tuning.GLOBE_DEMO_SITE, "the globe's site is explored after the dig")

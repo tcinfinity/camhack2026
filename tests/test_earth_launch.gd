@@ -217,7 +217,7 @@ func test_autopilot_flies_the_demo_cut_by_itself() -> void:
 		_tick(0.25)
 		t += 0.25
 	check_eq(launch._phase, "field", "reached the tutorial")
-	check(t <= 28.0, "demo Earth part takes %.1f s" % t)
+	check(t <= 30.0, "demo Earth part takes %.1f s" % t)  # the pad line is heard out
 	check(earth == null or not is_instance_valid(earth) or earth.burn <= Tuning.EARTH_TMI_GREEN.y,
 		"autopilot burned cleanly")
 
