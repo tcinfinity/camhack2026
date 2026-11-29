@@ -12,10 +12,10 @@
 	],
 	"actors": [
 		{"id": "wreck", "kind": "wreck", "model": "res://art/enemies/martian_boss_game.glb", "model_height": 3.1, "keys": [{"t": 0, "pos": [-1.8, 0, -6.5], "yaw": 20, "gesture": 0.0, "flicker": 0.0}]},
-		{"id": "m1", "kind": "martian", "model": "res://art/enemies/martian/martian.tscn", "model_height": 2.2, "model_turn": 180, "scale": 0.95, "keys": [{"t": 0, "pos": [-11.0, 3.5, -9.4], "yaw": 56, "gesture": 0.0, "flicker": 0.12}]},
-		{"id": "m2", "kind": "martian", "model": "res://art/enemies/martian/martian.tscn", "model_height": 2.2, "model_turn": 180, "scale": 1.05, "keys": [{"t": 0, "pos": [-10.2, 3.5, -10.6], "yaw": 66, "gesture": 0.55, "flicker": 0.12}]},
-		{"id": "m3", "kind": "martian", "model": "res://art/enemies/martian/martian.tscn", "model_height": 2.2, "model_turn": 180, "scale": 1.05, "keys": [{"t": 0, "pos": [-8.8, 3.5, -13.5], "yaw": 70, "gesture": 0.35, "flicker": 0.12}]},
-		{"id": "m4", "kind": "martian", "model": "res://art/enemies/martian/martian.tscn", "model_height": 2.2, "model_turn": 180, "scale": 1.2, "keys": [{"t": 0, "pos": [-8.9, 3.5, -14.9], "yaw": 58, "gesture": 0.0, "flicker": 0.12}]},
+		{"id": "m1", "kind": "martian", "model": "res://art/enemies/martian/martian.tscn", "model_height": 2.2, "scale": 0.95, "keys": [{"t": 0, "pos": [-11.0, 3.5, -9.4], "yaw": 56, "gesture": 0.0, "flicker": 0.12}]},
+		{"id": "m2", "kind": "martian", "model": "res://art/enemies/martian/martian.tscn", "model_height": 2.2, "scale": 1.05, "keys": [{"t": 0, "pos": [-10.2, 3.5, -10.6], "yaw": 66, "gesture": 0.55, "flicker": 0.12}]},
+		{"id": "m3", "kind": "martian", "model": "res://art/enemies/martian/martian.tscn", "model_height": 2.2, "scale": 1.05, "keys": [{"t": 0, "pos": [-8.8, 3.5, -13.5], "yaw": 70, "gesture": 0.35, "flicker": 0.12}]},
+		{"id": "m4", "kind": "martian", "model": "res://art/enemies/martian/martian.tscn", "model_height": 2.2, "scale": 1.2, "keys": [{"t": 0, "pos": [-8.9, 3.5, -14.9], "yaw": 58, "gesture": 0.0, "flicker": 0.12}]},
 		{"id": "solkin", "kind": "solkin", "scale": 0.9, "keys": [{"t": 0, "pos": [-8.9, 3.05, -11.9], "yaw": 64, "gesture": 0.0, "flicker": 0.0}]}
 	],
 	"subtitles": [
