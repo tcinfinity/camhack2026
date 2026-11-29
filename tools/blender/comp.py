@@ -1,11 +1,11 @@
-import numpy as np, json, sys
+import numpy as np, json, os, sys
 from PIL import Image, ImageFilter
 b = np.asarray(Image.open(sys.argv[1]).convert('RGB')).astype(np.float32) / 255
 dimg = Image.open(sys.argv[2]); W, H = dimg.size
 d = np.asarray(dimg).astype(np.float32)
 mx = 65535 if d.max() > 255 else 255
 dist = d[..., 0] / mx * 600; hgt = d[..., 1] / mx * 50 - 5; alpha = d[..., 3] / mx
-sun = json.load(open('anchors.json'))['sun']; sx, sy = sun[0] * W / 1600, sun[1] * H / 900
+sun = json.load(open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), 'anchors.json')))['sun']; sx, sy = sun[0] * W / 1600, sun[1] * H / 900
 yy, xx = np.mgrid[0:H, 0:W]
 rr = np.sqrt((xx - sx) ** 2 + (yy - sy) ** 2) / W
 haze_col = np.array([0.89, 0.63, 0.50])

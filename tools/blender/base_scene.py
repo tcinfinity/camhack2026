@@ -1,4 +1,4 @@
-import bpy, math, sys, json
+import bpy, math, os, sys, json
 import numpy as np
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
@@ -6,7 +6,8 @@ from bpy_extras.object_utils import world_to_camera_view
 W = int(sys.argv[sys.argv.index('--w') + 1]) if '--w' in sys.argv else 800
 H = W * 9 // 16
 SAMPLES = int(sys.argv[sys.argv.index('--s') + 1]) if '--s' in sys.argv else 16
-OUT = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else '/home/claude/base_render/beauty.png'
+OUT = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else 'beauty.png'
+OUT = os.path.abspath(OUT)
 PASS = sys.argv[sys.argv.index('--pass') + 1] if '--pass' in sys.argv else 'beauty'
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -571,7 +572,7 @@ anch = {}
 for k, p in L.items():
     v = world_to_camera_view(sc, co, Vector(p)); anch[k] = (round(v.x * 1600), round((1 - v.y) * 900))
 sunv = world_to_camera_view(sc, co, co.location + sun_dir * 1000); anch['sun'] = (round(sunv.x * 1600), round((1 - sunv.y) * 900))
-json.dump(anch, open('/home/claude/base_render/anchors.json', 'w'))
+json.dump(anch, open(os.path.join(os.path.dirname(OUT), 'anchors.json'), 'w'))
 print('ANCHORS', anch)
 bpy.ops.render.render(write_still=True)
 print('DONE', OUT)
