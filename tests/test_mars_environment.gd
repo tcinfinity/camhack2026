@@ -31,6 +31,10 @@ func test_mk1_is_the_original_rig() -> void:
 
 
 func test_upper_tiers_switch_on_the_full_rig_at_runtime() -> void:
+	# The runner's Low drops SSAO and volumetric fog on lit tiers. Medium keeps
+	# them and still draws Mk II-IV as themselves.
+	var was := GraphicsSettings.current.quality
+	GraphicsSettings.current.quality = GraphicsSettings.MEDIUM
 	for t in range(2, Tuning.CAMERA_TIERS.size() + 1):
 		GameState.camera_tier = t
 		var e := _env.environment
@@ -43,6 +47,7 @@ func test_upper_tiers_switch_on_the_full_rig_at_runtime() -> void:
 		check(e.glow_enabled, "Mk %d glow" % t)
 		check(_env.sun.rotation_degrees.x > -20.0 and _env.sun.rotation_degrees.x < 0.0, "Mk %d low sun" % t)
 		check(absf(wrapf(_env.sun.rotation_degrees.y, -180, 180)) > 120.0, "Mk %d sun faces the camera (from -Z)" % t)
+	GraphicsSettings.current.quality = was  # Medium would draw Mk I as Mk II
 	GameState.camera_tier = 1
 	check_eq(_env.environment.tonemap_mode, Environment.TONE_MAPPER_LINEAR, "back to the flat rig")
 
