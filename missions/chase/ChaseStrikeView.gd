@@ -1,0 +1,33 @@
+extends StrikeView
+## The interceptor as the chase shows it: StrikeView's countdown chip, launch
+## inset and falling missile, with fx/chase's decal on the road in place of its
+## marker. The blast and the sounds are ChaseView's (ChaseBlast, ChaseSfx).
+
+## Shallow and low, so the bracket stays off Houston's subtitle as the mark nears.
+const CHIP_BOX := Vector3(4.0, 2.0, 0.4)
+
+var _decal: ChaseStrikeMarker
+var _total := 1.0
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if is_instance_valid(_decal) and countdown() >= 0.0:
+		_decal.set_countdown(countdown(), _total)
+
+
+func _on_fired(s: Dictionary) -> void:
+	super(s)
+	HUD.update_track(_track, "INTERCEPTOR", {"size": CHIP_BOX})
+	for mesh in _parts:
+		mesh.visible = false
+	_total = s["shown_at"] - Link.now
+	_decal = ChaseStrikeMarker.new(Tuning.RUN_LANE_WIDTH * 0.9, _interceptor.half_m * 2.0)
+	_marker.add_child(_decal)
+
+
+func _on_shown(_strike: Dictionary, _hit_ids: Array) -> void:
+	HUD.untrack(_track)
+	_track = -1
+	_marker.visible = false
+	_missile.visible = false

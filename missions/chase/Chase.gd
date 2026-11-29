@@ -14,6 +14,7 @@ extends Mission
 const Rules := preload("res://missions/chase/ChaseRules.gd")
 const View := preload("res://missions/chase/ChaseView.gd")
 const Interceptor := preload("res://combat/Interceptor.gd")
+const ChaseStrikeView := preload("res://missions/chase/ChaseStrikeView.gd")
 const HINTS := "A/D lane · SPACE jump · 1 2 3 call a missile\nIt follows your tracks: steer out late"
 const INPUT_COMMANDS := {"move_left": "lane_left", "move_right": "lane_right", "primary": "jump"}
 const CUE_LEAVE_S := 0.6       # aim for the lane change to act this long before the blast
@@ -59,6 +60,7 @@ func _ready() -> void:
 	var feed := FeedView.new()
 	add_child(feed)
 	_view = View.new()
+	_view.feed = feed
 	feed.world.add_child(_view)
 	_view.build(hazards)
 	_view.update(_start_state, 0.0)
@@ -120,7 +122,7 @@ func _add_interceptor(feed: FeedView) -> void:
 		_results[s["id"]] = rules.resolve(ids, interceptor.missiles))
 	interceptor.shown.connect(_on_shown)
 	add_child(interceptor)
-	_strike_view = StrikeView.new(interceptor, _view.on_road)
+	_strike_view = ChaseStrikeView.new(interceptor, _view.on_road)
 	feed.world.add_child(_strike_view)
 
 
@@ -142,6 +144,7 @@ func _process(delta: float) -> void:
 	var cue := _cue()
 	_strike_view.urgent = cue == "steer"
 	if not _strike.is_empty():
+		_view.incoming(_strike["id"], _strike["shown_at"] - Link.now)
 		if cue == "steer" and _said_clear != _strike["id"]:
 			_said_clear = _strike["id"]
 			Link.radio("chase_clear_lane")
@@ -193,6 +196,7 @@ func _on_fired(s: Dictionary) -> void:
 func _on_shown(s: Dictionary, _ids: Array) -> void:
 	var did: Dictionary = _results[s["id"]]
 	_strike = {}
+	_view.strike_landed(s["lane"], s["at"], did["pursuer_hit"], did["destroyed"])
 	if did["rover_hit"]:
 		HUD.notify("ROVER CAUGHT IN THE BLAST", "hazard", 3.0)
 	if did["destroyed"]:
@@ -212,10 +216,12 @@ func _show(type: String) -> void:
 		"rock", "crack":
 			HUD.notify("HIT · IT IS CLOSING", "hazard", 2.5)
 			Audio.sfx("impact")
+			_view.jolt()
 		"ram":
 			HUD.notify("THE ECHO RAMMED THE ROVER", "hazard", 3.0)
 			Link.radio("chase_close")
 			Audio.sfx("alarm")
+			_view.jolt()
 		"over":
 			_end(rules.outcome)
 
