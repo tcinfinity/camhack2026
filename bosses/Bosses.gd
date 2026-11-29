@@ -6,8 +6,28 @@ extends Node
 const DATA := "res://data/bosses.json"
 const THREAT := "EXTREME"
 const WARNING := "A destroyed rover loses its modules."
+const FINAL := "silence"
+const SKIP_ARG := "--boss-final"
+const SKIP_SCENE := "res://bosses/silence/SilenceDemo.tscn"
 
 var _data := {}
+
+
+func _ready() -> void:
+	if GameState.has_arg(SKIP_ARG):
+		# Let the title settle first: swapping mid-setup leaves its focus calls
+		# on a freed screen.
+		for i in 2:
+			await get_tree().process_frame
+		dev_final_boss()
+
+
+## The dev skip (CB-005): straight to the final fight with every upgrade, Earth
+## weapon and missile it needs. The dev panel and --boss-final call this.
+func dev_final_boss() -> void:
+	Cutscene.skip_all()
+	get_tree().paused = false
+	get_tree().change_scene_to_file(SKIP_SCENE)
 
 
 func def(boss_id: String) -> BossDef:
@@ -57,10 +77,31 @@ func briefing(boss_id: String) -> Dictionary:
 
 
 ## The hub checklist that gates a story beat: [{"item": String, "done": bool}].
-## Only the final boss has one, and it is not written yet.
-@warning_ignore("unused_parameter")
+## Only the final boss has one.
 func readiness(boss_id: String) -> Array[Dictionary]:
-	return []
+	var out: Array[Dictionary] = []
+	if boss_id != FINAL:
+		return out
+	var need := Tuning.SILENCE_MISSILES_NEEDED
+	var have := Shipments.missiles()
+	out.assign([
+		{"item": "Earth missiles shipped: %d / %d" % [mini(have, need), need], "done": have >= need},
+		{"item": "Armoury tier 3", "done": Buildings.tier("armoury") >= 3},
+		{"item": "Comms Array tier 3: relay satellite", "done": Buildings.tier("comms_array") >= 3},
+		{"item": "Laser array in orbit", "done": EarthArsenal.owned("laser_array") > 0},
+		{"item": "Orbital interceptor in orbit", "done": EarthArsenal.owned("orbital_interceptor") > 0},
+		{"item": "Tachyon lance fitted", "done": "tachyon_lance" in Loadout.modules},
+		{"item": "Shield fitted", "done": "shield" in Loadout.modules},
+		{"item": "The Solkin's trust",
+			"done": GameState.solkin_trust >= Tuning.SILENCE_TRUST_NEEDED},
+	])
+	return out
+
+
+## Normal play may start the fight only with the whole checklist met.
+func can_enter(boss_id: String) -> bool:
+	var items := readiness(boss_id)
+	return not items.is_empty() and items.all(func(i: Dictionary) -> bool: return i["done"])
 
 
 func _met(r: Dictionary) -> bool:
