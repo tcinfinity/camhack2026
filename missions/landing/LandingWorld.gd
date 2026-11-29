@@ -193,7 +193,7 @@ func _build_rocks() -> void:
 func _build_pad() -> void:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.albedo_color = Color(0.45, 0.92, 1.0)
+	paint.albedo_color = Color(0.34, 0.68, 0.74)   # brighter, it reads as an overlay up close
 	paint.disable_fog = true
 	var radius := Tuning.LANDING_PAD_M
 	var deck := StandardMaterial3D.new()
