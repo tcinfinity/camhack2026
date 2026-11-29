@@ -7,6 +7,8 @@ const PULSE_SCALE := 1.22
 const PULSE_S := 0.35
 const WIDTH := 430.0
 
+var packet_line: Control   # teach targets
+var delay_row: Control
 var _earth: Label
 var _last: Label
 var _tier_row: HBoxContainer
@@ -33,6 +35,7 @@ func _init() -> void:
 	add_child(clocks)
 
 	var strip := PacketStrip.new()
+	packet_line = strip
 	strip.blocked_label = false  # shown below, inside the block
 	add_child(strip)
 
@@ -61,6 +64,7 @@ func _init() -> void:
 	add_child(_blocked)
 
 	var delay := HBoxContainer.new()
+	delay_row = delay
 	delay.add_theme_constant_override("separation", 12)
 	_delta = HudStyle.floating(HudStyle.label("0.0s", 46, HudStyle.AMBER, "mono"), HudStyle.CAPS_SHADOW)
 	delay.add_child(_delta)
@@ -82,7 +86,18 @@ func _show_tier(tier: int) -> void:
 	_tier_label.text = str(t["label"])
 
 
+## While the shown FeedView has a quality set, the badge names no tier.
+func _show_quality() -> void:
+	var feed: Variant = HUD.get("_feed")
+	if is_instance_valid(feed) and feed is FeedView and feed.quality >= 0.0:
+		_tier_name.text = "CAMERA"
+		_tier_label.text = feed.quality_label
+	elif _tier_name.text == "CAMERA":
+		_show_tier(GameState.camera_tier)
+
+
 func _process(_dt: float) -> void:
+	_show_quality()
 	var earth := HudStyle.earth_now()
 	_earth.text = "EARTH " + HudStyle.clock(earth)
 	# Frozen during a blackout, because displayed_age() keeps counting up.

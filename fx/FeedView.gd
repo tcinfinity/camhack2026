@@ -22,6 +22,10 @@ var _post: ShaderMaterial
 var glitch: GlitchFX
 ## Camera tier this feed is showing (1-4). Set through apply_tier().
 var tier := 1
+## The set_quality() value (0-1), or -1 while the picture follows the tier.
+var quality := -1.0
+## HUD camera tag text while a quality is set, e.g. "NATIVE · HDR".
+var quality_label := ""
 var _pending_size := Vector2i.ZERO  # a tier's render size waiting for the picture to move
 
 
@@ -75,7 +79,11 @@ func _fit() -> void:
 	_rect.position = r.position
 	_rect.size = r.size
 	# Native tiers follow the window size.
-	if is_inside_tree() and Tuning.CAMERA_TIERS[tier - 1].get("size", Tuning.FEED_SIZE) == Vector2i.ZERO:
+	if not is_inside_tree():
+		return
+	if quality >= 0.0:
+		set_quality(quality)
+	elif Tuning.CAMERA_TIERS[tier - 1].get("size", Tuning.FEED_SIZE) == Vector2i.ZERO:
 		_set_render_size(_tier_size(Tuning.CAMERA_TIERS[tier - 1]))
 
 
@@ -171,10 +179,49 @@ func force_glitch() -> void:
 ## the feed rect in window pixels), upscale filter, post-shader params, AA and
 ## the glitch rate. Called when GameState.camera_tier changes and on entering
 ## the tree; works at runtime. MarsEnvironment follows the tier by itself.
+## While a quality is set the tier is only remembered.
 func apply_tier(new_tier: int) -> void:
 	tier = clampi(new_tier, 1, Tuning.CAMERA_TIERS.size())
+	if quality >= 0.0:
+		return
 	var t: Dictionary = Tuning.CAMERA_TIERS[tier - 1]
 	_set_render_size(_tier_size(t))
+	_apply_look(t)
+	glitch.rate = float(t.get("glitch_rate", 1.0))
+	apply_render_scale()
+
+
+## Playtest amendment: the launch-to-landing camera, which degrades with the
+## distance from Earth instead of stepping through tiers. 1.0 = native/HDR,
+## 0.0 = about Mk I; cheap enough to tween every frame.
+func set_quality(q: float) -> void:
+	quality = clampf(q, 0.0, 1.0)
+	var native := _tier_size({"size": Vector2i.ZERO})
+	# Resolution blends geometrically, in exact 16:9 steps.
+	var k := roundi(20.0 * pow(native.y / 180.0, quality))
+	var size_now := native if quality >= 1.0 else Vector2i(16, 9) * k
+	_set_render_size(size_now)
+	var levels := roundf(32.0 * pow(8.0, quality))
+	var lost_q := 1.0 - quality
+	_apply_look({"levels": levels, "dither": 2.0 * lost_q * lost_q, "grain": 0.04 * lost_q,
+		"scanlines": 0.025 * lost_q, "linear": quality >= 0.5,
+		"aa": "msaa2" if quality >= 0.85 else ("fxaa" if quality >= 0.5 else "")})
+	glitch.retune(lerpf(1.0, float(Tuning.CAMERA_TIERS[-1]["glitch_rate"]), quality))
+	if quality >= 0.95:
+		quality_label = "NATIVE · HDR"
+	else:
+		var colour := "FULL COLOUR" if levels >= 200.0 else "%d-BIT" % (3 * roundi(log(levels) / log(2.0)))
+		quality_label = "%d×%d · %s" % [size_now.x, size_now.y, colour]
+
+
+## Returns to the camera tier's picture.
+func clear_quality() -> void:
+	quality = -1.0
+	quality_label = ""
+	apply_tier(tier)
+
+
+func _apply_look(t: Dictionary) -> void:
 	var linear: bool = t.get("linear", false)
 	_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if linear else CanvasItem.TEXTURE_FILTER_NEAREST
 	_post.set_shader_parameter("smooth_sample", linear)
@@ -185,8 +232,6 @@ func apply_tier(new_tier: int) -> void:
 	var aa: String = t.get("aa", "")
 	world.msaa_3d = Viewport.MSAA_2X if aa == "msaa2" else Viewport.MSAA_DISABLED
 	world.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == "fxaa" else Viewport.SCREEN_SPACE_AA_DISABLED
-	glitch.rate = float(t.get("glitch_rate", 1.0))
-	apply_render_scale()
 
 
 ## The player's resolution scale (GraphicsSettings), on native-size tiers only:

@@ -7,15 +7,48 @@ signal prospect_detected(site_id: String)
 signal site_unlocked(site_id: String)
 signal progress_changed(site_id: String)
 
+## The unlock types a site file may state (levels/sites/<id>.json); the globe
+## shows the file's text, so each type here is exactly what that text promises.
+const RULES: Array[String] = ["none", "ore", "story", "survey"]
+
 ## site id -> {"found": bool, "progress_m": float, "target_m": float}
 var prospects := {}
 var rng := RandomNumberGenerator.new()
 
 
+## Opens every locked "ore" or "story" site whose requirement is now met.
+## ("survey" sites open through add_survey_distance.) The hub calls it.
+func check_unlocks() -> void:
+	for id: String in GameState.sites:
+		if GameState.site_state(id) != "locked":
+			continue
+		var rule := _rule(id)
+		var met := false
+		match rule.get("type", ""):
+			"none":
+				met = true
+			"ore":
+				met = Economy.spent() >= int(rule.get("value", 0))
+			"story":
+				met = _story_done(str(rule.get("value", "")))
+		if met:
+			GameState.set_site_state(id, "available")
+			site_unlocked.emit(id)
+
+
+## "12 / 20" toward an "ore" requirement, or "".
+func requirement_progress(site_id: String) -> String:
+	var rule := _rule(site_id)
+	if rule.get("type", "") != "ore":
+		return ""
+	return "%d / %d" % [mini(Economy.spent(), int(rule.get("value", 0))), int(rule.get("value", 0))]
+
+
 ## The prospect a run at `from_site` can find next, or "" if none is left.
 func next_prospect(from_site: String) -> String:
 	for id: String in GameState.sites:
-		if id != from_site and GameState.site_state(id) == "locked" and not is_found(id):
+		if id != from_site and GameState.site_state(id) == "locked" and not is_found(id) \
+				and _rule(id).get("type", "") == "survey":
 			return id
 	return ""
 
@@ -71,6 +104,19 @@ func to_dict() -> Dictionary:
 
 func from_dict(d: Dictionary) -> void:
 	prospects = d.duplicate(true)
+
+
+func _rule(site_id: String) -> Dictionary:
+	return MiningSites.load_site(site_id).get("unlock", {})
+
+
+## "mining_complete": a deep dig played to its end. A site already explored
+## means one was, in saves from before the flag.
+func _story_done(beat: String) -> bool:
+	if GameState.story.get(beat, false):
+		return true
+	return beat == "mining_complete" and GameState.sites.keys().any(
+			func(id: String) -> bool: return GameState.site_state(id) == "explored")
 
 
 func _found(site_id: String) -> String:

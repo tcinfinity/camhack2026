@@ -1,6 +1,6 @@
 # Agent rules — Last Signal
 
-Read these first: `agent-build-prompt.md` (the product brief), `docs/change-briefs/CB-001.md` and `CB-002.md` (approved changes; the newest wins where they conflict), `docs/CONTRACTS.md` (shared APIs), `docs/design/README.md` and the images beside it, `docs/STATUS.md`.
+Read these first: `agent-build-prompt.md` (the product brief), `docs/change-briefs/CB-001.md`, `CB-002.md` and `CB-003.md` (approved changes; the newest wins where they conflict), `docs/CONTRACTS.md` (shared APIs), `docs/design/README.md` and the images beside it, `docs/STATUS.md`.
 
 The lead agent plans, reviews and merges. Timothy is the human owner.
 
@@ -45,3 +45,17 @@ Reply with a short summary: what changed, how it was tested, open issues. Stop a
 ## Priorities
 
 A working 3-minute demo (Launch → Run → Mining with blackout, in `--demo` mode) beats feature count. If something is half-working, put it behind a `GameState.flags` entry that is off, and say so in the PR.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs are GitHub issues on `tcinfinity/camhack2026`, managed with `gh`. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Which skills
+
+Use `tdd` for features and fixes, `diagnosing-bugs` for bugs and `pr` for PR bodies.

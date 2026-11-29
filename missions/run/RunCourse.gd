@@ -40,7 +40,12 @@ var _level: RunLevel
 
 func build(level: RunLevel, end: float) -> void:
 	_level = level
-	for entry: Dictionary in level.hazards + level.pickups:
+	add_entries(level.hazards + level.pickups, end)
+
+
+## Adds level entries (endless runs add them as the road grows).
+func add_entries(entries: Array, end := INF) -> void:
+	for entry: Dictionary in entries:
 		for item in expand(entry):
 			if item["at"] >= end - Tuning.RUN_ITEM_END_GAP_M or not SCENES.has(item["type"]):
 				continue
@@ -49,6 +54,15 @@ func build(level: RunLevel, end: float) -> void:
 			item["view"] = _make_view(item)
 			items.append(item)
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
+
+
+## Frees items further back than `before` metres (endless runs).
+func prune(before: float) -> void:
+	while not items.is_empty() and items[0]["at"] < before:
+		var item: Dictionary = items.pop_front()
+		_untrack(item)
+		if item["view"] != null:
+			item["view"].queue_free()
 
 
 ## One level entry -> items. Keys: type, lane or lanes, at, optional count + spacing.

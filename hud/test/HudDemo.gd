@@ -8,10 +8,17 @@ extends Node
 ##          add --blackout-at=2.0 for the loss-of-signal screen, or
 ##          --glitch-at=2.9 [--glitch-kind=shift|repeat|freeze] for a glitch,
 ##          --downlink-scale=0 to compare live video (as F8)
+##          --teach=<element id> [--teach-at=3.0] for the pause-and-teach overlay
+##          --cargo for a prospecting run's counters; --mode=dig | landing
 ## Commands are sent on a script, so the uplink queue always has chips in it.
 
 const RUN_COMMANDS := ["speed_up", "lane_left", "slow_down", "jump", "lane_right", "use_powerup"]
 const MINING_COMMANDS := ["forward", "turn_left", "drill", "turn_right"]
+const TEACH_LINES := {
+	"delay": "That number is how long our signals take to reach you. It grows the further you go.",
+	"packet_line": "Commands go out to the ship; telemetry comes back.",
+	"status_light": "Red: sent. Yellow: the craft has it. Green: what you see now includes it.",
+}
 const POWERUPS := ["shield", "booster", "predictor", "signal_boost", ""]
 
 var _mode := "run"
@@ -31,7 +38,7 @@ var _fall_handle := 0
 func _ready() -> void:
 	_mode = GameState.arg_value("--mode", "run")
 	_build_world()
-	Link.reset(2.3 if _mode == "run" else (0.4 if _mode == "launch" else 5.0))
+	Link.reset(2.3 if _mode == "run" else (0.4 if _mode == "launch" else (0.8 if _mode == "landing" else 5.0)))
 	Link.set_craft(self)
 	HUD.clear()
 	HUD.set_mode(_mode)
@@ -40,6 +47,10 @@ func _ready() -> void:
 	if GameState.has_arg("--downlink-scale"):  # before any radio line is queued
 		Link.downlink_scale = float(GameState.arg_value("--downlink-scale", "1"))
 	_script_alerts()
+	if GameState.has_arg("--teach"):  # pause-and-teach on that element at --teach-at
+		var id := GameState.arg_value("--teach", "delay")
+		get_tree().create_timer(float(GameState.arg_value("--teach-at", "3.0"))).timeout.connect(
+				func() -> void: HUD.teach(id, TEACH_LINES.get(id, "This is the %s." % id.replace("_", " "))))
 	if GameState.has_arg("--downlink-scale"):
 		var scale := Link.downlink_scale
 		get_tree().create_timer(1.6).timeout.connect(func() -> void:
@@ -104,7 +115,15 @@ func _process(delta: float) -> void:
 	var uphill := fmod(_t, 12.0) < 6.0
 	var step := 4 + int(fmod(_t, 9.0) / 3.0)
 	var hull := 3 - int(_t / 8.0) % 3
+	if GameState.has_arg("--cargo"):
+		var hold := mini(int(_t * 6.0), 40)
+		HUD.set_status({"unbanked": hold, "banked": 60, "cargo_max": 40})
 	match _mode:
+		"dig":
+			HUD.set_status({"unbanked": 4, "banked": 0, "cargo_max": 12, "depth": 40.0 + _t * 6.0,
+					"battery": 0.71, "hull": 2, "hull_max": 3})
+		"landing":
+			HUD.set_status({"hull": hull})
 		"run":
 			HUD.set_status({
 				"speed": 30.0 + step * 3.0, "speed_step": step, "speed_steps": 7,
@@ -125,6 +144,8 @@ func _process(delta: float) -> void:
 	# The objective, with the kind of values each mission passes (see HUD.set_objective).
 	var share := fmod(_t / 40.0, 1.0)
 	match _mode:
+		"dig":
+			HUD.set_objective("DEEP DIG · ASH RIDGE", "Reach the Lumenite seam", 0.55, "8 m to the radio shadow")
 		"run":
 			HUD.set_objective("RUN TO THE MINE", "Reach the mine entrance", 0.35 + 0.6 * share,
 					"%.1f km remaining" % (2.8 * (0.65 - 0.6 * share)))

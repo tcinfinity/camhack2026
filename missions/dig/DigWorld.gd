@@ -20,6 +20,11 @@ extends RefCounted
 ##   cargo_max, hull, drill_tier (1..3), battery (capacity, 1 = standard),
 ##   shadow_m (radio shadow depth), time_scale (demo: < 1 is quicker),
 ##   consumables {id: count} (data/consumables.json; echo_probe works now)
+##   sonar_s         seconds between pings
+##   open            [[x, y], ...]: tunnel already dug
+##   start           [x, y]: where the bot begins (default the shaft); heading
+##                   "up" | "right" | "down" | "left"
+##   surveys         [[x, y, radius], ...]: mapped by earlier surveys
 ##
 ## Movement: headings are up / right / down / left. turn_up and turn_down step between
 ## vertical and the current horizontal direction; turn_left and turn_right pick that
@@ -32,6 +37,7 @@ const DOWN := 2
 const LEFT := 3
 const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
+const HEADINGS: Array[String] = ["up", "right", "down", "left"]
 const SOFT: Array[String] = ["regolith", "sandstone"]
 const HARD: Array[String] = ["basalt", "crust"]
 
@@ -62,6 +68,7 @@ var _time_scale := 1.0
 var _action := {}  # {type, t, total, target}
 var _queued: Array[Dictionary] = []  # events from instant things (use), for advance()
 var _ping_t := 0.0
+var _sonar_s := Tuning.DIG_SONAR_PERIOD_S
 
 
 func _init(def: Dictionary) -> void:
@@ -75,6 +82,7 @@ func _init(def: Dictionary) -> void:
 	_drill_speed = Tuning.DIG_DRILL_SPEED[tier - 1]
 	_time_scale = float(def.get("time_scale", 1.0))
 	shadow_m = float(def.get("shadow_m", Tuning.RADIO_SHADOW_M))
+	_sonar_s = float(def.get("sonar_s", Tuning.DIG_SONAR_PERIOD_S))
 	consumables = def.get("consumables", {}).duplicate()
 	var strata: Array = def.get("strata", Tuning.DIG_STRATA)
 	for y in height:
@@ -92,8 +100,15 @@ func _init(def: Dictionary) -> void:
 		var t := tile(Vector2i(int(e["x"]), int(e["y"])))
 		t["echo"] = "unknown"
 		t["contents"] = str(e["contents"])
-	pos = shaft
 	dig_open(shaft)
+	for c: Array in def.get("open", []):
+		dig_open(Vector2i(int(c[0]), int(c[1])))
+	var at: Array = def.get("start", [shaft.x, shaft.y])
+	pos = Vector2i(int(at[0]), int(at[1]))
+	heading = HEADINGS.find(str(def.get("heading", "down")))
+	horizontal = LEFT if heading == LEFT else RIGHT
+	for s: Array in def.get("surveys", []):
+		_map_around(Vector2i(int(s[0]), int(s[1])), int(s[2]))
 
 
 ## The tile at `p` (a live reference). Outside the grid: bedrock.
@@ -249,8 +264,8 @@ func advance(dt: float) -> Array[Dictionary]:
 	if lost:
 		return events
 	_ping_t += dt
-	if _ping_t >= Tuning.DIG_SONAR_PERIOD_S - 1e-6:
-		_ping_t -= Tuning.DIG_SONAR_PERIOD_S
+	if _ping_t >= _sonar_s - 1e-6:
+		_ping_t -= _sonar_s
 		events.append({"type": "ping", "new": ping()})
 	if _action.is_empty():
 		if charge <= 0.0:
@@ -292,13 +307,31 @@ func advance(dt: float) -> Array[Dictionary]:
 ## Maps every tile within `radius` tiles of the bot. Returns how many were new.
 ## Dense echoes keep their contents hidden.
 func ping(radius := Tuning.DIG_SONAR_RADIUS) -> int:
-	var n := 0
-	for y in range(pos.y - radius, pos.y + radius + 1):
-		for x in range(pos.x - radius, pos.x + radius + 1):
-			var p := Vector2i(x, y)
-			if Vector2(p - pos).length() <= radius + 0.01:
-				n += _map(p)
-	return n
+	return _map_around(pos, radius)
+
+
+## A copy of what sonar knows, safe to send to Earth: the bot, and mapped tiles only
+## ({index x + y * width: tile}). Dense echoes all show (`echoes`), but what is in
+## one stays out until it is probed or dug.
+func survey() -> Dictionary:
+	var tiles := {}
+	var echoes: Array[Dictionary] = []
+	for i in _tiles.size():
+		var t := _tiles[i]
+		var hidden: bool = t["echo"] == "unknown"
+		if t["echo"] != "":
+			echoes.append({"pos": Vector2i(i % width, i / width), "echo": t["echo"]})
+		if t["mapped"]:
+			tiles[i] = t.duplicate()
+			if hidden or t["echo"] == "":
+				tiles[i]["contents"] = ""
+	return {
+		"width": width, "height": height, "shaft": shaft, "pos": pos, "heading": heading,
+		"horizontal": horizontal, "charge": charge, "hull": hull, "cargo": cargo.duplicate(),
+		"cargo_max": cargo_max, "shadow_m": shadow_m, "action": _action.duplicate(),
+		"drill_speed": _drill_speed, "capacity": _capacity, "time_scale": _time_scale,
+		"tiles": tiles, "echoes": echoes,
+	}
 
 
 ## Marks `p` dug (open tunnel) and maps it and its neighbours.
@@ -310,6 +343,39 @@ func dig_open(p: Vector2i) -> void:
 	_map(p)
 	for d in DIRS:
 		_map(p + d)
+
+
+## What digging has changed here, in JSON-safe form for the save: tile indices dug,
+## mapped and probed, and the units left in each deposit.
+func memory() -> Dictionary:
+	var m := {"dug": [], "mapped": [], "probed": [], "ore": {}}
+	for i in _tiles.size():
+		var t := _tiles[i]
+		if t["dug"]:
+			m["dug"].append(i)
+		if t["mapped"]:
+			m["mapped"].append(i)
+		if t["echo"] != "" and t["echo"] != "unknown":
+			m["probed"].append(i)
+		if t["res"] != "":
+			m["ore"][str(i)] = t["n"]
+	return m
+
+
+## Applies memory() from an earlier dig of the same map.
+func recall(m: Dictionary) -> void:
+	for key: String in ["dug", "mapped", "probed"]:
+		for v: Variant in m.get(key, []):
+			var t := _tiles[int(v)]
+			if key != "probed":
+				t[key] = true
+			if key != "mapped" and t["echo"] != "":
+				t["echo"] = t["contents"]
+				if key == "dug" and t["contents"] == "rare":
+					t["res"] = "rare"
+	var ore: Dictionary = m.get("ore", {})
+	for i: String in ore:
+		_tiles[int(i)]["n"] = int(ore[i])
 
 
 ## Echo probe: reveals the nearest dense echo within the probe's reach (the tile ahead
@@ -342,6 +408,16 @@ func _kind_at(strata: Array, depth: float) -> String:
 		if depth < float(band["to_m"]):
 			return str(band["kind"])
 	return str(strata[-1]["kind"])
+
+
+func _map_around(centre: Vector2i, radius: int) -> int:
+	var n := 0
+	for y in range(centre.y - radius, centre.y + radius + 1):
+		for x in range(centre.x - radius, centre.x + radius + 1):
+			var p := Vector2i(x, y)
+			if Vector2(p - centre).length() <= radius + 0.01:
+				n += _map(p)
+	return n
 
 
 func _map(p: Vector2i) -> int:

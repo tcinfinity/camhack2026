@@ -1,0 +1,312 @@
+extends Mission
+## Mars dust-storm landing (CB-002 §1.4). The autopilot has lost its radar lock:
+## the player flies the last of the descent by a camera in the lander's nose,
+## through the orbiter relay (Tuning.LANDING_DELAY). Owner: E.
+##
+## WASD tilts, SPACE / SHIFT raise / lower the throttle, E cuts the engines.
+## Commands: tilt {x, y}, throttle {on, down}, cutoff {}. Only arriving commands
+## change the TRUE lander (LandingSim); the picture and the gauges are drawn from
+## Link.displayed_state().
+##
+## It opens with MarsEntry (entry cutscene, then "prepare for landing"); the
+## lander holds still and takes no input until that is done. `intro` = false or
+## --landing-phase=fly goes straight to the controls. A crash retry skips it.
+##
+## result.outcome: "soft" | "hard" (costs LANDING_HARD_DAMAGE hull). A "crash"
+## retries from the descent start and is never a result.
+##
+## Under --autoplay it flies itself (autopilot): it steps a copy of the true
+## lander ahead by the commands in flight and steers from there.
+
+const HINTS := "WASD tilt · SPACE / SHIFT throttle · E cut engines"
+const CUT_HINT_ALT_M := 18.0   # Houston's cutoff reminder
+const AUTOPILOT_CUT_ALT_M := 0.6
+const AUTOPILOT_THINK_S := 0.3   # steers no more often than this, like a player
+
+var autopilot := GameState.has_arg("--autoplay")
+var intro := GameState.arg_value("--landing-phase") != "fly"
+var crashes := 0
+
+var _sim: LandingSim
+var _start_state := {}      # shown until the first telemetry arrives
+var _start_alt: float = Tuning.pick(Tuning.LANDING_START_ALT_M, Tuning.LANDING_START_ALT_DEMO_M)
+var _elapsed := 0.0
+var _seen := ""             # outcome Earth has seen
+var _after := -1.0          # seconds left before finishing / retrying
+var _cut_hinted := false
+var _cut_said := false
+var _axis := Vector2.ZERO
+var _throttle := 0
+var _shift := false
+var _pilot_wait := 0.0
+var _pilot_sent := {"tilt": Vector2.ZERO, "throttle": 0, "cut": false}
+var _feed: FeedView
+var _world: LandingWorld
+var _gauges: LandingGauges
+var _rumble: EarthRumble
+var _intro: MarsEntry
+var _layer: CanvasLayer
+
+
+func _ready() -> void:
+	_feed = FeedView.new()
+	add_child(_feed)
+	_world = LandingWorld.new()
+	_feed.world.add_child(_world)
+	_feed.set_quality(Tuning.LANDING_QUALITY)
+	var layer := CanvasLayer.new()
+	layer.layer = 5
+	add_child(layer)
+	_layer = layer
+	_gauges = LandingGauges.new()
+	layer.add_child(_gauges)
+	_rumble = EarthRumble.new()
+	add_child(_rumble)
+	Link.command_arrived.connect(_on_command_arrived)
+	Audio.music("launch")
+	_begin()
+	if intro:
+		_start_intro()
+	else:
+		_storm()
+
+
+## The lander waits, hidden, while the entry plays.
+func _start_intro() -> void:
+	_intro = MarsEntry.new()
+	add_child(_intro)   # its feed is the HUD's until the nose camera takes over
+	_intro.prepare.connect(_show_nose)
+	_intro.done.connect(_take_control)
+	_feed.hide()
+	_layer.hide()
+	HUD.set_hints("")
+	Link.radio("landing_entry")
+
+
+func _show_nose() -> void:
+	_feed.show()
+	HUD.set_feed(_feed)
+	_storm()
+
+
+func _take_control() -> void:
+	if not _feed.visible:
+		_show_nose()
+	_intro.queue_free()
+	_intro = null
+	_layer.show()
+	HUD.set_hints(HINTS)
+
+
+func _storm() -> void:
+	HUD.notify("DUST STORM", "hazard", 4.0, "radar lock lost · land by hand")
+	Link.radio("landing_storm")
+	Link.radio("landing_relay")
+
+
+## From the descent start, with a clean link (also after a crash).
+func _begin() -> void:
+	_sim = LandingSim.new(_start_alt)
+	_seen = ""
+	_after = -1.0
+	_cut_hinted = false
+	_cut_said = false
+	_axis = Vector2.ZERO
+	_throttle = 0
+	_pilot_sent = {"tilt": Vector2.ZERO, "throttle": 0, "cut": false}
+	Link.reset(Tuning.LANDING_DELAY)
+	Link.set_craft(self)
+	HUD.clear()
+	HUD.set_mode("landing")
+	HUD.set_hints(HINTS)
+	HUD.set_status({"hull": GameState.hull, "hull_max": Tuning.HULL_MAX})
+	_start_state = get_true_state()
+	_draw(0.0)
+
+
+func get_true_state() -> Dictionary:
+	return {
+		"position": Vector3(_sim.pos.x, _sim.alt, _sim.pos.y),
+		"velocity": Vector3(_sim.vel.x, _sim.vy, _sim.vel.y),
+		"tilt": _sim.tilt, "level": _sim.level, "engines": _sim.engines,
+		"outcome": _sim.outcome,
+		# An Array, so Link takes the newest value instead of blending from zero.
+		"touchdown": [_sim.touchdown.x, _sim.touchdown.y, _sim.touchdown.z], "wind": _sim.wind(_sim.time),
+		"hull": GameState.hull,
+	}
+
+
+func _on_command_arrived(cmd: Dictionary) -> void:
+	_sim.apply(cmd)
+
+
+# --- Input -------------------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _finished or _seen != "" or _intro != null:
+		return
+	if event.is_action_pressed("use_powerup"):
+		Link.send({"type": "cutoff", "label": "Engine cutoff"})
+		return
+	var key := event as InputEventKey
+	if key != null and key.physical_keycode == KEY_SHIFT:
+		_shift = key.pressed
+		_send_throttle()
+	elif event.is_action("primary"):
+		_send_throttle()
+	elif event.is_action("move_left") or event.is_action("move_right") \
+			or event.is_action("move_up") or event.is_action("move_down"):
+		_send_tilt(Vector2(Input.get_axis("move_left", "move_right"),
+			Input.get_axis("move_down", "move_up")))
+
+
+func _send_tilt(axis: Vector2) -> void:
+	if axis == _axis:
+		return
+	_axis = axis
+	var names: Array[String] = []
+	if axis.x != 0.0:
+		names.append("right" if axis.x > 0.0 else "left")
+	if axis.y != 0.0:
+		names.append("forward" if axis.y > 0.0 else "back")
+	Link.send({"type": "tilt", "x": axis.x, "y": axis.y,
+		"label": "Tilt " + " ".join(names) if not names.is_empty() else "Tilt hold"})
+
+
+func _send_throttle() -> void:
+	var want := int(Input.is_action_pressed("primary")) - int(_shift)
+	if want != _throttle:
+		_command_throttle(want)
+
+
+func _command_throttle(dir: int) -> void:
+	_throttle = dir
+	Link.send({"type": "throttle", "on": dir > 0, "down": dir < 0,
+		"label": ["Throttle down", "Throttle hold", "Throttle up"][dir + 1]})
+
+
+# --- Simulation and what Earth sees ------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	if _finished or _intro != null:
+		return
+	_elapsed += delta
+	if autopilot and _seen == "":
+		_fly(delta)
+	_sim.step(delta)
+	if _after >= 0.0:
+		_after -= delta
+		if _after < 0.0:
+			_conclude()
+
+
+func _process(delta: float) -> void:
+	_draw(delta)
+
+
+func _draw(delta: float) -> void:
+	if _intro != null and _intro.phase == "entry":
+		return
+	var shown := Link.displayed_state()
+	if shown.is_empty():
+		shown = _start_state
+	_world.update(shown, delta)
+	_gauges.show_state(shown, delta)
+	var alt: float = (shown["position"] as Vector3).y
+	var burning: bool = shown["engines"]
+	_rumble.set_level(0.35 + 0.45 * float(shown["level"]) if burning else 0.0)
+	if alt < 10.0:
+		_feed.suppress_glitch(0.5)
+	HUD.set_objective("LANDING", "Land softly" if burning else "Coming down", -1.0, "Dust storm · manual")
+	if _seen == "" and not burning and shown["outcome"] == "" and not _cut_said:
+		_cut_said = true
+		Link.radio("landing_cutoff")
+	if not _cut_hinted and burning and alt < CUT_HINT_ALT_M:
+		_cut_hinted = true
+		Link.radio("landing_cut")
+		HUD.notify("CUT ENGINES JUST ABOVE THE GROUND", "delay", 4.0, "press E · the command takes %.1f s" % Link.delay)
+	if _seen == "" and shown["outcome"] != "":
+		_saw(shown["outcome"], shown["touchdown"])
+
+
+## Earth sees the touchdown.
+func _saw(outcome: String, at: Array) -> void:
+	_seen = outcome
+	Link.radio("landing_" + outcome)
+	var detail := "%.1f m/s down · %.1f m/s drift · %.0f° tilt" % [at[0], at[1], rad_to_deg(at[2])]
+	_gauges.verdict = {"soft": "SOFT LANDING", "hard": "HARD LANDING", "crash": "LANDER LOST"}[outcome]
+	_gauges.verdict_detail = detail
+	_gauges.verdict_color = {"soft": HudStyle.GREEN, "hard": HudStyle.AMBER, "crash": HudStyle.RED}[outcome]
+	Audio.sfx("powerup" if outcome == "soft" else "impact")
+	if outcome == "crash":
+		crashes += 1
+		_after = Tuning.LANDING_RETRY_S
+		return
+	if outcome == "hard":
+		GameState.hull = maxi(GameState.hull - Tuning.LANDING_HARD_DAMAGE, 1)
+		HUD.set_status({"hull": GameState.hull})
+	_after = Tuning.pick(Tuning.LANDING_OUTCOME_S, Tuning.LANDING_OUTCOME_DEMO_S)
+
+
+func _conclude() -> void:
+	_after = -1.0
+	if _seen == "crash":
+		_gauges.verdict = ""
+		_begin()
+		return
+	_rumble.set_level(0.0)
+	finish({"outcome": _seen, "hits": crashes, "time": _elapsed, "ore": 0})
+
+
+# --- Autopilot (--autoplay) ---------------------------------------------------
+
+## The lander as it will be when a command sent now arrives.
+func _predicted() -> LandingSim:
+	var ahead := _sim.copy()
+	var t := 0.0
+	for entry: Dictionary in Link.in_flight_commands():
+		var arrives: float = entry["remaining"]
+		_advance(ahead, arrives - t)
+		t = arrives
+		ahead.apply(entry["cmd"])
+	_advance(ahead, Link.delay - t)
+	return ahead
+
+
+func _advance(sim: LandingSim, seconds: float) -> void:
+	var left := seconds
+	while left > 0.001:
+		sim.step(minf(left, 1.0 / 30.0))
+		left -= 1.0 / 30.0
+
+
+func _fly(dt: float) -> void:
+	if _pilot_sent["cut"]:
+		return
+	var ahead := _predicted()
+	if ahead.outcome != "" or ahead.alt <= AUTOPILOT_CUT_ALT_M:
+		_pilot_sent["cut"] = true
+		Link.send({"type": "cutoff", "label": "Engine cutoff"})
+		return
+	_pilot_wait -= dt
+	if _pilot_wait > 0.0:
+		return
+	_pilot_wait = AUTOPILOT_THINK_S
+	# Lean against the drift and the wind, then hold.
+	var lean := (-ahead.vel * 0.12 - ahead.wind(ahead.time) / Tuning.LANDING_TILT_ACCEL).limit_length(0.14)
+	var error := lean - ahead.tilt
+	var axis := Vector2(_bang(error.x, 0.045), _bang(error.y, 0.045))
+	if axis != _pilot_sent["tilt"]:
+		_pilot_sent["tilt"] = axis
+		Link.send({"type": "tilt", "x": axis.x, "y": axis.y, "label": "Tilt"})
+	# Brake in stages towards the ground.
+	var descent := 7.0 if ahead.alt > 30.0 else (4.0 if ahead.alt > 9.0 else 1.5)
+	var level := inverse_lerp(Tuning.LANDING_VY_MIN, Tuning.LANDING_VY_MAX, -descent)
+	var dir := int(_bang(level - ahead.level, 0.045))
+	if dir != _pilot_sent["throttle"]:
+		_pilot_sent["throttle"] = dir
+		_command_throttle(dir)
+
+
+static func _bang(error: float, deadband: float) -> float:
+	return 0.0 if absf(error) < deadband else signf(error)

@@ -49,6 +49,30 @@ func _draw() -> void:
 			draw_line(Vector2(s * 0.45, s * 0.5), Vector2(s * 0.95, s * 0.5), color, WIDTH, true)
 			draw_polyline(PackedVector2Array([Vector2(s * 0.75, s * 0.32), Vector2(s * 0.95, s * 0.5),
 				Vector2(s * 0.75, s * 0.68)]), color, WIDTH, true)
+		"turn_up", "turn_down":
+			var tip := Vector2(c.x, s * (0.12 if op == "turn_up" else 0.88))
+			var back := -1.0 if op == "turn_down" else 1.0
+			draw_line(Vector2(c.x, s - tip.y), tip, color, WIDTH, true)
+			draw_polyline(PackedVector2Array([tip + Vector2(-s * 0.22, s * 0.22 * back), tip,
+				tip + Vector2(s * 0.22, s * 0.22 * back)]), color, WIDTH, true)
+		"extract":
+			draw_polyline(PackedVector2Array([Vector2(s * 0.14, s * 0.6), Vector2(s * 0.14, s * 0.9),
+				Vector2(s * 0.86, s * 0.9), Vector2(s * 0.86, s * 0.6)]), color, WIDTH, true)
+			draw_line(Vector2(c.x, s * 0.66), Vector2(c.x, s * 0.1), color, WIDTH, true)
+			draw_polyline(PackedVector2Array([Vector2(s * 0.3, s * 0.3), Vector2(c.x, s * 0.1),
+				Vector2(s * 0.7, s * 0.3)]), color, WIDTH, true)
+		"brace":
+			for x: float in [0.18, 0.82]:
+				draw_line(Vector2(s * x, s * 0.1), Vector2(s * x, s * 0.9), color, WIDTH, true)
+			draw_line(Vector2(s * 0.18, s * 0.25), Vector2(s * 0.82, s * 0.75), color, WIDTH, true)
+		"return_to_shaft":
+			draw_polyline(PackedVector2Array([Vector2(s * 0.85, s * 0.85), Vector2(s * 0.85, s * 0.3),
+				Vector2(s * 0.2, s * 0.3)]), color, WIDTH, true)
+			draw_polyline(PackedVector2Array([Vector2(s * 0.4, s * 0.12), Vector2(s * 0.2, s * 0.3),
+				Vector2(s * 0.4, s * 0.48)]), color, WIDTH, true)
+		"use":
+			draw_arc(c, s * 0.42, 0.0, TAU, 20, color, WIDTH, true)
+			draw_circle(c, s * 0.12, color)
 		"if":
 			# A fork: one stem splitting into two branches.
 			var top := Vector2(c.x, s * 0.1)

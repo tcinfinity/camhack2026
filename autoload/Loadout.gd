@@ -11,6 +11,11 @@ var modules: Array[String] = []
 ## consumable id -> count carried (deep digs).
 var consumables := {}
 
+## Paid for and not lost (CB-002 §3: only a destroyed craft is lost), whether or
+## not it is fitted now. Kept apart from the selection: from_dict() never empties it.
+var _owned_chassis: Array[String] = []
+var _owned_modules: Array[String] = []
+var _owned_consumables := {}  # id -> count
 var _tables := {}
 
 
@@ -48,15 +53,25 @@ func set_consumable(id: String, count: int) -> void:
 	changed.emit()
 
 
-## Total price of the current loadout as a cost Dictionary (see Economy).
+## What launching the current loadout still costs, as a cost Dictionary (see
+## Economy). Anything already owned is free.
 func cost() -> Dictionary:
 	var total := {}
-	_add_cost(total, table("chassis").get(chassis, {}).get("cost", {}), 1)
+	if chassis not in _owned_chassis:
+		_add_cost(total, table("chassis").get(chassis, {}).get("cost", {}), 1)
 	for m in modules:
-		_add_cost(total, table("modules").get(m, {}).get("cost", {}), 1)
+		if m not in _owned_modules:
+			_add_cost(total, table("modules").get(m, {}).get("cost", {}), 1)
 	for c: String in consumables:
-		_add_cost(total, table("consumables").get(c, {}).get("cost", {}), int(consumables[c]))
+		var short := int(consumables[c]) - int(_owned_consumables.get(c, 0))
+		if short > 0:
+			_add_cost(total, table("consumables").get(c, {}).get("cost", {}), short)
 	return total
+
+
+## True for a chassis or module already paid for and not lost (the free chassis always).
+func owns(id: String) -> bool:
+	return id == FREE_CHASSIS or id in _owned_chassis or id in _owned_modules
 
 
 ## The craft's numbers after modules: hull, cargo, battery, speed_steps, camera_tier, …
@@ -72,17 +87,57 @@ func stats() -> Dictionary:
 	return s
 
 
-## Pays for the loadout. False (nothing taken) if the player cannot afford it.
+## Pays for what is not yet owned. False (nothing taken) if the player cannot
+## afford it.
 func buy() -> bool:
-	return Economy.spend(cost())
+	if not Economy.spend(cost()):
+		return false
+	if chassis != FREE_CHASSIS and chassis not in _owned_chassis:
+		_owned_chassis.append(chassis)
+	for m in modules:
+		if m not in _owned_modules:
+			_owned_modules.append(m)
+	for c: String in consumables:
+		_owned_consumables[c] = maxi(int(consumables[c]), int(_owned_consumables.get(c, 0)))
+	return true
 
 
-## Call when the craft is destroyed or runs out of battery: paid modules and
-## consumables are gone, and so is the chassis unless it is the free one.
+## Call when the craft is destroyed or runs out of battery: its chassis (unless
+## free), fitted modules and carried consumables are gone. What stayed at base
+## is still owned.
 func on_craft_lost() -> void:
+	_owned_chassis.erase(chassis)
+	for m in modules:
+		_owned_modules.erase(m)
+	use_up(consumables.duplicate())
 	modules.clear()
 	consumables.clear()
 	chassis = FREE_CHASSIS
+	changed.emit()
+
+
+## Consumables spent on a dig the craft survived: id -> count used.
+func use_up(used: Dictionary) -> void:
+	for c: String in used:
+		var n := int(used[c])
+		if n <= 0:
+			continue
+		_drop(_owned_consumables, c, n)
+		_drop(consumables, c, n)
+	changed.emit()
+
+
+## What is owned, for the save. from_dict()/to_dict() are the selection only.
+func garage_dict() -> Dictionary:
+	return {"chassis": _owned_chassis.duplicate(), "modules": _owned_modules.duplicate(),
+			"consumables": _owned_consumables.duplicate()}
+
+
+## {} empties the garage (a new game).
+func restore_garage(d: Dictionary) -> void:
+	_owned_chassis.assign(d.get("chassis", []))
+	_owned_modules.assign(d.get("modules", []))
+	_owned_consumables = _counts(d.get("consumables", {}))
 	changed.emit()
 
 
@@ -93,10 +148,26 @@ func to_dict() -> Dictionary:
 func from_dict(d: Dictionary) -> void:
 	chassis = str(d.get("chassis", FREE_CHASSIS))
 	modules.assign(d.get("modules", []))
-	consumables = (d.get("consumables", {}) as Dictionary).duplicate()
+	consumables = _counts(d.get("consumables", {}))
 	changed.emit()
 
 
 func _add_cost(total: Dictionary, add: Dictionary, times: int) -> void:
 	for r: String in add:
 		total[r] = int(total.get(r, 0)) + int(add[r]) * times
+
+
+func _drop(counts: Dictionary, id: String, n: int) -> void:
+	var left := int(counts.get(id, 0)) - n
+	if left > 0:
+		counts[id] = left
+	else:
+		counts.erase(id)
+
+
+## Counts as ints: JSON gives them back as floats.
+func _counts(d: Dictionary) -> Dictionary:
+	var out := {}
+	for id: String in d:
+		out[id] = int(d[id])
+	return out

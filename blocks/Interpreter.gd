@@ -65,6 +65,20 @@ func load_program(program: Array, world: Object) -> void:
 	state = "running"
 
 
+## A copy that carries on from here against another world (the dig's dry run).
+## Program lists and blocks are shared (they are only read); positions are copied.
+func fork(world: Object) -> Interpreter:
+	var copy := Interpreter.new()
+	copy._world = world
+	for frame in _frames:
+		copy._frames.append(frame.duplicate())
+	copy._pending = _pending.duplicate()
+	copy.state = state
+	copy.stop_reason = stop_reason
+	copy.active_path = active_path.duplicate()
+	return copy
+
+
 func stop() -> void:
 	if state == "running":
 		_finish("done", "end")

@@ -10,8 +10,8 @@ extends RefCounted
 ##   resources    [String]: what can be mined there, e.g. ["rare ore", "Lumenite"]
 ##   hazards      [String]: "rockfall" | "quake" | "echo" | "eruption" | "lava_flow" |
 ##                "dust_devil" | "blizzard" | "cold" (for the briefing card)
-##   unlock       {"type": "none" | "ore" | "upgrade" | "story", "value": the amount,
-##                upgrade id or story beat, "text": the requirement as shown on hover}
+##   unlock       {"type": "none" | "ore" | "story" | "survey", "value": resource
+##                units to spend or story beat (see SiteRegistry.check_unlocks), "text": the requirement as shown on hover}
 ##   camera_tier  int 1..4: recommended camera tier for the briefing card
 ##   levels       [String]: mining level ids it hosts (levels/mining_<id>.json)
 ##   playable     bool: false = data only for now (shown on the globe, cannot launch)
