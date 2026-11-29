@@ -501,7 +501,9 @@ const SILENCE_GAP_S: Array[float] = [1.5, 1.3, 1.2, 1.1]
 const SILENCE_FLOOD_S := 4.5           # a flooded lane stays this long
 const SILENCE_DEAF_S := 3.5            # a lane with no uplink stays this long
 const SILENCE_CLEAR_S := 4.0           # an interceptor clears its lane for this long
-const SILENCE_TITAN_EVERY := 6         # every n-th volley blocks all three lanes
+const SILENCE_TITAN_FIRST_S := 24.0    # the first wall across all three lanes ...
+const SILENCE_TITAN_EVERY_S := 30.0    # ... and then this often
+const SILENCE_TITAN_AIM_S := 2.5       # time to choose a lane for the interceptor
 const SILENCE_TURRET_COOL_S := 12.0    # the auto-turret shoots one rock this often
 ## Phase 1: shield nodes, struck by Earth missiles.
 const SILENCE_NODES := 4
@@ -510,7 +512,7 @@ const SILENCE_NODE_SLIDE_S := 0.6      # ... the first part of it on the move
 const SILENCE_NODE_LANES: Array[int] = [0, 1, 2, 1]
 const SILENCE_MISSILES_NEEDED := 6     # readiness: Earth missiles shipped
 ## Phase 2: the marked copy, struck by the laser array.
-const SILENCE_SHIELD_HITS := 3         # one fewer per lost attempt, at least 1
+const SILENCE_SHIELD_HITS := 3         # laser hits + 1; one fewer per lost attempt
 const SILENCE_MARK_LATE_S := 1.8
 const SILENCE_MARK_EARLY_S := 0.4
 const SILENCE_MARK_TRUST := 3          # trust for the early, certain mark
@@ -519,7 +521,7 @@ const SILENCE_REACT_S := 1.4
 ## Phase 3: the core, struck by the Tachyon lance down the rover's own lane.
 const SILENCE_SURGE_S := 9.0
 const SILENCE_SYNC_S := 20.0
-const SILENCE_CORE_HITS := 5
+const SILENCE_CORE_HITS := 6
 const SILENCE_CORE_BEAT_S := 2.4
 const SILENCE_CORE_SLIDE_S := 0.35
 const SILENCE_LANCE_RELOAD_S := 1.2
