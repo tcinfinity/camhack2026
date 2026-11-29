@@ -51,7 +51,7 @@ func add_air(camera: Camera3D) -> void:
 	horizon._tint(env.tier)  # the page's tier, whatever the rover's camera is
 	var air := RunAtmosphere.new()
 	add_child(air)
-	air.set("ground_y", _drop)  # where the Ultra quality's low dust skims
+	air.ground_y = _drop  # where the Ultra quality's low dust skims
 	air.setup(env, camera)
 
 
