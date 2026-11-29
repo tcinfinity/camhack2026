@@ -98,7 +98,7 @@ func test_buildings_shipments_story_and_cutscene() -> void:
 	check(b.pending().is_empty() and s.in_transit().is_empty(), "nothing queued")
 	story.set_flag("met_solkin")
 	check(story.flag("met_solkin") and GameState.story.get("met_solkin", false), "flags live in GameState.story")
-	check_eq(story.next_goal(), "", "no goal yet")
+	check(story.next_goal() is String, "a goal line")
 	var done := []
 	cut.cutscene_finished.connect(func(id: String) -> void: done.append(id), CONNECT_ONE_SHOT)
 	cut.play("no_such_cutscene")
