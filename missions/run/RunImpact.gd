@@ -4,11 +4,11 @@ extends Node3D
 ## rock, and a crater that stays until the road is freed. Visual only; the
 ## camera shake and the dust in the air are RunShock.
 
-const DUST := Color(0.78, 0.5, 0.34, 0.6)
+const DUST := Color(0.6, 0.34, 0.22, 0.5)
 const SCORCH := Color(0.09, 0.05, 0.04, 0.85)
 const RIM := Color(0.36, 0.17, 0.1)
 const FLASH := Color(1.0, 0.85, 0.55)
-const FLASH_S := 0.35
+const FLASH_S := 0.3
 const RADIUS := 1.6
 
 var _age := 0.0
@@ -18,7 +18,7 @@ var _light: OmniLight3D
 
 func _ready() -> void:
 	_make_crater()
-	var dust := _burst(110, 1.8, _puff())
+	var dust := _burst(80, 1.8, _puff())
 	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	dust.emission_sphere_radius = 0.8
 	dust.direction = Vector3(1.0, 0.0, 0.0)   # flatness 1: rolls out along the ground
@@ -36,16 +36,16 @@ func _ready() -> void:
 	dust.scale_amount_min = 1.0
 	dust.scale_amount_max = 2.2
 	var chunk := BoxMesh.new()
-	chunk.size = Vector3(0.28, 0.22, 0.25)
+	chunk.size = Vector3(0.18, 0.14, 0.16)
 	chunk.material = _solid(RIM.darkened(0.3))
-	var debris := _burst(36, 1.4, chunk)
+	var debris := _burst(30, 1.3, chunk)
 	debris.direction = Vector3.UP
-	debris.spread = 65.0
-	debris.initial_velocity_min = 6.0
-	debris.initial_velocity_max = 14.0
+	debris.spread = 50.0
+	debris.initial_velocity_min = 4.0
+	debris.initial_velocity_max = 9.0
 	debris.gravity = Vector3(0.0, -16.0, 0.0)
 	debris.scale_amount_min = 0.5
-	debris.scale_amount_max = 1.6
+	debris.scale_amount_max = 1.4
 	_make_flash()
 
 
@@ -59,9 +59,9 @@ func _process(delta: float) -> void:
 		_light.queue_free()
 		_flash = null
 		return
-	_flash.scale = Vector3.ONE * lerpf(2.2, 1.0, left)
-	(_flash.material_override as StandardMaterial3D).albedo_color.a = left
-	_light.light_energy = 8.0 * left
+	_flash.scale = Vector3.ONE * lerpf(1.5, 1.0, left)
+	(_flash.material_override as StandardMaterial3D).albedo_color.a = 0.8 * left
+	_light.light_energy = 2.5 * left
 
 
 func _make_crater() -> void:
@@ -85,7 +85,7 @@ func _make_crater() -> void:
 
 func _make_flash() -> void:
 	var quad := QuadMesh.new()
-	quad.size = Vector2(5.0, 5.0)
+	quad.size = Vector2(3.0, 3.0)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -99,7 +99,7 @@ func _make_flash() -> void:
 	add_child(_flash)
 	_light = OmniLight3D.new()
 	_light.light_color = FLASH
-	_light.omni_range = 18.0
+	_light.omni_range = 10.0
 	_light.position.y = 2.0
 	add_child(_light)
 
