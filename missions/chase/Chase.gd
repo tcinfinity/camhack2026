@@ -4,8 +4,8 @@ extends Mission
 ## tracks through it, and steer out just before it lands. Two real hits.
 ##
 ## Two variants (Tuning.CHASE_VARIANT):
-##   "encounter"  it walks up from ahead, the rover stops, it charges, the rover
-##                reverses, and the chase is played backwards
+##   "encounter"  it walks up from ahead, the rover stops, it charges, a fade,
+##                and the rover flees with it behind, gaining
 ##   "pursuit"    the chase from the start, the Echo behind
 ##
 ## Run:     tools/godot.sh --path . res://missions/chase/Chase.tscn [-- --autoplay]
@@ -23,7 +23,6 @@ const Interceptor := preload("res://combat/Interceptor.gd")
 const ChaseStrikeView := preload("res://missions/chase/ChaseStrikeView.gd")
 const EncounterRules := preload("res://missions/chase/ChaseEncounterRules.gd")
 const EncounterView := preload("res://missions/chase/ChaseEncounterView.gd")
-const Warnings := preload("res://missions/chase/ChaseWarnings.gd")
 const HINTS := "A/D lane · SPACE jump · 1 2 3 call a missile\nIt follows your tracks: steer out late"
 const INPUT_COMMANDS := {"move_left": "lane_left", "move_right": "lane_right", "primary": "jump"}
 const CUE_LEAVE_S := 0.6       # aim for the lane change to act this long before the blast
@@ -36,17 +35,16 @@ const AUTOPLAY_STRIKES := {"pursuit": [11.0, 22.0], "encounter": [4.8, 14.5]}
 ## phase -> [banner, radio line]
 const BEATS := {
 	"stop": ["STOPPING THE ROVER", "chase_stop"],
-	"charge": ["IT IS RUNNING AT YOU", "chase_charge"],
-	"chase": ["REVERSE!", "chase_reverse"],
+	"charge": ["IT'S COMING STRAIGHT AT YOU", "chase_charge"],
+	"chase": ["TURN IT ROUND", "chase_reverse"],
 }
 const AHEAD_LINE_S := 0.8
 const HELD_HINTS := "DRIVE HELD BY HOUSTON\nYour commands queue but do not drive"
-const REVERSE_HINTS := "A/D lane · SPACE jump · 1 2 3 call a missile\nRed arrows: hazards coming from behind"
+const REVERSE_HINTS := "A/D lane · SPACE jump · 1 2 3 call a missile\nIt is behind you, and gaining"
 const AUTOPLAY_DODGE_M := 9.0
 
 var variant: String = Tuning.CHASE_VARIANT
 var rules: Rules
-var warnings: Warnings          # the encounter's only
 var interceptor: Interceptor
 var autoplay := false
 var seen_outcome := ""         # the outcome Earth has seen
@@ -297,9 +295,7 @@ func _update_hud(cue: String) -> void:
 func _echo_line(shown: Dictionary) -> String:
 	if _phase != "chase":
 		return "Echo %.0f m ahead" % shown["ahead"]
-	# Reversing, the rover faces it.
-	return "Echo %.0f m %s · hits %d/%d" % [shown["gap"],
-		"ahead" if variant == "encounter" else "behind", shown["pursuer_hits"],
+	return "Echo %.0f m behind · hits %d/%d" % [shown["gap"], shown["pursuer_hits"],
 		Tuning.CHASE_HITS_TO_DESTROY]
 
 
@@ -307,10 +303,6 @@ func _start_encounter() -> void:
 	_phase = "approach"
 	_ready_at = INF
 	interceptor.keys = false
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	warnings = Warnings.new()
-	layer.add_child(warnings)
 	HUD.set_hints("A/D lane · SPACE jump")
 
 
@@ -331,14 +323,11 @@ func _follow_encounter() -> void:
 			HUD.set_hints(HELD_HINTS)
 			HUD.notify("DRIVE HELD", "hazard", 4.0, "Houston has stopped the rover")
 		elif phase == "chase":
-			_begin_reverse(shown)
-	var list := EncounterRules.warnings(rules.hazards, shown, Link.delay)
-	warnings.show_list(list)
+			_turned_round(shown)
 
 
-func _begin_reverse(shown: Dictionary) -> void:
-	# Not from the telemetry: it interpolates numbers across the turn.
-	(_view as EncounterView).reverse((rules as EncounterRules).pivot, rules.hazards)
+func _turned_round(shown: Dictionary) -> void:
+	_view.add_hazards(rules.hazards)
 	interceptor.keys = true
 	_ready_at = Link.now + READY_LINE_S * 0.5
 	HUD.set_hints(REVERSE_HINTS)

@@ -50,8 +50,8 @@ func test_the_encounter_autoplay_plays_every_beat_and_destroys_the_echo() -> voi
 		chase.set_physics_process(false)
 		var seen: Array[String] = []
 		var lift := 0.0
-		var warned := false
-		var turned_z := INF           # the rover on screen as the chase begins
+		var darkest := 0.0
+		var lowest := 0.0             # the Echo on screen after the turn, 0 top .. 1 bottom
 		for i in roundi(45.0 / DT):
 			if not results.is_empty():
 				break
@@ -62,18 +62,29 @@ func test_the_encounter_autoplay_plays_every_beat_and_destroys_the_echo() -> voi
 			if not seen.has(chase._phase):
 				seen.append(chase._phase)
 				check_eq(chase.interceptor.keys, chase._phase == "chase", "missile keys, %s" % chase._phase)
+			var echo: Pursuer = chase._view.pursuer
+			if chase.seen_outcome == "" and chase._phase in ["approach", "look"]:
+				check_eq(echo.gait, "walk", chase._phase)
+				check_eq(echo.speed, Tuning.CHASE_ENC_WALK_MPS, chase._phase)
+			elif chase.seen_outcome == "" and chase._phase == "charge":
+				check_eq(echo.gait, "run", "charge")
+				check_eq(echo.speed, Tuning.CHASE_ENC_RUN_MPS, "charge")
+			if chase._phase == "chase" and chase.rules.time > 3.0 and chase.rules.time < 4.0:
+				check_eq(echo.gait, "run", "chase")
+				check(absf(echo.speed - Tuning.RUN_SPEEDS[1]) < 1.5, "feet at %.1f m/s" % echo.speed)
 			if chase._phase == "charge":
 				lift = maxf(lift, chase._view.camera_shot().x)
-			warned = warned or not chase.warnings.list.is_empty()
-			if chase._phase == "chase" and chase.seen_outcome == "":
-				var view: Node3D = chase._view
-				turned_z = minf(turned_z, view.rover.position.z)
-				if chase.rules.time > 3.0 and chase.rules.time < 3.0 + DT * 1.5:
-					check(view.rover.position.z > turned_z + 15.0, "drives back the way it came")
-					check(view.pursuer.position.z < view.rover.position.z, "the Echo is up the road, in shot")
+			darkest = maxf(darkest, chase._view.fade())
+			if chase._phase == "chase" and chase.seen_outcome == "" and chase.rules.time > 2.0:
+				check(chase._view.fade() < 0.01, "still faded")
+				check(chase._view.pursuer.position.z > chase._view.rover.position.z, "the Echo is behind")
+				var camera: Camera3D = chase._view._camera
+				lowest = maxf(lowest, camera.unproject_position(chase._view.echo_mark.global_position).y
+					/ camera.get_viewport().get_visible_rect().size.y)
 		check_eq(seen, ["approach", "stop", "look", "charge", "chase"] as Array[String])
 		check(lift > Tuning.RUN_CAM_HEIGHT + 3.0, "camera lifted, %.1f" % lift)
-		check(warned, "no hazard warnings")
+		check(darkest > 0.9, "no fade through black, %.2f" % darkest)
+		check(lowest > 0.65 and lowest < SUBTITLE_TOP, "the Echo low on screen, %.2f" % lowest)
 		check_eq(results.size(), 1, "finished once, f %.1f" % f)
 		if not results.is_empty():
 			var r := results[0]
@@ -110,10 +121,13 @@ func test_the_echo_bracket_stays_above_the_subtitle_and_goes_when_it_falls() -> 
 	check(low / camera.get_viewport().get_visible_rect().size.y < SUBTITLE_TOP,
 		"bracket bottom at %.2f" % (low / camera.get_viewport().get_visible_rect().size.y))
 	check(view.echo_tracked(), "untracked while it runs")
+	check_eq(view.pursuer.gait, "run")
+	check_eq(view.pursuer.speed, float(chase.rules.state()["speed"]), "feet match the ground")
 	var shown: Dictionary = chase.rules.state()
 	shown["outcome"] = "destroyed"
 	view.update(shown, DT)
 	check(not view.echo_tracked(), "bracket on the wreck")
+	check_eq(view.pursuer.gait, "idle", "down")
 	chase.free()
 	Link.reset(0.0)
 	Link.auto_step = true

@@ -78,10 +78,11 @@ func add_hazards(hazards: Array[Dictionary]) -> void:
 ## `shown` is the telemetry on screen.
 func update(shown: Dictionary, delta: float) -> void:
 	var pos: Vector3 = shown["position"]
-	var d := road_m(-pos.z)
-	rover.position = Vector3(pos.x, pos.y + RunTerrain.bump(pos.x, d), -d)
+	var d := -pos.z
+	rover.position = pos + Vector3(0.0, RunTerrain.bump(pos.x, d), 0.0)
 	var down: bool = shown["outcome"] == "destroyed"
 	pursuer.rotation.z = 1.4 if down else 0.0
+	_aim_camera(pos.x, d, shown, delta)
 	var echo_at := _echo_m(shown)
 	if down and echo_tracked():   # the wreck drops out of shot, past the subtitle
 		HUD.untrack(_echo_track)
@@ -89,7 +90,7 @@ func update(shown: Dictionary, delta: float) -> void:
 	var closing := inverse_lerp(Tuning.CHASE_GAP_M, Tuning.CHASE_RAM_GAP_M, float(shown["gap"]))
 	_pulse.set_closeness(0.0 if shown["outcome"] != "" else lerpf(FAR_HEARTBEAT, 1.0, clampf(closing, 0.0, 1.0)))
 	_place_echo(pursuer, float(shown["pursuer_x"]), echo_at, delta)
-	_gait(pursuer, "idle" if down else _echo_gait(shown), float(shown["speed"]))
+	_gait(pursuer, "idle" if down else _echo_gait(shown), _echo_speed(shown))
 	var lanes: Array = shown["fakes"]
 	for i in _fakes.size():
 		var fake := _fakes[i]
@@ -100,9 +101,8 @@ func update(shown: Dictionary, delta: float) -> void:
 			if appearing:
 				fake.position.x = x
 			_place_echo(fake, x, echo_at, delta)
-			_gait(fake, _echo_gait(shown), float(shown["speed"]))
+			_gait(fake, _echo_gait(shown), _echo_speed(shown))
 			Ghost.apply(fake, GameState.camera_tier)
-	_aim_camera(pos.x, d, shown, delta)
 	_guides.update(d)
 	_markers.update(shown)
 	_scenery.follow(d)
@@ -110,14 +110,9 @@ func update(shown: Dictionary, delta: float) -> void:
 	_shake.apply(_camera, delta, feed == null or feed.glitch.can_glitch())
 
 
-## Road distance of a point `travelled` metres along the rover's path.
-func road_m(travelled: float) -> float:
-	return travelled
-
-
 ## Road distance of the Echo on screen.
 func _echo_m(shown: Dictionary) -> float:
-	return road_m(-(shown["position"] as Vector3).z - float(shown["gap"]))
+	return -(shown["position"] as Vector3).z - float(shown["gap"])
 
 
 func _echo_gait(_shown: Dictionary) -> String:
@@ -130,10 +125,19 @@ func _aim_camera(rover_x: float, d: float, _shown: Dictionary, _delta: float) ->
 	_camera.look_at(Vector3(cam_x, 0.0, -d - CAM_LOOK_AHEAD))
 
 
-## How an Echo moves: "idle" | "walk" | "run". The one place that drives its
-## animation, so the rigged run cycle swaps in here (`speed_mps` is for its feet).
-func _gait(echo: Node3D, gait: String, _speed_mps: float) -> void:
-	(echo as Pursuer).pace = {"idle": 0.0, "walk": 0.45, "run": 1.0}[gait]
+## The Echo's ground speed (m/s): the rover's, less what it drops back at after
+## closing in. Its feet are matched to this.
+func _echo_speed(shown: Dictionary) -> float:
+	var speed := float(shown["speed"])
+	if float(shown["gap"]) < Tuning.CHASE_GAP_M - 0.05:
+		speed -= Tuning.CHASE_GAP_RECOVER_MPS
+	return maxf(speed, 0.0)
+
+
+## How an Echo moves: "idle" | "walk" | "run", at `speed_mps` over the ground.
+func _gait(echo: Node3D, gait: String, speed_mps: float) -> void:
+	(echo as Pursuer).play(gait)
+	(echo as Pursuer).set_speed(speed_mps)
 
 
 func echo_tracked() -> bool:
@@ -178,8 +182,7 @@ func _play(id: String, volume_db := 0.0) -> void:
 
 func on_road(lane: int, distance: float) -> Vector3:
 	var x := RunRover.lane_x(lane)
-	var d := road_m(distance)
-	return Vector3(x, ChaseArena.height(x, d), -d)
+	return Vector3(x, ChaseArena.height(x, distance), -distance)
 
 
 func _place_echo(echo: Node3D, x: float, d: float, delta: float) -> void:
