@@ -181,6 +181,21 @@ const EARTH_TMI_FADE_DEMO_S := 1.0
 const EARTH_MET := {"climb": 65.0, "staging": 160.0, "upper": 330.0, "orbit": 530.0,
 		"tmi": 9660.0, "transit": 8294400.0}
 const FIELD_QUALITY := Vector2(0.7, 0.35)  # camera quality entering and leaving the field
+# Mars arrival: trim the periapsis into the capture corridor, then burn into orbit.
+const ARRIVAL_DELAY := 1.5            # s
+const ARRIVAL_PERIAPSIS_KM := 620.0   # where the field leaves it
+const ARRIVAL_TARGET_KM := 300.0
+const ARRIVAL_CORRIDOR_KM := 60.0     # either side of the target
+const ARRIVAL_TRIM_KM_S := 100.0      # km of periapsis per second of thrust
+const ARRIVAL_TRIM_S := 14.0          # the window before the insertion burn
+const ARRIVAL_TRIM_DEMO_S := 8.0
+const ARRIVAL_BURN_S := 5.0
+const ARRIVAL_BURN_DEMO_S := 3.0
+const ARRIVAL_ORBIT_S := 4.0
+const ARRIVAL_ORBIT_DEMO_S := 1.5
+## Mission-elapsed seconds on the clock in each part (about 203 days out).
+const ARRIVAL_MET := {"approach": 17560800.0, "burn": 17568000.0, "orbit": 17571600.0}
+const MARS_QUALITY := 0.3             # camera quality at Mars
 const EARTH_SHAKE_M := 0.5           # camera shake at full thrust on the pad
 const EARTH_FADE_IN_S := 0.6         # the tutorial fades in after the Earth part
 

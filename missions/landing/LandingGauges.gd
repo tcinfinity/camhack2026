@@ -7,6 +7,7 @@ extends Control
 
 const COLUMN_W := 250.0
 const RIGHT := 48.0
+const THROTTLE_SIZE := Vector2(34.0, 160.0)   # the vertical solid thruster bar
 const DRIFT_PX := 46.0       # reticle: pixels per m/s of drift
 const TILT_PX := 330.0       # reticle: pixels per radian of tilt
 const STREAKS := 140
@@ -67,11 +68,10 @@ func _draw() -> void:
 	y = _row(x, y, "TILT", "%.0f°" % rad_to_deg(tilt.length()), grade(tilt.length(), soft.z, hard.z), 30)
 	var engines: bool = _state["engines"]
 	var level: float = _state["level"]
-	y = _row(x, y, "THROTTLE", "%d%%" % roundi(level * 100.0) if engines else "ENGINES OFF",
-		HudStyle.TEXT if engines else HudStyle.AMBER, 30)
-	draw_rect(Rect2(x + 40.0, y - 8.0, COLUMN_W - 40.0, 3.0), HudStyle.SEGMENT_OFF)
-	if engines:
-		draw_rect(Rect2(x + 40.0, y - 8.0, (COLUMN_W - 40.0) * level, 3.0), HudStyle.CYAN)
+	var bar := Rect2(size.x - RIGHT - THROTTLE_SIZE.x, y - 14.0, THROTTLE_SIZE.x, THROTTLE_SIZE.y)
+	SolidBar.draw(self, bar, level if engines else 0.0, HudStyle.AMBER)
+	_row(x - THROTTLE_SIZE.x - 18.0, y + 70.0, "THROTTLE", "%d%%" % roundi(level * 100.0) if engines
+		else "ENGINES OFF", HudStyle.TEXT if engines else HudStyle.AMBER, 30)
 	if verdict != "":
 		_draw_verdict()
 
