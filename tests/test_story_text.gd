@@ -49,3 +49,17 @@ func test_speak_is_what_is_recorded_and_text_what_is_shown() -> void:
 func test_nothing_is_read_out_as_a_colon_list() -> void:
 	for line: Dictionary in load("res://story/VoiceSources.gd").collect():
 		check(not str(line["speak"]).contains(":"), "%s: \"%s\"" % [line["id"], line["speak"]])
+
+
+## A typo must stop tools/voice.sh: read as empty, the file would leave its clips
+## unused, and --prune deletes those.
+func test_a_broken_file_is_reported_with_its_line() -> void:
+	var sources: GDScript = load("res://story/VoiceSources.gd")
+	check_eq(sources.problems(), [], "the real files parse")
+	var path := "user://broken_story.json"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("{\n\t\"a\": {\"text\": \"x\"}\n\t\"b\": {}\n}\n")
+	file.close()
+	var found: Array = sources.problems([path])
+	check_eq(found.size(), 1, "one bad file")
+	check(str(found).contains("broken_story.json line 3"), str(found))
