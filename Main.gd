@@ -221,9 +221,21 @@ func _on_finished(result: Dictionary, id: String) -> void:
 	# A skipped mission (F1) or the story run leaves its run open.
 	if RunState.active:
 		RunState.finish("returned")
+	if id in ["run", "dig"] and not result.get("skipped", false):
+		_advance_one_run()
 	_mission.queue_free()
 	_mission = null
 	_next()
+
+
+## CB-003: one run or dig is over. Canisters move a run on, construction gets
+## closer and the story hears of it. Not in --demo, which stays as it was.
+func _advance_one_run() -> void:
+	if GameState.demo_mode:
+		return
+	Shipments.advance()
+	Buildings.complete_pending()
+	StoryDirector.on_event("run_finished")
 
 
 ## What the dig spent is gone; the rest is still owned. A lost bot has already
@@ -341,6 +353,7 @@ func _show_splash() -> void:
 ## The hub: a site's surface run or deep dig goes to the loadout. Under
 ## --autoplay it is a short shot that picks the demo site by itself.
 func _show_globe() -> void:
+	StoryDirector.on_event("landed")  # safe to repeat: covers a skipped landing and old saves
 	SaveGame.autosave()  # the hub (CB-002 §1.1)
 	var globe: Globe = load("res://scenes/Globe.tscn").instantiate()
 	_screen = globe
