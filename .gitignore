@@ -6,7 +6,6 @@
 # Export builds
 build/
 export/
-export_presets.cfg
 *.exe
 *.pck
 *.dmg

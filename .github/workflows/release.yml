@@ -1,0 +1,72 @@
+# Builds the game for macOS, Windows and Linux.
+# Release: push a tag (tools/release.sh v0.2.0), or Actions → release → Run
+# workflow and type the version. A pull request that touches the export set-up
+# only builds, so the files can be tried before release.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. v0.2.0"
+        required: true
+  pull_request:
+    paths: [".github/workflows/release.yml", "export_presets.cfg"]
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+  TEMPLATE_VERSION: 4.7.2.stable
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot and export templates
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fsSL -o /tmp/templates.tpz "$base/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" /tmp/godot/godot
+          dest="$HOME/.local/share/godot/export_templates/${TEMPLATE_VERSION}"
+          mkdir -p "$dest"
+          unzip -q -j /tmp/templates.tpz templates/macos.zip templates/windows_release_x86_64.exe \
+            templates/linux_release.x86_64 -d "$dest"
+
+      - name: Export
+        run: |
+          mkdir -p build/windows build/linux dist
+          /tmp/godot/godot --headless --path . --import
+          /tmp/godot/godot --headless --path . --export-release macOS build/LastSignal-macOS.zip
+          /tmp/godot/godot --headless --path . --export-release Windows build/windows/LastSignal.exe
+          /tmp/godot/godot --headless --path . --export-release Linux build/linux/LastSignal.x86_64
+          cp build/LastSignal-macOS.zip dist/
+          (cd build/windows && zip -qr ../../dist/LastSignal-Windows.zip .)
+          tar -czf dist/LastSignal-Linux.tar.gz -C build/linux .
+
+      - name: Check the exported game boots
+        run: |
+          build/linux/LastSignal.x86_64 --headless --quit-after 300 -- --demo --autoplay 2>&1 | tee boot.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Failed to load|^ERROR" boot.log
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LastSignal
+          path: dist/
+
+      - name: Publish the release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          gh release create "$VERSION" dist/* --target "$GITHUB_SHA" --title "Last Signal $VERSION" \
+            --notes-file docs/release-notes.md
