@@ -1,0 +1,39 @@
+{
+	"_comment": "CB-005 volcanic map. 'cinder' is the site on surface runs; 'hell' is the final-boss area. Owner: volcanic environment.",
+	"id": "cinder_fields",
+	"name": "Cinder Fields",
+	"presets": {
+		"cinder": {
+			"fog": {"begin": 30.0, "end": 230.0, "colour": "4a1c14"},
+			"sky": {"top": "120807", "horizon": "8c2a10", "glow": "ff6a1f"},
+			"sun": "ffb08a",
+			"sun_energy": 1.25,
+			"ambient": "b86a58",
+			"ambient_energy": 0.75,
+			"ground": {"road": "564844", "dark": "100c0d", "light": "2b2224"},
+			"lava": {"hot": "ffd257", "warm": "ff5412", "crust": "2a0d07"},
+			"crack_amount": 0.45,
+			"river_x_m": 13.0,
+			"river_width_m": 3.4,
+			"cone_every_m": 170.0,
+			"ember_amount": 260,
+			"haze": 0.0032
+		},
+		"hell": {
+			"fog": {"begin": 24.0, "end": 200.0, "colour": "5c140a"},
+			"sky": {"top": "1c0303", "horizon": "c22c08", "glow": "ff8a24"},
+			"sun": "ff8a66",
+			"sun_energy": 1.35,
+			"ambient": "c25040",
+			"ambient_energy": 0.8,
+			"ground": {"road": "4a3634", "dark": "0b0607", "light": "241517"},
+			"lava": {"hot": "ffe27a", "warm": "ff3d08", "crust": "33080a"},
+			"crack_amount": 1.0,
+			"river_x_m": 13.0,
+			"river_width_m": 5.5,
+			"cone_every_m": 80.0,
+			"ember_amount": 900,
+			"haze": 0.005
+		}
+	}
+}
