@@ -85,7 +85,8 @@ func test_the_demo_goes_chase_then_cliffhanger_then_end() -> void:
 	var rows := ""
 	for l: Label in _main.find_children("*", "Label", true, false):
 		rows += l.text + "\n"
-	check("CHASE" in rows and not "DEEP DIG" in rows, "the end card lists the chase")
+	check(StoryCards.lines("end")[0] in rows, "the closing lines")
+	check(not "CHASE" in rows and not "WALL CLOCK" in rows, "no stats table on the demo's end card")
 
 
 func test_the_demo_ends_with_the_cliffhanger_even_if_it_got_away() -> void:
