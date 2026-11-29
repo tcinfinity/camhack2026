@@ -83,6 +83,7 @@ func test_every_section_is_reached_and_tab_skips_mid_mission() -> void:
 	await _frames(20)
 	await _tab()
 	check_eq(_mode.section(), "launch", "Tab skips the splash too")
+	await _tab()   # the pad -> the asteroid field
 	for id: String in ["run", "chase", "home", "hub", "silence", "tbc", "end"]:
 		await _into()
 		await _frames(20)  # mid-mission
@@ -102,6 +103,7 @@ func test_every_section_is_reached_and_tab_skips_mid_mission() -> void:
 
 func test_title_cards_lead_into_their_missions() -> void:
 	await _new_game()
+	await _tab()   # the pad -> the asteroid field
 	await _tab()
 	check(_mode.on_title() and _mode.mission() == null, "a card first")
 	await _tab()
@@ -110,6 +112,7 @@ func test_title_cards_lead_into_their_missions() -> void:
 
 func test_shift_tab_goes_back_one_section() -> void:
 	await _new_game()
+	await _tab()   # the pad -> the asteroid field
 	await _tab()
 	await _into()
 	await _tab()
@@ -126,6 +129,7 @@ func test_shift_tab_goes_back_one_section() -> void:
 
 func test_tab_works_through_a_teach_pause_and_f1_skips_too() -> void:
 	await _new_game()
+	await _tab()   # the pad -> the asteroid field
 	await _frames(20)
 	HUD.teach("", "held")
 	check(tree.paused, "paused by the beat")
@@ -139,6 +143,7 @@ func test_tab_works_through_a_teach_pause_and_f1_skips_too() -> void:
 
 func test_a_lost_mission_moves_on_and_the_haul_is_still_sieved() -> void:
 	await _new_game()
+	await _tab()   # the pad -> the asteroid field
 	await _tab()
 	await _into()
 	_mode.mission().finish({"kind": "prospect", "reason": "destroyed", "banked": 0, "site_id": "deep_canyon"})
@@ -256,3 +261,21 @@ func test_under_autoplay_the_hub_turns_its_own_pages() -> void:
 			pages.append(_mode.screen().page)
 	check_eq(pages, ["base", "globe", "upgrades"] as Array[String])
 	check_eq(_mode.section(), "silence")
+
+
+func test_tab_on_the_pad_jumps_to_the_asteroid_field_and_again_to_the_run() -> void:
+	await _new_game()
+	await _frames(20)
+	var launch: Mission = _mode.mission()
+	check(launch.in_prologue(), "on the pad")
+	await _tab()
+	check_eq(_mode.section(), "launch", "still the launch")
+	check(_mode.mission() == launch and not launch.in_prologue(), "in the field")
+	check_eq(launch._phase, "field")
+	check(launch.find_child("EarthLaunch", false, false) == null, "the pad and its rumble are gone")
+	check_near(Link.delay, Tuning.LAUNCH_DELAY_CLIMB, 0.1, "the delay ramp starts as normal")
+	await _tab(true)
+	check(_mode.mission() != launch and _mode.mission().in_prologue(), "Shift+Tab: the pad again")
+	await _tab()
+	await _tab()
+	check_eq(_mode.section(), "run", "the second Tab")

@@ -195,6 +195,22 @@ func start_tutorial() -> void:
 	_enter("field")
 
 
+## Still on the Earth part: pad, ascent, staging, orbit or the burn for Mars.
+func in_prologue() -> bool:
+	return _phase == "earth"
+
+
+## --present's TAB: cuts the rest of the Earth part, its lines with it, and
+## starts the asteroid field as its end would have.
+func skip_to_field() -> void:
+	if not in_prologue():
+		return
+	Audio.stop_voice()
+	HUD.clear()
+	_objective_text = ""   # the Earth part wrote over it
+	start_tutorial()
+
+
 ## A key held through a teach pause has to be sent again once the game resumes.
 func _resend_axis() -> void:
 	if _phase in ["climb", "field"] and is_inside_tree():
