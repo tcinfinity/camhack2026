@@ -1,5 +1,7 @@
 extends Node
 ## Save slots as JSON in user://saves/slot_N.json (CB-002 §1.1). See docs/CONTRACTS.md §11.
+## SLOTS of them; the game in play is saved to current_slot. The one save of
+## before there were several is slot_1.json, so it is slot 1 as it lies.
 ## Owner: A. Stores the economy, loadout and owned craft, prospects, sites, story flags and
 ## GameState's lasting values. Autosave happens at the hub and after each run or
 ## dig (Main calls autosave()); while Main says the player is between missions
@@ -21,8 +23,13 @@ const VERSION := 4
 const SCRATCH_ARGS: Array[String] = ["--demo", "--autoplay", "--capture", "--mission", "--step"]
 const DIR := "user://saves"
 const SCRATCH_PREFIX := "user://saves_test_"
-const AUTO_SLOT := 1  # one autosave slot for now
+const SLOTS := 5  # numbered 1..SLOTS
+const AUTO_SLOT := 1  # where a game goes unless another slot was chosen
 
+## The slot the game in play is saved to: the one it was started or loaded in.
+var current_slot := AUTO_SLOT
+## Seconds this game has been played, saved with it.
+var play_s := 0.0
 var dir := DIR
 var _new_sites := {}  # GameState.sites as a new game starts
 var _watching := false
@@ -30,6 +37,7 @@ var _dirty := false
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS  # cutscenes and teach beats are played time
 	_new_sites = GameState.sites.duplicate(true)
 	Economy.changed.connect(_on_changed)
 	Loadout.changed.connect(_on_changed)
@@ -37,6 +45,10 @@ func _ready() -> void:
 	if uses_scratch(DisplayServer.get_name() == "headless", OS.get_cmdline_user_args()):
 		dir = SCRATCH_PREFIX + str(OS.get_process_id())
 		_remove_scratch()  # left by a killed process that had this id
+
+
+func _process(delta: float) -> void:
+	play_s += delta  # New game and Load set it, so time on the splash is not kept
 
 
 static func uses_scratch(headless: bool, args: PackedStringArray) -> bool:
@@ -71,19 +83,53 @@ func status(slot: int) -> String:
 	return _read(slot)["status"]
 
 
-## {"saved_at": unix time, "economy", "story"} for the splash, or {} if nothing
-## can be loaded.
+## {"saved_at": unix time, "economy", "story", "chapter", "play_s" (0 for a save
+## from before it was kept), "sites_explored", "distance_m"} for the splash, or {}
+## if nothing can be loaded.
 func slot_info(slot: int) -> Dictionary:
 	var d: Dictionary = _read(slot)["data"]
 	if d.is_empty():
 		return {}
-	return {"saved_at": float(d.get("saved_at", 0.0)), "economy": d.get("economy", {}), "story": d.get("story", {})}
+	var story: Dictionary = d.get("story", {})
+	var explored: Array = (d.get("sites", {}) as Dictionary).values().filter(
+			func(site: Dictionary) -> bool: return str(site.get("state", "")) in ["explored", "depleted"])
+	return {"saved_at": float(d.get("saved_at", 0.0)), "economy": d.get("economy", {}), "story": story,
+			"chapter": int(d.get("chapter", 1)), "play_s": float(d.get("play_s", 0.0)),
+			"sites_explored": explored.size(), "distance_m": float(story.get("distance_m", 0.0))}
+
+
+## The slot saved last among those that load, or 0.
+func latest_slot() -> int:
+	var latest := 0
+	var at := -1.0
+	for slot in range(1, SLOTS + 1):
+		var info := slot_info(slot)
+		if not info.is_empty() and info["saved_at"] > at:
+			latest = slot
+			at = info["saved_at"]
+	return latest
+
+
+## The lowest slot with no file in it, or 0 if all are used.
+func first_empty_slot() -> int:
+	for slot in range(1, SLOTS + 1):
+		if not has_slot(slot):
+			return slot
+	return 0
+
+
+## The slot's save, its backup and any file set aside from it.
+func delete_slot(slot: int) -> void:
+	for suffix: String in ["", ".bak", ".tmp", ".unreadable"]:
+		if FileAccess.file_exists(path(slot) + suffix):
+			DirAccess.remove_absolute(path(slot) + suffix)
 
 
 func snapshot() -> Dictionary:
 	return {
 		"version": VERSION,
 		"saved_at": Time.get_unix_time_from_system(),
+		"play_s": play_s,
 		"economy": Economy.to_dict(),
 		"loadout": Loadout.to_dict(),
 		"garage": Loadout.garage_dict(),
@@ -119,6 +165,7 @@ static func migrate(old: Dictionary) -> Dictionary:
 
 func restore(save_data: Dictionary) -> void:
 	var d := migrate(save_data)
+	play_s = float(d.get("play_s", 0.0))
 	Economy.from_dict(d.get("economy", {}))
 	Loadout.from_dict(d.get("loadout", {}))
 	Loadout.restore_garage(d.get("garage", {}))
@@ -146,6 +193,7 @@ func restore(save_data: Dictionary) -> void:
 
 ## A fresh game: empty inventory, the free loadout, no prospects or story.
 func new_game() -> void:
+	play_s = 0.0
 	Economy.reset()
 	Loadout.from_dict({})
 	Loadout.restore_garage({})
@@ -184,7 +232,7 @@ func save(slot: int) -> bool:
 
 
 func autosave() -> bool:
-	return save(AUTO_SLOT)
+	return save(current_slot)
 
 
 ## True at the hub and the loadout, false in a mission (Main). Going false saves,
@@ -218,6 +266,7 @@ func load_slot(slot: int) -> bool:
 			push_warning("SaveGame: %s is %s" % [path(slot), found["status"]])
 		return false
 	restore(found["data"])
+	current_slot = slot
 	return true
 
 
@@ -253,7 +302,7 @@ func _inspect(file: String) -> Dictionary:
 static func _sound(d: Dictionary) -> bool:
 	if not d.get("economy") is Dictionary:
 		return false
-	for key: String in ["version", "saved_at", "camera_tier", "solkin_trust", "echo_shards", "water",
+	for key: String in ["version", "saved_at", "play_s", "camera_tier", "solkin_trust", "echo_shards", "water",
 			"propellant", "chapter"]:
 		if not _num(d.get(key, 0)):
 			return false

@@ -3,8 +3,10 @@ extends Control
 ## The first screen (CB-002 §1.1): a slow pan over Earth at night behind the
 ## title, with New Game, Load, Settings and Quit. Emits new_game / continue_game
 ## after preparing SaveGame state; Main decides where to go. Under --autoplay it
-## presses New Game by itself. Over a saved game New Game asks first (not in
-## --demo), and the note under Load says if the save is damaged. Owner: A.
+## presses New Game by itself. Load lists the autosave (the slot saved last) and
+## every slot, each of which can be deleted. Once anything is saved New Game asks
+## which slot to use (not in --demo or --autoplay), and asks again before using
+## one that holds a game. The note under Load says if a save is damaged. Owner: A.
 ##
 ## Run alone: tools/godot.sh --path . res://scenes/Splash.tscn
 
@@ -12,15 +14,22 @@ signal new_game
 signal continue_game
 
 const SHADER := preload("res://fx/earth_night.gdshader")
+const MONTHS: Array[String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 var _view: SubViewport
 var _cam: Camera3D
 var _earth: MeshInstance3D
 var _menu: VBoxContainer
 var _settings: VBoxContainer
+var _list: VBoxContainer
 var _confirm: VBoxContainer
+var _ask: Label
 var _note: Label
 var _buttons := {}  # id -> Button
+var _mode := ""  # the slot list up: "load" | "new" | "" (none)
+var _details := {}  # row id -> what the row says
+var _on_yes := Callable()  # what the confirm's second button does
+var _asked_from := ""  # the button to go back to when it is not pressed
 var _t := 0.0
 var _chosen := false
 var _volume: HSlider
@@ -49,28 +58,48 @@ func _process(delta: float) -> void:
 		start_new_game()
 
 
-## New Game: a fresh save state, then on to the launch pad.
-func start_new_game() -> void:
+## New Game: a fresh save state in `slot`, then on to the launch pad. With no
+## slot named: the first empty one, or the current one if all are used or nobody
+## is there to choose (--demo, --autoplay).
+func start_new_game(slot := 0) -> void:
 	if _chosen:
 		return
 	_chosen = true
 	Audio.sfx("click")
+	if slot == 0 and not _unattended():
+		slot = SaveGame.first_empty_slot()
+	if slot != 0:
+		SaveGame.current_slot = slot
 	SaveGame.new_game()
 	new_game.emit()
 	if get_tree().current_scene == self:
 		get_tree().change_scene_to_file("res://missions/launch/Launch.tscn")
 
 
-## The menu's New Game: a saved game is only replaced if the player says so.
+func _unattended() -> bool:
+	return GameState.demo_mode or GameState.has_arg("--autoplay")
+
+
+## The menu's New Game: with something saved, the player picks the slot.
 func ask_new_game() -> void:
-	if GameState.demo_mode or not SaveGame.has_slot(SaveGame.AUTO_SLOT):
+	if _unattended() or range(1, SaveGame.SLOTS + 1).all(func(n: int) -> bool: return not SaveGame.has_slot(n)):
 		start_new_game()
 	else:
-		_show_confirm(true)
+		show_list("new")
 
 
 func asking() -> bool:
 	return _confirm.visible
+
+
+## "load" | "new" | "": the slot list that is up.
+func listing() -> String:
+	return _mode
+
+
+## What the list says beside "auto" or "slot_N".
+func row_text(id: String) -> String:
+	return (_details[id] as Label).text
 
 
 ## The line under Load.
@@ -78,16 +107,11 @@ func note() -> String:
 	return _note.text
 
 
-func _show_confirm(on: bool) -> void:
-	_confirm.visible = on
-	_menu.visible = not on
-	if is_inside_tree():
-		(_buttons["keep" if on else "new"] as Button).grab_focus.call_deferred()
-
-
-## Load: restore the autosave slot, then on to the hub.
-func start_load() -> bool:
-	if _chosen or not SaveGame.load_slot(SaveGame.AUTO_SLOT):
+## Load: restore `slot` (0: the one saved last), then on to the hub.
+func start_load(slot := 0) -> bool:
+	if slot == 0:
+		slot = SaveGame.latest_slot()
+	if _chosen or slot == 0 or not SaveGame.load_slot(slot):
 		return false
 	_chosen = true
 	Audio.sfx("click")
@@ -95,6 +119,132 @@ func start_load() -> bool:
 	if get_tree().current_scene == self:
 		get_tree().change_scene_to_file("res://scenes/Globe.tscn")
 	return true
+
+
+## The slots to load from or start in; "" goes back to the menu. `focus` is the
+## button to land on, else the first that does something.
+func show_list(mode: String, focus := "") -> void:
+	var from := _mode
+	_mode = mode
+	_confirm.visible = false
+	_menu.visible = mode == ""
+	_list.visible = mode != ""
+	_build_list()
+	if mode == "":
+		_refresh_note()
+		if focus == "":
+			focus = "load" if from == "load" and not _buttons["load"].disabled else "new"
+	elif focus == "":
+		var empty := SaveGame.first_empty_slot()
+		focus = "auto" if mode == "load" else "slot_%d" % (empty if empty > 0 else SaveGame.AUTO_SLOT)
+	_focus(focus)
+
+
+## Deferred, and by id: the list may be rebuilt before the frame ends.
+func _focus(id: String) -> void:
+	_grab.call_deferred(id)
+
+
+func _grab(id: String) -> void:
+	if _buttons.has(id) and (_buttons[id] as Button).is_inside_tree():
+		(_buttons[id] as Button).grab_focus()
+
+
+func _build_list() -> void:
+	for child in _list.get_children():
+		_list.remove_child(child)
+		child.queue_free()
+	for id: String in _buttons.keys():
+		if id == "auto" or id == "back" or id.begins_with("slot_") or id.begins_with("delete_"):
+			_buttons.erase(id)
+	_details = {}
+	if _mode == "":
+		return
+	_list.add_child(HudStyle.text(StoryText.text("titles", _mode + "_list"), 15, HudStyle.CYAN, "caps"))
+	if _mode == "load":
+		var latest := SaveGame.latest_slot()
+		_add_row("auto", "Autosave", "slot %d · %s" % [latest, _summary(latest)] if latest > 0
+				else StoryText.text("titles", "slot_empty"), latest == 0, start_load.bind(latest))
+	for slot in range(1, SaveGame.SLOTS + 1):
+		var used := SaveGame.has_slot(slot)
+		var pick: Callable
+		if _mode == "load":
+			pick = start_load.bind(slot)
+		elif used:
+			pick = _ask_first.bind("slot_%d" % slot, StoryText.text("titles", "new_game_ask") % slot,
+					"new_game_keep", "new_game_replace", start_new_game.bind(slot))
+		else:
+			pick = start_new_game.bind(slot)
+		var row := _add_row("slot_%d" % slot, "Slot %d" % slot, _summary(slot),
+				_mode == "load" and SaveGame.slot_info(slot).is_empty(), pick)
+		if used:
+			var delete := _make_button("Delete", _ask_first.bind("delete_%d" % slot,
+					StoryText.text("titles", "delete_ask") % slot, "delete_keep", "delete_yes", _delete.bind(slot)))
+			delete.custom_minimum_size.x = 120.0
+			delete.add_theme_font_size_override("font_size", 15)
+			_buttons["delete_%d" % slot] = delete
+			row.add_child(delete)
+	_buttons["back"] = _make_button("Back", func() -> void: show_list(""))
+	_list.add_child(_buttons["back"])
+
+
+## One line of the list: the button that picks it and what it holds.
+func _add_row(id: String, title: String, detail: String, off: bool, action: Callable) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var button := _make_button(title, func() -> void: action.call())
+	button.custom_minimum_size.x = 170.0
+	button.disabled = off
+	_buttons[id] = button
+	row.add_child(button)
+	var label := HudStyle.text(detail, 16, HudStyle.TEXT_DIM, "label")
+	label.custom_minimum_size.x = 640.0
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_details[id] = label
+	row.add_child(label)
+	_list.add_child(row)
+	return row
+
+
+## What tells one save from another, or why it cannot be loaded.
+func _summary(slot: int) -> String:
+	var status := SaveGame.status(slot)
+	var info := SaveGame.slot_info(slot)
+	if info.is_empty():
+		return StoryText.text("titles", "slot_empty" if status == "empty" else "save_" + status)
+	var parts: Array[String] = ["chapter %d" % info["chapter"]]
+	for chapter: Dictionary in StoryDirector.chapters():
+		if int(chapter["n"]) == info["chapter"]:
+			parts[0] += ": " + str(chapter["title"])
+	parts.append("%d/%d sites" % [info["sites_explored"], GameState.sites.size()])
+	parts.append("%.1f km" % (info["distance_m"] / 1000.0))
+	var minutes := int(info["play_s"] / 60.0)
+	if minutes >= 60:
+		parts.append("%d h %02d min" % [minutes / 60, minutes % 60])
+	elif info["play_s"] > 0.0:
+		parts.append("%d min" % minutes)
+	var when := Time.get_datetime_dict_from_unix_time(int(info["saved_at"]) + _utc_offset_s())
+	parts.append("saved %d %s %02d:%02d" % [when["day"], MONTHS[when["month"] - 1], when["hour"], when["minute"]])
+	if status == "backup":
+		parts.append(StoryText.text("titles", "save_backup"))
+	return " · ".join(parts)
+
+
+func _ask_first(from: String, question: String, no: String, yes: String, on_yes: Callable) -> void:
+	_asked_from = from
+	_on_yes = on_yes
+	_ask.text = question
+	(_buttons["keep"] as Button).text = StoryText.text("titles", no).to_upper()
+	(_buttons["replace"] as Button).text = StoryText.text("titles", yes).to_upper()
+	_confirm.visible = true
+	_list.visible = false
+	_focus("keep")
+
+
+func _delete(slot: int) -> void:
+	SaveGame.delete_slot(slot)
+	# Load with nothing left to load has nothing to show.
+	show_list("" if _mode == "load" and SaveGame.latest_slot() == 0 else _mode)
 
 
 ## F1 / Shift+Enter (Main.skip).
@@ -197,38 +347,32 @@ func _build_menu() -> void:
 	_menu.add_theme_constant_override("separation", 4)
 	column.add_child(_menu)
 	_add_item("new", "New game", ask_new_game)
-	_add_item("load", "Load game", func() -> void: start_load())
+	_add_item("load", "Load game", func() -> void: show_list("load"))
 	_add_item("settings", "Settings", func() -> void: show_settings(true))
 	_add_item("quit", "Quit", func() -> void: get_tree().quit())
-	var info := SaveGame.slot_info(SaveGame.AUTO_SLOT)
-	var load_button: Button = _buttons["load"]
-	load_button.disabled = info.is_empty()
-	var note_text := "no saved game yet"
-	var status := SaveGame.status(SaveGame.AUTO_SLOT)
-	if status in ["backup", "damaged", "newer"]:
-		note_text = StoryText.text("titles", "save_" + status)
-	elif not info.is_empty():
-		var when := Time.get_datetime_dict_from_unix_time(int(info["saved_at"]) + _utc_offset_s())
-		var stock: Dictionary = info["economy"]
-		note_text = "autosave %02d:%02d · iron %d · ice %d · lumenite %d" % [when["hour"], when["minute"],
-				int(stock.get("iron", 0)), int(stock.get("ice", 0)), int(stock.get("lumenite", 0))]
 	var slot := MarginContainer.new()  # indented to the menu items' text
 	slot.add_theme_constant_override("margin_left", 16)
-	_note = HudStyle.text(note_text, 12, HudStyle.AMBER if status in ["backup", "damaged", "newer"]
-			else HudStyle.TEXT_DIM, "caps")
+	_note = HudStyle.text("", 12, HudStyle.TEXT_DIM, "caps")
 	slot.add_child(_note)
 	_menu.add_child(slot)
-	_menu.move_child(slot, load_button.get_index() + 1)
+	_menu.move_child(slot, (_buttons["load"] as Button).get_index() + 1)
+	_refresh_note()
+
+	_list = VBoxContainer.new()
+	_list.visible = false
+	_list.add_theme_constant_override("separation", 2)
+	column.add_child(_list)
 
 	_confirm = VBoxContainer.new()
 	_confirm.visible = false
 	_confirm.add_theme_constant_override("separation", 4)
 	column.add_child(_confirm)
-	_confirm.add_child(HudStyle.text(StoryText.text("titles", "new_game_ask"), 18, HudStyle.AMBER, "label"))
-	for item: Array in [["keep", "new_game_keep", _show_confirm.bind(false)],
-			["replace", "new_game_replace", start_new_game]]:
-		_buttons[item[0]] = _make_button(StoryText.text("titles", item[1]), item[2])
-		_confirm.add_child(_buttons[item[0]])
+	_ask = HudStyle.text("", 18, HudStyle.AMBER, "label")
+	_confirm.add_child(_ask)
+	_buttons["keep"] = _make_button("", func() -> void: show_list(_mode, _asked_from))
+	_buttons["replace"] = _make_button("", func() -> void: _on_yes.call())
+	_confirm.add_child(_buttons["keep"])
+	_confirm.add_child(_buttons["replace"])
 
 	_settings = VBoxContainer.new()
 	_settings.visible = false
@@ -254,6 +398,28 @@ func _build_menu() -> void:
 	var back := _make_button("Back", func() -> void: show_settings(false))
 	back.name = "Back"
 	_settings.add_child(back)
+
+
+## Whether Load has anything to offer, and the note under it: the slot saved
+## last, or what is wrong with the saves.
+func _refresh_note() -> void:
+	var latest := SaveGame.latest_slot()
+	(_buttons["load"] as Button).disabled = latest == 0
+	var text := "no saved game yet"
+	var status := SaveGame.status(latest) if latest > 0 else "empty"
+	for slot in range(1, SaveGame.SLOTS + 1):
+		if latest == 0 and status == "empty":
+			status = SaveGame.status(slot)
+	if status in ["backup", "damaged", "newer"]:
+		text = StoryText.text("titles", "save_" + status)
+	elif latest > 0:
+		var info := SaveGame.slot_info(latest)
+		var when := Time.get_datetime_dict_from_unix_time(int(info["saved_at"]) + _utc_offset_s())
+		var stock: Dictionary = info["economy"]
+		text = "slot %d · %02d:%02d · iron %d · ice %d · lumenite %d" % [latest, when["hour"], when["minute"],
+				int(stock.get("iron", 0)), int(stock.get("ice", 0)), int(stock.get("lumenite", 0))]
+	_note.text = text
+	HudStyle.recolor(_note, HudStyle.AMBER if status in ["backup", "damaged", "newer"] else HudStyle.TEXT_DIM)
 
 
 func _add_item(id: String, text: String, action: Callable) -> void:

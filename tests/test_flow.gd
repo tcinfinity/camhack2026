@@ -113,7 +113,7 @@ func test_results_sieve_what_the_run_banked_and_save_it() -> void:
 	check(Economy.amount("iron") > 0, "sieved into the store")
 	var iron := Economy.amount("iron")
 	Economy.reset()
-	SaveGame.load_slot(SaveGame.AUTO_SLOT)
+	SaveGame.load_slot(SaveGame.current_slot)  # New game took the first empty slot
 	check_eq(Economy.amount("iron"), iron, "and saved")
 	await _skip(1)
 	check_eq(_main.step, "globe", "then the hub")

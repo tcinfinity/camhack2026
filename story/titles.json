@@ -4,7 +4,13 @@
 	"save_backup": {"text": "last save damaged · loads the one before"},
 	"save_damaged": {"text": "saved game damaged · start a new game"},
 	"save_newer": {"text": "saved by a newer version · cannot be loaded"},
-	"new_game_ask": {"text": "Start again? Your saved game will be replaced at the base."},
+	"new_game_ask": {"text": "Start again in slot %d? Its saved game will be replaced at the base."},
 	"new_game_keep": {"text": "Keep my game"},
-	"new_game_replace": {"text": "Start new game"}
+	"new_game_replace": {"text": "Start new game"},
+	"load_list": {"text": "Load game"},
+	"new_list": {"text": "New game · choose a slot"},
+	"slot_empty": {"text": "empty"},
+	"delete_ask": {"text": "Delete the game in slot %d? This cannot be undone."},
+	"delete_keep": {"text": "Keep it"},
+	"delete_yes": {"text": "Delete"}
 }
