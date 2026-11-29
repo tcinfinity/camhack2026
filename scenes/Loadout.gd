@@ -8,16 +8,19 @@ extends Control
 ## requirement. Surface runs also offer the armoury's weapons (modules marked
 ## "weapon"), locked until their buildings stand. Not in --demo.
 ##
+## Beside the lists a RoverPreview turns, wearing the picks.
+##
 ## Set `site_id` and `kind` before adding it to the tree.
 ## Run alone: tools/godot.sh --path . res://scenes/Loadout.tscn [-- --loadout-kind=dig]
 ## Capture:   ... -- --capture=out/loadout.png --capture-after=1 [--loadout-sample]
+##            [--loadout-fit=hauler,shield,cannon_id,echo_probe] (wears these)
 
 signal launch(site_id: String, kind: String)
 signal back
 
 const BG_TOP := Color("0a0f1a")
 const BG_BOTTOM := Color("03050a")
-const COLUMN_W := 344.0
+const COLUMN_W := 310.0
 const UNBANKED_WARNING := "Unbanked cargo is lost if the rover is destroyed"
 ## stat key -> how a module's bonus reads
 const BONUS_TEXT := {"shield": "absorbs an impact", "cargo": "cargo +%d", "battery": "battery +%d",
@@ -33,6 +36,7 @@ var _stats: Label
 var _estimate: Label
 var _cost: Label
 var _shortfall: Label
+var _preview: RoverPreview
 var _done := false
 var _t := 0.0
 
@@ -64,6 +68,11 @@ static func lock_reason(table: String, id: String) -> String:
 ## "consumable/<id>/add" | "/remove". Null if not on screen.
 func button(id: String) -> Button:
 	return _buttons.get(id)
+
+
+## The turning 3D rover.
+func preview() -> RoverPreview:
+	return _preview
 
 
 ## Pays for the loadout and emits `launch`. False if it cannot be afforded, or
@@ -144,7 +153,7 @@ func _build() -> void:
 	for side: String in ["left", "top", "right", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, int(HudStyle.INSET))
 	add_child(margin)
-	var page := _vbox(28)
+	var page := _vbox(18)
 	margin.add_child(page)
 
 	var head := _vbox(2)
@@ -160,18 +169,29 @@ func _build() -> void:
 	head.add_child(store)
 	page.add_child(head)
 
+	# two list columns, then the rover with what the craft comes to under it
 	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 32)
+	columns.add_theme_constant_override("separation", 20)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(columns)
-	columns.add_child(_chassis_column())
-	columns.add_child(_module_column())
+	var first := _vbox(16)
+	var second := _vbox(16)
+	columns.add_child(first)
+	columns.add_child(second)
+	first.add_child(_chassis_column())
+	second.add_child(_module_column())
 	if kind == "run" and not GameState.demo_mode:
-		columns.add_child(_weapon_column())
+		first.add_child(_weapon_column())
 	# Consumables are for digs, but anything still carried is in the price.
-	if kind == "dig" or not Loadout.consumables.is_empty():
-		columns.add_child(_consumable_column())
-	columns.add_child(_summary_column())
+	if kind == "dig":
+		first.add_child(_consumable_column())
+	elif not Loadout.consumables.is_empty():
+		second.add_child(_consumable_column())
+	var right := _vbox(14)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_child(_preview_frame())
+	right.add_child(_summary())
+	columns.add_child(right)
 
 	var foot := HBoxContainer.new()
 	foot.add_child(_text_button("back", "Back · esc", HudStyle.TEXT_DIM, back.emit))
@@ -180,6 +200,16 @@ func _build() -> void:
 	foot.add_child(gap)
 	foot.add_child(_text_button("launch", "Launch · space", HudStyle.CYAN, confirm))
 	page.add_child(foot)
+
+
+func _preview_frame() -> Control:
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", HudStyle.panel(HudStyle.BORDER, HudStyle.PANEL_BG, 2.0))
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview = RoverPreview.new()
+	frame.add_child(_preview)
+	return frame
 
 
 func _chassis_column() -> Control:
@@ -257,26 +287,40 @@ func _consumable_column() -> Control:
 	return col
 
 
-func _summary_column() -> Control:
-	var col := _column("This craft")
+## Under the preview: the craft, its price, and the risk.
+func _summary() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 24)
+	var craft := _summary_part(row, "This craft", 1.2)
 	_stats = _wrapped("", 17, HudStyle.TEXT)
-	col.add_child(_stats)
-	_estimate = _wrapped("", 17, HudStyle.TEXT_DIM)
+	craft.add_child(_stats)
+	_estimate = _wrapped("", HudStyle.SMALL, HudStyle.TEXT_DIM)
 	_estimate.visible = kind == "run"
-	col.add_child(_estimate)
-	col.add_child(HudStyle.label("Total cost", 13, HudStyle.TEXT_DIM, "caps"))
-	_cost = _wrapped("", 22, HudStyle.TEXT)
-	col.add_child(_cost)
+	craft.add_child(_estimate)
+	var total := _summary_part(row, "Total cost", 1.0)
+	_cost = _wrapped("", 20, HudStyle.TEXT)
+	total.add_child(_cost)
 	_shortfall = _wrapped("", HudStyle.SMALL, HudStyle.RED)
-	col.add_child(_shortfall)
-	col.add_child(_wrapped(UNBANKED_WARNING, 22, HudStyle.AMBER))
-	col.add_child(_wrapped("A lost rover takes its paid modules and chassis with it. "
+	total.add_child(_shortfall)
+	var risk := _summary_part(row, "Risk", 1.2)
+	risk.add_child(_wrapped(UNBANKED_WARNING, 19, HudStyle.AMBER))
+	risk.add_child(_wrapped("A lost rover takes its paid modules and chassis with it. "
 			+ "The Scrap Bot is always free.", HudStyle.SMALL, HudStyle.TEXT_DIM))
-	return col
+	return row
+
+
+func _summary_part(row: HBoxContainer, title: String, share: float) -> VBoxContainer:
+	var part := _vbox(4)
+	part.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	part.size_flags_stretch_ratio = share
+	part.add_child(HudStyle.label(title, 13, HudStyle.CYAN, "caps_bold"))
+	row.add_child(part)
+	return part
 
 
 func _refresh() -> void:
 	_store.show_stock(Economy.inventory())
+	_preview.show_loadout(Loadout.chassis, Loadout.modules, Loadout.consumables)
 
 	for id: String in _buttons:
 		if id.begins_with("chassis/"):
@@ -328,7 +372,7 @@ static func _vbox(separation: int) -> VBoxContainer:
 
 
 func _column(title: String) -> VBoxContainer:
-	var col := _vbox(10)
+	var col := _vbox(8)
 	col.custom_minimum_size.x = COLUMN_W
 	col.add_child(HudStyle.label(title, 13, HudStyle.CYAN, "caps_bold"))
 	return col
@@ -337,7 +381,7 @@ func _column(title: String) -> VBoxContainer:
 func _wrapped(content: String, size: int, color: Color) -> Label:
 	var l := HudStyle.label(content, size, color)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = COLUMN_W
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return l
 
 
@@ -345,11 +389,11 @@ func _wrapped(content: String, size: int, color: Color) -> Label:
 func _card(id: String, title: String, lines: Array, action: Callable) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE  # Space is Launch, never "press this card"
-	b.custom_minimum_size = Vector2(COLUMN_W, 40.0 + 22.0 * lines.size())
+	b.custom_minimum_size = Vector2(COLUMN_W, 34.0 + 20.0 * lines.size())
 	var text := _vbox(0)
 	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	text.offset_left = 14.0
-	text.offset_top = 7.0
+	text.offset_top = 5.0
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(HudStyle.label(title, 19, HudStyle.TEXT, "bold"))
 	for line: String in lines:
@@ -406,3 +450,22 @@ func _standalone_args() -> void:
 		Loadout.toggle_module("cargo_bay")
 		GameState.buildings = {"armoury": 1, "workshop": 1}  # some open, the rest locked
 		Loadout.toggle_module("rover_cannon")
+	var fit := GameState.arg_value("--loadout-fit")
+	if fit != "":
+		_wear_for_capture(fit.split(",", false))
+
+
+## --loadout-fit: everything built and paid for, then the named chassis, modules
+## and consumables picked.
+func _wear_for_capture(ids: PackedStringArray) -> void:
+	Economy.earn({"iron": 400, "ice": 200, "lumenite": 60, "rare": 5})
+	GameState.buildings = {"armoury": 3, "workshop": 3, "sensor_mast": 3, "optics_lab": 3,
+			"water_plant": 3, "comms_array": 3}
+	Loadout.from_dict({})
+	for id in ids:
+		if Loadout.table("chassis").has(id):
+			Loadout.set_chassis(id)
+		elif Loadout.table("modules").has(id):
+			Loadout.toggle_module(id)
+		else:
+			Loadout.set_consumable(id, 1)
