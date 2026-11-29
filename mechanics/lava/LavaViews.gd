@@ -7,6 +7,8 @@ const WARN := Color("ffe14d")   # warning markers: brighter than any lava behind
 const FLASH_HZ := 4.0
 const ARC_M := 14.0
 const LIFT := 0.1
+## How far beyond the road's edge a flow's source crack opens.
+const SOURCE_OUT_M := 1.6
 
 var _veil: MeshInstance3D
 
@@ -21,9 +23,8 @@ static func spec(type: String, lanes: Array[int], at: float, seconds: float,
 
 ## Flowing lava covering one lane from `from` to `to` metres (add it yourself).
 func patch(level: RunLevel, lane: int, from: float, to: float) -> MeshInstance3D:
-	return _sheet(level, RunRover.lane_x(lane), (from + to) * 0.5, Tuning.RUN_LANE_WIDTH - 0.3,
-		(to - from) * 0.5, VolcanicLook.lava_material("cinder", Tuning.RUN_LANE_WIDTH, 0.4),
-		LIFT + 0.02)
+	return LavaSheet.puddle(level, RunRover.lane_x(lane), (from + to) * 0.5,
+		Tuning.RUN_LANE_WIDTH * 0.5 - 0.15, (to - from) * 0.5)
 
 
 ## The node for a warned item; its parts are animated by animate() and strike().
@@ -42,8 +43,9 @@ func make(item: Dictionary, level: RunLevel) -> Node3D:
 				var mark := _sheet(level, x, at, Tuning.RUN_LANE_WIDTH - 0.4,
 					LavaRules.PATCH_HALF_M, _marker_material(), LIFT)
 				root.add_child(mark)
-				var patch := _sheet(level, x, at, Tuning.RUN_LANE_WIDTH - 0.5,
-					LavaRules.PATCH_HALF_M, VolcanicLook.lava_material("cinder", 2.5, 0.2), LIFT + 0.02)
+				var patch := LavaSheet.puddle(level, x, at, Tuning.RUN_LANE_WIDTH * 0.5 - 0.25,
+					LavaRules.PATCH_HALF_M)
+				patch.run(item["warned_at"], item["strike_at"], _end_of(item))
 				patch.visible = false
 				root.add_child(patch)
 				var body: Node3D = preload("res://art/lava_bomb.tscn").instantiate()
@@ -55,21 +57,18 @@ func make(item: Dictionary, level: RunLevel) -> Node3D:
 		"lava_flow":
 			var from_right: bool = item["side"] == "right"
 			var edge := Tuning.RUN_LANE_WIDTH * Tuning.RUN_LANES * 0.5
-			var width: float = Tuning.RUN_LANE_WIDTH * item["lanes"].size() + 2.0
+			var width: float = Tuning.RUN_LANE_WIDTH * item["lanes"].size()
 			var side := 1.0 if from_right else -1.0
-			var centre := side * (edge + 2.0 - width * 0.5)
-			var mark := _sheet(level, side * (edge - (width - 2.0) * 0.5), item["at"], width - 2.2,
+			var mark := _sheet(level, side * (edge - width * 0.5), item["at"], width - 0.2,
 				LavaRules.FLOW_HALF_M, _marker_material(), LIFT)
 			root.add_child(mark)
-			var flow := _sheet(level, centre, item["at"], width, LavaRules.FLOW_HALF_M,
-				VolcanicLook.lava_material("cinder", LavaRules.FLOW_HALF_M * 2.0, 2.2), LIFT + 0.02,
-				from_right)
+			# from a crack beyond that edge of the road to the last lane it closes
+			var flow := LavaSheet.flow(level, side * (edge + SOURCE_OUT_M),
+				side * (edge - width), item["at"], LavaRules.FLOW_HALF_M)
+			flow.run(item["warned_at"], item["strike_at"], _end_of(item))
 			root.add_child(flow)
 			root.set_meta("mark", mark)
 			root.set_meta("flow", flow)
-			root.set_meta("from", Vector3(side * width, 0.0, 0.0))
-			flow.position = root.get_meta("from")
-			flow.visible = false
 	return root
 
 
@@ -88,13 +87,9 @@ func animate(item: Dictionary, _level: RunLevel, origin: Vector3) -> void:
 					body.rotation = Vector3(k * 9.0, k * 5.0, 0.0)
 					_alpha(t["mark"], flash)
 		"lava_flow":
-			var flow: Node3D = view.get_meta("flow")
+			# the front itself is LavaSheet's, on the same clock
 			if item["state"] == LavaHazards.WARNED:
-				_alpha(view.get_meta("mark"), flash)
-			else:
-				# it pours across in the first moment, then holds
-				var pour := clampf((Link.now - item["strike_at"]) / Tuning.LAVA_POUR_S, 0.0, 1.0)
-				flow.position = (view.get_meta("from") as Vector3) * (1.0 - pour)
+				_alpha(view.get_meta("mark"), flash * 0.6)
 
 
 ## The bomb lands or the flow starts.
@@ -110,7 +105,6 @@ func strike(item: Dictionary) -> void:
 				view.add_child(_splash(t["end"]))
 		"lava_flow":
 			view.get_meta("mark").visible = false
-			view.get_meta("flow").visible = true
 
 
 ## The ash around the feed: a noisy veil a few metres ahead of the camera.
@@ -135,15 +129,19 @@ func veil(amount: float, camera: Camera3D) -> void:
 		_veil.global_transform = camera.global_transform.translated_local(Vector3(0.0, 0.0, -13.0))
 
 
+## When the rules stop hurting (drivers of their own may not say).
+static func _end_of(item: Dictionary) -> float:
+	var end: float = item.get("end_at", 0.0)
+	return end if end > item["strike_at"] else item["strike_at"] + LavaRules.duration(item["type"])
+
+
 func _ground(level: RunLevel, x: float, d: float) -> Vector3:
 	return Vector3(x, RunTerrain.height(level, x, d), -d)
 
 
 ## A strip following the ground, `width` across and 2 * `half` along the road.
-## UV.x runs along the road, UV.y in metres across, so lava flows sideways when
-## `reverse` picks the side it comes from.
 func _sheet(level: RunLevel, x: float, at: float, width: float, half: float, mat: Material,
-		lift: float, reverse := false) -> MeshInstance3D:
+		lift: float) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var columns := maxi(ceili(width / 0.6), 1)
@@ -154,8 +152,6 @@ func _sheet(level: RunLevel, x: float, at: float, width: float, half: float, mat
 					Vector2i(c, r), Vector2i(c + 1, r + 1), Vector2i(c + 1, r)]:
 				var px := x - width * 0.5 + width * v.x / columns
 				var d := at - half + 2.0 * half * v.y / rows
-				var along := px - x
-				st.set_uv(Vector2(float(v.y) / rows, -along if reverse else along))
 				st.add_vertex(Vector3(px, RunTerrain.height(level, px, d) + lift, -d))
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
