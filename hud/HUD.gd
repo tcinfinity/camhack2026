@@ -28,6 +28,7 @@ const STACK_GAP := 28.0 # mining: between the uplink queue and the status panel
 const CRAFT_NAMES := {"launch": "ROCKET", "landing": "LANDER", "dig": "DRILL BOT",
 		"dig_layers": "ROVER"}
 const BANNER_TOP := 34.0
+const RADIO_OVER_BAR := 18.0
 const BANNER_TOP_BOSS := 64.0   # under the boss bar
 const BANNER_TOP_TITLED := 112.0  # dig_layers: under DigHud's layer title
 const DIG_MAP_LEFT := 340.0  # dig_layers: right of the layer stack
@@ -446,7 +447,7 @@ func _place_weapons() -> void:
 	if _mode == "dig_layers":
 		_radio.bottom = 16.0
 	elif _weapons.visible:
-		_radio.bottom = _weapons.BOTTOM + _weapons.HEIGHT + 10.0
+		_radio.bottom = _weapons.BOTTOM + _weapons.HEIGHT + RADIO_OVER_BAR  # over the bar, its wash too
 	else:
 		_radio.bottom = _radio.BOTTOM
 

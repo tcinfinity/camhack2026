@@ -117,3 +117,22 @@ func test_the_boss_bar_drains_across_the_phases() -> void:
 	arena.fight.skip_to(Fight.STATIC)
 	_run(0.2)
 	check(bar.health() <= 0.75, "a phase gone")
+
+
+func test_the_radio_line_never_sits_on_the_weapons_bar() -> void:
+	HUD.clear()
+	HUD.set_mode("boss")
+	HUD.set_weapons([{"id": "earth_missiles", "name": "Missiles", "key": "1 2 3", "ready": 1.0,
+		"count": 3, "available": true, "lands_in": 4.2},
+		{"id": "laser_array", "name": "Laser", "key": "1 2 3", "ready": 0.3, "count": -1,
+		"available": false, "lands_in": -1.0}])
+	HUD._radio.show_line("It's flooding your feed with copies. Fire the laser only at the one the Solkin mark, and only then.", 2.0)
+	HUD._radio.place()
+	var bar: Control = HUD._weapons
+	var radio: Control = HUD._radio
+	check(radio.position.y + radio.size.y <= bar.position.y - 8.0, "a two-line radio line ends above the bar")
+	check(bar.SLOT_W >= 124.0 and bar.RING_R >= 22.0, "larger slots")
+	var wash: Rect2 = bar.wash_rect()
+	check(wash.encloses(Rect2(Vector2.ZERO, bar.size)), "the wash reaches past every slot")
+	check(wash.end.y >= bar.size.y + bar.BOTTOM - 0.5, "down to the screen edge")
+	HUD.clear()
