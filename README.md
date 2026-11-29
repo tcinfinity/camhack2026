@@ -16,6 +16,15 @@ You are mission control on Earth, driving a rover on Mars. Every order takes tim
 | **The chase: lead it into the strike** | **Final boss: The Silence** |
 | ![Chase](docs/media/chase.webp) | ![Final boss](docs/media/final-boss.webp) |
 
+## Sites
+
+Each site has its own ground, hazards and ores. The surface run above is on Deep Canyon.
+
+| Plains of Dust | Polar Rim | Ash Ridge |
+|---|---|---|
+| ![Surface run on the Plains of Dust](docs/media/site-plains-of-dust.webp) | ![Surface run on the Polar Rim](docs/media/site-polar-rim.webp) | ![Surface run on Ash Ridge](docs/media/site-ash-ridge.webp) |
+| Open dunes and dust devils. First vantrium | Ice underfoot, blizzards and cold. Mostly water ice, with areite | Volcanic ground, eruptions and lava flows. The only surface solite |
+
 ## Building from source
 
 The video is live by default and only commands are delayed (`Tuning.FEED_DELAY = 0`; F9 changes it in play).
