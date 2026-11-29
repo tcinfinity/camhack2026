@@ -1,0 +1,153 @@
+extends "res://tests/TestCase.gd"
+## The full-game soak driver (tools/FullPlaythrough.gd): what it accepts as a
+## step of CB-005's arc, how it reports one that is missing, and that a real
+## child run gets from New Game to the first such report with no errors.
+
+const Driver := preload("res://tools/FullPlaythrough.gd")
+
+var _snapshot := {}
+var _results := {}
+
+
+func before() -> void:
+	_snapshot = SaveGame.snapshot()
+	_results = GameState.results.duplicate(true)
+	SaveGame.new_game()
+	GameState.results = {}
+
+
+func after() -> void:
+	SaveGame.restore(_snapshot)
+	GameState.results = _results
+
+
+func _driver(keep_going := false) -> Node:
+	var d: Node = Driver.new()
+	d.keep_going = keep_going
+	d.quiet = true
+	return d
+
+
+## New Game to the hub, as Main reports it.
+func _to_hub(d: Node) -> void:
+	d.on_step("splash", "launch")
+	GameState.results["launch"] = {}
+	d.on_step("launch", "card:after_launch")
+	d.on_step("card:after_launch", "landing")
+	GameState.results["landing"] = {}
+	d.on_step("landing", "arrival")
+	d.on_step("arrival", "globe")
+
+
+func _first_run(d: Node, lessons: int) -> void:
+	d.on_step("loadout", "run")
+	for i in lessons:
+		d.on_lesson("lesson_%d" % i)
+	GameState.results["run"] = {"reason": "returned", "site_id": "deep_canyon"}
+	d.on_step("run", "results:run")
+
+
+func test_the_opening_is_reached_in_order() -> void:
+	var d := _driver()
+	_to_hub(d)
+	check_eq(d.current(), "first_run_teaching")
+	check_eq(d.reached, ["new_game", "launch", "landing", "base_arrival"])
+	check_eq(d.exit_code, -1, "still going")
+	d.free()
+
+
+func test_a_first_run_that_teaches_nothing_stops_the_soak() -> void:
+	var d := _driver()
+	_to_hub(d)
+	_first_run(d, 0)
+	check_eq(d.missing.keys(), ["first_run_teaching"])
+	check_eq(d.exit_code, 2)
+	check(d.lines.any(func(l: String) -> bool: return l.begins_with("FULL MISSING first_run_teaching: ")),
+			"the line names the step")
+	d.free()
+
+
+func test_the_launch_lessons_do_not_count_as_the_runs() -> void:
+	var d := _driver()
+	d.on_lesson("throttle")
+	_to_hub(d)
+	_first_run(d, 0)
+	check_eq(d.missing.keys(), ["first_run_teaching"])
+	d.free()
+
+
+func test_a_first_run_that_ends_at_the_hub_has_no_cave_entrance() -> void:
+	var d := _driver()
+	_to_hub(d)
+	_first_run(d, 3)
+	Economy.earn({"iron": 5})
+	d.on_step("results:run", "globe")
+	check_eq(d.missing.keys(), ["cave_entrance"])
+	check("first_run_iron_only" in d.reached, "iron only was fine")
+	d.free()
+
+
+func test_keep_going_reports_each_missing_step_and_carries_on() -> void:
+	var d := _driver(true)
+	_to_hub(d)
+	_first_run(d, 0)
+	Economy.earn({"iron": 5, "lumenite": 1})
+	d.on_step("results:run", "globe")
+	check_eq(d.missing.keys(), ["first_run_teaching", "first_run_iron_only", "cave_entrance"])
+	check_eq(d.current(), "first_dig")
+	check_eq(d.exit_code, -1)
+	d.free()
+
+
+func test_a_step_not_reached_within_its_runs_is_reported_with_why() -> void:
+	var d := _driver()
+	d.skip_to("first_upgrade")
+	for i in d.budget("first_upgrade") + 1:
+		d.on_step("run", "results:run")
+	check_eq(d.missing.keys(), ["first_upgrade"])
+	check(str(d.missing.get("first_upgrade")).contains("Optics Lab"), "says what blocks the build")
+	d.free()
+
+
+func test_the_hub_builds_what_the_step_needs_once_it_can() -> void:
+	var d := _driver()
+	d.skip_to("first_upgrade")
+	check_eq(d.plan_hub()["do"], "launch", "nothing to build with yet")
+	Economy.earn({"iron": 30, "lumenite": 6})
+	check_eq(d.plan_hub(), {"do": "build", "id": "optics_lab"})
+	d.free()
+
+
+## The child stops at its first missing step (exit 2) or, once the arc is whole,
+## finishes it (exit 0). Either way the opening plays and nothing errors.
+func test_full_soak_plays_the_real_flow_and_names_where_it_stops() -> void:
+	var out: Array = []
+	var args := PackedStringArray([
+		"--headless", "--fixed-fps", "60", "--path", ProjectSettings.globalize_path("res://"),
+		"--", "--full", "--autoplay", "--soak",
+	])
+	var code := OS.execute(OS.get_executable_path(), args, out, true)
+	var log_text: String = "\n".join(out)
+	for bad: String in ["SCRIPT ERROR", "ERROR:", "Parse Error"]:
+		check(not log_text.contains(bad), "log has no '%s'" % bad)
+	for id: String in ["new_game", "launch", "landing", "base_arrival"]:
+		check(log_text.contains("FULL step %s " % id), id + " reached")
+	check(code == 0 or code == 2, "exit code %d" % code)
+	check_eq(log_text.contains("FULL MISSING "), code == 2, "a stop is named")
+
+
+## The first run ends itself at the cave: RETURN would cut it short.
+func test_return_is_never_called_on_the_tutorial_run() -> void:
+	var run := TutorialRun.new()
+	check(not Driver.may_call_return(run), "the tutorial")
+	run.tutorial = false
+	check(Driver.may_call_return(run), "an ordinary run")
+	run.free()
+
+
+class TutorialRun:
+	extends Node
+	var tutorial := true
+
+	func is_tutorial() -> bool:
+		return tutorial
