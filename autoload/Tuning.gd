@@ -196,6 +196,12 @@ const ARRIVAL_ORBIT_DEMO_S := 1.5
 ## Mission-elapsed seconds on the clock in each part (about 203 days out).
 const ARRIVAL_MET := {"approach": 17560800.0, "burn": 17568000.0, "orbit": 17571600.0}
 const MARS_QUALITY := 0.3             # camera quality at Mars
+# Entry cutscene and "prepare for landing", before the landing controls.
+const ENTRY_S := 8.0
+const ENTRY_DEMO_S := 3.5
+const ENTRY_PREPARE_S := 4.0
+const ENTRY_PREPARE_DEMO_S := 2.5
+const LANDING_QUALITY := 0.25         # camera quality on the way down
 const EARTH_SHAKE_M := 0.5           # camera shake at full thrust on the pad
 const EARTH_FADE_IN_S := 0.6         # the tutorial fades in after the Earth part
 

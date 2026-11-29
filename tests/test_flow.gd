@@ -148,6 +148,7 @@ func test_the_tutorial_card_leads_to_the_landing_and_then_the_hub() -> void:
 
 func test_a_hard_landing_costs_one_hull_once() -> void:
 	await _skip_to("landing")
+	_main._mission._take_control()   # past the entry cutscene
 	# Dropped from just above the ground, fast enough to be hard but not a crash.
 	var sim: LandingSim = _main._mission._sim
 	sim.gusts = false
