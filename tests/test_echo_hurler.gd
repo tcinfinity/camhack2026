@@ -145,6 +145,49 @@ func test_encounters_need_chapter_3_and_grow_likelier_with_distance() -> void:
 	check(near > 0.0 and far > near and far < 1.0, "%.2f then %.2f" % [near, far])
 
 
+# Review #173, latent: the view drops its rocks and brackets on `ended`
+func test_a_rover_lost_mid_attack_ends_the_encounter() -> void:
+	hurler.start(30.0)
+	_tick(Tuning.ECHO_FIRST_ATTACK_S + 0.5)
+	check(not hurler.director.pending().is_empty(), "an attack is in the air")
+	rover.hull = 1
+	rover.damage()
+	_tick(0.5)
+	check_eq(_ended, [false], "ended once, not driven off")
+	check_eq(GameState.echo_shards, _shards, "no shard")
+
+
+# Review #173, latent: on ice a lane change waits for the patch exit
+func test_a_boulder_seen_just_on_ice_can_still_be_dodged_by_lane() -> void:
+	for d: float in [1.0, 2.2]:
+		for f: float in [0.0, d]:
+			Tuning.FEED_DELAY = f
+			Link.reset(d)
+			var icy := IceRover.new()
+			icy.ice = IceTrack.new()
+			var warned: Array[Dictionary] = []
+			var collect := func(h: Dictionary) -> void: warned.append(h)
+			hurler.warned.connect(collect)
+			hurler.start(40.0)
+			while warned.is_empty():
+				Link.advance(DT)
+				hurler.tick(icy)
+			hurler.warned.disconnect(collect)
+			# the command lands 1.5 s after the soonest it could, as the longest patch starts
+			_drive(icy, f + d + 1.5)
+			icy.ice.add([{"lane": icy.lane, "at": icy.distance,
+				"length": icy.speed * Tuning.ICE_PATCH_MAX_SECONDS, "surface": "ice"}])
+			icy.apply({"type": "lane_left"})
+			_drive(icy, float(warned[0]["strike_at"]) - Link.now - DT)
+			check(not hurler.hits(warned[0], icy), "d %.1f f %.1f: out of the lane" % [d, f])
+
+
+func _drive(r: RunRover, seconds: float) -> void:
+	for i in roundi(seconds / DT):
+		Link.advance(DT)
+		r.step(DT)
+
+
 func _boulder() -> Dictionary:
 	return {"type": "boulder", "lane": rover.occupied_lane()}
 
