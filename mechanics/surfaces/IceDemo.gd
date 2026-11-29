@@ -77,7 +77,6 @@ func _ready() -> void:
 	HUD.set_telemetry_anchor(_rover_view)
 	HUD.set_objective("POLAR RIM", "Set lane and speed before the ice")
 	Link.reset(DELAY)
-	Link.downlink_scale = Tuning.FEED_DELAY / DELAY   # 0: live feed (CB-003 §0)
 	_markers = IceMarkers.new()
 	_markers.level = _level
 	_markers.ice = track
