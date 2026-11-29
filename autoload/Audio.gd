@@ -407,6 +407,8 @@ func _sfx_stream(id: String) -> AudioStream:
 				stream = _wav([[523.0, 0.06, 0.4], [659.0, 0.06, 0.4], [784.0, 0.06, 0.4], [1046.0, 0.14, 0.4]], "sine")
 			"upload":
 				stream = _wav([[400.0, 0.08, 0.35], [600.0, 0.08, 0.35], [900.0, 0.08, 0.35], [1200.0, 0.12, 0.35]], "square")
+			"uplink":   # cargo safe in orbit: two rising notes, the second ringing on
+				stream = _wav([[784.0, 0.11, 0.4], [1175.0, 0.09, 0.45], [1175.0, 0.2, 0.25]], "sine")
 			"coin":
 				stream = _wav([[1318.5, 0.035, 0.3], [1975.5, 0.11, 0.25]], "sine")
 			"chime":
