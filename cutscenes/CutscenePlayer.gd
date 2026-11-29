@@ -269,7 +269,10 @@ func _apply_glitch() -> void:
 func _build_world() -> void:
 	_feed = FeedView.new()
 	add_child(_feed)
-	match str(script_.data.get("set", "roadside")):
+	var place := str(script_.data.get("set", "roadside"))
+	if place in ["roadside", "ridge"]:
+		_feed.set_quality(1.0)  # the surface run's picture, whatever the camera tier
+	match place:
 		"roadside":
 			_feed.world.add_child(RoadsideSet.build())
 		"ridge":
@@ -293,7 +296,8 @@ func _build_world() -> void:
 				node = EchoActor.new()
 			"martian":
 				node = MartianModel.make(str(a.get("model", "")),
-						float(a.get("model_height", EchoActor.HEIGHT)), float(a.get("model_turn", 0.0)))
+						float(a.get("model_height", EchoActor.HEIGHT)), float(a.get("model_turn", 0.0)),
+						str(a.get("pose", "")))
 			"wreck":
 				node = WreckActor.new(str(a.get("model", "")),
 						float(a.get("model_height", EchoActor.HEIGHT)), float(a.get("model_turn", 0.0)))

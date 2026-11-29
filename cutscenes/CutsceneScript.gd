@@ -12,6 +12,7 @@ extends RefCounted
 ##   "actors":    [{"id", "kind": "solkin"|"echo"|"martian"|"wreck"|"rover"|"rock", "spawn": t,
 ##                  "model": glb or scene for martian / wreck (placeholder until it exists),
 ##                  "model_height" m, "model_turn" deg to face +Z,
+##                  "pose": "watch"|"point"|"lean"|"crouch" for a martian,
 ##                  "leave": t, "scale": 1.0,
 ##                  "keys": [{"t", "pos", "yaw" deg, "gesture" 0..1, "flicker" 0..1}]}],
 ##   "subtitles": [{"t", "dur", "speaker", "text"}],
