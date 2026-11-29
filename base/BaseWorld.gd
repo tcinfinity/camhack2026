@@ -20,6 +20,10 @@ const LIGHT_DIR := Vector3(0.292, 0.2, -0.956)  # a little higher, so the ground
 var camera: Camera3D
 var environment: Environment
 var time := 0.0
+var highlighted := ""  # plot id
+var previewed := ""    # "building:tier:plot"
+var _highlight: Node3D
+var _preview: Node3D
 var _sun: DirectionalLight3D
 var _sky := ShaderMaterial.new()
 var _plots := {}   # id -> Node3D holding the plot's current look
@@ -60,27 +64,69 @@ func _process(delta: float) -> void:
 		set_night(0.5 - 0.5 * cos(TAU * time / DAY_PERIOD_S))
 
 
-## Shows `tier` (0 = nothing built) on the plot; `constructing` adds the scaffold
-## and hologram for the next one.
-func set_building(id: String, tier: int, constructing: bool) -> void:
-	if not _plots.has(id):
+## Shows `tier` (0 = nothing built) of `id` on `plot` (its own by default);
+## `constructing` adds the scaffold and hologram for the next one.
+func set_building(id: String, tier: int, constructing: bool, plot := "") -> void:
+	var at := plot if plot != "" else id
+	if not _plots.has(at):
 		return
 	var state := "scaffold" if constructing else ("tier%d" % tier if tier > 0 else "empty")
-	var key := "%s:%d" % [state, tier]
-	var holder: Node3D = _plots[id]
+	var key := "%s:%s:%d" % [id, state, tier]
+	var holder: Node3D = _plots[at]
 	if holder.get_meta("key", "") == key:
 		return
 	holder.set_meta("key", key)
-	_states[id] = state
+	_states[at] = state
 	for child in holder.get_children():
 		holder.remove_child(child)
 		child.free()
 	if tier > 0:
-		holder.add_child(BaseArt.building(id, tier))
+		holder.add_child(BaseArt.building(id, tier, at))
 	if constructing:
-		holder.add_child(BaseArt.scaffold(id, tier > 0))
+		holder.add_child(BaseArt.scaffold(id, tier > 0, at))
 	elif tier == 0:
-		holder.add_child(BaseArt.empty_plot(id))
+		holder.add_child(BaseArt.empty_plot(at))
+
+
+## Lights the outline of `plot`; "" for none.
+func highlight(plot: String) -> void:
+	if plot == highlighted:
+		return
+	highlighted = plot
+	_free(_highlight)
+	_highlight = null
+	if _plots.has(plot):
+		_highlight = BaseArt.highlight(plot)
+		add_child(_highlight)
+
+
+## Shows the hologram of `id` at `tier` on `plot`; "" takes it away.
+func preview(id: String, tier := 1, plot := "") -> void:
+	var key := "%s:%d:%s" % [id, tier, plot] if id != "" else ""
+	if key == previewed:
+		return
+	previewed = key
+	_free(_preview)
+	_preview = null
+	if id != "":
+		_preview = BaseArt.preview(id, tier, plot if plot != "" else id)
+		add_child(_preview)
+
+
+func _free(node: Node3D) -> void:
+	if node != null:
+		remove_child(node)
+		node.free()
+
+
+## Where `point` is drawn in a viewport of `pixels`, as 0..1 of it. Not
+## Camera3D.unproject_position: that is wrong vertically for this off-centre
+## (frustum) camera, by about 100 px at 900 lines.
+func screen_uv(point: Vector3, pixels: Vector2) -> Vector2:
+	var local := camera.transform.affine_inverse() * point
+	var on := Vector2(local.x, local.y) * (camera.near / -local.z) - camera.frustum_offset
+	var view := Vector2(camera.size, camera.size * pixels.y / pixels.x)
+	return Vector2(0.5 + on.x / view.x, 0.5 - on.y / view.y)
 
 
 func state_of(id: String) -> String:

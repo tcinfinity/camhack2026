@@ -29,6 +29,8 @@ func button(tab: String) -> Button:
 	return _buttons.get(tab)
 
 
+## CB-005: no UPGRADES before the base opens (the first lumenite).
 func show_active(active: String) -> void:
+	_buttons["upgrades"].visible = Buildings.open()
 	for tab: String in _buttons:
 		_buttons[tab].add_theme_color_override("font_color", HudStyle.CYAN if tab == active else HudStyle.TEXT)

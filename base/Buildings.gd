@@ -12,8 +12,8 @@ extends Node
 ##   flag, flag_text   a story or Earth-shipment gate (a StoryDirector flag)
 ##   plots      (Command Hab) how many other buildings may stand
 
-## CB-005: the base can be built on once lumenite has been found. Set by the
-## first dig; holding any lumenite sets it too (open()).
+## CB-005: the base can be built on once lumenite has been found. open() sets it
+## once a dig is done ("dig_done", the dig that discovers it) or any is held.
 const OPEN_FLAG := "lumenite_found"
 ## Plots whose buildings can trade places. A plot is named after the building
 ## that stands on it by default (BaseArt.PLOTS). A district has as many plots as
@@ -56,7 +56,8 @@ func tier(id: String) -> int:
 func open() -> bool:
 	if StoryDirector.flag(OPEN_FLAG):
 		return true
-	if Economy.amount("lumenite") <= 0 and GameState.buildings.is_empty():
+	if not StoryDirector.flag("dig_done") and Economy.amount("lumenite") <= 0 \
+			and GameState.buildings.is_empty():
 		return false
 	StoryDirector.set_flag(OPEN_FLAG)
 	return true
