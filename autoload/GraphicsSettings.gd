@@ -3,29 +3,57 @@ extends RefCounted
 ## The player's graphics, frame-rate and volume settings: saved to user://settings.cfg and
 ## applied to the window and the renderer. The Esc menu (SettingsMenu) edits them.
 ##
-## Quality presets only change how expensive the effects are (shadow maps, ambient
-## occlusion, volumetric fog, glow); which effects are on stays with the camera
-## tiers (Tuning.CAMERA_TIERS), so the Mk I feed keeps its look on every preset.
+## Quality presets set how expensive the renderer is (shadow maps, ambient
+## occlusion, volumetric fog, glow, depth of field) and the least picture
+## quality the camera feeds show (`look_tier`): the rover's own camera (Mk I-IV)
+## still names the feed and sets its glitches, but the picture is drawn at
+## least at LOOK_FLOOR's tier: Low as the camera is (Mk I stays PS1), Medium at
+## least Mk II, High at least Mk III, Ultra always native HDR.
+## - Low: no ambient occlusion or volumetric fog, plain ground, thin dust, FXAA.
+## - Medium: cheap ambient occlusion and fog, ground without the finest grain.
+## - High: the look the game was tuned at (the default).
+## - Ultra: High plus bounce light, a wide sun bloom, aerial haze, far depth of
+##   field, 4x MSAA, Martian dirt on the ground (clods, dust drifts, dried-mud
+##   cracks), tyre tracks, dirt kicked off the wheels and blowing ground dust.
+## Every part of the game follows it: MarsEnvironment (all Mars scenes), FeedView
+## and the Run's look nodes read `level()`; GraphicsQuality (owned by
+## SettingsMenu) does the rest: other scenes' environments, every particle
+## emitter, lamp shadows, mesh LOD and the 3D views' MSAA. A change re-sends
+## GameState.camera_tier_changed so every look re-applies in its usual order
+## (rig first, then the scene's own tweaks, then GraphicsQuality, deferred).
+## `--graphics=low|medium|high|ultra` picks a level for one session (captures).
 ## Resolution scale applies where the camera renders at native size (Mk IV, the
 ## launch, the globe), never to the low-resolution feeds.
 
 const PATH := "user://settings.cfg"
 const QUALITY_NAMES: Array[String] = ["Low", "Medium", "High", "Ultra"]
+const LOW := 0
+const MEDIUM := 1
+const HIGH := 2
+const ULTRA := 3
 const SCALES: Array[float] = [0.5, 0.67, 0.75, 0.85, 1.0]
 const FPS_CAPS: Array[int] = [30, 60, 90, 120, 144, 165, 240, 0]  # 0 = unlimited
 const DISPLAY_NAMES: Array[String] = ["Windowed", "Fullscreen"]
 
+## Per quality: the least camera tier the picture is drawn at (see look_tier).
+const LOOK_FLOOR: Array[int] = [1, 2, 3, 4]
+
 ## Per quality: shadow atlas size, soft shadow filter, SSAO quality and half
-## size, volumetric fog froxel size and depth, bicubic glow upscale.
+## size, volumetric fog froxel size and depth, bicubic glow upscale, depth of
+## field blur quality, and the share of dust particles drawn.
 const PRESETS: Array[Dictionary] = [
 	{"shadow_size": 1024, "shadow_soft": RenderingServer.SHADOW_QUALITY_HARD,
-		"ssao": RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, "ssao_half": true, "fog": 32, "glow_bicubic": false},
+		"ssao": RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, "ssao_half": true, "fog": 32, "glow_bicubic": false,
+		"dof": RenderingServer.DOF_BLUR_QUALITY_VERY_LOW, "particles": 0.4},
 	{"shadow_size": 2048, "shadow_soft": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,
-		"ssao": RenderingServer.ENV_SSAO_QUALITY_LOW, "ssao_half": true, "fog": 48, "glow_bicubic": false},
+		"ssao": RenderingServer.ENV_SSAO_QUALITY_LOW, "ssao_half": true, "fog": 48, "glow_bicubic": false,
+		"dof": RenderingServer.DOF_BLUR_QUALITY_LOW, "particles": 0.7},
 	{"shadow_size": 4096, "shadow_soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
-		"ssao": RenderingServer.ENV_SSAO_QUALITY_MEDIUM, "ssao_half": true, "fog": 64, "glow_bicubic": true},
+		"ssao": RenderingServer.ENV_SSAO_QUALITY_MEDIUM, "ssao_half": true, "fog": 64, "glow_bicubic": true,
+		"dof": RenderingServer.DOF_BLUR_QUALITY_MEDIUM, "particles": 1.0},
 	{"shadow_size": 8192, "shadow_soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
-		"ssao": RenderingServer.ENV_SSAO_QUALITY_HIGH, "ssao_half": false, "fog": 128, "glow_bicubic": true},
+		"ssao": RenderingServer.ENV_SSAO_QUALITY_HIGH, "ssao_half": false, "fog": 128, "glow_bicubic": true,
+		"dof": RenderingServer.DOF_BLUR_QUALITY_HIGH, "particles": 1.0},
 ]
 
 ## The settings in use (loaded on first access).
@@ -34,6 +62,7 @@ static var current: GraphicsSettings:
 		if current == null:
 			current = GraphicsSettings.new()
 			current.load_file()
+			current._arg_override()
 		return current
 
 var quality := 2          # index into QUALITY_NAMES; High = Godot's defaults
@@ -43,6 +72,38 @@ var vsync := true
 var max_fps := 0          # 0 = unlimited (VSync still caps it when on)
 var show_fps := false
 var volumes := AudioSettings.defaults()  # channel -> 0..1, see AudioSettings
+var _applied_quality := -1  # the quality the looks were last re-applied at
+
+
+## The quality in use (LOW .. ULTRA).
+static func level() -> int:
+	return current.quality
+
+
+## The camera tier to DRAW for the rover's camera `tier` at this quality: the
+## feed's size and post, the lighting rig and every tier-dependent look use it.
+## The tier itself (GameState.camera_tier) still names the camera on the HUD
+## and sets its glitch rate.
+static func look_tier(tier: int) -> int:
+	return clampi(maxi(tier, LOOK_FLOOR[current.quality]), 1, 4)
+
+
+## The share (0-1) of ambient and wheel dust particles to draw at this quality.
+static func particle_share() -> float:
+	return float(PRESETS[current.quality]["particles"])
+
+
+## --graphics=low|medium|high|ultra (or 0-3) picks the quality for this session
+## (captures and side-by-side checks); the saved file is not changed by it.
+func _arg_override() -> void:
+	var v := GameState.arg_value("--graphics").to_lower()
+	if v == "":
+		return
+	var i := QUALITY_NAMES.find(v.capitalize())
+	if i == -1 and v.is_valid_int():
+		i = int(v)
+	if i >= 0 and i < QUALITY_NAMES.size():
+		quality = i
 
 
 func load_file(path := PATH) -> void:
@@ -83,6 +144,7 @@ func apply(tree: SceneTree) -> void:
 	RenderingServer.environment_set_ssao_quality(p["ssao"], p["ssao_half"], 0.5, 2, 50.0, 300.0)
 	RenderingServer.environment_set_volumetric_fog_volume_size(p["fog"], p["fog"])
 	RenderingServer.environment_glow_set_use_bicubic_upscale(p["glow_bicubic"])
+	RenderingServer.camera_attributes_set_dof_blur_quality(p["dof"], quality >= HIGH)
 	Engine.max_fps = max_fps
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(
@@ -97,6 +159,13 @@ func apply(tree: SceneTree) -> void:
 		scale_viewport(tree.root, true)
 		for feed: Node in tree.get_nodes_in_group(FeedView.GROUP):
 			(feed as FeedView).apply_render_scale()
+	if quality != _applied_quality:
+		var first := _applied_quality == -1
+		_applied_quality = quality
+		if not first:
+			# Every look listens to the tier signal in a fixed order (the rig, then
+			# the scene's tweaks); re-sending it re-applies them all at this quality.
+			GameState.camera_tier_changed.emit(GameState.camera_tier)
 
 
 ## Sets `vp`'s 3D resolution scale: the setting when `native`, else 1 (a feed

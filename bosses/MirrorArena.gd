@@ -7,6 +7,13 @@ extends Mission
 ## Run:     tools/godot.sh --path . res://bosses/MirrorArena.tscn [-- --autoplay]
 ## Keys:    A/D change lane · C dig a trench · 1 2 3 fire the cannon down a lane
 ## Options: --trust=<n> (default 1), --feed-delay=<s>, --camera-tier=N
+##
+## Graphics quality (BossLook "canyon", on top of MarsEnvironment): Low is a
+## clean, crisp canyon with few motes; Medium adds soft bloom, ambient
+## occlusion and light shafts; High has the Mirror's glass mirror the sky and
+## its core light the road; Ultra is the warm hazy showpiece: cream aerial haze,
+## a big sun bloom, thick shafts, glinting dust, drifting dust banks, tyre
+## tracks and dirt off the wheels. Hits burst into sparks and light from Medium.
 
 const MirrorFight := preload("res://bosses/MirrorFight.gd")
 const MirrorFigure := preload("res://bosses/MirrorFigure.gd")
@@ -14,7 +21,8 @@ const MirrorView := preload("res://bosses/MirrorView.gd")
 const Ghost := preload("res://bosses/Ghost.gd")
 const ROVER := preload("res://art/rover.tscn")
 const BOSS := "mirror"
-const ROAD_AHEAD_M := 240.0
+const ROAD_AHEAD_M := 240.0      # trenches are laid this far ahead
+const VIEW_AHEAD_M := 600.0      # the road is drawn this far ahead: a long, clear view
 const ROAD_BEHIND_M := 30.0
 const ATTACKS_FOR_S := 3600.0   # the Mirror never retreats
 const AUTOPLAY_MARGIN_S := 0.2
@@ -41,6 +49,8 @@ var _mark := Node3D.new()
 var _mark_track := -1
 var _frame := Node3D.new()     # rides with the drawn rover: combat space
 var _camera: Camera3D
+var _dust := RunDust.new()
+var _look := BossLook.new()
 var _chunk := {}
 var _trenches_to := 0.0
 var _shown_hp := 0.0
@@ -130,6 +140,7 @@ func _process(delta: float) -> void:
 	_stream_road(d)
 	_frame.position.z = -d
 	_rover_view.position = at
+	_dust.follow(at, Tuning.RUN_SPEEDS[rover.speed_step], false)
 	_camera.position = Vector3(at.x * Tuning.RUN_CAM_LANE_FOLLOW, 6.2, at.z + 9.5)
 	_draw_figures(seen_at, d)
 	_view.thrower = _figures[0].position + Vector3.UP * MirrorFigure.HEIGHT
@@ -194,7 +205,7 @@ func _lay_trenches() -> void:
 
 
 func _stream_road(d: float) -> void:
-	while _road_to < d + ROAD_AHEAD_M:
+	while _road_to < d + VIEW_AHEAD_M:
 		_road.add_range(_level.road_snapshot(), _road_to, _road_to + Tuning.RUN_ROAD_CHUNK_M, false)
 		_road_to += Tuning.RUN_ROAD_CHUNK_M
 	_road.prune(d - ROAD_BEHIND_M)
@@ -281,6 +292,8 @@ func _update_hud(seen_at: float) -> void:
 		"speed_steps": Tuning.RUN_SPEEDS.size()})
 
 
+## A shell going off: a glowing ball; from Medium up also sparks and light
+## (ChaseHit), with no shake.
 func _burst(at: Vector3) -> void:
 	var mat := ArtKit.material(Color("ffb06a"), 0.6, 0.0, 2.5)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -291,19 +304,19 @@ func _burst(at: Vector3) -> void:
 	tween.tween_property(ball, "scale", Vector3.ONE * 1.4, 0.4).set_ease(Tween.EASE_OUT)
 	tween.tween_property(mat, "albedo_color:a", 0.0, 0.4)
 	tween.chain().tween_callback(ball.queue_free)
+	if GraphicsSettings.level() >= GraphicsSettings.MEDIUM:
+		ChaseHit.spawn(_feed.world, at - Vector3.UP * ChaseHit.HEIGHT, false, _feed.glitch)
 
 
 func _build_world() -> void:
 	_feed = FeedView.new()
 	add_child(_feed)
 	var world := _feed.world
-	var env := MarsEnvironment.new()
-	env.fog_begin = 70.0
-	env.fog_end = 320.0
+	var env := MarsEnvironment.new()   # BossLook sets the fog: far out, clear air
 	world.add_child(env)
 	world.add_child(_road)
-	_road.start(_level, -ROAD_BEHIND_M, ROAD_AHEAD_M, -ROAD_BEHIND_M, ROAD_AHEAD_M, false)
-	_road_to = ROAD_AHEAD_M
+	_road.start(_level, -ROAD_BEHIND_M, VIEW_AHEAD_M, -ROAD_BEHIND_M, ROAD_AHEAD_M, false)
+	_road_to = VIEW_AHEAD_M
 	world.add_child(_view)
 	for i in Tuning.RUN_LANES:
 		var figure: Node3D = MirrorFigure.new()
@@ -327,6 +340,21 @@ func _build_world() -> void:
 	_frame.add_child(markers)
 	_camera = Camera3D.new()
 	_camera.fov = 64.0
+	_camera.far = 1500.0
 	world.add_child(_camera)
 	_camera.look_at_from_position(Vector3(0.0, 6.2, 9.5), Vector3(0.0, 1.6, -14.0))
 	_camera.current = true
+	# The air and the look by graphics quality, after the rig (see the top).
+	var air := RunAtmosphere.new()
+	air.ground_y = 0.0
+	world.add_child(air)
+	air.setup(env, _camera)
+	world.add_child(_dust)
+	world.add_child(_look)
+	_look.applied.connect(_on_look_applied)
+	_look.setup(env, _camera, "canyon")
+
+
+func _on_look_applied(quality: int) -> void:
+	for figure in _figures:
+		figure.set_quality(quality)

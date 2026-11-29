@@ -5,7 +5,7 @@
 	"run_sites": ["ash_ridge", "cinder_fields"],
 	"presets": {
 		"cinder": {
-			"fog": {"begin": 30.0, "end": 230.0, "colour": "4a1c14"},
+			"fog": {"begin": 70.0, "end": 520.0, "colour": "4a1c14"},
 			"sky": {"top": "120807", "horizon": "8c2a10", "glow": "ff6a1f"},
 			"sun": "ffb08a",
 			"sun_energy": 1.25,
@@ -21,7 +21,7 @@
 			"haze": 0.0032
 		},
 		"hell": {
-			"fog": {"begin": 24.0, "end": 200.0, "colour": "5c140a"},
+			"fog": {"begin": 50.0, "end": 420.0, "colour": "5c140a"},
 			"sky": {"top": "1c0303", "horizon": "c22c08", "glow": "ff8a24"},
 			"sun": "ff8a66",
 			"sun_energy": 1.35,

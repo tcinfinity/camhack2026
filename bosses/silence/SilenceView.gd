@@ -2,6 +2,12 @@ extends Node3D
 ## Draws The Silence as Earth sees it: the jammer and what it throws (live, like
 ## the Run's falling rocks), the shield nodes, the copies and the bare core.
 ## Owner: final boss. The mission calls on_event() and update() each frame.
+##
+## Graphics quality (set_quality, from BossLook): Low draws the glow alone;
+## Medium lets the jammer light the road violet and the bare core light it
+## cyan; High lights the front node too and reaches further; Ultra brightens
+## the seams and lets the jammer's light cast shadows. The copies get no light
+## (the real one would stand out by it).
 
 const Fight := preload("res://bosses/silence/SilenceFight.gd")
 const Ghost := preload("res://bosses/Ghost.gd")
@@ -38,12 +44,28 @@ var _mark_track := -1
 var _core_track := -1
 var _node_track := -1
 var _spin := 0.0
+var _boss_light := OmniLight3D.new()
+var _node_light := OmniLight3D.new()
+var _core_light := OmniLight3D.new()
+var _seams: Array[StandardMaterial3D] = []   # the jammer's own (not the copies')
+## Per quality, Low .. Ultra: [jammer light energy, its range, node and core
+## light energy, seam glow].
+const LIGHTS: Array = [[0.0, 0.0, 0.0, 2.0], [2.5, 32.0, 1.5, 2.0], [3.0, 40.0, 2.0, 2.4],
+	[3.6, 48.0, 2.6, 3.0]]
 
 
 func setup(the_fight: Fight) -> void:
 	fight = the_fight
 	add_child(boss)
 	_build_boss(boss, 1.25)
+	for mi in boss.find_children("*", "MeshInstance3D", true, false):
+		var mat := (mi as MeshInstance3D).material_override as StandardMaterial3D
+		var seam := mat != null and mat.albedo_color == VIOLET \
+				and is_equal_approx(mat.emission_energy_multiplier, 2.0)   # the seams, not the eye
+		if seam and not mat in _seams:
+			_seams.append(mat)
+	_light(_boss_light, VIOLET, Vector3(0.0, 8.0, 4.0))
+	boss.add_child(_boss_light)
 	for i in Tuning.SILENCE_NODES:
 		var node := Node3D.new()
 		node.add_child(ArtKit.part(ArtKit.sphere(0.8, 1.6, 12), _glow(VIOLET, 0.9)))
@@ -66,6 +88,35 @@ func setup(the_fight: Fight) -> void:
 	_core.visible = false
 	_core.add_child(core_mark)
 	add_child(_core)
+	_light(_node_light, CYAN, Vector3.ZERO)
+	_nodes[0].add_child(_node_light)
+	_light(_core_light, CYAN, Vector3.ZERO)
+	_core.add_child(_core_light)
+	set_quality(GraphicsSettings.level())
+
+
+## The lights and glow for graphics quality `q`; safe to repeat.
+func set_quality(q: int) -> void:
+	var look: Array = LIGHTS[clampi(q, 0, LIGHTS.size() - 1)]
+	_boss_light.light_energy = look[0]
+	_boss_light.omni_range = maxf(look[1], 0.1)
+	_boss_light.visible = float(look[0]) > 0.0
+	_boss_light.shadow_enabled = q == GraphicsSettings.ULTRA
+	_node_light.light_energy = look[2]
+	_node_light.visible = q >= GraphicsSettings.HIGH
+	_core_light.light_energy = float(look[2]) * 1.5
+	_core_light.visible = q >= GraphicsSettings.MEDIUM
+	for mat in _seams:
+		mat.emission_energy_multiplier = look[3]
+
+
+func _light(light: OmniLight3D, colour: Color, at: Vector3) -> void:
+	light.light_color = colour
+	light.omni_range = 12.0
+	light.omni_attenuation = 1.2
+	light.shadow_enabled = false
+	light.position = at
+	light.set_meta(GraphicsQuality.MANAGED, true)   # set_quality does it
 
 
 ## The fight's events that change the picture: new volleys.

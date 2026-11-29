@@ -48,7 +48,7 @@ func make(item: Dictionary, level: RunLevel) -> Node3D:
 				patch.run(item["warned_at"], item["strike_at"], _end_of(item))
 				patch.visible = false
 				root.add_child(patch)
-				var body := LavaRock.new(0.85, lane + 1)
+				var body := LavaRock.new(0.85, lane + 1, GraphicsSettings.MEDIUM)
 				body.add_child(LavaSpray.smoke(1.3))
 				root.add_child(body)
 				targets.append({"lane": lane, "body": body, "shadow": shadow, "mark": mark,
