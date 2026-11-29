@@ -1,5 +1,5 @@
 extends "res://tests/TestCase.gd"
-## CB-004 §4: --demo ends results -> chase -> cliffhanger -> end card, and normal
+## CB-004 §4: --demo ends run -> chase -> cliffhanger -> end card, and normal
 ## play reaches the chase from the hub once the first Echo chapter has started. A
 ## bare Mission stands in for the chase (the soak plays the real one) (WS-1).
 
@@ -69,16 +69,10 @@ func _chase_button() -> Button:
 
 
 func test_the_demo_goes_chase_then_cliffhanger_then_end() -> void:
-	await _go("results:run")
-	await _skip()
-	check_eq(_main.step, "chase", "no second hub visit, no dig")
+	await _go("chase")
 	await _finish_chase("destroyed")
-	check_eq(_main.step, "results:chase", "home safe first")
-	check(_main._screen is ResultsScreen and _main._screen.find_child("ChaseTalk", true, false) != null,
-		"the back-safe page, with Houston")
-	await _skip()
-	check_eq(_main.step, "cliffhanger")
-	check(tree.root.get_node_or_null("Cutscene_cliffhanger") != null, "the cutscene is up")
+	check_eq(_main.step, "cliffhanger", "no back-safe page")
+	check(tree.root.get_node_or_null("Cutscene_cliffhanger_demo") != null, "the cutscene is up")
 	await _skip()
 	check_eq(_main.step, "end", "to be continued, then the end card")
 	check(not tree.paused, "unpaused")
@@ -93,20 +87,20 @@ func test_the_demo_ends_with_the_cliffhanger_even_if_it_got_away() -> void:
 		await _go("chase")
 		await _finish_chase(reason)
 		check_eq(_main.step, "cliffhanger")
-		check(tree.root.get_node_or_null("Cutscene_cliffhanger_away") != null,
+		check(tree.root.get_node_or_null("Cutscene_cliffhanger_away_demo") != null,
 			reason + ": the one with no wreck")
-		check(tree.root.get_node_or_null("Cutscene_cliffhanger") == null, reason)
+		check(tree.root.get_node_or_null("Cutscene_cliffhanger_demo") == null, reason)
 		await _skip()
 		check_eq(_main.step, "end", reason)
 
 
-## #215 5: the road and the sounds are made while the results are up, not in the
-## chase's first frame and at the kill.
-func test_the_results_screen_gets_the_chase_ready() -> void:
+## #215 5: the road and the sounds are made ahead of the chase (while the results
+## are up; in --demo, which has none, during the base arrival).
+func test_the_chase_is_got_ready_ahead() -> void:
 	ChaseArena._mesh = null
 	ChaseArena._arrays = []
 	ChaseSfx._streams.clear()
-	await _go("results:run")
+	await _go("arrival")
 	var warm: Node = _main.find_child("ChaseWarm", true, false)
 	check(warm != null, "nothing warming")
 	if warm == null:
@@ -133,7 +127,9 @@ func test_the_hub_offers_the_chase_from_the_first_echo_chapter() -> void:
 	await _frames(3)
 	check_eq(_main.step, "chase")
 	await _finish_chase("destroyed")
-	check_eq(_main.step, "results:chase")
+	check_eq(_main.step, "results:chase", "home safe first")
+	check(_main._screen is ResultsScreen and _main._screen.find_child("ChaseTalk", true, false) != null,
+		"the back-safe page, with Houston")
 	await _skip()
 	check_eq(_main.step, "cliffhanger")
 	await _skip()

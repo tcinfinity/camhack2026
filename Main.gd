@@ -2,9 +2,10 @@ extends Node
 ## Mission flow (CB-002 §13): splash -> launch -> card -> dust-storm landing ->
 ## the base-arrival beat (once per game) -> hub (globe) -> loadout -> surface run or deep dig -> results (sieving) -> hub, and round again. New Game goes
 ## straight to the launch pad; Load goes to the hub. In --demo and --autoplay the
-## dig's results lead to the end card instead, then the splash. CB-004: --demo
-## goes from the run's results to the chase, the cliffhanger cutscene and the end
-## card, with no dig; in normal play the hub offers the chase from chapter 3 (the
+## dig's results lead to the end card instead, then the splash. --demo is cut
+## for a 3 minute slot (DEMO_NEXT): launch -> landing -> a short base arrival ->
+## surface run -> chase -> cliffhanger -> end card, with no card, hub, loadout,
+## results or dig; in normal play the hub offers the chase from chapter 3 (the
 ## first Echo) until it is won. #232: at the end of the story the hub offers the
 ## final fight: loadout -> silence -> on a win the epilogue (and credits) -> hub;
 ## a wrecked rover gets the "Rover lost" page, any other loss goes back to the
@@ -37,12 +38,15 @@ extends Node
 
 signal step_changed(step: String)
 
-## The demo tour, in order. Outside the demo the player chooses at the hub, so
-## the run and dig parts repeat in any order.
+## The tour, in order (--demo takes fewer: DEMO_NEXT). Outside the demo the player
+## chooses at the hub, so the run and dig parts repeat in any order.
 const STEPS: Array[String] = [
 	"splash", "launch", "card:after_launch", "landing", "arrival", "globe", "loadout", "run", "results:run",
 	"chase", "cliffhanger", "end",
 ]
+## Where --demo goes instead: from mission to mission, past the cards and the hub.
+const DEMO_NEXT := {"launch": "landing", "landing": "arrival", "arrival": "run",
+		"run": "chase", "chase": "cliffhanger"}
 ## Off the demo tour since CB-004, but still valid for --step.
 const DIG_STEPS: Array[String] = ["dig", "results:dig"]
 ## Steps that are a cutscene: step -> story/cutscenes/<id>.json.
@@ -214,7 +218,15 @@ func _go(to: String) -> void:
 		_done_mission = null
 	step = to
 	step_changed.emit(step)
+	# --demo has no page between some steps to do what a page did on the way.
+	if GameState.demo_mode and step == "arrival":
+		if not has_node("ChaseWarm"):
+			add_child(ChaseWarm.new())
+		_mission_scene("chase")
+		RunState.begin("prospect", _site, int(Loadout.stats().get("cargo", 8)))
 	if step in SCENES:
+		if GameState.demo_mode:
+			_reset_between_missions()
 		_start_mission(step)
 		return
 	_reset_between_missions()
@@ -254,14 +266,19 @@ func _go(to: String) -> void:
 
 ## The cutscene of step `at`, or "". A chase that got away has no wreck to show.
 func _cutscene_of(at: String) -> String:
+	var id: String = CUTSCENE_STEPS.get(at, "")
 	if at == "cliffhanger" and GameState.results.get("chase", {}).get("reason", "") in ["escaped", "caught"]:
-		return "cliffhanger_away"
-	return CUTSCENE_STEPS.get(at, "")
+		id = "cliffhanger_away"
+	if GameState.demo_mode and at in ["arrival", "cliffhanger"]:
+		id += "_demo"
+	return id
 
 
 ## The step that follows `from`. The splash's Load and the loadout's Back go
 ## elsewhere (see their screens).
 func _after(from: String) -> String:
+	if GameState.demo_mode and from in DEMO_NEXT:
+		return DEMO_NEXT[from]
 	match from:
 		"splash":
 			return "launch"
@@ -276,16 +293,14 @@ func _after(from: String) -> String:
 		"loadout":
 			return _kind
 		"results:run":
-			if GameState.demo_mode:
-				return "chase"
 			# the tutorial run ends at a cave: straight on to the first dig
 			return "loadout" if GameState.results.get("run", {}).get("tutorial", false) else "globe"
 		"card:after_run", "card:after_mining":
 			return "globe"
-		"chase":  # a win drives home first; then the demo always goes on
+		"chase":  # a win drives home first
 			if GameState.results.get("chase", {}).get("reason", "") == "destroyed":
 				return "results:chase"
-			return "cliffhanger" if GameState.demo_mode else "globe"
+			return "globe"
 		"results:chase":
 			return "cliffhanger"
 		"cliffhanger":

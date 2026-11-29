@@ -918,6 +918,15 @@
 		"voiced_by": "kokoro:am_michael|0.95"
 	},
 	{
+		"file": "radio_cs_cliff_taken.mp3",
+		"hash": "34cfb4324f22",
+		"id": "radio:cs_cliff_taken",
+		"role": "control",
+		"speak": "Look up on the ridge. There are more of them, and they've taken someone.",
+		"text": "Look up on the ridge. There are more of them, and they've taken someone.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
 		"file": "radio_base_locked.mp3",
 		"hash": "9ca025227eac",
 		"id": "radio:base_locked",

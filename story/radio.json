@@ -100,5 +100,6 @@
 	"cs_plea_here": {"text": "There's a Solkin by the wreck. I think it's been waiting for us.", "audio": ""},
 	"cs_plea_kin": {"text": "So that's what we saw on the ridge. The Echoes have got their people.", "audio": ""},
 	"cs_plea_go": {"text": "Okay. We'll need a rover that can fight, but we're not leaving them there.", "audio": ""},
-	"echo_debrief": {"text": "You had nothing to hit back with out there. Build the Armoury and fit a rover cannon. A shield's worth a thought too, but that's your call.", "audio": ""}
+	"echo_debrief": {"text": "You had nothing to hit back with out there. Build the Armoury and fit a rover cannon. A shield's worth a thought too, but that's your call.", "audio": ""},
+	"cs_cliff_taken": {"text": "Look up on the ridge. There are more of them, and they've taken someone.", "audio": ""}
 }
