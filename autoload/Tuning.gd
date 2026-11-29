@@ -618,7 +618,8 @@ const DIG_STRATA: Array = [
 	{"kind": "regolith", "to_m": 16}, {"kind": "sandstone", "to_m": 64},
 	{"kind": "basalt", "to_m": 104}, {"kind": "crust", "to_m": 128}, {"kind": "magma", "to_m": 144},
 ]
-const DIG_TIME_S := {"regolith": 2.0, "sandstone": 4.0, "basalt": 7.0, "crust": 10.0}  # per tile, drill tier 1
+const DIG_TIME_S := {"regolith": 2.0, "sandstone": 4.0, "basalt": 7.0, "crust": 10.0,
+	"magma_margin": 12.0}  # per tile, drill tier 1
 const DIG_DRILL_SPEED: Array[float] = [1.0, 0.65, 0.45]  # time multiplier by drill tier 1..3
 const DIG_MOVE_S := 0.6      # one tile of open tunnel
 const DIG_EXTRACT_S := 1.5
@@ -647,6 +648,8 @@ const DIG_LAYER_SIZE := Vector2i(20, 14)  # tiles in one layer
 const SONAR_PING_INTERVAL := 4.0   # s between automatic sonar pings on a dig
 const AUTODIG_YIELD_MULT := 0.5    # background auto-dig pays this much (not scheduled)
 const DIG_TUTORIAL_DELAY := 0.8    # s: the L1 cave tutorial, relayed through the orbiter
+const DIG_LIFT_S := 2.0             # the shaft lift, per layer travelled
+const DIG_WEAR_PER_DIG_S := 0.002   # drill wear (0..1) per second of digging
 
 # --- Sieving (C) ------------------------------------------------------------
 const REFINERY_MULT: Array[float] = [1.0, 1.25, 1.5, 1.8]  # yield multiplier by refinery tier 0..3
