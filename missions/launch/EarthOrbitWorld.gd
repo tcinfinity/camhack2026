@@ -72,8 +72,8 @@ func update(shot: String, t: float, look: Dictionary, dt: float) -> void:
 	environment.background_color = SKY_LOW.lerp(SKY_HIGH, dark)
 	_star_mat.albedo_color = Color(1, 1, 1, smoothstep(0.35, 1.0, dark))
 
-	_separate(sep)
 	staging.update(first, upper, sep, dt)
+	_separate(sep)
 	# The spent stage is long gone by the orbit shots.
 	rocket.first_stage.visible = shot in ["climb", "staging"]
 	var flicker := 1.0 + 0.15 * _noise.get_noise_1d(_time * 21.0)
@@ -90,20 +90,14 @@ func update(shot: String, t: float, look: Dictionary, dt: float) -> void:
 	_frame(shot, t, pitch, shake)
 
 
-## The spent stage drifting back from the second, and slowly tumbling about its
-## middle (sep < 0 puts it back, if skipped past).
+## The spent stage backing away from the second as it tumbles, both turned as
+## their Rcs says (sep < 0: still one rocket).
 func _separate(sep: float) -> void:
-	var stage := rocket.first_stage
-	if sep < 0.0:
-		stage.position = Vector3.ZERO
-		stage.rotation = Vector3.ZERO
-		return
-	# Kicked back along the axis, drifting off to one side.
-	var drift := Vector3(0.25 * sep * sep, -(1.6 * sep + 0.7 * sep * sep), 0.0)
-	var tumble := Basis(Vector3.BACK, minf(sep * 0.09, 0.9)) * Basis(Vector3.RIGHT, minf(sep * 0.03, 0.3))
-	var middle := Vector3(0.0, EarthRocket.STAGE_AT * 0.5, 0.0)
-	stage.basis = tumble
-	stage.position = middle - tumble * middle + drift
+	var drift := Vector3.ZERO
+	if sep >= 0.0:   # kicked back along the axis, drifting off to one side
+		drift = Vector3(0.25 * sep * sep, -(1.6 * sep + 0.7 * sep * sep), 0.0)
+	staging.spent_rcs.apply(drift)
+	staging.upper_rcs.apply()
 
 
 func _set_plumes(plumes: Array[MeshInstance3D], power: float, flicker: float) -> void:

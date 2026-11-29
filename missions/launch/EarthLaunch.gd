@@ -362,7 +362,7 @@ func render(dt: float) -> void:
 ## (Audio's one-shots, pitched).
 func _sound_staging() -> void:
 	var fx := _orbit.staging
-	var now := Vector3i(fx.cutoffs, fx.separations, fx.bursts)
+	var now := Vector3i(fx.cutoffs, fx.separations, fx.upper_rcs.pulses)
 	if now.x > _heard.x:
 		Audio.sfx("impact", 0.45)
 	if now.y > _heard.y:
