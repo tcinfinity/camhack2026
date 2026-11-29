@@ -1,1 +1,25 @@
-{}
+{
+	"weapons": {
+		"rover_cannon": {"name": "Rover cannon", "label": "Fire cannon", "source": "rover", "delay_mode": "link",
+			"flight_time": 0.4, "damage": 20, "aoe": 1.2, "reload": 2.0,
+			"requires": {"armoury": 1}},
+		"auto_turret": {"name": "Auto-turret", "label": "Turret", "source": "rover", "delay_mode": "none",
+			"flight_time": 0.0, "damage": 2, "aoe": 0.0, "reload": 0.25, "auto_range": 40,
+			"heat": 0.1, "cool": 0.125,
+			"requires": {"armoury": 2, "sensor_mast": 2}},
+		"tachyon_lance": {"name": "Tachyon lance", "label": "Tachyon lance", "source": "rover", "delay_mode": "tachyon",
+			"flight_time": 0.0, "damage": 120, "aoe": 0.6, "beam": true, "reload": 1.0,
+			"charges": 3, "recharge_s": 20, "coolant": 1,
+			"requires": {"armoury": 3, "water_plant": 3}},
+		"orbital_laser": {"name": "Orbital laser", "label": "Orbital laser", "source": "orbit", "delay_mode": "relay",
+			"flight_time": 0.0, "damage": 70, "aoe": 3.0, "reload": 18.0,
+			"requires": {"armoury": 3, "comms_array": 3}},
+		"earth_missiles": {"name": "Earth missiles", "label": "Earth missile", "source": "earth", "delay_mode": "earth",
+			"flight_time": 4.0, "damage": 150, "aoe": 6.0, "reload": 3.0, "ammo": 0},
+		"trench_shovel": {"name": "Trench shovel", "label": "Dig trench", "source": "rover", "delay_mode": "link",
+			"flight_time": 0.8, "damage": 0, "aoe": 0.0, "reload": 8.0, "lasts_s": 3.0,
+			"requires": {"workshop": 1}}
+	},
+	"demo_target": {"hp": 220, "radius": 1.0, "distance": 22.0, "beat_s": 3.0, "slide_s": 0.5,
+		"lanes": [0, 1, 2, 1], "weak_from": 1.2, "weak_to": 2.6, "armour_mult": 0.25}
+}
