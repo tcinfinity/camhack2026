@@ -17,6 +17,10 @@ var unbanked := 0
 var load := 0
 var banked := 0
 var cargo_max := 0
+## Minerals picked up whole (CB-005 meteor chunks), {resource: units}: aboard,
+## and safe. They take no hold space.
+var specimens := {}
+var banked_specimens := {}
 
 
 func begin(run_kind: String, site: String, cargo_capacity: int) -> void:
@@ -28,6 +32,8 @@ func begin(run_kind: String, site: String, cargo_capacity: int) -> void:
 	load = 0
 	banked = 0
 	cargo_max = cargo_capacity
+	specimens = {}
+	banked_specimens = {}
 	changed.emit()
 
 
@@ -42,12 +48,27 @@ func scoop(amount: int, richness := 1) -> int:
 	return fits
 
 
+func add_specimen(resource: String, units: int) -> void:
+	specimens[resource] = int(specimens.get(resource, 0)) + units
+	changed.emit()
+
+
+## Moves `share` of the specimens aboard to safety; the rest are gone.
+func _bank_specimens(share: float) -> void:
+	for res: String in specimens:
+		var n := roundi(int(specimens[res]) * share)
+		if n > 0:
+			banked_specimens[res] = int(banked_specimens.get(res, 0)) + n
+	specimens = {}
+
+
 func cargo_full() -> bool:
 	return load >= cargo_max
 
 
 ## Sends the hold to orbit (uplink pad, or the bot back at the shaft): it is safe now.
 func bank() -> int:
+	_bank_specimens(1.0)
 	var amount := unbanked
 	if amount > 0:
 		banked += amount
@@ -65,9 +86,10 @@ func add_distance(metres: float) -> void:
 ## reason: "returned" | "destroyed" | "battery". A craft that returned banks
 ## `salvage_share` of its hold (1.0 = all, a dig; a surface run that called
 ## RETURN passes Tuning.RUN_RETURN_SALVAGE_SHARE); anything else unbanked is lost.
-## Returns {reason, site_id, kind, distance, banked, lost, salvaged}.
+## Returns {reason, site_id, kind, distance, banked, lost, salvaged, specimens}.
 func finish(reason: String, salvage_share := 1.0) -> Dictionary:
 	var salvaged := 0
+	_bank_specimens(salvage_share if reason == "returned" else 0.0)
 	if reason == "returned":
 		salvaged = clampi(roundi(unbanked * salvage_share), 0, unbanked)
 		if salvaged > 0:
@@ -77,6 +99,7 @@ func finish(reason: String, salvage_share := 1.0) -> Dictionary:
 	var result := {
 		"reason": reason, "site_id": site_id, "kind": kind,
 		"distance": distance, "banked": banked, "lost": unbanked, "salvaged": salvaged,
+		"specimens": banked_specimens.duplicate(),
 	}
 	unbanked = 0
 	load = 0

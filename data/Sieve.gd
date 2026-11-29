@@ -55,7 +55,11 @@ static func _sieve(banked_regolith: int, row: Dictionary, refinery_tier: int) ->
 ## What a finished run or dig (RunState's result) pays.
 static func earnings(result: Dictionary, refinery_tier := 0) -> Dictionary:
 	if result.get("kind", "") != "dig" or not result.has("resources"):
-		return _sieve(int(result.get("banked", 0)), surface_row(result), refinery_tier)
+		var sieved := _sieve(int(result.get("banked", 0)), surface_row(result), refinery_tier)
+		var whole: Dictionary = result.get("specimens", {})   # CB-005: paid as found
+		for res: String in whole:
+			sieved[res] = int(sieved.get(res, 0)) + int(whole[res])
+		return sieved
 	var mined: Dictionary = result["resources"]
 	var out := {}
 	for res: String in Economy.RESOURCES:

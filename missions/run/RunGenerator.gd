@@ -38,10 +38,12 @@ var _pad_gap := 0.0
 var _last_id := ""
 var _pool := {}   # {chunks, ...}: the shared pools or the site's own
 var difficulty := 0
+var run_seed := 0
 var _extra := RandomNumberGenerator.new()   # added rocks: level 0 draws nothing
 
 
-func _init(site: String, run_seed: int, level_n := 0) -> void:
+func _init(site: String, seed_n: int, level_n := 0) -> void:
+	run_seed = seed_n
 	var data := pools()
 	site_id = site if data.get("sites", {}).has(site) else DEFAULT_SITE
 	_tiers = data.get("sites", {}).get(site_id, [])
@@ -51,8 +53,8 @@ func _init(site: String, run_seed: int, level_n := 0) -> void:
 		_pool = VolcanicSite.chunks()
 	_tiers = _pool.get("tiers", _tiers)
 	difficulty = level_n
-	_rng.seed = run_seed
-	_extra.seed = run_seed + 1
+	_rng.seed = seed_n
+	_extra.seed = seed_n + 1
 	_pad_gap = _next_pad_gap()
 
 

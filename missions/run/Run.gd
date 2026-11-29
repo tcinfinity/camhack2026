@@ -88,6 +88,7 @@ var _cargo: RunCargo          # null on the authored story run only
 var _ice: IceTrack            # null off icy sites
 var _ice_view: IceView
 var _volcanic: VolcanicRun     # null off volcanic sites
+var _drops: RunDrops           # prospecting only: what impacts leave behind
 var _clear_fog := Vector2(Tuning.MARS_FOG_BEGIN, Tuning.MARS_FOG_END)  # outside storms
 var _richness := 1            # of the ground under the DISPLAYED rover
 var _bank_sent := false
@@ -358,6 +359,12 @@ func _build_world() -> void:
 		_add_echo(world)
 	_sky.eruption_started.connect(_on_eruption_started)
 	_sky.impacted.connect(func(at: Vector3) -> void: _shock.hit(_camera.position.distance_to(at)))
+	if _endless != null:
+		_drops = RunDrops.new()
+		_drops.setup(_level, _endless.gen.site_id, _endless.gen.run_seed)
+		world.add_child(_drops)
+		_sky.impacted.connect(func(at: Vector3) -> void:
+			_drops.impact(-at.z, roundi(at.x / Tuning.RUN_LANE_WIDTH + (Tuning.RUN_LANES - 1) * 0.5), _rover))
 	_volcano = world.get_node("Volcano")
 	_volcano.scale = Tuning.RUN_VOLCANO_SCALE
 	_ghost = _make_ghost()
@@ -466,6 +473,9 @@ func _physics_process(delta: float) -> void:
 	_sky.tick(_rover)
 	if _volcanic != null:
 		_volcanic.tick(_rover)
+		_drop_from_lava()
+	if _drops != null:
+		_drops.collide(_rover, from)
 	if _cargo != null and RunState.active:
 		_cargo.collide(_rover, from)
 		RunState.add_distance(_rover.distance - from)
@@ -507,6 +517,8 @@ func _process(delta: float) -> void:
 	_watch_hull(int(shown["hull"]))
 	_sky.update_view()
 	_teach_aimed()
+	if _drops != null:
+		_drops.update_view(shown_d)
 	if _volcanic != null:
 		_volcanic.update(_camera, shown_d)
 	_update_volcano(shown)
@@ -606,6 +618,15 @@ func _shock_is_fair(shown: Dictionary) -> bool:
 	var eta := minf(_course.next_hazard_eta(float(shown["distance"]), float(shown.get("speed", 0.0))),
 		_next_impact_in())
 	return eta > Tuning.GLITCH_HAZARD_GUARD
+
+
+## A lava bomb that has just struck may leave something too.
+func _drop_from_lava() -> void:
+	for item: Dictionary in _volcanic.hazards.items:
+		if item["type"] == "lava_bomb" and item["state"] == LavaHazards.ACTIVE \
+				and not item.has("dropped"):
+			item["dropped"] = true
+			_drops.impact(item["at"], item["lanes"][0], _rover)
 
 
 ## Seconds until the next thing from above (or the side) strikes.
