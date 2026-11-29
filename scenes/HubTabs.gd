@@ -5,8 +5,11 @@ extends HBoxContainer
 signal pressed(tab: String)
 
 const TABS: Array[String] = ["globe", "base", "upgrades", "logistics", "loadout"]
+const PULSE_S := 1.1
 
 var _buttons := {}  # tab -> Button
+var _active := "globe"
+var _pulse: Tween
 
 
 func _init() -> void:
@@ -22,6 +25,7 @@ func _init() -> void:
 		b.pressed.connect(func() -> void: pressed.emit(tab))
 		_buttons[tab] = b
 		add_child(b)
+	_buttons["logistics"].draw.connect(_draw_new_flag)
 	show_active("globe")
 
 
@@ -29,8 +33,57 @@ func button(tab: String) -> Button:
 	return _buttons.get(tab)
 
 
-## CB-005: no UPGRADES before the base opens (the first lumenite).
+func _enter_tree() -> void:
+	Buildings.building_changed.connect(_on_building_changed)
+	show_active(_active)
+
+
+func _exit_tree() -> void:
+	Buildings.building_changed.disconnect(_on_building_changed)
+
+
+## CB-005: no UPGRADES before the base opens (the first lumenite), and no
+## LOGISTICS before the Return Launcher can send anything.
 func show_active(active: String) -> void:
+	_active = active
 	_buttons["upgrades"].visible = Buildings.open()
+	_buttons["logistics"].visible = Buildings.unlocked("return_launch")
 	for tab: String in _buttons:
 		_buttons[tab].add_theme_color_override("font_color", HudStyle.CYAN if tab == active else HudStyle.TEXT)
+	_set_pulse(active != "logistics" and _buttons["logistics"].visible and LogisticsTutorial.wanted())
+
+
+## True while the new LOGISTICS tab is calling for attention.
+func pulsing() -> bool:
+	return _pulse != null
+
+
+func _set_pulse(on: bool) -> void:
+	if on == pulsing() or not is_inside_tree():
+		return
+	var tab: Button = _buttons["logistics"]
+	tab.queue_redraw()
+	if not on:
+		_pulse.kill()
+		_pulse = null
+		tab.modulate = Color.WHITE
+		return
+	_pulse = create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	_pulse.tween_property(tab, "modulate:a", 0.5, PULSE_S * 0.5)
+	_pulse.tween_property(tab, "modulate:a", 1.0, PULSE_S * 0.5)
+
+
+## An amber underline and NEW tag on the tab while it pulses.
+func _draw_new_flag() -> void:
+	if not pulsing():
+		return
+	var tab: Button = _buttons["logistics"]
+	tab.draw_rect(Rect2(0.0, tab.size.y + 1.0, tab.size.x, 2.0), HudStyle.AMBER)
+	var tag := Rect2(tab.size.x - 34.0, -15.0, 34.0, 14.0)
+	tab.draw_rect(tag, HudStyle.AMBER)
+	tab.draw_string(HudStyle.font("caps_bold"), tag.position + Vector2(0.0, 11.5), "NEW",
+			HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, 11, Color("140d04"))
+
+
+func _on_building_changed(_id: String, _tier: int) -> void:
+	show_active(_active)
