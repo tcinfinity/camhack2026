@@ -15,6 +15,12 @@ const BOULDER_RADIUS := 1.35
 const ROCK_ARC_M := 7.0
 const KNOTS := 14
 
+## What to say under its name about firing ("FIRE NOW"); "" when unarmed.
+var cue := ""
+
+var _flash: MeshInstance3D
+var _flash_until := 0.0
+var _arms: Array[Node3D] = []
 var _level: RunLevel
 var _hurler: EchoHurler
 var _body: Node3D
@@ -31,6 +37,9 @@ func setup(level: RunLevel, hurler: EchoHurler) -> void:
 	_body = _make_hurler()
 	_body.visible = false
 	add_child(_body)
+	_flash = ArtKit.part(ArtKit.sphere(1.1, 2.2), ArtKit.material(Color("ffd27a"), 0.4, 0.0, 3.0))
+	_flash.visible = false
+	add_child(_flash)
 	_dug = _groove(Tuning.ECHO_TRENCH_LENGTH_M * 0.5)
 	_dug.visible = false
 	add_child(_dug)
@@ -64,7 +73,19 @@ func on_struck(h: Dictionary) -> void:
 	_drop(h["id"])
 
 
+## Where shots are drawn: the chest of the figure on screen.
+func chest() -> Vector3:
+	return _body.position + Vector3(0.0, 1.9, 0.0)
+
+
+## A shot landed on it; small and brief when the armour turned it.
+func on_hit(weak: bool) -> void:
+	_flash.scale = Vector3.ONE * (1.4 if weak else 0.5)
+	_flash_until = Link.now + 0.25
+
+
 func on_ended() -> void:
+	_flash.visible = false
 	for id: int in _attacks.keys():
 		_drop(id)
 	_body.visible = false
@@ -77,13 +98,22 @@ func on_ended() -> void:
 func update(shown: Dictionary) -> void:
 	_shown_d = float(shown.get("distance", 0.0))
 	_draw_trenches()
+	_flash.visible = Link.now < _flash_until
+	_flash.position = chest() + Vector3(0.6, 0.0, 0.9)
 	if not _hurler.active:
 		return
 	var at := _shown_d + HURLER_AHEAD_M
 	_body.visible = true
 	_body.position = Vector3(HURLER_SIDE_M + sin(Link.now * 0.7) * 1.5,
 		_level.height_at(at) + HURLER_HEIGHT_M, -at)
+	# Arms up while its armour is open, as the feed shows it.
+	var reared := _hurler.damageable.is_open(Link.now - Tuning.FEED_DELAY)
+	for i in _arms.size():
+		_arms[i].rotation.z = (i * 2.0 - 1.0) * (2.5 if reared else 0.35)
+		_arms[i].position.y = 3.2 if reared else 1.9
 	var label := "ECHO HURLER · ARMOUR %d" % ceili(_hurler.damageable.hp)
+	if cue != "":
+		label += " · " + cue
 	if _body_track < 0:
 		_body_track = HUD.track(_body, "hazard", label, {"size": Vector3(2.4, 3.4, 2.0)})
 	HUD.update_track(_body_track, label)
@@ -168,6 +198,7 @@ func _make_hurler() -> Node3D:
 			Vector3(side * 1.0, 1.9, 0.0))
 		arm.rotation.z = side * 0.35
 		root.add_child(arm)
+		_arms.append(arm)
 		root.add_child(ArtKit.part(ArtKit.rounded_box(Vector3(0.38, 1.3, 0.38), 0.17), skin,
 			Vector3(side * 0.4, 0.5, 0.0)))
 	return root

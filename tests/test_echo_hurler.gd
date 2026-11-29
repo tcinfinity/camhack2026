@@ -8,7 +8,7 @@ var rover: RunRover
 var _struck: Array = []   # [hazard, was_hit]
 var _ended: Array = []
 var _shards := 0
-var _ore := 0
+var _stock := {}
 
 
 func before() -> void:
@@ -17,7 +17,7 @@ func before() -> void:
 	_struck = []
 	_ended = []
 	_shards = GameState.echo_shards
-	_ore = GameState.ore
+	_stock = Economy.to_dict()
 	rover = RunRover.new()
 	rover.hull = 99
 	hurler = EchoHurler.new()
@@ -29,7 +29,7 @@ func before() -> void:
 func after() -> void:
 	hurler.free()
 	GameState.echo_shards = _shards
-	GameState.ore = _ore
+	Economy.from_dict(_stock)
 	Tuning.FEED_DELAY = 0.0
 	Link.reset(0.0)
 	Link.auto_step = true
@@ -113,19 +113,70 @@ func test_strikes_damage_the_rover() -> void:
 	check_eq(rover.hull, 99 - landed, "one hull per hit")
 
 
-func test_driving_the_hurler_off_pays_an_echo_shard_and_ore() -> void:
+func test_driving_the_hurler_off_drops_echo_shards_and_a_reward() -> void:
 	hurler.start(30.0)
 	_tick(1.0)
-	hurler.take_hit(Tuning.ECHO_HURLER_HP - 1.0)
-	check(hurler.active, "still there")
-	hurler.take_hit(5.0)
+	hurler.take_hit(1000.0)   # shut armour still takes a share
 	check(not hurler.active, "driven off")
 	check_eq(_ended, [true], "ended once")
-	check_eq(GameState.echo_shards, _shards + 1, "an Echo shard")
-	check_eq(GameState.ore, _ore + Tuning.ECHO_BONUS_ORE, "bonus ore")
+	check_eq(GameState.echo_shards, _shards + Tuning.ECHO_SHARDS_DROPPED, "Echo shards")
+	for r: String in Tuning.ECHO_REWARD:
+		check_eq(Economy.amount(r), int(_stock[r]) + Tuning.ECHO_REWARD[r], r)
 	var before_hits := _struck.size()
 	_tick(10.0)
 	check_eq(_struck.size(), before_hits, "no more attacks")
+
+
+func test_its_armour_opens_on_a_steady_beat_and_shuts_in_between() -> void:
+	hurler.hp_max = 100.0
+	hurler.start(30.0)
+	var t0 := Link.now
+	var armour := hurler.damageable
+	check(not armour.is_open(t0), "shut when it arrives")
+	for beat in 3:
+		var open := t0 + Tuning.ECHO_OPEN_FIRST_S + beat * Tuning.ECHO_OPEN_EVERY_S
+		check(armour.is_open(open + 0.05), "open on beat %d" % beat)
+		check(not armour.is_open(open + Tuning.ECHO_OPEN_S + 0.05), "shut after beat %d" % beat)
+	hurler.take_hit(20.0)
+	check_near(armour.hp, 100.0 - 20.0 * Tuning.ECHO_ARMOUR_MULT, 0.001, "glances off")
+	_tick(Tuning.ECHO_OPEN_FIRST_S + 0.1)
+	hurler.take_hit(20.0)
+	check_near(armour.hp, 80.0 - 20.0 * Tuning.ECHO_ARMOUR_MULT, 0.001, "full damage")
+
+
+func test_an_escape_lane_must_be_free_of_rocks_near_the_strike() -> void:
+	var rock := func(lanes: Array, at: float) -> Dictionary:
+		return {"type": "rock", "kind": "hazard", "lanes": lanes, "at": at}
+	check(EchoHurler.escape_exists(1, 100.0, [rock.call([0], 100.0)]), "lane 3 is free")
+	check(not EchoHurler.escape_exists(1, 100.0,
+		[rock.call([0], 90.0), rock.call([2], 110.0)]), "both neighbours blocked")
+	check(not EchoHurler.escape_exists(0, 100.0, [rock.call([1], 100.0)]),
+		"from an edge lane only the next one counts")
+	check(EchoHurler.escape_exists(0, 100.0,
+		[rock.call([1], 100.0 - Tuning.ECHO_CLEAR_BEFORE_M - 1.0)]), "passed in time")
+	check(EchoHurler.escape_exists(0, 100.0,
+		[{"type": "lava", "lanes": [0, 1, 2], "at": 100.0}]), "a crack can be jumped")
+	check(not EchoHurler.escape_exists(1, 100.0,
+		[{"type": "falling_rock", "lanes": [], "at": 105.0, "state": RunSky.WAIT}]),
+		"a falling rock has not picked its lane yet")
+
+
+func test_it_holds_its_throw_until_there_is_a_way_out() -> void:
+	var road: Array[Dictionary] = [{"type": "rock", "lanes": [0, 2], "at": 50.0}]
+	var warned: Array[Dictionary] = []
+	hurler.warned.connect(func(h: Dictionary) -> void: warned.append(h))
+	hurler.hazards = func() -> Array[Dictionary]: return road
+	rover.speed = 0.0
+	rover.distance = 50.0
+	hurler.start(30.0)
+	for i in roundi(6.0 / DT):
+		Link.advance(DT)
+		hurler.tick(rover)
+	check(warned.is_empty(), "nowhere to go: no throw")
+	road.clear()
+	Link.advance(DT)
+	hurler.tick(rover)
+	check_eq(warned.size(), 1, "thrown once the road is clear")
 
 
 func test_an_unarmed_rover_outlasts_it() -> void:
@@ -133,16 +184,6 @@ func test_an_unarmed_rover_outlasts_it() -> void:
 	_tick(31.0)
 	check_eq(_ended, [false], "retreated")
 	check_eq(GameState.echo_shards, _shards, "no shard")
-
-
-func test_encounters_need_chapter_3_and_grow_likelier_with_distance() -> void:
-	check_eq(EchoHurler.chance(2, "deep_canyon", 2000.0), 0.0, "not before chapter 3")
-	check_eq(EchoHurler.chance(3, "ash_ridge", 100.0), 0.0, "not near the start")
-	check_eq(EchoHurler.chance(3, "deep_canyon", Tuning.ECHO_CANYON_SURE_M), 1.0,
-		"Deep Canyon always has one")
-	var near := EchoHurler.chance(3, "ash_ridge", 600.0)
-	var far := EchoHurler.chance(3, "ash_ridge", 1500.0)
-	check(near > 0.0 and far > near and far < 1.0, "%.2f then %.2f" % [near, far])
 
 
 # Review #173, latent: the view drops its rocks and brackets on `ended`

@@ -19,6 +19,7 @@ var flags := {
 	"glitches": true,
 	"dust_storm": true,
 	"powerups": true,
+	"echo_hurler": true,   # the miniboss on surface runs (never in --demo)
 }
 ## Last result dictionary per mission id, as passed to Mission.finish().
 var results := {}

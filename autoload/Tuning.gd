@@ -464,15 +464,28 @@ const RUN_SOLKIN_X := 7.5              # the Solkin stands this far from the roa
 const RUN_STORM_FADE_MPS := 45.0       # metres of fog distance per second while it thickens or clears
 
 ## Echo minibosses (CB-003 §5, enemies/)
-const ECHO_FROM_CHAPTER := 3
-const ECHO_MIN_M := 300.0              # no encounter before this far into a surface run
-const ECHO_ROLL_EVERY_M := 100.0
-const ECHO_CHANCE_PER_KM := 0.1        # chance per roll grows by this per km past ECHO_MIN_M ...
-const ECHO_CHANCE_MAX := 0.5           # ... up to this
-const ECHO_CANYON_SURE_M := 800.0      # Deep Canyon has had one by here
+## The miniboss (CB-005 step 7): where in a surface run it waits on each site and
+## how much armour it has. A site not listed has none.
+const ECHO_BOSS_SITES := {
+	"plains_of_dust": {"at": 450.0, "hp": 60},
+	"ash_ridge": {"at": 400.0, "hp": 80},
+	"deep_canyon": {"at": 350.0, "hp": 100},
+	"polar_rim": {"at": 500.0, "hp": 80},  # throws are warned earlier on ice
+}
+const ECHO_ANNOUNCE_M := 90.0          # warned this far before it
 const ECHO_STAYS_S := Vector2(30.0, 45.0)
-const ECHO_HURLER_HP := 100.0          # five rover-cannon hits
-const ECHO_BONUS_ORE := 10             # with the Echo shard, for driving it off
+const ECHO_HURLER_HP := 100.0          # off a site (the demo scene, tests)
+# It rears up on a steady beat; only then do shots bite.
+const ECHO_OPEN_FIRST_S := 3.0
+const ECHO_OPEN_EVERY_S := 5.0
+const ECHO_OPEN_S := 1.8
+const ECHO_ARMOUR_MULT := 0.1          # damage share while hunched
+const ECHO_SHARDS_DROPPED := 2         # for driving it off ...
+const ECHO_REWARD := {"iron": 30, "lumenite": 5}  # ... and this, straight to the stores
+const ECHO_LANCE_COOLANT := 3          # units carried for the Tachyon lance
+# It holds a throw until a neighbouring lane is free of rocks this far round the strike.
+const ECHO_CLEAR_BEFORE_M := 30.0
+const ECHO_CLEAR_AFTER_M := 20.0
 const ECHO_FIRST_ATTACK_S := 2.0
 const ECHO_ATTACK_GAP_S := 2.5         # one attack at a time, this long after the last landed
 const ECHO_BOULDER_LEAD_S := 4.0       # wanted warnings; raised to d + FEED_DELAY + margin
@@ -481,9 +494,6 @@ const ECHO_BOULDER_ROLL_MPS := 10.0    # how fast it is drawn rolling towards th
 const ECHO_DIG_DEPLOY_S := 0.8
 const ECHO_DIG_LASTS_S := 3.0
 const ECHO_DIG_RELOAD_S := 8.0
-const ECHO_CANNON_DAMAGE := 20.0       # stand-in until combat (WS-2) fires real weapons
-const ECHO_CANNON_FLIGHT_S := 0.4
-const ECHO_CANNON_RELOAD_S := 2.0
 const ECHO_TRENCH_FIRST_M := 60.0      # authored trenches start this far beyond the rover ...
 const ECHO_TRENCH_EVERY_M := 45.0
 const ECHO_TRENCH_LENGTH_M := 14.0
