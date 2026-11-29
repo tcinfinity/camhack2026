@@ -208,16 +208,18 @@ func _why(id: String) -> String:
 			parts.append("the hub's chase opens at chapter 3; chapter %d, %.0f m driven"
 					% [GameState.chapter, float(GameState.story.get("distance_m", 0.0))])
 		"miniboss":
-			parts.append("no boss appeared in any armed run (none is wired into missions/run)")
+			parts.append("no miniboss was driven off (it waits on runs once the chase is over)")
 		"earth_shipment":
 			for recipe: String in Shipments.data()["recipes"]:
 				parts.append("%s: %s" % [recipe, Shipments.can_send(Shipments.payload_for(recipe))["reason"]])
 		"earth_arsenal":
 			parts.append("earth_missiles: %s" % Shipments.can_send(Shipments.payload_for("earth_missiles"))["reason"])
 		"final_boss":
-			parts.append("the hub offers no final fight; chapter %d" % GameState.chapter)
+			parts.append("the hub offers no way into the final fight; chapter %d; unmet: %s" % [GameState.chapter,
+					", ".join(Bosses.readiness(Bosses.FINAL).filter(func(i: Dictionary) -> bool:
+						return not i["done"]).map(func(i: Dictionary) -> String: return i["item"]))])
 		"epilogue":
-			parts.append("no epilogue plays after the final boss")
+			parts.append("the epilogue only follows the final fight")
 	parts.append("stores %s, propellant %d" % [Economy.inventory(), GameState.propellant])
 	return "; ".join(parts)
 
