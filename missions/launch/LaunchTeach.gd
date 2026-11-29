@@ -12,7 +12,8 @@ const BEATS: Array[Dictionary] = [
 	{"id": "packet_line", "at": 6.5, "element": "packet_line"},
 	{"id": "status_light", "at": 11.0, "element": "status_light"},
 	{"id": "queue", "at": 15.5, "element": "queue"},
-	{"id": "rock_ahead", "at": 20.0, "element": "", "easy_rock": true},
+	{"id": "reticle", "at": 19.5, "element": "queue"},
+	{"id": "rock_ahead", "at": 23.5, "element": "", "easy_rock": true},
 ]
 const DEMO_BEATS: Array[Dictionary] = [
 	{"id": "demo", "at": 2.0, "element": "delay"},

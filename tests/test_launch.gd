@@ -304,17 +304,17 @@ func test_delay_ramps_from_0_2_to_1_0_through_the_field() -> void:
 func test_teach_beats_in_order_once_and_only_one_in_demo() -> void:
 	_start()
 	launch.start_tutorial()
-	for i in 4:
+	for i in 5:
 		launch._teach.update(float(LaunchTeach.BEATS[i]["at"]), launch._field, launch._rocket)
 		HUD.clear()  # dismiss the beat, as Space would
 	launch._teach.update(99.0, launch._field, launch._rocket)
 	var shown: Array[String] = launch._teach.shown
-	check_eq(shown, ["delay", "packet_line", "status_light", "queue", ""] as Array[String],
-		"the five beats of CB-002")
+	check_eq(shown, ["delay", "packet_line", "status_light", "queue", "queue", ""] as Array[String],
+		"the five beats of CB-002 and the crosshair")
 	HUD.clear()
 	launch._restart()
 	launch._teach.update(99.0, launch._field, launch._rocket)
-	check_eq(launch._teach.shown.size(), 5, "not repeated after a checkpoint restart")
+	check_eq(launch._teach.shown.size(), 6, "not repeated after a checkpoint restart")
 	HUD.clear()
 	var demo := LaunchTeach.new(true)
 	demo.update(99.0, launch._field, launch._rocket)

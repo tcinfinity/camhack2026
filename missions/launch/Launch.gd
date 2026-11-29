@@ -78,6 +78,7 @@ var _feed: FeedView
 var _tag_anchor: Node3D
 var _field: LaunchField
 var _helper: MeshInstance3D
+var _reticle := LaunchReticle.new()
 
 
 func _ready() -> void:
@@ -149,6 +150,7 @@ func _start_arrival() -> void:
 	_phase = "arrival"
 	_helper_on = false
 	_update_helper()
+	_reticle.hide()
 	_field.mode = ""
 	_gauge.hide()
 	HUD.clear()
@@ -216,6 +218,8 @@ func _build_world() -> void:
 	world.add_child(_field)
 	_helper = _make_helper()
 	world.add_child(_helper)
+	_reticle.visible = false
+	world.add_child(_reticle)
 	var overlay := CanvasLayer.new()
 	overlay.layer = 5
 	add_child(overlay)
@@ -377,6 +381,7 @@ func _process(delta: float) -> void:
 	if _field.next_arrival_in(Vector2(shown_pos.x, shown_pos.y)) <= Tuning.GLITCH_HAZARD_GUARD:
 		_feed.suppress_glitch(Tuning.GLITCH_HAZARD_GUARD)
 	_update_helper()
+	_update_reticle(Vector2(shown_pos.x, shown_pos.y), delta)
 	_draw_displayed(delta)
 	HUD.set_status({"hull": hull, "hull_max": Tuning.HULL_MAX})
 	_update_objective(hull)
@@ -443,6 +448,13 @@ func _restart() -> void:
 	_last_axis = Vector2.ZERO
 	_enter(phase)
 	HUD.notify("CHECKPOINT", "info", 2.5, "hull restored")
+
+
+## The targeting crosshair (tutorial): predicted from the commands in flight.
+func _update_reticle(shown: Vector2, delta: float) -> void:
+	_reticle.visible = _phase in ["climb", "field"]
+	if _reticle.visible:
+		_reticle.update(_rocket, shown, Link.in_flight_commands(), Link.delay, _field.rocks, delta)
 
 
 ## The dashed TRUE-position outline (tutorial only), from Link.true_state().
