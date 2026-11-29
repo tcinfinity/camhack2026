@@ -20,6 +20,9 @@ var instant := false
 ## 0 clear .. 1 black (covering) .. 2 clear again (revealing).
 var phase := 0.0
 var _swap := Callable()
+var _flash_t := -1.0  # a flash under way: seconds into it, else < 0
+var _flash_s := 0.0
+var _flash_peak := 0.0
 var _pending := false
 var _still := TextureRect.new()  # the last frame of a screen already gone
 var _wipe := ColorRect.new()
@@ -55,12 +58,25 @@ func play(swap: Callable, still: Texture2D = null) -> void:
 		_pending = true
 		finish()
 		return
+	_flash_t = -1.0  # a flash under way becomes the wipe in
 	if not _pending:
 		# Cut short while clearing: come back in from about the same coverage.
 		phase = clampf(2.0 - phase, 0.0, 1.0) if visible else 0.0
 		_still.texture = still
 		_still.visible = still != null
 	_pending = true
+	visible = true
+	_apply()
+
+
+## A brief glitch with no swap: the strips brush part-way in (`peak` of the way
+## to black) and back out over `seconds`. Nothing in an instant transition.
+func flash(seconds: float, peak: float) -> void:
+	if instant or _pending:
+		return
+	_flash_t = 0.0
+	_flash_s = maxf(seconds, 0.01)
+	_flash_peak = clampf(peak, 0.0, 1.0)
 	visible = true
 	_apply()
 
@@ -83,6 +99,16 @@ func finish() -> void:
 
 func advance(dt: float) -> void:
 	if not visible:
+		return
+	if _flash_t >= 0.0 and not _pending:
+		_flash_t += dt
+		var x := _flash_t / _flash_s
+		if x >= 1.0:
+			_flash_t = -1.0
+			finish()
+			return
+		phase = _flash_peak * sin(x * PI)
+		_apply()
 		return
 	if _pending:
 		phase = minf(phase + dt / COVER_S, 1.0)
