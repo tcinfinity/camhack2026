@@ -11,6 +11,15 @@ const TIP_RAD := 1.05
 const HOPPER := Vector3(0.0, 0.0, 2.75)  # outside the turntable's sweep
 const HOPPER_SIZE := Vector3(1.5, 0.6, 1.1)
 const TURN_RAD_S := 0.55
+const GROUND_Y := -0.12
+const BOUNCE_M := 0.09
+## How each resource takes the light. "glow" stays low so the shading shows.
+const SURFACES := {
+	"iron": {"rough": 0.62, "metal": 0.7, "glow": 0.0, "coat": 0.0},
+	"ice": {"rough": 0.06, "metal": 0.05, "glow": 0.18, "coat": 1.0},
+	"lumenite": {"rough": 0.2, "metal": 0.2, "glow": 0.28, "coat": 0.5},
+	"rare": {"rough": 0.24, "metal": 1.0, "glow": 0.1, "coat": 0.0},
+}
 ## Turns the rover and hopper side-rear to the camera, which looks down -Z so the
 ## low sun is in shot.
 const SET_YAW := -0.96
@@ -33,6 +42,7 @@ var _set: Node3D  # rover, turntable, hopper and beads
 var _table: Node3D
 var _box: Node3D
 var _beads := {}  # resource id -> MultiMeshInstance3D
+var _contact: GradientTexture2D
 var _sequence: BankedSequence
 var _turn_from := -1.0
 
@@ -56,28 +66,53 @@ func setup(sequence: BankedSequence, chassis_id: String, modules: Array) -> void
 	update(0.0)
 
 
+func bead_node(resource: String) -> MultiMeshInstance3D:
+	return _beads[resource]
+
+
+## Where piece `i` is at `t` (it must have left the box), its size and its turn:
+## a tumbling fall onto the heap, then a bounce.
+func bead_transform(i: int, t: float) -> Transform3D:
+	var u := clampf(_sequence.fall(i, t), 0.0, 1.0)
+	var lip := HINGE + Vector3((_noise(i, 4) - 0.5) * 0.55, -0.05, 0.12)
+	var rest := _rest(i)
+	var at := lip.lerp(rest, u)
+	at.y = lerpf(lip.y, rest.y, u * u) + 0.35 * u * (1.0 - u)
+	var age := t - float(_sequence.beads[i]["at"]) - BankedSequence.FALL_S
+	at.y += BOUNCE_M * (0.5 + _noise(i, 15)) * BankedSequence.bounce(age)
+	var turn := Vector3(_noise(i, 5), _noise(i, 6), _noise(i, 16)) * TAU
+	turn += Vector3(3.0, 1.0, 2.0) * (1.0 - u)  # tumbling until it lands
+	var size := 0.75 + 0.6 * _noise(i, 17)
+	return Transform3D(Basis.from_euler(turn).scaled(Vector3.ONE * size), at)
+
+
+## Where it comes to rest: a mound that rises as the hopper fills.
+func _rest(i: int) -> Vector3:
+	var x := _noise(i, 1) - 0.5
+	var z := _noise(i, 3) - 0.5
+	var filled := float(i) / _sequence.beads.size()
+	var mound := 1.0 - 2.0 * (x * x + z * z)
+	return HOPPER + Vector3(x * (HOPPER_SIZE.x - 0.24),
+			0.13 + 0.52 * filled * mound + _noise(i, 2) * 0.05, z * (HOPPER_SIZE.z - 0.28))
+
+
 func update(t: float) -> void:
 	_box.rotation.x = TIP_RAD * BankedSequence.tip(t)
 	_table.rotation.y = maxf(t - BankedSequence.end_s(), 0.0) * TURN_RAD_S
 	var used := {}
 	for r: String in _beads:
 		used[r] = 0
-	var lip := HINGE + Vector3(0.0, -0.05, 0.12)
 	for i in _sequence.beads.size():
-		var u := _sequence.fall(i, t)
-		if u < 0.0:
+		if _sequence.fall(i, t) < 0.0:
 			continue
 		var r: String = _sequence.beads[i]["resource"]
-		# Where it comes to rest: a heap that rises as the hopper fills.
-		var rest := HOPPER + Vector3((_noise(i, 1) - 0.5) * (HOPPER_SIZE.x - 0.2),
-				0.12 + 0.5 * i / _sequence.beads.size() + _noise(i, 2) * 0.06,
-				(_noise(i, 3) - 0.5) * (HOPPER_SIZE.z - 0.25))
-		var from := lip + Vector3((_noise(i, 4) - 0.5) * 0.55, 0.0, 0.0)
-		var at := from.lerp(rest, u)
-		at.y = lerpf(from.y, rest.y, u * u) + 0.35 * u * (1.0 - u)
-		var spin := Basis.from_euler(Vector3(_noise(i, 5), _noise(i, 6), u) * TAU)
 		var mm: MultiMesh = (_beads[r] as MultiMeshInstance3D).multimesh
-		mm.set_instance_transform(used[r], Transform3D(spin, at))
+		var piece := bead_transform(i, t)
+		mm.set_instance_transform(used[r], piece)
+		# Baked occlusion: the deeper in the heap, the darker; and no two alike.
+		var depth := clampf((piece.origin.y - 0.12) / 0.5, 0.0, 1.0)
+		var shade := lerpf(0.5, 1.0, depth) * (0.82 + 0.18 * _noise(i, 18))
+		mm.set_instance_color(used[r], Color(shade, shade, shade))
 		used[r] += 1
 	for r: String in _beads:
 		(_beads[r] as MultiMeshInstance3D).multimesh.visible_instance_count = used[r]
@@ -107,10 +142,22 @@ func _build_sky() -> void:
 	env.apply_tier(4)
 	env.set_visibility(25.0, 320.0)
 	env.environment.tonemap_exposure = 0.68  # dusk
-	var fill := DirectionalLight3D.new()  # the rover is back-lit by the low sun
-	fill.light_color = Color("e8c4d0")
-	fill.light_energy = 0.75
-	fill.rotation_degrees = Vector3(-35.0, 25.0, 0.0)
+	# Occlusion at the size of the pieces, and the sky in what is shiny.
+	env.environment.ssao_radius = 0.3
+	env.environment.ssao_intensity = 3.0
+	env.environment.ssao_light_affect = 0.35
+	env.environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.environment.ambient_light_energy *= 0.75  # so the shadows read
+	env.sun.directional_shadow_max_distance = 40.0
+	# The sun is low behind the set, so the key light the camera sees is this one.
+	var fill := DirectionalLight3D.new()
+	fill.name = "Fill"
+	fill.light_color = Color("ffdcc8")
+	fill.light_energy = 1.05
+	fill.rotation_degrees = Vector3(-48.0, 32.0, 0.0)
+	fill.shadow_enabled = true
+	fill.shadow_blur = 1.2
+	fill.directional_shadow_max_distance = 18.0
 	add_child(fill)
 	_block(self, Vector3(400.0, 1.0, 400.0), Vector3(0.0, -0.62, 0.0), Color("8a4f3a"), 0.0, 0.95)
 	for i in 70:
@@ -158,6 +205,7 @@ func _build_rover(modules: Array) -> void:
 	_round(ArtKit.cylinder(2.02, 0.05, 48), Vector3(0.0, -0.1, 0.0), Color("6fe3e8"), 1.2, _set)
 	_table = Node3D.new()
 	_set.add_child(_table)
+	_contact_shadow(Vector3(0.0, 0.025, 0.0), Vector2(3.0, 3.4), 0.7)
 	rover = Rover.instantiate()
 	rover.position.y = 0.02
 	rover.scale = Vector3.ONE * float(SCALE.get(chassis, 1.0))
@@ -184,30 +232,102 @@ func _build_hopper() -> void:
 	var h := HOPPER_SIZE.y
 	var steel := Color("5b5f6b")
 	_block(_set, Vector3(HOPPER_SIZE.x, 0.1, HOPPER_SIZE.z), HOPPER + Vector3(0, 0.03, 0), steel)
+	for side: float in [-1.0, 1.0]:  # skids, so it stands on the ground
+		_block(_set, Vector3(0.14, 0.12, HOPPER_SIZE.z), HOPPER + Vector3(side * (w - 0.1), GROUND_Y + 0.06, 0),
+				Color("2c3346"))
+	_contact_shadow(HOPPER + Vector3(0, GROUND_Y + 0.006, 0), Vector2(HOPPER_SIZE.x, HOPPER_SIZE.z) * 1.7, 0.75)
 	for side: float in [-1.0, 1.0]:
 		_block(_set, Vector3(0.07, h, HOPPER_SIZE.z), HOPPER + Vector3(side * w, h * 0.5, 0), steel)
 		_block(_set, Vector3(HOPPER_SIZE.x, h, 0.07), HOPPER + Vector3(0, h * 0.5, side * d), steel)
 		_block(_set, Vector3(HOPPER_SIZE.x + 0.1, 0.05, 0.1), HOPPER + Vector3(0, h, side * d), Color("ffc46b"), 0.8)
 
 
+## A soft dark patch where something meets what it stands on.
+func _contact_shadow(at: Vector3, size: Vector2, strength: float) -> void:
+	if _contact == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+		g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.65), Color(1, 1, 1, 0.0)])
+		_contact = GradientTexture2D.new()
+		_contact.gradient = g
+		_contact.fill = GradientTexture2D.FILL_RADIAL
+		_contact.fill_from = Vector2(0.5, 0.5)
+		_contact.fill_to = Vector2(1.0, 0.5)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.disable_fog = true
+	mat.albedo_texture = _contact
+	mat.albedo_color = Color(0.05, 0.02, 0.02, strength)
+	var plane := PlaneMesh.new()
+	plane.size = size
+	var patch := ArtKit.part(plane, mat, at)
+	patch.name = "Contact"
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_set.add_child(patch, true)
+
+
+## A mesh with hard facets, its corners pushed in and out by `rough`.
+static func _faceted(mesh: Mesh, rough := 0.0) -> ArrayMesh:
+	var arrays := mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null \
+			else PackedInt32Array()
+	if indices.is_empty():
+		indices = PackedInt32Array(range(points.size()))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for i in indices:
+		var p := points[i]
+		# Keyed on the position, so corners shared between faces move together.
+		var key := roundi(p.x * 997.0) * 31 + roundi(p.y * 997.0) * 17 + roundi(p.z * 997.0)
+		st.add_vertex(p * (1.0 + rough * (_noise(key, 19) - 0.5)))
+	st.generate_normals()
+	return st.commit()
+
+
+## A double-pointed crystal: one ring of corners between two tips.
+static func _crystal(radius: float, height: float, sides: int) -> SphereMesh:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = height
+	mesh.radial_segments = sides
+	mesh.rings = 1
+	return mesh
+
+
 ## One bead shape per resource: lumps, shards, spikes and cut gems.
 func _build_beads() -> void:
-	var lump := ArtKit.sphere(0.06, 0.11, 6)
+	var lump := ArtKit.sphere(0.065, 0.11, 7)
 	var shard := PrismMesh.new()
-	shard.size = Vector3(0.09, 0.13, 0.08)
-	var spike := ArtKit.sphere(0.04, 0.17, 5)
-	var gem := ArtKit.sphere(0.085, 0.15, 4)
-	var meshes := {"iron": lump, "ice": shard, "lumenite": spike, "rare": gem}
+	shard.size = Vector3(0.1, 0.13, 0.085)
+	var spike := _crystal(0.048, 0.19, 6)
+	var gem := _crystal(0.088, 0.15, 5)
+	var meshes := {"iron": _faceted(lump, 0.45), "ice": _faceted(shard, 0.2),
+			"lumenite": _faceted(spike), "rare": _faceted(gem)}
 	for r: String in meshes:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
 		mm.mesh = meshes[r]
 		mm.instance_count = Tuning.BANKED_BEADS_MAX
 		mm.visible_instance_count = 0
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
-		node.material_override = ArtKit.material(ResourceIcon.color(r), 0.25, 0.35,
-				0.15 if r == "iron" else 0.7)
+		var surface: Dictionary = SURFACES[r]
+		var mat := ArtKit.material(ResourceIcon.color(r), surface["rough"], surface["metal"],
+				surface["glow"])
+		mat.vertex_color_use_as_albedo = true
+		if r == "ice":  # pale, with light catching its edges
+			mat.albedo_color = mat.albedo_color.lerp(Color.WHITE, 0.15)
+			mat.rim_enabled = true
+			mat.rim = 1.0
+			mat.rim_tint = 0.3
+		mat.clearcoat_enabled = float(surface["coat"]) > 0.0
+		mat.clearcoat = surface["coat"]
+		mat.clearcoat_roughness = 0.05
+		node.material_override = mat
 		node.custom_aabb = AABB(Vector3(-4, -1, -1), Vector3(8, 5, 6))
 		_set.add_child(node)
 		_beads[r] = node

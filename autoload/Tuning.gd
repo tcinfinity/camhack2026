@@ -94,6 +94,7 @@ const BANKED_POUR_S := 2.6                # ...pours...
 const BANKED_SETTLE_S := 0.7              # ...and settles; then the rover turns
 const BANKED_AUTO_CONTINUE_S := 2.2       # --autoplay: on the turntable this long
 const BANKED_BEADS_MAX := 320
+const BANKED_BOUNCE_S := 0.36             # a landed piece's hops, dying away
 const BANKED_DING_GAP_S := 0.07           # the closest two counter dings come
 
 # --- Flow / story (A) --------------------------------------------------------
