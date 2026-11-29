@@ -1,58 +1,132 @@
 extends Node
-## Standalone volcanic scenery demo: the rover drives itself through the
-## Cinder Fields. Flags after `--`: --preset=hell, --camera-tier=N, --from=metres.
+## Standalone volcanic demo: a road through the Cinder Fields with lava bombs,
+## flows and an ash cloud under a 1.5 s command delay. The rover is sent round
+## them by itself; W/S/A/D/Space work too.
+## Flags after `--`: --preset=hell, --camera-tier=N, --manual (no scripted
+## commands), --from=metres.
 
 const LENGTH_M := 700.0
-const SPEED_MPS := 12.0
+const DELAY := 1.5
+const EVENTS := [
+	{"type": "lava_bomb", "lane": 1, "at": 90.0},
+	{"type": "lava_flow", "side": "left", "reach": 2, "at": 170.0},
+	{"type": "ash_cloud", "at": 235.0},
+	{"type": "lava_bomb", "lanes": [0, 2], "at": 340.0},
+	{"type": "lava_flow", "side": "right", "reach": 2, "at": 440.0},
+]
+## [displayed distance, command]
+const SCRIPT_SENDS := [[52.0, "lane_left"], [118.0, "lane_right"], [124.0, "lane_right"],
+	[292.0, "lane_left"], [385.0, "lane_left"]]
+const INPUTS := {"move_up": "speed_up", "move_down": "slow_down", "move_left": "lane_left",
+	"move_right": "lane_right", "primary": "jump"}
 
 var _level: RunLevel
 var _scenery: VolcanicScenery
-var _rover: Node3D
+var _hazards: LavaHazards
+var _rover: RunRover
+var _rover_view: Node3D
+var _markers: RunMarkers
+var _guides: RunLaneGuides
 var _camera: Camera3D
-var _distance := 0.0
+var _next_send := 0
+var _start := {}
 
 
 func _ready() -> void:
 	GameState.camera_tier = int(GameState.arg_value("--camera-tier", "3"))
 	var preset := GameState.arg_value("--preset", "cinder")
-	_distance = float(GameState.arg_value("--from", "0"))
+	var from := float(GameState.arg_value("--from", "0"))
 	_level = RunLevel.endless("volcanic_demo")
 	_level.is_endless = false
 	_level.append_chunk({"slope": 0.0, "length": LENGTH_M})
+
+	_rover = RunRover.new()
+	_rover.level = _level
+	_rover.distance = from
+	_rover.speed = Tuning.RUN_SPEEDS[_rover.speed_step]
+	_rover.end_distance = LENGTH_M - 10.0
 
 	var feed := FeedView.new()
 	add_child(feed)
 	var env := MarsEnvironment.new()
 	feed.world.add_child(env)
 	VolcanicLook.dress(env, preset)
-	var road := RunRoad.build(_distance - 45.0, _distance + 360.0, _level)
+	var road := RunRoad.build(from - 45.0, LENGTH_M + 60.0, _level)
 	road.material_override = VolcanicLook.ground_material(preset)
 	feed.world.add_child(road)
 	_scenery = VolcanicScenery.new(preset,
 		func(x: float, d: float) -> float: return RunTerrain.height(_level, x, d))
 	feed.world.add_child(_scenery)
-	_scenery.add_range(_distance - 45.0, _distance + 360.0)
-	_rover = preload("res://art/rover.tscn").instantiate()
-	feed.world.add_child(_rover)
+	_scenery.add_range(from - 45.0, LENGTH_M + 60.0)
+	_guides = RunLaneGuides.new()
+	_guides.level = _level
+	feed.world.add_child(_guides)
+	_rover_view = preload("res://art/rover.tscn").instantiate()
+	feed.world.add_child(_rover_view)
 	_camera = Camera3D.new()
 	_camera.fov = Tuning.RUN_CAM_FOV
 	_camera.far = 600.0
 	feed.world.add_child(_camera)
 	_camera.make_current()
+
 	HUD.clear()
 	HUD.set_mode("run")
-	HUD.set_objective("CINDER FIELDS" if preset == "cinder" else "THE FURNACE", "Scenery demo")
-	_draw()
+	HUD.set_hints("W/S speed · A/D lane · SPACE jump")
+	HUD.set_telemetry_anchor(_rover_view)
+	HUD.set_objective("CINDER FIELDS" if preset == "cinder" else "THE FURNACE",
+		"Leave the marked lanes before it lands")
+	Link.reset(DELAY)
+	_markers = RunMarkers.new()
+	_markers.level = _level
+	feed.world.add_child(_markers)
+	_hazards = LavaHazards.new()
+	_hazards.level = _level
+	_hazards.crater = func(d: float) -> Vector3: return _scenery.crater_ahead(d)
+	feed.world.add_child(_hazards)
+	_hazards.add_events(EVENTS.filter(func(e: Dictionary) -> bool: return e["at"] > from))
+	_start = _rover.get_true_state()
+	Link.set_craft(_rover)
+	Link.command_arrived.connect(_rover.apply)
+	_draw(_start)
 
 
-func _process(delta: float) -> void:
-	_distance += SPEED_MPS * delta
-	_draw()
+func _unhandled_input(event: InputEvent) -> void:
+	for action: String in INPUTS:
+		if event.is_action_pressed(action):
+			Link.send({"type": INPUTS[action]})
+			get_viewport().set_input_as_handled()
+			return
 
 
-func _draw() -> void:
-	var y := _level.height_at(_distance)
-	_rover.position = Vector3(0.0, y + RunTerrain.bump(0.0, _distance), -_distance)
-	_camera.position = Vector3(0.0, y + Tuning.RUN_CAM_HEIGHT, -_distance + Tuning.RUN_CAM_BACK)
-	_camera.look_at(Vector3(0.0, y, -_distance - Tuning.RUN_CAM_LOOK_AHEAD))
+func _physics_process(delta: float) -> void:
+	_rover.step(delta)
+	_hazards.tick(_rover)
+
+
+func _process(_delta: float) -> void:
+	var shown := Link.displayed_state()
+	if shown.is_empty():
+		shown = _start
+	var d := float(shown["distance"])
+	while not GameState.has_arg("--manual") and _next_send < SCRIPT_SENDS.size() \
+			and d >= float(SCRIPT_SENDS[_next_send][0]):
+		Link.send({"type": SCRIPT_SENDS[_next_send][1]})
+		_next_send += 1
+	_draw(shown)
+	_guides.update(d)
+	_markers.update(shown)
+	_hazards.update_view(_camera)
+	HUD.set_status({"speed": float(shown["speed"]) * Tuning.RUN_KMH_PER_MPS,
+		"speed_step": int(shown["speed_step"]) + 1, "speed_steps": Tuning.RUN_SPEEDS.size(),
+		"hull": int(shown["hull"]), "hull_max": Tuning.HULL_MAX})
+
+
+func _draw(shown: Dictionary) -> void:
+	var pos: Vector3 = shown["position"]
+	var d := -pos.z
+	_rover_view.position = pos + Vector3(0.0, RunTerrain.bump(pos.x, d), 0.0)
+	var y := _level.height_at(d)
+	var cam_x := pos.x * Tuning.RUN_CAM_LANE_FOLLOW
+	_camera.position = Vector3(cam_x, y + Tuning.RUN_CAM_HEIGHT, pos.z + Tuning.RUN_CAM_BACK)
+	_camera.look_at(Vector3(cam_x, y, pos.z - Tuning.RUN_CAM_LOOK_AHEAD))
 	_scenery.update(_camera)

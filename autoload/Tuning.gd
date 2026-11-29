@@ -584,3 +584,13 @@ func pick(normal: Variant, demo: Variant) -> Variant:
 const ICE_NOTICE_S := 2.0              # ICE · LOW GRIP about this long ahead ...
 const ICE_NOTICE_MARGIN_S := 0.5       # ... and always this much more than d + FEED_DELAY
 const POLAR_BATTERY_DRAIN_MULT := 1.5  # cold drains the battery faster
+
+# --- Lava hazards (CB-005; volcanic environment) ----------------------------
+const LAVA_NOTICE_S := 3.0             # warned at least this long ahead (and d + f + 2 s)
+const LAVA_PATCH_S := 4.0              # a lava bomb's patch stays hot this long
+const LAVA_FLOW_S := 4.0               # a flow runs this long ...
+const LAVA_FLOW_EARLY_S := 1.5         # ... starting this long before the rover would arrive
+const LAVA_POUR_S := 0.4               # the flow sweeps across the lanes in this long
+const LAVA_ASH_S := 3.0                # an ash cloud blinds the feed this long
+const LAVA_ASH_FADE_S := 0.5
+const LAVA_FAIR_GAP_S := 1.0           # roads keep a lane open within this time at top speed
