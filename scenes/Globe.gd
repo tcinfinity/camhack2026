@@ -9,6 +9,8 @@ extends Control
 ## CB-003: the tab row opens BASE, UPGRADES and LOGISTICS over the globe;
 ## LOADOUT launches the open (or first open) site's surface run.
 ## CB-004: from chapter 3 (the first Echo) the globe page offers the chase.
+## #232: from chapter 6 it offers The Silence's readiness list, and in the final
+## chapter the volcanic site is on the globe; its list leads to `face_silence`.
 ##
 ## Run alone: tools/godot.sh --path . res://scenes/Globe.tscn
 ## Capture:   ... -- --capture=out/globe.png --capture-after=2 [--globe-select=deep_canyon]
@@ -19,9 +21,14 @@ extends Control
 signal launch(site_id: String, kind: String)
 ## CB-004: the player goes after the Echo.
 signal chase
+## The player engages The Silence (or goes to fit out for it).
+signal face_silence
 
 const SHADER := preload("res://fx/hologram_globe.gdshader")
 const BASE := "res://base/Base.tscn"
+const SILENCE_BRIEFING := "res://bosses/silence/SilenceBriefing.tscn"
+const SILENCE_SPOT := {"lat": -32.0, "lon": 22.0}  # the volcanic ground, apart from the sites
+const SILENCE_PIN := "silence"
 const LOGISTICS := "res://logistics/ShipmentsPanel.tscn"
 const BG_TOP := Color("0a0f1a")
 const BG_BOTTOM := Color("03050a")
@@ -41,6 +48,8 @@ var tabs: HubTabs
 var _page: Control             # what covers the globe on other pages
 var _resources: ResourceStrip
 var hovered := ""
+var briefing: Control          # The Silence's readiness list while open
+var _silence_pin: MeshInstance3D
 var _view: SubViewport
 var _screen: TextureRect
 var _cam: Camera3D
@@ -67,6 +76,7 @@ func _ready() -> void:
 	_build_world()
 	_build_overlay()
 	_build_briefing()
+	_build_silence_pin()
 	tabs = HubTabs.new()
 	tabs.pressed.connect(show_page)
 	add_child(tabs)
@@ -113,6 +123,7 @@ func show_page(which: String) -> void:
 		return
 	if which == page:
 		return
+	close_silence()
 	var from_base := page in ["base", "upgrades"]
 	page = which
 	tabs.show_active(page)
@@ -192,9 +203,38 @@ func close_briefing() -> void:
 	_brief.visible = false
 
 
+## The final fight's site is up: the final chapter, the fight not yet won.
+static func silence_on_globe() -> bool:
+	return _silence_listed() and GameState.chapter >= 7
+
+
+## The readiness list can be read: from the chapter that asks for it (CB-003 §6.1).
+static func _silence_listed() -> bool:
+	return not GameState.demo_mode and GameState.chapter >= 6 and not StoryDirector.flag("silence_defeated")
+
+
+## The readiness list over the hub.
+func open_silence() -> void:
+	if briefing != null or not _silence_listed():
+		return
+	close_briefing()
+	briefing = (load(SILENCE_BRIEFING) as PackedScene).instantiate()
+	briefing.site_open = silence_on_globe()
+	briefing.engage.connect(face_silence.emit)
+	briefing.back.connect(close_silence)
+	add_child(briefing)
+	Audio.sfx("click")
+
+
+func close_silence() -> void:
+	if briefing != null:
+		briefing.queue_free()
+		briefing = null
+
+
 ## Screen position of a site's pin (overlay coordinates) and whether it faces us.
 func pin_screen(site_id: String) -> Dictionary:
-	var head: Node3D = _pins.get(site_id)
+	var head: Node3D = _silence_pin if site_id == SILENCE_PIN else _pins.get(site_id)
 	if head == null or _cam == null:
 		return {"pos": Vector2.ZERO, "front": false}
 	var p := head.global_position
@@ -214,6 +254,8 @@ func _process(delta: float) -> void:
 		var head: Node3D = _pins[id]
 		if _state(id) == "available":
 			head.scale = Vector3.ONE * (1.0 + 0.15 * sin(_t * 4.0))
+	if _silence_pin != null:
+		_silence_pin.scale = Vector3.ONE * (1.4 + 0.4 * sin(_t * 3.0))
 	_overlay.queue_redraw()
 
 
@@ -246,6 +288,11 @@ func _gui_input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if page != "globe":
 		return
+	if briefing != null:
+		if event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			close_silence()
+		return
 	if selected != "" and (event.is_action_pressed("primary") or event.is_action_pressed("ui_accept")):
 		get_viewport().set_input_as_handled()
 		confirm()
@@ -260,7 +307,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _click(at: Vector2) -> void:
 	var id := _pin_at(at)
-	if id != "":
+	if id == SILENCE_PIN:
+		open_silence()
+	elif id != "":
 		select(id)
 
 
@@ -275,6 +324,10 @@ func _pin_at(at: Vector2) -> String:
 		if d < best_d:
 			best_d = d
 			best = s["id"]
+	if _silence_pin != null:
+		var ps := pin_screen(SILENCE_PIN)
+		if ps["front"] and (ps["pos"] as Vector2).distance_to(at) < best_d:
+			best = SILENCE_PIN
 	return best
 
 
@@ -430,6 +483,24 @@ func _build_world() -> void:
 		_pins[s["id"]] = head
 
 
+## The volcanic site: a red pin of its own, not one of the mining sites.
+func _build_silence_pin() -> void:
+	if not silence_on_globe():
+		return
+	var dir := SiteCatalog.direction(SILENCE_SPOT)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = HudStyle.RED * 1.8
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.02
+	mesh.height = 0.04
+	_silence_pin = MeshInstance3D.new()
+	_silence_pin.mesh = mesh
+	_silence_pin.material_override = mat
+	_silence_pin.position = dir * 1.06
+	_pivot.add_child(_silence_pin)
+
+
 func _build_overlay() -> void:
 	_overlay = Control.new()
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -447,6 +518,12 @@ func _build_overlay() -> void:
 		hunt.name = "Chase"
 		hunt.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		title.add_child(hunt)
+	if _silence_listed():
+		var final := _text_button("The Silence is waiting · face it" if silence_on_globe()
+				else "The Silence · readiness list", HudStyle.RED, open_silence)
+		final.name = "Silence"
+		final.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		title.add_child(final)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 14.0
 	title.add_child(gap)
@@ -634,6 +711,7 @@ func _label_layout() -> Dictionary:
 
 func _draw_overlay() -> void:
 	var o := _overlay
+	_draw_silence()
 	var layout := _label_layout()
 	for s in sites:
 		var id: String = s["id"]
@@ -678,6 +756,18 @@ func _draw_overlay() -> void:
 		if id == hovered and st == "locked" and str(s.get("unlock", "")) != "":
 			HudStyle.draw_text(o, HudStyle.font("label"), at + Vector2(0.0, 50.0), "  ·  ".join([str(s["unlock"]),
 					SiteRegistry.requirement_progress(id)]).trim_suffix("  ·  "), 14, HudStyle.TEXT)
+
+
+func _draw_silence() -> void:
+	if _silence_pin == null:
+		return
+	var ps := pin_screen(SILENCE_PIN)
+	if not ps["front"]:
+		return
+	var at: Vector2 = ps["pos"] + Vector2(18.0, 4.0)
+	HudStyle.draw_text(_overlay, HudStyle.font("caps_bold", 15), at, "THE SILENCE", 15, HudStyle.RED)
+	HudStyle.draw_text(_overlay, HudStyle.font("caps", 11), at + Vector2(0.0, 16.0),
+			"VOLCANIC · EXTREME", 11, HudStyle.AMBER)
 
 
 ## A found but unsurveyed site is only a "?" until it unlocks.

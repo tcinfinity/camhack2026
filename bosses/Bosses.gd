@@ -76,7 +76,8 @@ func briefing(boss_id: String) -> Dictionary:
 		"recommended": recommended}
 
 
-## The hub checklist that gates a story beat: [{"item": String, "done": bool}].
+## The hub checklist that gates a story beat: [{"item": String, "done": bool}],
+## with "fit" on what is put right at the loadout.
 ## Only the final boss has one.
 func readiness(boss_id: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -90,8 +91,8 @@ func readiness(boss_id: String) -> Array[Dictionary]:
 		{"item": "Comms Array tier 3: relay satellite", "done": Buildings.tier("comms_array") >= 3},
 		{"item": "Laser array in orbit", "done": EarthArsenal.owned("laser_array") > 0},
 		{"item": "Orbital interceptor in orbit", "done": EarthArsenal.owned("orbital_interceptor") > 0},
-		{"item": "Tachyon lance fitted", "done": "tachyon_lance" in Loadout.modules},
-		{"item": "Shield fitted", "done": "shield" in Loadout.modules},
+		{"item": "Tachyon lance fitted", "done": "tachyon_lance" in Loadout.modules, "fit": true},
+		{"item": "Shield fitted", "done": "shield" in Loadout.modules, "fit": true},
 		{"item": "The Solkin's trust",
 			"done": GameState.solkin_trust >= Tuning.SILENCE_TRUST_NEEDED},
 	])
@@ -102,6 +103,14 @@ func readiness(boss_id: String) -> Array[Dictionary]:
 func can_enter(boss_id: String) -> bool:
 	var items := readiness(boss_id)
 	return not items.is_empty() and items.all(func(i: Dictionary) -> bool: return i["done"])
+
+
+## True if all that is still unmet can be put right at the loadout (a wrecked
+## rover takes its modules with it), so the player may go there.
+func can_fit_out(boss_id: String) -> bool:
+	var items := readiness(boss_id)
+	return not items.is_empty() and items.all(func(i: Dictionary) -> bool:
+		return i["done"] or i.get("fit", false))
 
 
 func _met(r: Dictionary) -> bool:
