@@ -71,7 +71,8 @@ func _ready() -> void:
 	_screens = CanvasLayer.new()
 	_screens.layer = 20  # above the HUD (10) and any mission UI
 	add_child(_screens)
-	Debug.skip_mission.connect(skip)
+	Debug.skip_mission.connect(_on_debug_skip)
+	Cutscene.cutscene_finished.connect(_on_cutscene_finished)
 	_autoplay = GameState.has_arg("--autoplay")
 	var start := GameState.arg_value("--mission")
 	if start not in SCENES:
@@ -83,8 +84,22 @@ func _ready() -> void:
 	_go(start)
 
 
-## F1, and the flow test: finish the mission or continue past the screen.
+## A cutscene this flow started does not outlive it (it would leave the tree
+## paused). Disconnected first, so quitting mid-way does not save it as seen.
+func _exit_tree() -> void:
+	Cutscene.cutscene_finished.disconnect(_on_cutscene_finished)
+	Cutscene.skip_all()
+
+
+## F1. Over a cutscene it is the cutscene's alone (it skips itself).
+func _on_debug_skip() -> void:
+	if not Cutscene.is_playing():
+		skip()
+
+
+## Finish the mission or continue past the screen, any cutscene over it included.
 func skip() -> void:
+	Cutscene.skip_all()
 	if _mission != null:
 		_mission.finish({"skipped": true})
 	elif _screen is Globe:
@@ -364,6 +379,7 @@ func _show_globe() -> void:
 		_site = site_id
 		_kind = kind
 		_next(), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	_play_chapter_cutscenes()
 	if _autoplay:
 		var kind := _kind
 		var tree := get_tree()
@@ -372,6 +388,21 @@ func _show_globe() -> void:
 				tree.create_timer(Tuning.GLOBE_AUTO_LAUNCH_S).timeout.connect(func() -> void:
 					if is_instance_valid(globe):
 						globe.confirm(kind)))
+
+
+## CB-003 §7: a chapter's cutscene, once, over the hub. Not in --demo, nor when
+## the flow plays itself.
+func _play_chapter_cutscenes() -> void:
+	if GameState.demo_mode or _autoplay:
+		return
+	for id in StoryDirector.unseen_cutscenes():
+		Cutscene.play(id)
+
+
+## Keep "seen" (and a reply given in it) across a quit at the hub.
+func _on_cutscene_finished(_id: String) -> void:
+	if step == "globe":
+		SaveGame.autosave()
 
 
 ## Fitting out. LAUNCH (the screen pays) starts the run or dig; Back returns to
