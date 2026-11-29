@@ -282,14 +282,18 @@ const LANDING_RETRY_S := 3.0          # banner after a crash, then from the desc
 
 # Chase finale (CB-004, missions/chase/). Distances are metres of road.
 const CHASE_VARIANT := "encounter"     # "encounter" (it comes from ahead) | "pursuit" (from behind)
-const CHASE_SECONDS := 35.0            # then the rover has "escaped" (not while a missile is in the air)
+const CHASE_SECONDS := 38.0            # then the rover has "escaped" (not while a missile is in the air)
 const CHASE_DELAY := 0.8               # d for lane changes and jumps
-const CHASE_MISSILE_LEAD := 6.0        # placing the marker to the blast: Earth link plus flight
+const CHASE_MISSILE_LEAD := 9.0        # boss 1: call it well in advance. Placing the marker to the blast: Earth link plus flight
 const CHASE_MISSILES := 3
 const CHASE_HITS_TO_DESTROY := 2       # the first real hit only hurts it
 const CHASE_GAP_M := 12.0              # the pursuer's usual distance behind the rover
 const CHASE_RAM_GAP_M := 3.0           # closer than this it rams, then drops back
 const CHASE_GAP_RECOVER_MPS := 0.8     # it drops back this fast after closing
+const CHASE_GAIN_MPS := 0.4            # at cruising speed it creeps in this fast (twice, slower)
+const CHASE_DROP_MPS := 1.0            # at top speed the rover wins it back this fast
+const CHASE_MIN_GAP_M := 7.0           # it creeps no closer than this
+const CHASE_SPEED_PROMPT_M := 1.5      # gained this much: "press W"
 const CHASE_CHARGE_MPS := 3.0          # no missiles left: it closes this fast and catches the rover
 const CHASE_HAZARD_CLOSE_M := 5.0      # a hazard hit lets it close this much ...
 const CHASE_HAZARD_SPEED := 7.0        # ... and drops the rover to this speed (m/s)
@@ -306,9 +310,8 @@ const CHASE_ENC_APPROACH_S := 3.0      # driving on before Earth stops the rover
 const CHASE_ENC_STOP_S := 2.0          # from cruising speed to a stop
 const CHASE_ENC_LOOK_S := 2.8          # stopped, the camera up for a better look
 const CHASE_ENC_CLOSE_M := 3.0         # it charges to this far ahead, then the turn
-const CHASE_ENC_SECONDS := 28.0        # of chase once reversing, then it has "escaped"
-const CHASE_ENC_GAP_M := 15.0          # behind the rover after the turn (low on screen) ...
-const CHASE_ENC_END_GAP_M := 7.0       # ... creeping in to this by the end
+const CHASE_ENC_SECONDS := 32.0        # of chase once turned, then it has "escaped"
+const CHASE_ENC_GAP_M := 15.0          # behind the rover after the turn (low on screen)
 const CHASE_ENC_FLOOR_M := 5.0         # never closer while missiles remain
 
 # --- Combat (WS-2) ----------------------------------------------------------

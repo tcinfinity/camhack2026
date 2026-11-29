@@ -24,10 +24,12 @@ func _init(road_hazards: Array[Dictionary] = []) -> void:
 	_road = road_hazards
 	limit = Tuning.CHASE_ENC_SECONDS
 	floor_gap = Tuning.CHASE_ENC_FLOOR_M
+	far_gap = Tuning.CHASE_ENC_GAP_M
 
 
 func apply(cmd: Dictionary) -> void:
-	if not HELD.has(phase):
+	# Before the turn the scripted drive sets the speed.
+	if not HELD.has(phase) and (phase == "chase" or cmd.get("type", "") not in ["speed_up", "slow_down"]):
 		super(cmd)
 
 
@@ -61,11 +63,6 @@ func step(dt: float) -> Array[Dictionary]:
 			if ahead <= Tuning.CHASE_ENC_CLOSE_M:
 				_turn_round(events)
 	return events
-
-
-## It closes the whole time: staging, never a catch while missiles remain.
-func usual_gap() -> float:
-	return lerpf(Tuning.CHASE_ENC_GAP_M, Tuning.CHASE_ENC_END_GAP_M, clampf(time / limit, 0.0, 1.0))
 
 
 func state() -> Dictionary:

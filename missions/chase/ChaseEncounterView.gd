@@ -74,9 +74,7 @@ func _echo_speed(shown: Dictionary) -> float:
 			return Tuning.CHASE_ENC_WALK_MPS
 		"charge":
 			return Tuning.CHASE_ENC_RUN_MPS
-	# Behind, and gaining: a little faster than the rover.
-	return float(shown["speed"]) \
-		+ (Tuning.CHASE_ENC_GAP_M - Tuning.CHASE_ENC_END_GAP_M) / Tuning.CHASE_ENC_SECONDS
+	return super(shown)
 
 
 func _place_echo(echo: Node3D, x: float, d: float, delta: float) -> void:

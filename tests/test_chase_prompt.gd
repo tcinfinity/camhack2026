@@ -52,7 +52,7 @@ func test_it_prompts_a_launch_then_counts_down_to_get_out_and_pressing_then_hits
 			check_eq(chase.prompt.title, "", "%s: prompts before the interceptor is ready" % variant)
 			check(_until(chase, "PRESS 1  2  3") != "", variant + ": no launch prompt")
 			check(chase.prompt.flash_hz > 0.0, "it flashes")
-			check("LANDS IN 6 s" in chase.prompt.detail, chase.prompt.detail)
+			check("LANDS IN %.0f s" % Tuning.CHASE_MISSILE_LEAD in chase.prompt.detail, chase.prompt.detail)
 			chase.interceptor.strike(1)
 			_tick(chase)
 			check_eq(chase.prompt.title, "LEAD IT INTO LANE 2", variant)
@@ -67,6 +67,43 @@ func test_it_prompts_a_launch_then_counts_down_to_get_out_and_pressing_then_hits
 			check_eq(chase.rules.rover_hits, 0, "%s, %.1f s late: rover caught" % [variant, react])
 			chase.free()
 			Link.reset(0.0)
+
+
+func test_it_says_speed_up_while_the_echo_gains_and_stops_once_the_rover_does() -> void:
+	for variant: String in ["pursuit", "encounter"]:
+		var chase := _start(variant)
+		_until(chase, "PRESS 1")
+		for i in roundi(20.0 / DT):
+			if chase.speed_prompt.title != "":
+				break
+			_tick(chase)
+		check_eq(chase.speed_prompt.title, "PRESS W: SPEED UP", variant)
+		check(chase.speed_prompt.flash_hz > 0.0, "it flashes")
+		chase.send("speed_up")
+		_tick(chase)
+		check_eq(chase.speed_prompt.title, "", "still asking with the command on its way")
+		var gap: float = chase.rules.gap
+		for i in roundi(3.0 / DT):
+			_tick(chase)
+		check(chase.rules.gap > gap + 0.5, "%s: %.1f -> %.1f" % [variant, gap, chase.rules.gap])
+		chase.free()
+		Link.reset(0.0)
+
+
+func test_speeding_up_after_the_call_does_not_spoil_the_strike() -> void:
+	for command: String in ["speed_up", "slow_down"]:
+		var chase := _start("pursuit")
+		_until(chase, "PRESS 1")
+		chase.interceptor.strike(1)
+		chase.send(command)
+		_until(chase, "NOW")
+		chase.send("lane_left")
+		for i in roundi(4.0 / DT):
+			_tick(chase)
+		check_eq(chase.rules.pursuer_hits, 1, command)
+		check_eq(chase.rules.rover_hits, 0, command)
+		chase.free()
+		Link.reset(0.0)
 
 
 func test_it_teaches_the_keys_once() -> void:
