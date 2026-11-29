@@ -4,9 +4,9 @@ CamHack 2026 · theme: **Out of Sync**.
 
 You are mission control on Earth, driving a rover on Mars. Every order takes time to arrive, so you steer for where things will be. Launch from Earth, cross an asteroid field, land in a dust storm, then work from a base: endless prospecting runs for ore and layered deep digs by sonar, steered by hand at first and programmed with blocks later.
 
-[![Watch the trailer](docs/media/trailer-preview.webp)](docs/media/trailer.mp4)
+[![Watch the trailer](docs/media/trailer-preview.webp)](https://www.youtube.com/watch?v=Qpp0Pt0hEuA)
 
-**[▶ Watch the trailer](docs/media/trailer.mp4)** (70 s, with sound) · **[⬇ Download the game](../../releases/latest)** (macOS, Windows, Linux)
+**[▶ Watch the trailer](https://www.youtube.com/watch?v=Qpp0Pt0hEuA)** (15 s, with sound) · **[⬇ Download the game](../../releases/latest)** (macOS, Windows, Linux)
 
 ## Gameplay
 
@@ -95,4 +95,4 @@ The arrow keys work as well as W A S D.
 
 `tools/release.sh v0.2.0` tags `origin/main`; GitHub Actions builds the three downloads and publishes the release. Or on GitHub: **Actions → release → Run workflow**. Release notes come from `docs/release-notes.md`.
 
-`tools/media.sh` re-records the trailer and clips above (needs ffmpeg).
+`tools/media.sh` re-records the clips above (needs ffmpeg).
