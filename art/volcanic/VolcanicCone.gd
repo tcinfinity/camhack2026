@@ -34,7 +34,8 @@ func _init(cone_radius := 15.0, cone_height := 20.0, preset := "cinder", seed_va
 		VolcanicLook.lava_material(_name, radius * 0.4, 0.4))
 	pool.position.y = height - 0.8
 	add_child(pool)
-	add_child(_fountain())
+	add_child(_spit(60, 2.2, 6.0, 13.0, 24.0, 0.0))    # a steady spatter ...
+	add_child(_spit(44, 2.8, 10.0, 18.0, 15.0, 0.85))  # ... and gouts
 	add_child(_ash())
 
 
@@ -95,24 +96,17 @@ func _streak(i: int, reach: float, jag: Array[float], width: float) -> MeshInsta
 	return ArtKit.part(st.commit(), VolcanicLook.lava_material(_name, width, 1.6))
 
 
-func _fountain() -> CPUParticles3D:
-	var sparks := CPUParticles3D.new()
-	sparks.amount = 70
-	sparks.lifetime = 2.4
-	sparks.preprocess = 2.4
-	sparks.position.y = height - 0.5
-	sparks.direction = Vector3.UP
-	sparks.spread = 22.0
-	sparks.gravity = Vector3(0.0, -9.0, 0.0)
-	sparks.initial_velocity_min = 7.0
-	sparks.initial_velocity_max = 15.0
-	sparks.scale_amount_min = 0.5
-	sparks.scale_amount_max = 1.4
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.6, 0.6)
-	quad.material = glow_material(VolcanicLook.colour(VolcanicLook.preset(_name)["lava"]["warm"]), 3.0)
-	sparks.mesh = quad
-	return sparks
+## Lava drops spat from the top, falling back on ballistic arcs.
+func _spit(amount: int, lifetime: float, slow: float, fast: float, spread: float,
+		bursts: float) -> CPUParticles3D:
+	var drops := LavaSpray.drops(amount, lifetime, slow, fast, spread, 0.26)
+	drops.preprocess = lifetime
+	drops.explosiveness = bursts
+	drops.randomness = 0.6
+	drops.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	drops.emission_sphere_radius = radius * 0.1
+	drops.position.y = height - 0.5
+	return drops
 
 
 func _ash() -> CPUParticles3D:
