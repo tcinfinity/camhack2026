@@ -10,12 +10,25 @@ extends Node3D
 ## Graphics quality: Low has short sun shadows and no light from the engine on
 ## the rocket's skin beyond the plume; High is the tuned look; Ultra blooms the
 ## plumes and the sun wider (a lower glow threshold and more bloom), softens the
-## grade and lets the engine light cast shadows down the stages.
+## grade and lets the engine light cast shadows down the stages. The Earth
+## (earth_planet, earth_clouds, earth_atmosphere shaders) draws fewer noise
+## octaves on the lower tiers; Low has no cloud shell (the ground shader draws
+## the cloud itself, without shadows), and the clouds shade themselves by their
+## thickness on High and Ultra only. The ground is NASA's Blue Marble and Black
+## Marble (art/earth/), in EarthMap's layout.
 
 const PLANET_SHADER := preload("res://missions/launch/earth_planet.gdshader")
 const AIR_SHADER := preload("res://missions/launch/earth_atmosphere.gdshader")
+const CLOUD_SHADER := preload("res://missions/launch/earth_clouds.gdshader")
+## NASA Blue Marble (day) and Black Marble (city lights, with a water mask).
+const DAY_MAP := preload("res://art/earth/earth_day.jpg")
+const LIGHTS_WATER := preload("res://art/earth/earth_lights_water.png")
 const RADIUS := 2000.0
 const AIR_RADIUS := 2034.0
+const CLOUD_HEIGHT := 3.0         # the cloud deck over the ground
+## Most noise octaves per graphics quality (Low .. Ultra): ground, cloud.
+const GROUND_OCTAVES: Array[int] = [4, 7, 9, 10]
+const CLOUD_OCTAVES: Array[int] = [3, 5, 7, 8]
 const SUN_DIR := Vector3(0.80, 0.11, -0.59)
 const SKY_LOW := Color(0.13, 0.27, 0.52)
 const SKY_HIGH := Color(0.002, 0.003, 0.008)
@@ -31,6 +44,9 @@ var environment := Environment.new()
 var _attitude := Node3D.new()    # turns the rocket from upright to downrange
 var _planet := Node3D.new()
 var _globe: MeshInstance3D
+var _ground := ShaderMaterial.new()
+var _clouds: MeshInstance3D
+var _cloud_mat := ShaderMaterial.new()
 var _stars: MeshInstance3D
 var _star_mat := StandardMaterial3D.new()
 var _plume_first: Array[MeshInstance3D] = []
@@ -82,6 +98,13 @@ func apply_quality() -> void:
 	environment.glow_intensity = 1.1 if ultra else 0.9
 	SceneLook.grade(environment, 1.04, 0.92, 1.03)
 	GraphicsQuality.authored(environment, ["glow_bloom"])
+	var low := q == GraphicsSettings.LOW
+	_ground.set_shader_parameter("octaves", SceneLook.pick(GROUND_OCTAVES))
+	_ground.set_shader_parameter("cloud_octaves", SceneLook.pick(CLOUD_OCTAVES))
+	_ground.set_shader_parameter("inline_clouds", low)
+	_cloud_mat.set_shader_parameter("octaves", SceneLook.pick(CLOUD_OCTAVES))
+	_cloud_mat.set_shader_parameter("self_shadow", q >= GraphicsSettings.HIGH)
+	_clouds.visible = not low
 
 
 ## shot: "climb" | "staging" | "upper" | "orbit" | "burn" | "coast".
@@ -250,19 +273,27 @@ func _build_sky() -> void:
 
 func _build_planet() -> void:
 	add_child(_planet)
-	var ground := ShaderMaterial.new()
-	ground.shader = PLANET_SHADER
-	ground.set_shader_parameter("noise", EarthFx.noise_texture(41, 0.022))
-	ground.set_shader_parameter("world_map", EarthMap.texture())
-	ground.set_shader_parameter("sun_dir", SUN_DIR.normalized())
-	ground.set_shader_parameter("radius", RADIUS)
-	_globe = _ball(RADIUS, 384, 192, ground)
+	_ground.shader = PLANET_SHADER
+	_ground.set_shader_parameter("day_map", DAY_MAP)
+	_ground.set_shader_parameter("lights_water", LIGHTS_WATER)
+	_ground.set_shader_parameter("sun_dir", SUN_DIR.normalized())
+	_ground.set_shader_parameter("radius", RADIUS)
+	_ground.set_shader_parameter("cloud_height", CLOUD_HEIGHT / RADIUS)
+	_globe = _ball(RADIUS, 384, 192, _ground)
 	_globe.basis = EarthMap.globe_basis(SUN_DIR.normalized())
 	_planet.add_child(_globe)
+	# The cloud deck turns with the globe; the air above both.
+	_cloud_mat.shader = CLOUD_SHADER
+	_cloud_mat.render_priority = -1   # before the air, which lies over it at the limb
+	_cloud_mat.set_shader_parameter("sun_dir", SUN_DIR.normalized())
+	_cloud_mat.set_shader_parameter("radius", RADIUS + CLOUD_HEIGHT)
+	_clouds = _ball(RADIUS + CLOUD_HEIGHT, 320, 160, _cloud_mat)
+	_globe.add_child(_clouds)
 	var air := ShaderMaterial.new()
 	air.shader = AIR_SHADER
 	air.set_shader_parameter("sun_dir", SUN_DIR.normalized())
-	air.set_shader_parameter("limb", sqrt(1.0 - pow(RADIUS / AIR_RADIUS, 2.0)))
+	air.set_shader_parameter("planet_radius", RADIUS)
+	air.set_shader_parameter("air_radius", AIR_RADIUS)
 	_planet.add_child(_ball(AIR_RADIUS, 256, 128, air))
 
 
