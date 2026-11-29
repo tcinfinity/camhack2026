@@ -83,6 +83,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
+	# Not on the judged demo's frames; Esc still opens the menu.
+	hint.visible = not is_open() and not GameState.demo_mode
 	if _fps.visible:
 		_fps.text = "%d FPS" % Engine.get_frames_per_second()
 

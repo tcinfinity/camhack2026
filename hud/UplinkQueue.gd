@@ -1,14 +1,17 @@
 extends VBoxContainer
 ## Bottom-left (design 06): one row per in-flight command, with icon, label, a
 ## thin progress line and the seconds remaining. The row nearest arrival is the
-## brightest; rows slide out when their command arrives. Control hints sit under
+## brightest; a row goes when its command arrives. Control hints sit under
 ## the rows, the command status light above them. Reads Link.in_flight_commands()
-## by itself. Owner: A (restyle: D).
+## by itself. In --demo the whole block is drawn larger, from its bottom-left
+## corner, so it reads across a room (not in the landing, whose descent gauge is
+## just above it). Owner: A (restyle: D).
 
 const CHIP_SIZE := Vector2(300.0, 34.0)
 const GAP := 6.0
 const MAX_CHIPS := 5
 const SLIDE_S := 0.2
+const DEMO_SCALE := 1.4
 const LABEL_X := 34.0
 const TRACK_W := 212.0
 ## type -> [icon, label]
@@ -37,7 +40,6 @@ class Chip:
 	extends Control
 	var entry_id := 0
 	var progress := 0.0
-	var leaving := false
 	var target_y := 0.0
 	var nearest := false
 	var title: Label
@@ -160,16 +162,14 @@ func settle() -> void:
 	_process(0.0)
 	for id: int in _chips.keys():
 		var chip: Chip = _chips[id]
-		if chip.leaving:
-			chip.queue_free()
-			_chips.erase(id)
-		else:
-			chip.position = Vector2(0.0, chip.target_y)
-			chip.modulate.a = 1.0
+		chip.position = Vector2(0.0, chip.target_y)
+		chip.modulate.a = 1.0
 	status_light.refresh()
 
 
 func _process(delta: float) -> void:
+	scale = Vector2.ONE * (DEMO_SCALE if GameState.demo_mode and _craft != "LANDER" else 1.0)
+	pivot_offset = Vector2(0.0, size.y)
 	var dark := Link.is_blackout()
 	_offline.visible = dark
 	_area.modulate.a = 0.55 if dark else 1.0  # held, not moving
@@ -195,18 +195,10 @@ func _process(delta: float) -> void:
 	var k := minf(delta / SLIDE_S, 1.0)
 	for id: int in _chips.keys():
 		var chip: Chip = _chips[id]
-		if not live.has(id) and not chip.leaving:
-			chip.leaving = true
-			chip.progress = 1.0
-			chip.seconds.text = "0.0s"
-			chip.queue_redraw()
-		if chip.leaving:
-			# Slides out to the left and fades.
-			chip.position.x -= (CHIP_SIZE.x + 60.0) * k
-			chip.modulate.a = maxf(chip.modulate.a - k, 0.0)
-			if chip.modulate.a <= 0.0:
-				chip.queue_free()
-				_chips.erase(id)
+		if not live.has(id):
+			# Gone at once: a row that lingered would be drawn over the next one.
+			chip.queue_free()
+			_chips.erase(id)
 		else:
 			chip.position.x = lerpf(chip.position.x, 0.0, minf(k * 3.0, 1.0))
 			chip.position.y = lerpf(chip.position.y, chip.target_y, minf(k * 3.0, 1.0))

@@ -1,6 +1,7 @@
 extends VBoxContainer
-## Top-left link block (design 06): EARTH and SIGNAL clocks, the packet line,
-## the camera tier badge and the large amber one-way delay. Reads Link and
+## Top-left link block (design 06): EARTH and SIGNAL clocks (with a live feed,
+## where those would be equal, when an order is SENT and how late it ARRIVES),
+## the packet line, the camera tier badge and the large amber one-way delay. Reads Link and
 ## GameState by itself. Owner: A (restyle: D).
 
 const PULSE_SCALE := 1.22
@@ -110,10 +111,14 @@ func _process(_dt: float) -> void:
 	elif _tier_name.text == "CAM — · SONAR ONLY":
 		_show_tier(GameState.camera_tier)
 	var earth := HudStyle.earth_now()
-	_earth.text = "EARTH " + HudStyle.clock(earth)
-	# Frozen during a blackout, because displayed_age() keeps counting up.
-	_last.text = "SIGNAL " + HudStyle.clock(earth - Link.displayed_age())
 	var dark := Link.is_blackout()
+	if Tuning.FEED_DELAY == 0.0 and not dark:
+		_earth.text = "SENT " + HudStyle.clock(earth)
+		_last.text = "ARRIVES +%.1f s" % Link.delay
+	else:
+		_earth.text = "EARTH " + HudStyle.clock(earth)
+		# Frozen during a blackout, because displayed_age() keeps counting up.
+		_last.text = "SIGNAL " + HudStyle.clock(earth - Link.displayed_age())
 	_blocked.visible = dark
 	_tier_row.visible = not dark
 	if dark:
