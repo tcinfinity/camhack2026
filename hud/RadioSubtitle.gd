@@ -1,6 +1,7 @@
 extends VBoxContainer
-## Bottom centre (design 06), no box: an amber "HOUSTON · RECEIVED x.xs LATE"
-## tag and the line under it. Fed by Link.radio_arrived, so it is always late.
+## Bottom centre (design 06), no box: an amber "HOUSTON" tag, with "· RECEIVED
+## x.xs LATE" when the feed is late, and the line under it. Fed by
+## Link.radio_arrived.
 ## Owner: A (restyle: D).
 
 const WIDTH := 700.0  # clear of the in-flight rows and the status block
@@ -41,7 +42,9 @@ func _set_width(v: float) -> void:
 
 
 func show_line(text: String, lateness: float) -> void:
-	_tag.text = "%s · RECEIVED %.1fs LATE" % [Strings.MISSION_CONTROL, lateness]
+	_tag.text = Strings.MISSION_CONTROL
+	if snappedf(lateness, 0.1) > 0.0:  # a live line is not "0.0s late"
+		_tag.text += " · RECEIVED %.1fs LATE" % lateness
 	_line.text = "“%s”" % text
 	_ttl = 2.5 + 0.055 * text.length()
 	modulate.a = 1.0
