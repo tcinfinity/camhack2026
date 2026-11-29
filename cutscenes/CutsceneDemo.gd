@@ -2,11 +2,14 @@ extends Node
 ## Plays one cutscene on its own (CB-003 WS-3):
 ##   tools/godot.sh --path . cutscenes/CutsceneDemo.tscn -- --cutscene=first_solkin
 ## --cutscene-at=12.5 jumps to that second and holds it (captures); --seen shows
-## it as a second viewing; --delay=2 sets the link delay.
+## it as a second viewing; --delay=2 sets the link delay. CliffhangerDemo.tscn
+## is this scene set to the CB-004 cliffhanger.
+
+@export var cutscene := "first_solkin"   # when --cutscene is not given
 
 
 func _ready() -> void:
-	var id := GameState.arg_value("--cutscene", "first_solkin")
+	var id := GameState.arg_value("--cutscene", cutscene)
 	Link.reset(float(GameState.arg_value("--delay", "2.0")))
 	if GameState.has_arg("--seen"):
 		GameState.story["seen_cutscene_" + id] = true
