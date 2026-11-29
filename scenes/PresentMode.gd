@@ -1,9 +1,11 @@
 extends Node
 ## --present: the live 3 minute pitch, played by a person. From the title screen:
 ## New Game -> the whole launch from the pad (ENTER skips the ascent) -> a surface run -> the Echo chase -> the rover's haul ->
-## a few seconds of The Silence ("To be continued") -> the end card. The demo
-## variant of each (--present implies demo_mode), a one-line title card where a
-## jump needs one, and nothing else between.
+## The Silence, the whole fight, which plays itself -> "To be continued" -> the
+## end card. The demo variant of each but the last (--present implies
+## demo_mode), a one-line title card where a jump needs one, and nothing else
+## between. The fight has no time limit and cannot end the pitch: its autopilot
+## starts again if it ever loses.
 ##
 ## Keys: TAB (or F1, Shift+Enter) skips, anywhere and at any moment;
 ## Shift+TAB goes back one section. Nothing dead-ends: a lost mission moves on.
@@ -15,7 +17,8 @@ extends Node
 
 signal section_changed(id: String)
 
-const PRESENT_STEPS: Array[String] = ["splash", "launch", "run", "chase", "home", "silence", "end"]
+const PRESENT_STEPS: Array[String] = ["splash", "launch", "run", "chase", "home", "silence",
+		"tbc", "end"]
 ## The title card that opens a section; the others start at once.
 const TITLES := {"run": "MARS · SURFACE RUN", "chase": "SOMETHING IS FOLLOWING",
 	"home": "BACK AT BASE", "silence": "THE SILENCE"}
@@ -32,10 +35,9 @@ const SITE := "deep_canyon"
 ## Shown when the run was skipped or lost, so the haul page is never empty.
 const STOCK_HAUL := {"kind": "prospect", "site_id": SITE, "distance": 430.0, "banked": 4,
 	"tutorial": true}
-## The final fight's few seconds: cut this long after the first Earth strike
-## lands, or at the limit if none is called.
-const SILENCE_AFTER_STRIKE_S := 2.5
-const SILENCE_LIMIT_S := 18.0
+const SilenceKit := preload("res://bosses/silence/SilenceKit.gd")
+## Volley seeds the autopilot is tested to win with; a lost fight takes the next.
+const SILENCE_SEEDS: Array[int] = [7, 1, 23, 41]
 
 var _at := -1
 var _mission: Mission = null
@@ -47,8 +49,8 @@ var _hint: Label
 var _generation := 0   # bumps on every move, so a late signal cannot move twice
 var _section_s := 0.0
 var _total_s := 0.0
-var _silence_s := 0.0
-var _strike_s := -1.0
+var _tbc_left := 0.0
+var _losses := 0
 var _autoplay := false
 
 
@@ -140,6 +142,7 @@ func _go(index: int) -> void:
 	GameState.reset()
 	section_changed.emit(id)
 	_hint.visible = id != "end"   # nothing left to skip
+	_losses = 0
 	if TITLES.has(id):
 		_show_title(TITLES[id])
 	else:
@@ -170,6 +173,10 @@ func _clear() -> void:
 
 func _show_title(text: String) -> void:
 	_title_left = TITLE_S
+	_show_card(text)
+
+
+func _show_card(text: String) -> void:
 	var black := ColorRect.new()
 	black.color = Color.BLACK
 	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -198,6 +205,8 @@ func _open() -> void:
 			_show_splash()
 		"home":
 			_show_haul()
+		"tbc":
+			_show_to_be_continued()
 		"end":
 			_show_end()
 		_:
@@ -209,16 +218,18 @@ func _start_mission(id: String) -> void:
 		if not has_node("ChaseWarm"):
 			add_child(ChaseWarm.new())   # off the chase's first frame
 		RunState.begin("prospect", SITE, int(Loadout.stats().get("cargo", 8)))
-	_silence_s = 0.0
-	_strike_s = -1.0
 	_mission = (load(SCENES[id]) as PackedScene).instantiate()
 	_mission.process_mode = Node.PROCESS_MODE_PAUSABLE
 	if id == "silence":
-		_mission.set_meta("demo_cut", true)
+		SilenceKit.grant()   # before the arena reads the loadout and the missiles
+		_mission.set_meta("silence_seed", SILENCE_SEEDS[_losses % SILENCE_SEEDS.size()])
+		_mission.autoplay = true
 	if id == "run" and RunTutorial.wanted(GameState.story):
 		_mission.set_meta("tutorial", true)   # the short road that ends itself
 	_mission.finished.connect(_on_finished.bind(id, _generation), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	add_child(_mission)
+	if id == "silence":
+		_mission.set_process_unhandled_input(false)   # the autopilot alone drives
 	if _autoplay and id in ["launch", "run"]:
 		var pilot := DemoPilot.new()
 		pilot.mission = _mission
@@ -238,9 +249,36 @@ func _show_splash() -> void:
 func _on_finished(result: Dictionary, id: String, generation: int) -> void:
 	if generation != _generation:
 		return
+	if id == "silence" and not result.get("skipped", false):
+		if _autoplay:
+			print("PRESENT silence fight %.1f s, %s" % [result.get("time", 0.0), result.get("reason", "")])
+		if not result.get("won", false):
+			_restart_fight()
+			return
 	if id == "run":
 		_haul = result if int(result.get("banked", 0)) > 0 else {}
 	_go(_at + 1)
+
+
+## A lost fight starts again at once, with no card and no word of it.
+func _restart_fight() -> void:
+	_losses += 1
+	_generation += 1
+	remove_child(_mission)
+	_mission.queue_free()
+	_mission = null
+	Link.reset(0.0)
+	HUD.clear()
+	Audio.stop_voice()
+	SaveGame.new_game()
+	GameState.reset()
+	_start_mission("silence")
+
+
+func _show_to_be_continued() -> void:
+	_tbc_left = Tuning.SILENCE_DEMO_CARD_S
+	Audio.sfx("powerup")
+	_show_card(StoryText.text("titles", "to_be_continued"))
 
 
 ## The run's rover back home, its hold sieved into the store.
@@ -274,20 +312,10 @@ func _process(delta: float) -> void:
 		_title_left -= delta
 		if _title_left <= 0.0:
 			_open()
-	elif _mission != null and section() == "silence" and not get_tree().paused:
-		_watch_silence(delta)
-
-
-func _watch_silence(delta: float) -> void:
-	var cut: Node = _mission.get_node_or_null("DemoCut")
-	if cut == null or cut.is_done():
-		return
-	_silence_s += delta
-	if _strike_s < 0.0 and _mission.fight.nodes < Tuning.SILENCE_DEMO_NODES:
-		_strike_s = _silence_s
-	if _silence_s >= SILENCE_LIMIT_S \
-			or (_strike_s >= 0.0 and _silence_s - _strike_s >= SILENCE_AFTER_STRIKE_S):
-		cut.cut_now()
+	elif section() == "tbc" and _screen != null and not get_tree().paused:
+		_tbc_left -= delta
+		if _tbc_left <= 0.0:
+			_go(_at + 1)
 
 
 ## One line per section as it ends (--autoplay).
