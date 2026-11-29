@@ -343,6 +343,9 @@ func _build_world() -> void:
 	if _endless == null:
 		dressing.build(_level, -ROAD_BEHIND_M, _end + ROAD_BEYOND_M)
 	_course = world.get_node("Course")
+	_course.molten = _endless != null and VolcanicSite.uses(_endless.gen.site_id)
+	if _ice != null:
+		_course.ground = PolarLook.ground_material()
 	if _endless == null:
 		_course.build(_level, _end)
 	_course.crate_opened.connect(func(ore: int) -> void:

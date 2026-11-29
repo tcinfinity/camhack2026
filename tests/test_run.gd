@@ -492,7 +492,7 @@ func test_course_items_expand_from_the_level() -> void:
 	check_eq(items[2]["at"], 20.0, "spacing")
 	check_eq(items[0]["lanes"], [2] as Array[int], "lane")
 	check_eq(RunCourse.label(RunCourse.expand({"type": "lava", "lanes": [0, 1, 2]})[0]),
-		"LAVA CRACK · JUMP", "full-width lava label")
+		"RIDGE · JUMP", "full-width jump label")
 
 
 func test_rock_hits_the_true_rover_and_earth_sees_it_late() -> void:

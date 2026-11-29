@@ -26,6 +26,7 @@ const SCENES := {
 	"crate": preload("res://art/crate.tscn"),
 	"powerup": preload("res://art/powerup.tscn"),
 }
+const RIDGE := preload("res://art/rock_ridge.tscn")
 const KINDS := {"rock": "hazard", "lava": "hazard", "crater": "hazard", "ore": "pickup",
 	"crate": "pickup",
 	"powerup": "powerup"}
@@ -40,6 +41,11 @@ const POWERUP_NAMES := {
 }
 
 var items: Array[Dictionary] = []
+## Volcanic ground: the jump hazard ("lava") is a lava crack. Elsewhere it is a
+## rock ridge, with the same timing.
+var molten := false
+## The road's material, if it is not RunRoad's (icy sites).
+var ground: Material
 var _level: RunLevel
 ## Hazards get their HUD brackets this close to the displayed rover.
 var track_range := Tuning.RUN_TRACK_RANGE_M
@@ -58,6 +64,7 @@ func add_entries(entries: Array, end := INF) -> void:
 				continue
 			if item["type"] == "powerup" and not GameState.flag("powerups"):
 				continue
+			item["molten"] = molten
 			item["view"] = _make_view(item)
 			items.append(item)
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
@@ -193,6 +200,9 @@ static func label(item: Dictionary) -> String:
 	var lanes: Array[int] = item["lanes"]
 	match item["type"]:
 		"lava":
+			if not item.get("molten", false):
+				return "RIDGE · JUMP" if lanes.size() >= Tuning.RUN_LANES \
+					else "RIDGE · LANE %d" % (lanes[0] + 1)
 			if lanes.size() >= Tuning.RUN_LANES:
 				return "LAVA CRACK · JUMP"
 			return "LAVA · LANE %d" % (lanes[0] + 1)
@@ -219,7 +229,11 @@ func _make_view(item: Dictionary) -> Node3D:
 	root.position = Vector3(0.0, _level.height_at(d), -d)
 	root.rotation.x = atan(_level.slope_at(d))
 	for lane: int in item["lanes"]:
-		var piece: Node3D = SCENES[item["type"]].instantiate()
+		var ridge: bool = item["type"] == "lava" and not molten
+		var piece: Node3D = (RIDGE if ridge else SCENES[item["type"]]).instantiate()
+		if ridge:
+			piece.ground = ground
+			piece.at = Vector2(RunRover.lane_x(lane), d)
 		piece.position.x = RunRover.lane_x(lane)
 		if item["side"] != 0:
 			piece.position.x = item["side"] * Tuning.RUN_CRATE_X
