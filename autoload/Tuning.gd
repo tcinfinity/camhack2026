@@ -403,6 +403,7 @@ const RUN_KMH_PER_MPS := 3.6
 const RUN_CAPTURE_SEND_S := 0.5      # --run-send spacing
 const RUN_WRECK_DECEL := 10.0          # m/s^2 when the hull is gone
 const RUN_RESTART_S := 2.5             # banner time before a checkpoint restart
+const RUN_TUTORIAL_END_S := 3.2       # stood at the cave while Houston speaks
 const RUN_TRACK_RANGE_M := 75.0        # HUD brackets on items this close to the displayed rover
 const RUN_ITEM_HIDE_BEHIND_M := 1.5    # road items hide once the displayed rover is this far past them
 const RUN_ITEM_END_GAP_M := 12.0       # no items this close to the mine

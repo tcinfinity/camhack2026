@@ -8,6 +8,9 @@ extends Mission
 ## Two kinds of run (CB-002 §2): the authored story run (levels/run_*.json) and
 ## endless prospecting (RunEndless), picked by RunState.kind when the flow began
 ## a run, or by --run-kind=prospect [--site=<id>] [--run-seed=<n>] standalone.
+## The first prospecting run of a game is the tutorial instead (CB-005, meta
+## "tutorial" set by Main, or --run-tutorial): an authored road (RunTutorial)
+## with cargo, pause-and-teach beats and checkpoints, so nothing is lost.
 ##
 ## Prospecting adds cargo (RunCargo): B sends BANK, R sends RETURN, and the run
 ## ends when Earth sees the rover reach extraction, lose its hull or run flat.
@@ -74,10 +77,12 @@ var _shock := RunShock.new()   # shake and dust from impacts (CB-005)
 var _storm_fog := Vector2(Tuning.MARS_FOG_BEGIN, Tuning.MARS_FOG_END)  # without the impact dust
 var _camera_upgraded := false   # Mk I -> Mk II happens once per mission, kept across restarts
 var _restart_in := -1.0
-var _endless: RunEndless      # null on the authored story run
+var _endless: RunEndless      # null on the authored story run and the tutorial
+var _tutorial: RunTutorial    # null except on the first surface run
+var _end_held := 0.0          # tutorial: seconds stood at the end
 var _echo: EchoEncounter      # null unless the flag "echo_hurler" is on (CB-003 §5)
 var _stats := {}              # Loadout.stats() on prospecting runs
-var _cargo: RunCargo          # null on the authored story run
+var _cargo: RunCargo          # null on the authored story run only
 var _ice: IceTrack            # null off icy sites
 var _ice_view: IceView
 var _bank_sent := false
@@ -94,7 +99,9 @@ var _next_slope_change := 0
 
 func _ready() -> void:
 	var kind := GameState.arg_value("--run-kind", RunState.kind if RunState.active else "story")
-	if kind == "prospect":
+	if get_meta("tutorial", false) or GameState.has_arg("--run-tutorial"):
+		_setup_tutorial()
+	elif kind == "prospect":
 		_setup_prospect()
 	else:
 		_level = RunLevel.load_file(LEVEL_PATH % GameState.arg_value("--run-level", "01"))
@@ -108,16 +115,22 @@ func _ready() -> void:
 	Link.command_arrived.connect(_on_command_arrived)
 	HUD.clear()
 	HUD.set_mode("run")
-	HUD.set_hints("W/S speed · A/D lane · SPACE jump\nE use power-up"
-		+ ("" if _endless == null else " · B bank · R return (saves %d%%)"
-			% roundi(Tuning.RUN_RETURN_SALVAGE_SHARE * 100.0)))
+	var cargo_keys := "" if _cargo == null else " · B bank"
+	if _endless != null:
+		cargo_keys += " · R return (saves %d%%)" % roundi(Tuning.RUN_RETURN_SALVAGE_SHARE * 100.0)
+	HUD.set_hints("W/S speed · A/D lane · SPACE jump\nE use power-up" + cargo_keys)
 	HUD.set_telemetry_anchor(_rover_view)
 	var start := clampf(float(GameState.arg_value("--run-start", "0")), 0.0, _end)
+	if _tutorial != null:
+		_tutorial.skip_to(start)
 	_start_at(start, Tuning.RUN_DELAY_START if _endless == null
 		else RunDifficulty.delay_at(start, _level.difficulty))
 	_update_objective(float(_start_state["distance"]), _start_state)
 	_rover.pick_powerup(GameState.arg_value("--run-powerup"))
-	Link.radio("run_start" if _endless == null else "run_prospect")
+	if _tutorial != null:
+		Link.radio("run_tutorial_start")
+	else:
+		Link.radio("run_start" if _endless == null else "run_prospect")
 	if _level.difficulty > 0:
 		_announce_difficulty()
 	Audio.music("run")
@@ -152,6 +165,28 @@ func _announce_difficulty() -> void:
 	if not GameState.story.get("heard_run_harder", false):
 		GameState.story["heard_run_harder"] = true
 		Link.radio("run_harder")
+
+
+## The tutorial: a prospecting run's cargo and loadout on an authored road.
+func _setup_tutorial() -> void:
+	_stats = Loadout.stats()
+	_hull_max = maxi(int(_stats.get("hull", Tuning.HULL_MAX)), 1)
+	if not RunState.active:
+		RunState.begin("prospect", GameState.arg_value("--site", "deep_canyon"),
+			int(_stats.get("cargo", 8)))
+	_tutorial = RunTutorial.new(GameState.demo_mode)
+	_level = _tutorial.level
+	_end = _level.length
+	GameState.camera_tier = int(_stats.get("camera_tier", 1))
+	_camera_upgraded = true
+
+
+func is_tutorial() -> bool:
+	return _tutorial != null
+
+
+func tutorial() -> RunTutorial:
+	return _tutorial
 
 
 ## The Echo Hurler on prospecting runs (enemies/), behind a flag that is off:
@@ -196,13 +231,17 @@ func _add_storms(events: Array) -> void:
 func _end_prospect(reason: String) -> void:
 	if _finished:
 		return
-	var result := RunState.finish(reason, Tuning.RUN_RETURN_SALVAGE_SHARE)
+	# the tutorial ends standing still at its goal: the whole hold comes home
+	var result := RunState.finish(reason,
+		1.0 if _tutorial != null else Tuning.RUN_RETURN_SALVAGE_SHARE)
 	RunDifficulty.record(reason)
 	var craft_lost := reason == "destroyed"
 	if craft_lost:
 		Loadout.on_craft_lost()
 	result.merge({"hits": _hits, "time": _elapsed, "ore": GameState.ore,
 		"pad_banks": _cargo.pad_banks, "craft_lost": craft_lost})
+	if _tutorial != null:
+		result["tutorial"] = true
 	finish(result)
 
 
@@ -242,7 +281,7 @@ func _start_at(distance: float, delay: float) -> void:
 		_next_slope_change += 1
 	Link.reset(delay)
 	Link.set_craft(self)
-	if _endless == null:   # endless runs: RunEndless follows the distance
+	if _endless == null and _tutorial == null:   # the story run's delay climbs
 		var mid_speed: float = Tuning.RUN_SPEEDS[Tuning.RUN_START_STEP]
 		Link.ramp_delay(Tuning.RUN_DELAY_END, maxf(_end - distance, 1.0) / mid_speed)
 	_draw_displayed(0.0)
@@ -301,9 +340,11 @@ func _build_world() -> void:
 		_sky.build(_level, _end)
 	else:
 		_endless.attach(road, _course, world.get_node("Sky"), dressing, -ROAD_BEHIND_M, near)
+	if _endless != null or _tutorial != null:
 		_cargo = RunCargo.new()
 		world.add_child(_cargo)
 		_cargo.build(_level)
+	if _endless != null:
 		_add_echo(world)
 	_sky.eruption_started.connect(_on_eruption_started)
 	_sky.impacted.connect(func(at: Vector3) -> void: _shock.hit(_camera.position.distance_to(at)))
@@ -346,7 +387,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var key := event as InputEventKey
 	if _cargo != null and key != null and key.pressed and not key.echo \
-			and key.physical_keycode in [KEY_B, KEY_R]:
+			and (key.physical_keycode == KEY_B
+				or key.physical_keycode == KEY_R and _endless != null):
 		if key.physical_keycode == KEY_B:
 			_send_bank()
 		else:
@@ -424,6 +466,9 @@ func _process(delta: float) -> void:
 			_markers.end_distance = int(shown["return_at"])
 		if GameState.demo_mode and _restart_in < 0.0:
 			_demo_calls(shown_d)
+	elif _cargo != null:
+		_cargo.update_view(delta, shown)
+		_cargo.prune(shown_d - Tuning.RUN_BEHIND_M)
 	_draw_displayed(delta)
 	_shock.step(delta, _camera, _shock_is_fair(shown))
 	if _echo != null:
@@ -469,9 +514,30 @@ func _process(delta: float) -> void:
 		GameState.hull = _rover.hull
 		_end_prospect("returned")
 		return
-	if shown_d >= _end - 0.05:
+	if _tutorial != null:
+		_update_tutorial(shown_d, delta)
+	elif shown_d >= _end - 0.05:
 		GameState.hull = _rover.hull
 		finish({"hits": _hits, "time": _elapsed, "ore": GameState.ore})
+
+
+## Lessons as Earth reaches them; at the end, Houston has their say first.
+func _update_tutorial(shown_d: float, delta: float) -> void:
+	var beat := {} if HUD.is_teaching() else _tutorial.due(shown_d)
+	if not beat.is_empty():
+		_tutorial.show_beat(beat, _feed, RunTutorial.focus_on(str(beat.get("focus", "")),
+			shown_d, _course, _sky, _cargo))
+	if GameState.demo_mode and not _bank_sent and not _level.pads.is_empty() \
+			and shown_d >= _level.pads[0] - Tuning.RUN_DEMO_BANK_BEFORE_M:
+		_send_bank()
+	if shown_d < _end - 0.05:
+		return
+	if _end_held <= 0.0:
+		Link.radio("run_cave")
+	_end_held += delta
+	if _end_held >= Tuning.RUN_TUTORIAL_END_S:
+		GameState.hull = _rover.hull
+		_end_prospect("returned")
 
 
 func _on_eruption_started(lanes: Array[int], seconds: float) -> void:
@@ -587,7 +653,7 @@ func hazards() -> Array[Dictionary]:
 ## Link calls this for every downlink snapshot.
 func get_true_state() -> Dictionary:
 	var state := _rover.get_true_state()
-	if _endless != null:
+	if _cargo != null:
 		state["unbanked"] = RunState.unbanked
 		state["banked"] = RunState.banked
 	return state
@@ -747,11 +813,13 @@ func _update_objective(shown_d: float, shown: Dictionary) -> void:
 		return
 	var progress := clampf(shown_d / maxf(_end, 1.0), 0.0, 1.0)
 	var detail := remaining_text(_end - shown_d)
+	var title := "RUN TO THE MINE" if _tutorial == null else "SURVEY THE RIDGE"
+	var goal := "Reach the mine entrance" if _tutorial == null else "Find what is under the ridge"
 	if detail == _objective_detail and absf(progress - _objective_progress) < 0.002:
 		return
 	_objective_detail = detail
 	_objective_progress = progress
-	HUD.set_objective("RUN TO THE MINE", "Reach the mine entrance", progress, detail)
+	HUD.set_objective(title, goal, progress, detail)
 
 
 ## Metres the battery Earth sees still covers on this site (the cold drains it).
@@ -821,10 +889,11 @@ func status_values(shown: Dictionary) -> Dictionary:
 		"shield_armed": bool(shown.get("shield", false)),   # new key: see PR, routed to Worker A
 	}
 	status.merge(slope_status(slope))
-	if _endless != null:
+	if _cargo != null:
 		status["unbanked"] = int(shown.get("unbanked", 0))
 		status["banked"] = int(shown.get("banked", 0))
 		status["cargo_max"] = RunState.cargo_max
+	if _endless != null:
 		status["battery"] = float(shown.get("battery", 1.0))
 	return status
 
