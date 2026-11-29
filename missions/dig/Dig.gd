@@ -17,15 +17,18 @@ extends Mission
 ## {id: units banked}, `ore` (their sum), `hits` and `time`. Dug ore is not paid into
 ## Economy here: that is the results screen's job.
 ##
-## Level files: missions/dig/dig_<site>.json (--site=<id>). Capture flags: --autoplay
+## Levels: DigSites.level(<site>) (--site=<id>). What is dug, mapped and extracted is
+## kept per site in GameState.story["digs"] (so it is saved), except in --demo, which
+## always plays the untouched DEFAULT_SITE map. Capture flags: --autoplay
 ## uploads the level's program; --warp=<seconds> simulates that long first.
 
 const DigMapView := preload("res://missions/dig/DigMapView.gd")
-const LEVEL_PATH := "res://missions/dig/dig_%s.json"
+const DigSites := preload("res://missions/dig/DigSites.gd")
 const DEFAULT_SITE := "ash_ridge"
 const EDITOR_MARGIN := 32.0
 
 var _level := {}
+var _site := DEFAULT_SITE
 var _world: DigWorld
 var _interp := Interpreter.new()
 var _editor: BlockEditor
@@ -60,14 +63,18 @@ var _probes := 0  # echo probes carried into the dig
 
 func _ready() -> void:
 	var site := GameState.arg_value("--site", RunState.site_id if RunState.active else DEFAULT_SITE)
-	if not FileAccess.file_exists(LEVEL_PATH % site):
+	if not GameState.sites.has(site):
 		site = DEFAULT_SITE
-	_level = JSON.parse_string(FileAccess.get_file_as_string(LEVEL_PATH % site))
+	_site = site
+	_level = DigSites.level(DEFAULT_SITE if GameState.demo_mode else site)
 	var from_loadout := RunState.active and RunState.kind == "dig"
 	_world = DigWorld.new(_definition(from_loadout))
 	if not from_loadout:
 		RunState.begin("dig", site, _world.cargo_max)
 	_world.run_state = RunState
+	if not GameState.demo_mode:
+		_world.recall(GameState.story.get("digs", {}).get(_site, {}))
+	finished.connect(func(_result: Dictionary) -> void: _remember())  # before Main saves
 	_probes = int(_world.consumables.get("echo_probe", 0))
 	_add_screen()
 	Link.reset(Tuning.DIG_DELAY)
@@ -89,8 +96,18 @@ func _ready() -> void:
 
 ## Leaving early (F1, or the scene closed) closes the run the dig had open.
 func _exit_tree() -> void:
+	if not _finished:
+		_remember()
 	if RunState.active and RunState.kind == "dig":
 		RunState.finish("returned")
+
+
+func _remember() -> void:
+	if GameState.demo_mode:
+		return
+	var digs: Dictionary = GameState.story.get("digs", {})
+	digs[_site] = _world.memory()
+	GameState.story["digs"] = digs
 
 
 func level() -> Dictionary:
