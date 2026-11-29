@@ -9,6 +9,8 @@ extends Node3D
 ##
 ## Rock: {node, pos: Vector3, radius, track, crossed}.
 ##
+## Asteroids come gently at first, then (LAUNCH_RAMP_S) faster and two at a time.
+##
 ## The asteroid field also times itself (it only steps while the game is not
 ## paused): over its last LAUNCH_MARS_APPROACH_S Houston calls Mars and the
 ## planet grows to MarsPlanet.END_RADIUS at MarsPlanet.END_POS, and spawning
@@ -32,6 +34,7 @@ var _spawn_in := 0.0
 var _t := 0.0   # seconds of asteroid field so far
 var _length_s: float = Tuning.pick(Tuning.LAUNCH_FIELD_S, Tuning.LAUNCH_FIELD_DEMO_S)
 var _approach_s: float = Tuning.pick(Tuning.LAUNCH_MARS_APPROACH_S, Tuning.LAUNCH_MARS_APPROACH_DEMO_S)
+var _ramp_s: Vector2 = Tuning.pick(Tuning.LAUNCH_RAMP_S, Tuning.LAUNCH_RAMP_DEMO_S)
 var _scenery := SpaceScenery.new()
 
 
@@ -76,7 +79,8 @@ func step(dt: float, rocket: LaunchRocket) -> void:
 	if _spawning() and hold_s <= 0.0:
 		_spawn_in -= dt
 		if _spawn_in <= 0.0:
-			_spawn_in += Tuning.LAUNCH_DEBRIS_EVERY if mode == "debris" else Tuning.LAUNCH_ASTEROID_EVERY
+			_spawn_in += Tuning.LAUNCH_DEBRIS_EVERY if mode == "debris" \
+				else lerpf(Tuning.LAUNCH_ASTEROID_EVERY, Tuning.LAUNCH_ASTEROID_EVERY_PEAK, _ramp())
 			_spawn(rocket)
 	for rock in rocks:
 		var before: float = rock["pos"].z
@@ -105,10 +109,15 @@ func _step_approach(dt: float) -> void:
 		Link.radio("launch_mars_ahead")
 
 
-## A rock spawned now would still reach the rocket before the field ends.
+## 0 in the gentle first stretch of the field, 1 in the rush.
+func _ramp() -> float:
+	return clampf((_t - _ramp_s.x) / (_ramp_s.y - _ramp_s.x), 0.0, 1.0)
+
+
+## A rock spawned now would be past the rocket and gone before the field ends.
 func _spawning() -> bool:
 	if mode == "asteroids":
-		return _t < _length_s - Tuning.LAUNCH_SPAWN_Z / Tuning.LAUNCH_ROCK_SPEED - 0.5
+		return _t < _length_s - (Tuning.LAUNCH_SPAWN_Z + DESPAWN_Z) / Tuning.LAUNCH_ROCK_SPEED
 	return mode != ""
 
 
@@ -147,6 +156,13 @@ func _spawn(rocket: LaunchRocket) -> void:
 	if rng.randf() < Tuning.LAUNCH_AIM_SHARE:
 		var spread := Tuning.LAUNCH_AIM_SPREAD
 		at = rocket.pos + Vector2(rng.randf_range(-spread, spread), rng.randf_range(-spread, spread))
+	_spawn_rock(at)
+	if mode == "asteroids" and _ramp() >= Tuning.LAUNCH_PAIR_AT:
+		var gap := Tuning.LAUNCH_PAIR_GAP_M
+		_spawn_rock(Vector2(at.x + (gap if at.x < 0.0 else -gap), rng.randf_range(-box.y, box.y)))
+
+
+func _spawn_rock(at: Vector2) -> void:
 	var sizes := Tuning.LAUNCH_DEBRIS_SIZE if mode == "debris" else Tuning.LAUNCH_ASTEROID_SIZE
 	var size := rng.randf_range(sizes.x, sizes.y)
 	_add_rock(Vector3(at.x, at.y, -Tuning.LAUNCH_SPAWN_Z), size, mode == "debris")
