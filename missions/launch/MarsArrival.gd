@@ -5,6 +5,9 @@ extends Node
 ## with W / S under the delay, then the ship turns, burns into orbit and
 ## settles. Emits done; Launch then finishes. Owner: E.
 ##
+## A second into the approach the game pauses to say: hold S, lower the orbit
+## into the green band (the gauge lights up).
+##
 ## Trim is the launch "axis" command (y): only apply() changes the TRUE
 ## periapsis; the figures are drawn from Link.displayed_state(). It cannot
 ## fail: outside the corridor when the window closes, the computer finishes the
@@ -33,6 +36,8 @@ var _orbit_s: float = Tuning.pick(Tuning.ARRIVAL_ORBIT_S, Tuning.ARRIVAL_ORBIT_D
 var _feed: FeedView
 var _dissolve: ShotDissolve
 var _overlay: MarsArrivalOverlay
+var _overlay_layer := CanvasLayer.new()
+var _taught := false
 var _camera := Camera3D.new()
 var _mars := MarsPlanet.new()
 var _ship := Node3D.new()
@@ -52,8 +57,10 @@ func _ready() -> void:
 	add_child(layer)
 	_dissolve = ShotDissolve.new()
 	layer.add_child(_dissolve)
+	_overlay_layer.layer = layer.layer
+	add_child(_overlay_layer)
 	_overlay = MarsArrivalOverlay.new()
-	layer.add_child(_overlay)
+	_overlay_layer.add_child(_overlay)
 	render()
 
 
@@ -108,6 +115,9 @@ func step(dt: float) -> void:
 	_t += dt
 	match phase:
 		"approach":
+			if not _taught and _t >= Tuning.ARRIVAL_TEACH_AT_S:
+				_teach()
+				return
 			if autopilot:
 				_fly()
 			periapsis += _trim * Tuning.ARRIVAL_TRIM_KM_S * dt
@@ -123,6 +133,26 @@ func step(dt: float) -> void:
 			if _t >= _orbit_s:
 				phase = "done"
 				done.emit()
+
+
+## Pause-and-teach, with the gauge lifted above the dim.
+func _teach() -> void:
+	_taught = true
+	var id := str(LaunchTeach.ARRIVAL_BEATS[0]["id"])
+	var text := StoryText.text("teach", id)
+	Audio.voice(text, "control", "teach:" + id)
+	HUD.teach("", text)
+	_overlay.highlight = true
+	_overlay_layer.layer = Tuning.ARRIVAL_TEACH_LAYER
+	_overlay.queue_redraw()
+
+
+## The teach is over: the gauge goes back, and a key held through the pause counts.
+func _end_teach() -> void:
+	_overlay.highlight = false
+	_overlay_layer.layer = 5
+	if not autopilot:
+		_send(Input.get_axis("move_down", "move_up"))
 
 
 func _enter(next: String) -> void:
@@ -165,6 +195,8 @@ func _capture() -> float:
 
 
 func render() -> void:
+	if _overlay.highlight and not HUD.is_teaching():
+		_end_teach()
 	var near := clampf(_t / _window_s, 0.0, 1.0) if phase == "approach" else 1.0
 	var c := _capture()
 	_mars.scale = Vector3.ONE * lerpf(MarsPlanet.END_RADIUS * lerpf(1.0, 1.35, near), ORBIT_MARS_RADIUS, c)
@@ -198,7 +230,7 @@ func _draw_overlay() -> void:
 	_overlay.clock_text = EarthLaunch.clock_string(Tuning.ARRIVAL_MET[phase if phase != "done" else "orbit"]
 		+ _t)
 	_overlay.queue_redraw()
-	var text: String = {"approach": "Trim into the corridor", "burn": "Orbit insertion burn"}.get(phase,
+	var text: String = {"approach": "Lower the orbit into the green band", "burn": "Orbit insertion burn"}.get(phase,
 		"In Mars orbit")
 	HUD.set_objective("ARRIVAL", text, -1.0, "Mars")
 

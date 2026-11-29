@@ -262,6 +262,8 @@ func _arrive(results: Array) -> void:
 
 func _arrival_tick(seconds: float) -> void:
 	for i in roundi(seconds / DT):
+		if HUD.is_teaching():
+			HUD.clear()  # dismiss the beat, as Space would
 		Link.advance(DT)
 		launch._arrival.step(DT)
 		launch._arrival.render()

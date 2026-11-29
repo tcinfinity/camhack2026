@@ -19,6 +19,9 @@ const DEMO_BEATS: Array[Dictionary] = [
 	{"id": "demo", "at": 2.0, "element": "delay"},
 ]
 
+## The periapsis burn at Mars (MarsArrival shows it).
+const ARRIVAL_BEATS: Array[Dictionary] = [{"id": "periapsis"}]
+
 ## Element ids shown so far, in order (tests).
 var shown: Array[String] = []
 
