@@ -53,6 +53,15 @@ func set_consumable(id: String, count: int) -> void:
 	changed.emit()
 
 
+## The fitted modules that are weapons, in data/weapons.json's ids.
+func fitted_weapons() -> Array[String]:
+	var out: Array[String] = []
+	for m in modules:
+		if table("modules").get(m, {}).get("weapon", false):
+			out.append(m)
+	return out
+
+
 ## What launching the current loadout still costs, as a cost Dictionary (see
 ## Economy). Anything already owned is free.
 func cost() -> Dictionary:

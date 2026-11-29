@@ -47,6 +47,7 @@ const SCENES := {
 	"mining": "res://missions/mining/Mining.tscn",
 }
 const RunDebrief := preload("res://story/RunDebrief.gd")
+const EchoDebrief := preload("res://story/EchoDebrief.gd")
 const LOADOUT := "res://scenes/Loadout.tscn"
 const RESULTS := "res://scenes/Results.tscn"
 const MISSIONS: Array[String] = ["launch", "landing", "run", "chase"]  # the demo's
@@ -308,6 +309,8 @@ func _on_finished(result: Dictionary, id: String) -> void:
 		_advance_one_run()
 		if not GameState.demo_mode:
 			_to_debrief = result
+	if id == "chase" and not result.get("skipped", false) and not GameState.demo_mode:
+		StoryDirector.on_event("chase_finished")  # the first Echo: debriefed at the hub
 	# Frozen, not freed: the wipe brushes in over its last picture.
 	_done_mission = _mission
 	_done_mission.process_mode = Node.PROCESS_MODE_DISABLED
@@ -464,6 +467,11 @@ func _show_globe() -> void:
 	_play_chapter_cutscenes()
 	if not debrief.is_empty():
 		globe.add_child(RunDebrief.new(debrief))
+	# Both sit at the bottom centre, so the Echo waits while a run is talked about.
+	var echo := {} if GameState.demo_mode or not debrief.is_empty() else EchoDebrief.take()
+	if not echo.is_empty():
+		globe.add_child(EchoDebrief.new(echo))
+		SaveGame.autosave()
 	if _autoplay:
 		var kind := _kind
 		var tree := get_tree()
