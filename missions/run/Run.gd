@@ -71,6 +71,7 @@ var _shake := 0.0
 var _camera_upgraded := false   # Mk I -> Mk II happens once per mission, kept across restarts
 var _restart_in := -1.0
 var _endless: RunEndless      # null on the authored story run
+var _echo: EchoEncounter      # null unless the flag "echo_hurler" is on (CB-003 §5)
 var _stats := {}              # Loadout.stats() on prospecting runs
 var _cargo: RunCargo          # null on the authored story run
 var _bank_sent := false
@@ -131,6 +132,20 @@ func _setup_prospect() -> void:
 	_end = INF
 	GameState.camera_tier = int(_stats.get("camera_tier", 1))   # the loadout's camera
 	_camera_upgraded = true
+
+
+## The Echo Hurler on prospecting runs (enemies/), behind a flag that is off:
+## --run-echo turns it on; the "echo_demo" meta (HurlerDemo) also equips the rover.
+func _add_echo(world: Node3D) -> void:
+	if GameState.has_arg("--run-echo"):
+		GameState.flags["echo_hurler"] = true
+	if not (GameState.flag("echo_hurler") or has_meta("echo_demo")):
+		return
+	_echo = EchoEncounter.new()
+	world.add_child(_echo)
+	_echo.setup(_level, _endless.gen.site_id)
+	if has_meta("echo_demo"):
+		_echo.demo()
 
 
 ## A new stretch of road: its slope change and dust storms.
@@ -254,6 +269,7 @@ func _build_world() -> void:
 		_cargo = RunCargo.new()
 		world.add_child(_cargo)
 		_cargo.build(_level)
+		_add_echo(world)
 	_sky.eruption_started.connect(_on_eruption_started)
 	_volcano = world.get_node("Volcano")
 	_volcano.scale = Tuning.RUN_VOLCANO_SCALE
@@ -345,6 +361,8 @@ func _physics_process(delta: float) -> void:
 	if _cargo != null and RunState.active:
 		_cargo.collide(_rover, from)
 		RunState.add_distance(_rover.distance - from)
+	if _echo != null:
+		_echo.tick(_rover)
 
 
 func _process(delta: float) -> void:
@@ -363,6 +381,8 @@ func _process(delta: float) -> void:
 		if GameState.demo_mode and _restart_in < 0.0:
 			_demo_calls(shown_d)
 	_draw_displayed(delta)
+	if _echo != null:
+		_echo.update_view(shown)
 	_guides.update(float(shown["distance"]))
 	_markers.update(shown)
 	_update_status(shown)

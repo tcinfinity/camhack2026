@@ -389,6 +389,14 @@ const ECHO_BOULDER_ROLL_MPS := 10.0    # how fast it is drawn rolling towards th
 const ECHO_DIG_DEPLOY_S := 0.8
 const ECHO_DIG_LASTS_S := 3.0
 const ECHO_DIG_RELOAD_S := 8.0
+const ECHO_CANNON_DAMAGE := 20.0       # stand-in until combat (WS-2) fires real weapons
+const ECHO_CANNON_FLIGHT_S := 0.4
+const ECHO_CANNON_RELOAD_S := 2.0
+const ECHO_TRENCH_FIRST_M := 60.0      # authored trenches start this far beyond the rover ...
+const ECHO_TRENCH_EVERY_M := 45.0
+const ECHO_TRENCH_LENGTH_M := 14.0
+const ECHO_TRENCH_LANES: Array[int] = [1, 0, 2]   # ... the lanes taking turns
+const RUN_ITEM_DRAW_AHEAD_M := 220.0   # trench grooves are drawn this far ahead
 
 # --- Mining (C) -------------------------------------------------------------
 const MINING_DELAY := 5.0
