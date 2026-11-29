@@ -11,10 +11,14 @@ extends Node3D
 ## targets whatever lane the rover is in when it triggers.
 ##
 ## Item: {type, kind, lanes, any_lane, at, group, state, start_at, impact_at,
-##        body, shadow, glow, track}. Times are Link.now timestamps.
+##        body, shadow, glow, warn, crater, track}. Times are Link.now timestamps.
+## An asteroid's spot flashes until it lands (RunImpactWarning); every landing
+## leaves a RunImpact.
 
 ## A volcano eruption began: lanes it targets (0-based) and seconds to impact.
 signal eruption_started(lanes: Array[int], seconds: float)
+## Something just landed at `at` (world position on the road).
+signal impacted(at: Vector3)
 
 enum { WAIT, FALLING, DONE }
 
@@ -100,6 +104,8 @@ func update_view() -> void:
 		body.rotation.y += 0.05
 		var grow := lerpf(0.6, 1.5, k)
 		item["shadow"].scale = Vector3(grow, 1.0, grow)
+		if item["warn"] != null and item["warn"].update(k, Link.now):
+			Audio.sfx("packet", RunImpactWarning.pitch_at(k))
 
 
 ## Seconds until the next impact (INF if nothing is falling).
@@ -128,7 +134,7 @@ func _item(type: String, lane: int, at: float, group: int) -> Dictionary:
 	return {
 		"type": type, "kind": "hazard", "lanes": [lane] as Array[int], "any_lane": lane < 0,
 		"at": at, "group": group, "state": WAIT, "start_at": 0.0, "impact_at": 0.0,
-		"body": null, "shadow": null, "glow": null, "track": -1,
+		"body": null, "shadow": null, "glow": null, "warn": null, "crater": null, "track": -1,
 	}
 
 
@@ -143,6 +149,10 @@ func _trigger(item: Dictionary, rover: RunRover, seconds: float) -> void:
 	shadow.transform = shadow_pose(item)
 	add_child(shadow)
 	item["shadow"] = shadow
+	if item["type"] == "falling_rock":
+		item["warn"] = RunImpactWarning.new()
+		item["warn"].transform = shadow_pose(item)
+		add_child(item["warn"])
 	var body: Node3D = (BOMB if item["type"] == "lava_bomb" else ROCK).instantiate()
 	add_child(body)
 	_no_fog(body)  # Earth tracks it, so it stays readable through the haze
@@ -171,7 +181,14 @@ func _impact(item: Dictionary, rover: RunRover) -> void:
 	if item["glow"] != null:
 		item["glow"].queue_free()
 		item["glow"] = null
-	item["shadow"].scale = Vector3(1.6, 1.0, 1.6)  # stays as a scorch mark
+	item["shadow"].visible = false
+	if item["warn"] != null:
+		item["warn"].queue_free()
+		item["warn"] = null
+	item["crater"] = RunImpact.new()
+	item["crater"].transform = shadow_pose(item)
+	add_child(item["crater"])
+	impacted.emit(_ground(item))
 
 
 ## Where a sky hazard lands: the lane centre on the actual (bumpy) road surface.
@@ -229,7 +246,7 @@ func _group_lanes(group: int) -> Array[int]:
 
 func _clear_views(item: Dictionary) -> void:
 	_untrack(item)
-	for key: String in ["body", "shadow", "glow"]:
+	for key: String in ["body", "shadow", "glow", "warn", "crater"]:
 		if item[key] != null:
 			item[key].queue_free()
 			item[key] = null
