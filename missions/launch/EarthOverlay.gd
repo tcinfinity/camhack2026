@@ -11,8 +11,7 @@ const PROMPT_SIZE := 26
 const BAR := Vector2(340.0, 3.0)
 const COLUMN := 0.73      # centre of the clock column, share of the width
 const WIDTH := 520.0
-const GAUGE_W := 420.0
-const TICK := 0.1         # gauge ticks every this share of the planned burn
+const BAR_SIZE := Vector2(34.0, 210.0)   # the burn's vertical solid bar
 const BRACKET := 14.0
 
 var clock_text := ""
@@ -74,66 +73,43 @@ func _draw() -> void:
 
 
 ## The trans-Mars injection display, floating on the picture: corner brackets,
-## the prompt, Δv in large figures, a ticked scale with the release window and
-## the SPACE key.
+## the vertical solid thruster bar with its release zone, and beside it the
+## prompt, Δv in large figures and the SPACE key.
 func _draw_burn(cx: float, y: float) -> void:
 	var a := prompt_alpha
-	var left := cx - WIDTH * 0.5
 	var caps := HudStyle.font("caps_bold", HudStyle.LABEL)
 	var inside := gauge >= gauge_green.x and gauge <= gauge_green.y
-	var tone := HudStyle.GREEN if inside else HudStyle.CYAN
 	# The frame settles inwards as it fades in.
-	var spread := (1.0 - a) * 24.0
-	var frame := Rect2(cx - 250.0, y - 56.0, 500.0, 212.0).grow(spread)
+	var frame := Rect2(cx - 200.0, y - 62.0, 420.0, 250.0).grow((1.0 - a) * 24.0)
 	for corner: Array in [[frame.position, 1.0, 1.0], [Vector2(frame.end.x, frame.position.y), -1.0, 1.0],
 			[Vector2(frame.position.x, frame.end.y), 1.0, -1.0], [frame.end, -1.0, -1.0]]:
 		var at: Vector2 = corner[0]
 		HudStyle.draw_rule(self, at, at + Vector2(BRACKET * float(corner[1]), 0.0), Color(HudStyle.CYAN, a), 1.5)
 		HudStyle.draw_rule(self, at, at + Vector2(0.0, BRACKET * float(corner[2])), Color(HudStyle.CYAN, a), 1.5)
-	HudStyle.draw_text(self, caps, Vector2(left, y - 30.0), prompt_detail.to_upper(), HudStyle.LABEL,
-		Color(HudStyle.CYAN, a), HORIZONTAL_ALIGNMENT_CENTER, WIDTH)
-	HudStyle.draw_text(self, HudStyle.font("title", PROMPT_SIZE), Vector2(left, y + 4.0), prompt,
-		PROMPT_SIZE, Color(HudStyle.TEXT, a), HORIZONTAL_ALIGNMENT_CENTER, WIDTH)
+	var bar := Rect2(cx - 170.0, y - 40.0, BAR_SIZE.x, BAR_SIZE.y)
+	SolidBar.draw(self, bar, gauge / gauge_max, HudStyle.GREEN if inside else HudStyle.AMBER,
+		gauge_green / gauge_max, a)
 
-	var big := HudStyle.font("mono", 40)
-	var small := HudStyle.font("mono", HudStyle.LABEL)
-	var big_w := big.get_string_size(gauge_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 40).x
-	var small_w := small.get_string_size(gauge_target, HORIZONTAL_ALIGNMENT_LEFT, -1.0, HudStyle.LABEL).x
-	var x := cx - (big_w + small_w + 10.0) * 0.5
-	HudStyle.draw_text(self, caps, Vector2(x - 40.0, y + 50.0), "ΔV", HudStyle.LABEL,
-		Color(HudStyle.TEXT_DIM, a))
-	HudStyle.draw_text(self, big, Vector2(x, y + 50.0), gauge_text, 40,
+	var x := bar.end.x + 30.0
+	HudStyle.draw_text(self, caps, Vector2(x, y - 22.0), prompt_detail.to_upper(), HudStyle.LABEL,
+		Color(HudStyle.CYAN, a))
+	HudStyle.draw_text(self, HudStyle.font("title", 22), Vector2(x, y + 10.0), prompt, 22,
+		Color(HudStyle.TEXT, a))
+	HudStyle.draw_text(self, caps, Vector2(x, y + 54.0), "ΔV", HudStyle.LABEL, Color(HudStyle.TEXT_DIM, a))
+	HudStyle.draw_text(self, HudStyle.font("mono", 46), Vector2(x, y + 102.0), gauge_text, 46,
 		Color(HudStyle.GREEN if inside else HudStyle.AMBER, a))
-	HudStyle.draw_text(self, small, Vector2(x + big_w + 10.0, y + 50.0), gauge_target, HudStyle.LABEL,
-		Color(HudStyle.TEXT_DIM, a))
-
-	var base := Vector2(cx - GAUGE_W * 0.5, y + 82.0)
-	var px := GAUGE_W / gauge_max
-	HudStyle.draw_rule(self, base, base + Vector2(GAUGE_W, 0.0), Color(HudStyle.TEXT, 0.75 * a), 1.5)
-	for i in floori(gauge_max / TICK + 0.5) + 1:
-		var tx := i * TICK * px
-		var long := 9.0 if i % 5 == 0 else 5.0
-		HudStyle.draw_rule(self, base + Vector2(tx, 0.0), base + Vector2(tx, long), Color(HudStyle.TEXT, 0.9 * a), 1.5)
-	# The release window: a green bracket over the scale.
-	var w0 := base + Vector2(gauge_green.x * px, -12.0)
-	var w1 := base + Vector2(gauge_green.y * px, -12.0)
-	HudStyle.draw_rule(self, w0, w1, Color(HudStyle.GREEN, a), 2.5)
-	for end: Vector2 in [w0, w1]:
-		HudStyle.draw_rule(self, end, end + Vector2(0.0, 10.0), Color(HudStyle.GREEN, a), 2.5)
-	var now := base + Vector2(clampf(gauge, 0.0, gauge_max) * px, 0.0)
-	HudStyle.draw_rule(self, base, now, Color(tone, a), 3.0)
-	draw_colored_polygon(PackedVector2Array([now + Vector2(0.0, -3.0), now + Vector2(-6.0, -15.0),
-		now + Vector2(6.0, -15.0)]), Color(tone, a))
+	HudStyle.draw_text(self, HudStyle.font("mono", HudStyle.LABEL), Vector2(x, y + 128.0), gauge_target,
+		HudStyle.LABEL, Color(HudStyle.TEXT_DIM, a))
 
 	# The key to hold.
 	var pulse := 1.0 if prompt_held else 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.004)
-	var key := Rect2(cx - 82.0, y + 108.0, 76.0, 26.0)
+	var key := Rect2(x, y + 144.0, 76.0, 26.0)
 	if prompt_held:
 		draw_rect(key, Color(HudStyle.CYAN, 0.25 * a))
 	draw_rect(key, Color(HudStyle.CYAN, pulse * a), false, 1.0)
 	HudStyle.draw_text(self, caps, key.position + Vector2(0.0, 19.0), "SPACE", HudStyle.LABEL,
 		Color(HudStyle.TEXT, a), HORIZONTAL_ALIGNMENT_CENTER, key.size.x)
-	HudStyle.draw_text(self, caps, Vector2(cx + 6.0, key.position.y + 19.0), "HOLD TO BURN",
+	HudStyle.draw_text(self, caps, Vector2(key.end.x + 12.0, key.position.y + 19.0), "HOLD TO BURN",
 		HudStyle.LABEL, Color(HudStyle.TEXT_DIM, a))
 
 
