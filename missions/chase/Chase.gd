@@ -13,8 +13,8 @@ extends Mission
 
 const Rules := preload("res://missions/chase/ChaseRules.gd")
 const View := preload("res://missions/chase/ChaseView.gd")
-const Interceptor := preload("res://missions/chase/InterceptorStub.gd")
-const HINTS := "A/D lane · SPACE jump\n1 2 3 mark a lane: Earth fires on it\nIt follows your tracks: steer out late"
+const Interceptor := preload("res://combat/Interceptor.gd")
+const HINTS := "A/D lane · SPACE jump · 1 2 3 call a missile\nIt follows your tracks: steer out late"
 const INPUT_COMMANDS := {"move_left": "lane_left", "move_right": "lane_right", "primary": "jump"}
 const HAZARDS: Array = [["rock", 1, 55], ["rock", 0, 85], ["crack", 1, 115], ["rock", 2, 145],
 	["rock", 1, 228], ["crack", 0, 255], ["rock", 2, 290], ["rock", 0, 365], ["crack", 1, 395],
@@ -32,12 +32,12 @@ var autoplay := false
 var seen_outcome := ""         # the outcome Earth has seen
 
 var _view: View
+var _strike_view: StrikeView
 var _lane := 1                 # the lane the commands sent so far lead to
 var _strike := {}              # the marker on screen
 var _results := {}             # strike id -> what it did, until the feed shows it
 var _events: Array[Dictionary] = []   # {at, type}: Mars events not on the feed yet
 var _start_state := {}
-var _lines := {}
 var _said_ready := false
 var _said_clear := 0           # strike id the "get clear" line was said for
 var _over_for := 0.0
@@ -49,7 +49,6 @@ func _ready() -> void:
 	autoplay = autoplay or GameState.has_arg("--autoplay")
 	_old_feed_delay = Tuning.FEED_DELAY
 	Tuning.FEED_DELAY = maxf(float(GameState.arg_value("--feed-delay", str(Tuning.FEED_DELAY))), 0.0)
-	_lines = JSON.parse_string(FileAccess.get_file_as_string("res://story/radio.json"))
 	var hazards: Array[Dictionary] = []
 	for h: Array in HAZARDS:
 		hazards.append({"type": h[0], "lane": h[1], "at": float(h[2])})
@@ -69,10 +68,10 @@ func _ready() -> void:
 	_view.build(hazards)
 	_view.update(_start_state, 0.0)
 	HUD.set_telemetry_anchor(_view.rover)
-	_add_interceptor()
+	_add_interceptor(feed)
 	HUD.banner("THE ECHO IS FOLLOWING YOU", "danger", 4.0)
 	HUD.notify("NO WEAPONS ABOARD", "hazard", 5.0, "Earth is readying an interceptor")
-	_say("chase_start")
+	Link.radio("chase_start")
 	Audio.music("run")
 
 
@@ -103,8 +102,11 @@ func result() -> Dictionary:
 		"missiles_used": Tuning.CHASE_MISSILES - interceptor.missiles}
 
 
-func _add_interceptor() -> void:
+func _add_interceptor(feed: FeedView) -> void:
 	interceptor = Interceptor.new()
+	interceptor.missiles = Tuning.CHASE_MISSILES
+	interceptor.half_m = Tuning.CHASE_BLAST_HALF_M
+	interceptor.lead_s = Tuning.CHASE_MISSILE_LEAD
 	interceptor.targets = rules.targets
 	interceptor.aim = func(_mark_lane: int) -> float:
 		return Rules.aim(_shown(), Tuning.CHASE_MISSILE_LEAD + Tuning.FEED_DELAY)
@@ -113,6 +115,8 @@ func _add_interceptor() -> void:
 		_results[s["id"]] = rules.resolve(ids, interceptor.missiles))
 	interceptor.shown.connect(_on_shown)
 	add_child(interceptor)
+	_strike_view = StrikeView.new(interceptor, _view.on_road)
+	feed.world.add_child(_strike_view)
 
 
 func _physics_process(delta: float) -> void:
@@ -128,15 +132,14 @@ func _process(delta: float) -> void:
 		_show(_events.pop_front()["type"])
 	if not _said_ready and Link.now >= READY_LINE_S and seen_outcome == "":
 		_said_ready = true
-		_say("chase_unarmed")
-		_say("chase_interceptor_ready")
+		Link.radio("chase_unarmed")
+		Link.radio("chase_interceptor_ready")
 	var cue := _cue()
+	_strike_view.urgent = cue == "steer"
 	if not _strike.is_empty():
-		_view.show_marker(_strike["lane"], _strike["at"],
-			maxf(_strike["shown_at"] - Link.now, 0.0), cue == "steer")
 		if cue == "steer" and _said_clear != _strike["id"]:
 			_said_clear = _strike["id"]
-			_say("chase_clear_lane")
+			Link.radio("chase_clear_lane")
 	_update_hud(cue)
 	if seen_outcome != "":
 		_wrap_up(delta)
@@ -178,28 +181,25 @@ func _cue() -> String:
 func _on_fired(s: Dictionary) -> void:
 	rules.missile_fired()
 	_strike = s
-	_say("chase_last_missile" if interceptor.missiles == 0 else "chase_missile_away")
-	Audio.sfx("upload")
+	Link.radio("chase_last_missile" if interceptor.missiles == 0 else "chase_missile_away")
 
 
 ## The feed shows the blast.
 func _on_shown(s: Dictionary, _ids: Array) -> void:
 	var did: Dictionary = _results[s["id"]]
-	_view.blast(s["lane"], s["at"])
 	_strike = {}
-	Audio.sfx("impact")
 	if did["rover_hit"]:
 		HUD.notify("ROVER CAUGHT IN THE BLAST", "hazard", 3.0)
 	if did["destroyed"]:
 		_end("destroyed")
 	elif did["pursuer_hit"]:
 		HUD.notify("HIT · IT IS STILL COMING", "pickup", 4.0, "It is projecting copies: only the real one counts")
-		_say("chase_hit")
-		_say("chase_copies")
+		Link.radio("chase_hit")
+		Link.radio("chase_copies")
 	else:
 		HUD.notify("THAT ONE WAS A COPY" if did["fake_hit"] else "MISSED", "hazard", 3.0,
 			"Missiles left: %d" % interceptor.missiles)
-		_say("chase_fake_hit" if did["fake_hit"] else "chase_miss")
+		Link.radio("chase_fake_hit" if did["fake_hit"] else "chase_miss")
 
 
 func _show(type: String) -> void:
@@ -209,7 +209,7 @@ func _show(type: String) -> void:
 			Audio.sfx("impact")
 		"ram":
 			HUD.notify("THE ECHO RAMMED THE ROVER", "hazard", 3.0)
-			_say("chase_close")
+			Link.radio("chase_close")
 			Audio.sfx("alarm")
 		"over":
 			_end(rules.outcome)
@@ -222,13 +222,7 @@ func _end(how: String) -> void:
 	var title: String = {"destroyed": "THE ECHO IS DOWN", "escaped": "YOU PULLED CLEAR",
 		"caught": "IT CAUGHT THE ROVER"}[how]
 	HUD.banner(title, "critical" if how == "caught" else "warning", STANDALONE_RESTART_S)
-	_say("chase_" + how)
-
-
-## Houston, once WS-3's line is in story/radio.json.
-func _say(line_id: String) -> void:
-	if _lines.has(line_id):
-		Link.radio(line_id)
+	Link.radio("chase_" + how)
 
 
 func _update_hud(cue: String) -> void:
