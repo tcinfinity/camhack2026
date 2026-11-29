@@ -87,6 +87,20 @@ func tile(layer_id: int, cell: Vector2i) -> Dictionary:
 	return _tile(layer_id, cell).duplicate(true)
 
 
+## A copy of what sonar knows of the rover's layer, safe to send to Earth: {layer,
+## size, shaft, rover, heading, tiles: {cell: tile()} mapped only, fog: Image}.
+func survey() -> Dictionary:
+	var tiles := {}
+	var dims := size(layer)
+	for y in dims.y:
+		for x in dims.x:
+			var t := tile(layer, Vector2i(x, y))
+			if not t.is_empty():
+				tiles[Vector2i(x, y)] = t
+	return {"layer": layer, "size": dims, "shaft": shaft, "rover": rover_cell, "heading": heading,
+		"tiles": tiles, "fog": sonar.distance_to_unmapped(layer) if _layers.has(layer) else null}
+
+
 func size(layer_id: int) -> Vector2i:
 	return _layers[layer_id]["size"] if _layers.has(layer_id) else Vector2i.ZERO
 
