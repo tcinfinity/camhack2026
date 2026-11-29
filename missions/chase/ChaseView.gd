@@ -125,13 +125,10 @@ func _aim_camera(rover_x: float, d: float, _shown: Dictionary, _delta: float) ->
 	_camera.look_at(Vector3(cam_x, 0.0, -d - CAM_LOOK_AHEAD))
 
 
-## The Echo's ground speed (m/s): the rover's, less what it drops back at after
-## closing in. Its feet are matched to this.
+## The Echo's ground speed (m/s): the rover's, plus what it is gaining. Its feet
+## are matched to this.
 func _echo_speed(shown: Dictionary) -> float:
-	var speed := float(shown["speed"])
-	if float(shown["gap"]) < Tuning.CHASE_GAP_M - 0.05:
-		speed -= Tuning.CHASE_GAP_RECOVER_MPS
-	return maxf(speed, 0.0)
+	return maxf(float(shown["speed"]) + float(shown["closing"]), 0.0)
 
 
 ## How an Echo moves: "idle" | "walk" | "run", at `speed_mps` over the ground.

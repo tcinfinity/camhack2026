@@ -2,11 +2,11 @@ extends Control
 ## The chase's big flashing instruction: which keys call the missile and when,
 ## then where to lead the Echo and when to get out. "" hides it.
 
-const Y := 0.17            # of the screen's height: under the banner
 const TITLE_SIZE := 30
 const DETAIL_SIZE := 18
 const PAD := Vector2(22.0, 10.0)
 
+var y := 0.17              # of the screen's height: under the banner
 var title := ""
 var detail := ""
 var flash_hz := 0.0        # 0 = steady
@@ -32,7 +32,7 @@ func _draw() -> void:
 	var w := bold.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_SIZE).x
 	var dw := small.get_string_size(detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_SIZE).x
 	var box := Vector2(maxf(w, dw), TITLE_SIZE + DETAIL_SIZE + 8.0) + PAD * 2.0
-	var at := Vector2((size.x - box.x) * 0.5, size.y * Y)
+	var at := Vector2((size.x - box.x) * 0.5, size.y * y)
 	var lit := flash_hz <= 0.0 or fmod(Link.now * flash_hz, 1.0) < 0.65
 	var color := HudStyle.AMBER if lit else Color(HudStyle.AMBER, 0.3)
 	draw_rect(Rect2(at, box), Color(0.03, 0.02, 0.04, 0.6))

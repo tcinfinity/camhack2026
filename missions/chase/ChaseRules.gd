@@ -6,7 +6,8 @@ extends RefCounted
 ##
 ## The interceptor (combat/) owns the missiles and the hit test. Feed it
 ## targets(), call missile_fired() when one leaves and resolve() when it lands.
-## Rover commands ("lane_left", "lane_right", "jump") arrive through apply().
+## Rover commands ("lane_left", "lane_right", "jump", "speed_up", "slow_down")
+## arrive through apply(). Speed decides who gains: see _creep().
 ## step() returns events: {type: "rock"|"crack"|"ram"|"over"}.
 
 var rover := RunRover.new()
@@ -19,9 +20,12 @@ var rover_hits := 0
 var outcome := ""
 var limit := Tuning.CHASE_SECONDS   # seconds of chase before it has escaped
 var floor_gap := 0.0           # while missiles remain it gets no closer than this
+var far_gap := Tuning.CHASE_GAP_M   # where it starts, and the furthest it is left
+var closing := 0.0             # m/s it is gaining (negative: dropping back)
 ## {type: "rock"|"crack", lane, at}, sorted by distance. A crack can be jumped.
 var hazards: Array[Dictionary] = []
 
+var _held := -1.0              # the distance it keeps for now; speed moves it
 var _in_air := false           # a missile is on its way
 var _charging := false         # no missiles left: nothing holds it off
 var _destroyed_at := 0.0       # road distance where it fell
@@ -35,7 +39,7 @@ func _init(road_hazards: Array[Dictionary] = []) -> void:
 
 
 func apply(cmd: Dictionary) -> void:
-	if cmd.get("type", "") in ["lane_left", "lane_right", "jump"]:
+	if cmd.get("type", "") in ["lane_left", "lane_right", "jump", "speed_up", "slow_down"]:
 		rover.apply(cmd)
 
 
@@ -48,11 +52,19 @@ func step(dt: float) -> Array[Dictionary]:
 	var from := rover.distance
 	rover.step(dt)
 	_follow()
+	var was := gap
+	var at_held := gap >= usual_gap() - 0.05
+	_creep(dt)
+	if at_held and not _charging:
+		gap = usual_gap()   # with nothing to make up, it is where it keeps
 	_hit_hazards(from, events)
 	if _charging:
 		gap -= Tuning.CHASE_CHARGE_MPS * dt
 	else:
-		gap = maxf(minf(gap + Tuning.CHASE_GAP_RECOVER_MPS * dt, usual_gap()), floor_gap)
+		if not at_held:   # making up what a hit or a miss cost
+			gap = minf(gap + Tuning.CHASE_GAP_RECOVER_MPS * dt, usual_gap())
+		gap = maxf(gap, floor_gap)
+	closing = clampf((was - gap) / dt, -3.0, 3.0)
 	if gap <= Tuning.CHASE_RAM_GAP_M:
 		_damage()
 		events.append({"type": "ram"})
@@ -67,7 +79,27 @@ func step(dt: float) -> Array[Dictionary]:
 
 ## The distance it drops back to after closing.
 func usual_gap() -> float:
-	return Tuning.CHASE_GAP_M
+	return far_gap if _held < 0.0 else _held
+
+
+## The speed the player holds moves the distance it keeps: it gains at cruise,
+## faster when slowed, and drops back at top speed.
+func _creep(dt: float) -> void:
+	var rate := -Tuning.CHASE_GAIN_MPS
+	if rover.speed_step > Tuning.RUN_START_STEP:
+		rate = Tuning.CHASE_DROP_MPS
+	elif rover.speed_step < Tuning.RUN_START_STEP:
+		rate *= 2.0
+	_held = clampf(usual_gap() + rate * dt, Tuning.CHASE_MIN_GAP_M, far_gap)
+
+
+## The targets as the interceptor sees them: it steers along its lane onto the
+## stretch the Echo has reached, so a change of speed after the call does not
+## spoil it. `at` is the strike's mark.
+func guided_targets(at: float) -> Array:
+	var echo := pursuer_distance()
+	return targets().map(func(t: Dictionary) -> Dictionary:
+		return t.merged({"at": at + float(t["at"]) - echo}, true))
 
 
 func missile_fired() -> void:
@@ -136,7 +168,7 @@ func state() -> Dictionary:
 	var s := rover.get_true_state()
 	s.merge({"gap": rover.distance - pursuer_distance(), "pursuer_lane": pursuer_lane,
 		"pursuer_x": RunRover.lane_x(pursuer_lane), "pursuer_hits": pursuer_hits,
-		"outcome": outcome, "fakes": fake_lanes()})
+		"outcome": outcome, "fakes": fake_lanes(), "closing": closing})
 	return s
 
 

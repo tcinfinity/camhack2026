@@ -9,7 +9,8 @@ extends Mission
 ##   "pursuit"    the chase from the start, the Echo behind
 ##
 ## Run:     tools/godot.sh --path . res://missions/chase/Chase.tscn [-- --autoplay]
-## Keys:    A/D lane · SPACE jump (late by the delay) · 1/2/3 mark that lane
+## Keys:    A/D lane · W/S speed · SPACE jump (late by the delay) · 1/2/3 mark
+##          that lane
 ## Options: --variant=encounter|pursuit, --feed-delay=<s> (default
 ##          Tuning.FEED_DELAY), --camera-tier=N
 ## Capture: ... -- --autoplay --capture=out/chase.png --capture-after=14.0
@@ -24,8 +25,9 @@ const ChaseStrikeView := preload("res://missions/chase/ChaseStrikeView.gd")
 const EncounterRules := preload("res://missions/chase/ChaseEncounterRules.gd")
 const EncounterView := preload("res://missions/chase/ChaseEncounterView.gd")
 const Prompt := preload("res://missions/chase/ChasePrompt.gd")
-const HINTS := "A/D lane · SPACE jump · 1 2 3 call a missile\nIt follows your tracks: steer out late"
-const INPUT_COMMANDS := {"move_left": "lane_left", "move_right": "lane_right", "primary": "jump"}
+const HINTS := "A/D lane · W/S speed · SPACE jump · 1 2 3 missile\nIt follows your tracks: steer out late"
+const INPUT_COMMANDS := {"move_left": "lane_left", "move_right": "lane_right", "primary": "jump",
+	"move_up": "speed_up", "move_down": "slow_down"}
 const CUE_LEAVE_S := 0.6       # aim for the lane change to act this long before the blast
 # "steer out" shows this long before the key is due. Much earlier and a player
 # who obeys at once is out so soon that the Echo follows them out.
@@ -33,7 +35,7 @@ const CUE_EARLY_S := 0.4
 const READY_LINE_S := 4.0
 const STANDALONE_RESTART_S := 6.0
 ## Seconds of chase at which the scripted win marks.
-const AUTOPLAY_STRIKES := {"pursuit": [11.0, 22.0], "encounter": [4.8, 14.5]}
+const AUTOPLAY_STRIKES := {"pursuit": [10.0, 22.0], "encounter": [4.8, 14.5]}
 ## What Earth says and shows as each phase of the encounter reaches the feed:
 ## phase -> [banner, radio line]
 const BEATS := {
@@ -43,13 +45,18 @@ const BEATS := {
 }
 const AHEAD_LINE_S := 0.8
 const HELD_HINTS := "DRIVE HELD BY HOUSTON\nYour commands queue but do not drive"
-const REVERSE_HINTS := "A/D lane · SPACE jump · 1 2 3 call a missile\nIt is behind you, and gaining"
+const REVERSE_HINTS := "A/D lane · W/S speed · SPACE jump · 1 2 3 missile\nIt is behind you, and gaining"
 const AUTOPLAY_DODGE_M := 9.0
+const AUTOPLAY_CLEAR_M := 45.0     # road before the impact that it wants free of rocks
+# Back to the marked lane between these many seconds before it must leave it.
+const AUTOPLAY_RETURN_S := 3.0
+const AUTOPLAY_SETTLE_S := 1.2
 
 static var taught := false      # the pause-and-teach beat has been shown
 
 var variant: String = Tuning.CHASE_VARIANT
 var prompt := Prompt.new()
+var speed_prompt := Prompt.new()   # "it is gaining: speed up"
 var rules: Rules
 var interceptor: Interceptor
 var autoplay := false
@@ -69,6 +76,7 @@ var _jumped_at := -INF
 var _old_feed_delay := 0.0
 var _phase := "chase"          # the encounter's phase on the feed
 var _said_ahead := false
+var _said_speed := false
 var _ready_at := READY_LINE_S  # Link.now of the "no weapons" lines
 
 
@@ -101,6 +109,8 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(prompt)
+	speed_prompt.y = 0.28
+	layer.add_child(speed_prompt)
 	if encounter:
 		_start_encounter()
 	else:
@@ -154,7 +164,8 @@ func _add_interceptor(feed: FeedView) -> void:
 	interceptor.missiles = Tuning.CHASE_MISSILES
 	interceptor.half_m = Tuning.CHASE_BLAST_HALF_M
 	interceptor.lead_s = Tuning.CHASE_MISSILE_LEAD
-	interceptor.targets = rules.targets
+	interceptor.targets = func() -> Array:
+		return rules.guided_targets(interceptor.pending()[0]["at"])
 	interceptor.aim = func(_mark_lane: int) -> float:
 		return Rules.aim(_shown(), Tuning.CHASE_MISSILE_LEAD + Tuning.FEED_DELAY)
 	interceptor.fired.connect(_on_fired)
@@ -163,6 +174,8 @@ func _add_interceptor(feed: FeedView) -> void:
 	interceptor.shown.connect(_on_shown)
 	add_child(interceptor)
 	_strike_view = ChaseStrikeView.new(interceptor, _view.on_road)
+	_strike_view.steer = func() -> float:
+		return Rules.aim(_shown(), maxf(_strike.get("shown_at", Link.now) - Link.now, 0.0))
 	feed.world.add_child(_strike_view)
 
 
@@ -195,6 +208,7 @@ func _process(delta: float) -> void:
 			Link.radio("chase_clear_lane")
 	_update_hud(cue)
 	_update_prompt(cue)
+	_update_speed_prompt()
 	if seen_outcome != "":
 		_wrap_up(delta)
 
@@ -240,7 +254,8 @@ func _on_fired(s: Dictionary) -> void:
 func _on_shown(s: Dictionary, _ids: Array) -> void:
 	var did: Dictionary = _results[s["id"]]
 	_strike = {}
-	_view.strike_landed(s["lane"], s["at"], did["pursuer_hit"], did["destroyed"])
+	# Where it steered to: the stretch the Echo on screen has reached.
+	_view.strike_landed(s["lane"], Rules.aim(_shown(), 0.0), did["pursuer_hit"], did["destroyed"])
 	if did["rover_hit"]:
 		HUD.notify("ROVER CAUGHT IN THE BLAST", "hazard", 3.0)
 	if did["destroyed"]:
@@ -326,6 +341,24 @@ func _update_prompt(cue: String) -> void:
 			prompt.show_prompt("CLEAR", "IMPACT IN %.1f s" % maxf(left, 0.0))
 
 
+## Flashes while the Echo has gained and the rover is not at top speed (or on its
+## way there).
+func _update_speed_prompt() -> void:
+	var shown := _shown()
+	var rules_far: float = rules.far_gap
+	var faster := Link.command_states().any(func(c: Dictionary) -> bool:
+		return c["cmd"]["type"] == "speed_up" and c["state"] != "confirmed")
+	if seen_outcome == "" and _said_ready and not faster \
+			and int(shown["speed_step"]) < Tuning.RUN_SPEEDS.size() - 1 \
+			and float(shown["gap"]) <= rules_far - Tuning.CHASE_SPEED_PROMPT_M:
+		speed_prompt.show_prompt("PRESS W: SPEED UP", "IT IS GAINING ON YOU", 2.0)
+		if not _said_speed:
+			_said_speed = true
+			Link.radio("chase_speed_up")
+	else:
+		speed_prompt.show_prompt("")
+
+
 ## Seconds before the blast shows that the steering key should be pressed: it
 ## acts after d, and the countdown runs f behind Mars.
 func _due() -> float:
@@ -379,19 +412,27 @@ func _turned_round(shown: Dictionary) -> void:
 		_lane = clampi(_lane + step, 0, Tuning.RUN_LANES - 1)
 
 
-## The scripted win: dodge rocks, jump cracks, mark its own lane, swerve late.
+## The scripted win: speed up when told, dodge rocks, jump cracks, mark a lane
+## that will be clear, be back in it in time and swerve late.
 func _play() -> void:
 	if seen_outcome != "" or rules.outcome != "" or _phase != "chase":
 		return
+	if speed_prompt.title != "":
+		send("speed_up")
 	var used := Tuning.CHASE_MISSILES - interceptor.missiles
 	var strikes: Array = AUTOPLAY_STRIKES[variant]
 	if used < strikes.size() and rules.time >= strikes[used]:
-		interceptor.strike(_lane)
+		interceptor.strike(_clear_lane())
 	# Where the rover will be when a command sent now arrives.
 	var at: float = rules.rover.distance + rules.rover.speed * Link.delay
-	if not _strike.is_empty() and _lane == _strike["lane"] \
-			and Link.now >= _strike["lands_at"] - Link.delay - CUE_LEAVE_S:
+	# Seconds to the latest moment for leaving the marked lane.
+	var spare: float = INF if _strike.is_empty() else _strike["lands_at"] - Link.delay - CUE_LEAVE_S - Link.now
+	if spare <= 0.0 and _lane == _strike["lane"]:
 		_swerve(at)
+	elif spare > AUTOPLAY_SETTLE_S and spare < AUTOPLAY_RETURN_S and _lane != _strike["lane"]:
+		var step := signi(_strike["lane"] - _lane)
+		if not _hazard_ahead("rock", _lane + step, at, AUTOPLAY_DODGE_M):
+			send("lane_left" if step < 0 else "lane_right")
 	elif _hazard_ahead("crack", _lane, at, AUTOPLAY_DODGE_M * 0.4):
 		if Link.now - _jumped_at > 1.0:
 			_jumped_at = Link.now
@@ -400,12 +441,25 @@ func _play() -> void:
 		_swerve(at)
 
 
+## A lane with no rock where the rover will be as a missile called now lands:
+## its own if it can.
+func _clear_lane() -> int:
+	var land: float = rules.rover.distance + rules.rover.speed * Tuning.CHASE_MISSILE_LEAD
+	for lane: int in [_lane, 1, 0, 2]:
+		if not _hazard_ahead("rock", lane, land - AUTOPLAY_CLEAR_M, AUTOPLAY_CLEAR_M + 10.0):
+			return lane
+	return _lane
+
+
+## Into a lane with plenty of room, or failing that with just enough: at top
+## speed, waiting for plenty can mean riding out the blast.
 func _swerve(at: float) -> void:
-	for step: int in [-1, 1]:
-		var to := _lane + step
-		if to >= 0 and to < Tuning.RUN_LANES and not _hazard_ahead("rock", to, at, 24.0):
-			send("lane_left" if step < 0 else "lane_right")
-			return
+	for reach: float in [24.0, AUTOPLAY_DODGE_M]:
+		for step: int in [-1, 1]:
+			var to := _lane + step
+			if to >= 0 and to < Tuning.RUN_LANES and not _hazard_ahead("rock", to, at, reach):
+				send("lane_left" if step < 0 else "lane_right")
+				return
 
 
 func _hazard_ahead(type: String, lane: int, at: float, reach: float) -> bool:

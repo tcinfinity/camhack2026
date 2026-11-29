@@ -8,10 +8,17 @@ const CHIP_BOX := Vector3(4.0, 2.0, 0.4)
 
 var _decal: ChaseStrikeMarker
 var _total := 1.0
+## func() -> float: the road distance the missile is now steering for.
+var steer: Callable
 
 
 func _process(delta: float) -> void:
 	super(delta)
+	var pending: Array = _interceptor.pending()
+	if not pending.is_empty() and steer.is_valid():
+		var at: Vector3 = _ground.call(pending[0]["lane"], steer.call()) + Vector3.UP * LIFT
+		_missile.position += at - _marker.position
+		_marker.position = at
 	if is_instance_valid(_decal) and countdown() >= 0.0:
 		_decal.set_countdown(countdown(), _total)
 
