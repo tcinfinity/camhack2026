@@ -47,9 +47,10 @@ func _visible_text() -> String:
 	return out
 
 
-# 2: --demo never moves the goal, so it must not show one
-func test_the_demo_hub_shows_no_next_goal() -> void:
+# 2: --demo never moves the goal, so it must not show it once the run is done
+func test_the_demo_hub_shows_no_stale_goal_after_the_run() -> void:
 	GameState.demo_mode = true
+	GameState.results["run"] = {"reason": "returned"}
 	await _go("globe")
 	check(not "NEXT:" in _visible_text(), "globe")
 	_main._screen.show_page("base")

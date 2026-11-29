@@ -73,5 +73,9 @@
 	"chase_caught": {"text": "It's got hold of you. Hang on.", "audio": ""},
 	"cs_cliff_wreck": {"text": "It's not moving. Whatever it was, that's the end of it.", "audio": ""},
 	"cs_cliff_ridge": {"text": "Look up on the ridge. There are more of them, and they've got Solkin.", "audio": ""},
-	"cs_cliff_rescue": {"text": "We need to get them out.", "audio": ""}
+	"cs_cliff_rescue": {"text": "We need to get them out.", "audio": ""},
+	"base_not_much": {"text": "It's not much, but it'll have to do for now.", "audio": ""},
+	"base_proper": {"text": "We hope to set up a real base here, so we can keep exploring.", "audio": ""},
+	"base_materials": {"text": "Building takes materials, and the rover is how we get them.", "audio": ""},
+	"base_rover": {"text": "Drive out, scoop regolith, bank it at an uplink pad, bring it home.", "audio": ""}
 }
