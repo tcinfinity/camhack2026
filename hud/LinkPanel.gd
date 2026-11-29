@@ -19,6 +19,8 @@ var _delta: Label
 var _delta_caption: Label
 var _shown_delay := ""
 var _pulse: Tween
+## CB-005 dig: no camera underground, so the badge names none.
+var sonar_only := false
 
 
 func _init() -> void:
@@ -98,6 +100,11 @@ func _show_quality() -> void:
 
 func _process(_dt: float) -> void:
 	_show_quality()
+	if sonar_only:
+		_tier_name.text = "CAM — · SONAR ONLY"
+		_tier_label.text = ""
+	elif _tier_name.text == "CAM — · SONAR ONLY":
+		_show_tier(GameState.camera_tier)
 	var earth := HudStyle.earth_now()
 	_earth.text = "EARTH " + HudStyle.clock(earth)
 	# Frozen during a blackout, because displayed_age() keeps counting up.
