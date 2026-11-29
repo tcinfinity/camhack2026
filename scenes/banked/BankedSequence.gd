@@ -60,6 +60,17 @@ func fall(index: int, t: float) -> float:
 	return minf((t - float(beads[index]["at"])) / FALL_S, 1.0)
 
 
+## The height of a landed piece's hops, 0..1, `age` seconds after it touched
+## down: a hop and a smaller one, then still.
+static func bounce(age: float) -> float:
+	var k := age / Tuning.BANKED_BOUNCE_S
+	if k <= 0.0 or k >= 1.0:
+		return 0.0
+	if k < 0.65:
+		return sin(PI * k / 0.65)
+	return 0.3 * sin(PI * (k - 0.65) / 0.35)
+
+
 ## What each counter reads: its share of beads landed, of what was earned.
 func shown(t: float) -> Dictionary:
 	var landed := {}
