@@ -10,7 +10,7 @@ extends Node
 
 signal saved(slot: int)
 
-const VERSION := 2
+const VERSION := 3
 const DIR := "user://saves"
 const SCRATCH_PREFIX := "user://saves_test_"
 const AUTO_SLOT := 1  # one autosave slot for now
@@ -68,6 +68,11 @@ func snapshot() -> Dictionary:
 		"unlocked_missions": GameState.unlocked_missions.duplicate(),
 		"solkin_trust": GameState.solkin_trust,
 		"story": GameState.story.duplicate(true),
+		"buildings": GameState.buildings.duplicate(),
+		"echo_shards": GameState.echo_shards,
+		"water": GameState.water,
+		"propellant": GameState.propellant,
+		"chapter": GameState.chapter,
 	}
 
 
@@ -85,6 +90,15 @@ func restore(d: Dictionary) -> void:
 	GameState.unlocked_missions.assign(d.get("unlocked_missions", ["launch"]))
 	GameState.solkin_trust = int(d.get("solkin_trust", 0))
 	GameState.story = (d.get("story", {}) as Dictionary).duplicate(true)
+	# CB-003 (version 3); older saves take the new-game values.
+	GameState.reset_base()
+	var buildings: Dictionary = d.get("buildings", {})
+	for id: String in buildings:
+		GameState.buildings[id] = int(buildings[id])
+	GameState.echo_shards = int(d.get("echo_shards", 0))
+	GameState.water = int(d.get("water", 0))
+	GameState.propellant = int(d.get("propellant", 0))
+	GameState.chapter = int(d.get("chapter", 1))
 
 
 ## A fresh game: empty inventory, the free loadout, no prospects or story.
@@ -96,6 +110,7 @@ func new_game() -> void:
 	GameState.sites = _new_sites.duplicate(true)
 	GameState.unlocked_missions.assign(["launch"])
 	GameState.story = {}
+	GameState.reset_base()
 	GameState.camera_tier = 1
 	GameState.reset()
 

@@ -168,7 +168,10 @@ func nudge_delay(d: float) -> void:
 
 
 ## Queues a command. Returns its id. Transit = delay (+ size_bytes / bandwidth).
-func send(cmd: Dictionary) -> int:
+## delay_mode (CB-003): "link" | "relay" | "earth" | "tachyon" | "none".
+## STUB: every mode still travels at the link delay.
+@warning_ignore("unused_parameter")
+func send(cmd: Dictionary, delay_mode := "link") -> int:
 	var transit := delay
 	if cmd.has("size_bytes"):
 		transit += float(cmd["size_bytes"]) / Tuning.BANDWIDTH_BYTES_PER_S
@@ -264,9 +267,16 @@ func displayed_age() -> float:
 	return now - float(_arrived[-1]["state"].get("t", now))
 
 
-## Metres ahead of the DISPLAYED craft at which a command sent now takes effect.
+## Metres ahead of the DISPLAYED craft at which a command sent now takes effect
+## (CB-003 §0): v * (delay + Tuning.FEED_DELAY).
 func landing_distance(v: float) -> float:
-	return 2.0 * v * delay
+	return v * (delay + Tuning.FEED_DELAY)
+
+
+## CB-003 §6.3 "IN SYNC": hold the delay at `delay_s` for `seconds`. STUB: no-op.
+@warning_ignore("unused_parameter")
+func set_delay_override(delay_s: float, seconds: float) -> void:
+	pass
 
 
 func blackout(duration: float) -> void:

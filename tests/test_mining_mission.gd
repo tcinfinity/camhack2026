@@ -240,8 +240,8 @@ func test_hazard_warning_is_fair_marked_and_counted_down() -> void:
 	mission.start_level("4a")
 	var area := _around(Vector2i(6, 3))
 	var h: Dictionary = mission.hazards().schedule({"type": "quake", "tiles": area, "lead": 1.0})
-	check_near(h["strike_at"] - h["warned_at"], 2.0 * Tuning.MINING_DELAY + 2.0, 0.001,
-		"lead raised to 2 x delay + 2 s")
+	check_near(h["strike_at"] - h["warned_at"], Tuning.MINING_DELAY + Tuning.FEED_DELAY + 2.0, 0.001,
+		"lead raised to d + f + 2 s")
 	_run(0.1)
 	check(mission.view().is_area_marked(Vector2i(6, 3)), "the area is marked on the grid")
 	check(HUD._banner.is_active(), "a warning banner is up")
@@ -344,7 +344,8 @@ func test_retreat_sent_at_the_warning_gets_out_before_the_quake() -> void:
 		for y in [home.y - 1, home.y, home.y + 1]:
 			zone.append(Vector2i(x, y))
 	check(w.pos in zone, "the rover is in the warned area")
-	var h: Dictionary = mission.hazards().schedule({"type": "quake", "tiles": zone, "rocks": []})
+	# An authored lead (as in 4c): the d + f + 2 minimum is too short to drive out of this.
+	var h: Dictionary = mission.hazards().schedule({"type": "quake", "tiles": zone, "rocks": [], "lead": 12.0})
 	mission.send_interrupt("retreat")  # Earth reacts the moment the warning lands
 	_run(float(h["lead"]) + 0.2)
 	check(w.pos not in zone, "out of the area at the strike")
@@ -466,7 +467,7 @@ func test_4c_quake_is_fair_and_off_the_route() -> void:
 	if warned.size() == 1:
 		var h: Dictionary = warned[0]
 		check_eq(h["type"], "quake", "a quake")
-		check(float(h["strike_at"]) - float(h["warned_at"]) >= 2.0 * Link.delay + 2.0, "fair lead")
+		check(float(h["strike_at"]) - float(h["warned_at"]) >= Link.delay + Tuning.FEED_DELAY + 2.0, "fair lead")
 		for p: Vector2i in h["tiles"]:
 			check(p.y > 7, "away from the route rows (%s)" % p)
 

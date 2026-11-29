@@ -98,6 +98,23 @@ func unlock_progress(site_id: String) -> float:
 	return clampf(float(p["progress_m"]) / float(p["target_m"]), 0.0, 1.0)
 
 
+## CB-003 §6.1: a dead zone. Kept with the site in GameState.sites, so it is saved.
+func telemetry_lost(site_id: String) -> bool:
+	return GameState.sites.get(site_id, {}).get("telemetry_lost", false)
+
+
+func boss_id(site_id: String) -> String:
+	return GameState.sites.get(site_id, {}).get("boss_id", "")
+
+
+func set_telemetry_lost(site_id: String, lost: bool, boss := "") -> void:
+	if not GameState.sites.has(site_id):
+		return
+	GameState.sites[site_id]["telemetry_lost"] = lost
+	GameState.sites[site_id]["boss_id"] = boss
+	GameState.site_changed.emit(site_id)
+
+
 func to_dict() -> Dictionary:
 	return prospects.duplicate(true)
 

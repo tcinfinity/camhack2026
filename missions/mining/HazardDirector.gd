@@ -4,7 +4,7 @@ extends Node
 ## Owner: C. See docs/CONTRACTS.md §10.
 ##
 ## Rule: the warning reaches Earth, and a reply reaches Mars, before the strike:
-##   strike_at - warned_at >= 2 * Link.delay + WARNING_MARGIN_S
+##   strike_at - warned_at >= Link.delay + Tuning.FEED_DELAY + WARNING_MARGIN_S
 ## schedule() raises a too-short lead to that minimum; it never shortens one.
 ## The director only keeps time; the mission applies the effects.
 
@@ -22,7 +22,7 @@ var _next_id := 1
 
 
 static func min_warning_lead(delay: float) -> float:
-	return 2.0 * delay + WARNING_MARGIN_S
+	return delay + Tuning.FEED_DELAY + WARNING_MARGIN_S
 
 
 ## hazard_def: {"type": "quake"|"eruption"|"debris"|"echo", "tiles": Array (Vector2i),
