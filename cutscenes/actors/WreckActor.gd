@@ -7,7 +7,7 @@ extends Node3D
 const Rocks := preload("res://cutscenes/sets/MarsRocks.gd")
 const SCORCH := Color("1b1210")
 const EMBER := Color("ff7a33")
-const SMOKE := Color(0.17, 0.12, 0.1, 0.11)
+const SMOKE := Color(0.13, 0.09, 0.08, 0.19)
 const PUFFS := 110
 const PURSUER_M := 2.4         # CB-004: the boss model's height
 const RISE_S := 6.0

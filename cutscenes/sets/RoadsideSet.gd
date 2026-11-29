@@ -99,7 +99,7 @@ static func _make(with_ridge: bool) -> Node3D:
 	root.add_child(_blown_dust())
 	var motes := SceneLook.motes(60, Vector3(16.0, 2.5, 18.0), Color(1.0, 0.85, 0.7, 0.4), 0.08,
 		Vector3(1.2, 0.05, 0.3), 9.0)
-	motes.position = Vector3(0.0, 2.0, -6.0)
+	motes.position = Vector3(0.0, 2.0, -24.0)   # beyond the lenses: none fills a shot
 	root.add_child(motes)
 	return root
 
