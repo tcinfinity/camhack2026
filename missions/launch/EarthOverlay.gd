@@ -1,14 +1,14 @@
 class_name EarthOverlay
 extends Control
 ## Crisp 2D over the Earth footage, below the HUD: the mission clock and flight
-## readout, the hold-SPACE prompt with its fill bar, the trans-Mars injection
+## readout, the hold-SPACE prompt with its vertical fill bar, the trans-Mars injection
 ## display (docs/design 06/07: thin lines, brackets and ticks on the picture, no
 ## panel), the skip hint, the fade to black and the transit card.
 ## EarthLaunch sets the fields and calls queue_redraw(). Owner: E.
 
 const CLOCK_SIZE := 76
 const PROMPT_SIZE := 26
-const BAR := Vector2(340.0, 3.0)
+const HOLD_SIZE := Vector2(34.0, 150.0)  # the pad's hold-to-launch solid bar
 const COLUMN := 0.73      # centre of the clock column, share of the width
 const WIDTH := 520.0
 const BAR_SIZE := Vector2(34.0, 210.0)   # the burn's vertical solid bar
@@ -62,9 +62,8 @@ func _draw() -> void:
 			var colour := HudStyle.CYAN if prompt_held else HudStyle.TEXT
 			HudStyle.draw_text(self, HudStyle.font("title", PROMPT_SIZE), Vector2(left, y), prompt,
 				PROMPT_SIZE, Color(colour, pulse), HORIZONTAL_ALIGNMENT_CENTER, WIDTH)
-			var at := Vector2(cx - BAR.x * 0.5, y + 18.0)
-			draw_rect(Rect2(at, BAR), HudStyle.SEGMENT_OFF)
-			draw_rect(Rect2(at, Vector2(BAR.x * clampf(prompt_fill, 0.0, 1.0), BAR.y)), HudStyle.CYAN)
+			SolidBar.draw(self, Rect2(cx - HOLD_SIZE.x * 0.5, y + 22.0, HOLD_SIZE.x, HOLD_SIZE.y), prompt_fill,
+				HudStyle.GREEN if prompt_fill >= 1.0 else HudStyle.AMBER)
 	if hint != "":
 		HudStyle.draw_text(self, caps, Vector2(size.x - 448.0, size.y - 96.0), hint, HudStyle.LABEL,
 			HudStyle.TEXT_DIM, HORIZONTAL_ALIGNMENT_RIGHT, 400.0)
