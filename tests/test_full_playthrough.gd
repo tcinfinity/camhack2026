@@ -174,6 +174,21 @@ func test_the_hub_does_not_go_back_to_a_dry_dig() -> void:
 	d.free()
 
 
+## Built through the base screen itself, so a change to it shows up here.
+func test_it_builds_through_the_base_screen() -> void:
+	StoryDirector.set_flag("lumenite_found")
+	Economy.from_dict({"iron": 200, "ice": 50, "lumenite": 20})
+	var base: Control = load("res://base/Base.tscn").instantiate()
+	tree.root.add_child(base)
+	var d := _driver()
+	check(d.build_at_base(base, "optics_lab"), "a new building, on a free plot")
+	check(Buildings.tier("optics_lab") == 1 or GameState.story.get(Buildings.PENDING, {}).has("optics_lab"), "started")
+	check(not d.build_at_base(base, "armoury"), "a locked one says so")
+	base.free()
+	d.free()
+	HUD.clear()
+
+
 ## The child stops at its first missing step (exit 2) or, once the arc is whole,
 ## finishes it (exit 0). Either way the opening plays and nothing errors.
 func test_full_soak_plays_the_real_flow_and_names_where_it_stops() -> void:

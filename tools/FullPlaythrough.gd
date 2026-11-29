@@ -363,11 +363,12 @@ func _act_hub() -> void:
 	match plan["do"]:
 		"build":
 			globe.show_page("base")
-			var base := globe.page_node()
-			base.select(plan["id"])
-			base.ui.build_button.pressed.emit()
+			var built := build_at_base(globe.page_node(), plan["id"])
 			globe.show_page("globe")
-			_hub_done = Buildings.can_build(plan["id"])["ok"]  # a dead button: do not spin
+			if not built:
+				missing[current()] = "the base screen does not build %s, though it can be paid for" % plan["id"]
+				_say("FULL MISSING %s: %s" % [current(), missing[current()]])
+				_finish()
 		"ship":
 			globe.show_page("logistics")
 			var button := globe.page_node().find_child("launch_%s_1" % plan["id"], true, false) as Button
@@ -385,7 +386,28 @@ func _act_hub() -> void:
 			_hub_done = true
 			if globe.select(plan["site"]):
 				globe.confirm(plan["kind"])
-	_step_t = 0.0 if not _hub_done else _step_t
+	if not _hub_done:
+		_step_t = 0.0  # more to do on this visit
+
+
+## Builds or upgrades `id` the way a player does: point at its plot (or one it
+## fits), BUILD to fan out the choices, pick it, confirm. False if nothing started.
+func build_at_base(base: Control, id: String) -> bool:
+	var plot := Buildings.on_plot(Buildings.plot_of(id)) == id
+	var at := Buildings.plot_of(id) if plot else ""
+	for spot: String in BaseArt.PLOTS:
+		if at == "" and Buildings.on_plot(spot) == "" and id in Buildings.options(spot):
+			at = spot
+	if at == "":
+		return false
+	base.select(at)
+	base.ui.build_button.pressed.emit()
+	var choice: int = base.ui.choices.find(id)
+	if not base.ui.menu_open or choice < 0 or not Buildings.can_build(id)["ok"]:
+		return false
+	base.ui.choose(choice)
+	base.ui.confirm_button.pressed.emit()
+	return not Buildings.can_build(id)["ok"]
 
 
 ## Once the Armoury stands, the scripted player takes the cannon on its runs.
