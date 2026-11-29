@@ -6,7 +6,7 @@ extends Node3D
 ## Call update(t) with the sequence time. Owner: D.
 
 const Rover := preload("res://art/rover.tscn")
-const HINGE := Vector3(0.0, 1.02, 1.3)   # bottom rear edge of the collection box
+const HINGE := Vector3(0.0, 1.26, 1.18)   # bottom rear edge of the collection box
 const TIP_RAD := 1.05
 const HOPPER := Vector3(0.0, 0.0, 2.75)  # outside the turntable's sweep
 const HOPPER_SIZE := Vector3(1.5, 0.6, 1.1)
@@ -18,13 +18,13 @@ const SCALE := {"scrap_bot": 0.9, "prospector": 1.0, "hauler": 1.12, "pathfinder
 ## module id -> [[size, position, colour, glow], ...]
 const MODULE_PARTS := {
 	"shield": [[Vector3(2.1, 0.5, 0.08), Vector3(0, 0.8, -1.3), Color("6fe3e8"), 0.9]],
-	"cargo_bay": [[Vector3(0.3, 0.5, 1.3), Vector3(-1.08, 0.95, 0.15), Color("8e939c"), 0.0],
-			[Vector3(0.3, 0.5, 1.3), Vector3(1.08, 0.95, 0.15), Color("8e939c"), 0.0]],
-	"battery": [[Vector3(0.6, 0.24, 0.5), Vector3(-0.5, 1.31, 0.45), Color("8cf5b5"), 0.5]],
+	"cargo_bay": [[Vector3(0.22, 0.34, 1.2), Vector3(-0.86, 1.0, 0.1), Color("8e939c"), 0.0],
+			[Vector3(0.22, 0.34, 1.2), Vector3(0.86, 1.0, 0.1), Color("8e939c"), 0.0]],
+	"battery": [[Vector3(0.6, 0.24, 0.5), Vector3(-0.42, 1.36, 0.25), Color("8cf5b5"), 0.5]],
 	"sensors": [[Vector3(0.5, 0.5, 0.08), Vector3(0.55, 1.75, -0.35), Color("dfe2e8"), 0.0],
 			[Vector3(0.06, 0.55, 0.06), Vector3(0.55, 1.4, -0.35), Color("2c3346"), 0.0]],
 	"camera_mk2": [[Vector3(0.24, 0.24, 0.3), Vector3(0.25, 2.34, -0.7), Color("ffc46b"), 0.6]],
-	"recall_booster": [[Vector3(0.34, 0.34, 0.5), Vector3(-0.55, 0.85, 1.38), Color("ff8a4c"), 0.8]],
+	"recall_booster": [[Vector3(0.34, 0.34, 0.5), Vector3(-0.55, 0.85, 1.32), Color("ff8a4c"), 0.8]],
 }
 
 var chassis := "scrap_bot"
