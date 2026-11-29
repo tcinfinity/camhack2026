@@ -128,9 +128,8 @@ func _make_view(type: String) -> MeshInstance3D:
 	return view
 
 
-## A big flat chevron on the road plus a thin vertical beam, so a marker reads
-## as a line on the road and never as an object (crystals share the cyan).
-## Pointing away from the camera means forward.
+## A big flat chevron on the road (two for a jump). Pointing away from the
+## camera means forward.
 func _mesh_for(type: String) -> Mesh:
 	if _meshes.has(type):
 		return _meshes[type]
@@ -149,7 +148,6 @@ func _mesh_for(type: String) -> Mesh:
 			_chevron(st, Vector2.UP, 0.55)
 		_:
 			_chevron(st, Vector2.UP, 0.0)
-	_beam(st)
 	var mesh := st.commit()
 	_meshes[type] = mesh
 	return mesh
@@ -174,14 +172,3 @@ func _chevron(st: SurfaceTool, dir: Vector2, offset: float) -> void:
 		var quad: Array[Vector2] = [tip, arm, arm - dir * THICK, tip - dir * THICK]
 		for i: int in [0, 1, 2, 0, 2, 3]:
 			st.add_vertex(tilt * Vector3(quad[i].x, 0.0, -quad[i].y) + lift)
-
-
-## A thin upright beam at the marker, facing the camera.
-func _beam(st: SurfaceTool) -> void:
-	const HALF := 0.07
-	var h := Tuning.RUN_MARKER_BEAM_M
-	var quad: Array[Vector3] = [
-		Vector3(-HALF, 0.0, 0.0), Vector3(HALF, 0.0, 0.0), Vector3(HALF, h, 0.0), Vector3(-HALF, h, 0.0),
-	]
-	for i: int in [0, 1, 2, 0, 2, 3]:
-		st.add_vertex(quad[i])
