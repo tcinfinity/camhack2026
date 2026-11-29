@@ -26,7 +26,8 @@ func is_playing() -> bool:
 ## Ends the one that is up and drops the rest.
 func skip_all() -> void:
 	_queue.clear()
-	if is_instance_valid(_player):
+	# At quit the player can leave the tree before whoever is skipping it.
+	if is_instance_valid(_player) and _player.is_inside_tree():
 		_player.skip()
 
 

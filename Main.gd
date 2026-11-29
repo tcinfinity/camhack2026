@@ -1,6 +1,6 @@
 extends Node
 ## Mission flow (CB-002 §13): splash -> launch -> card -> dust-storm landing ->
-## hub (globe) -> loadout -> surface run or deep dig -> results (sieving) -> hub, and round again. New Game goes
+## the base-arrival beat (once per game) -> hub (globe) -> loadout -> surface run or deep dig -> results (sieving) -> hub, and round again. New Game goes
 ## straight to the launch pad; Load goes to the hub. In --demo and --autoplay the
 ## dig's results lead to the end card instead, then the splash. CB-004: --demo
 ## goes from the run's results to the chase, the cliffhanger cutscene and the end
@@ -29,12 +29,13 @@ signal step_changed(step: String)
 ## The demo tour, in order. Outside the demo the player chooses at the hub, so
 ## the run and dig parts repeat in any order.
 const STEPS: Array[String] = [
-	"splash", "launch", "card:after_launch", "landing", "globe", "loadout", "run", "results:run",
+	"splash", "launch", "card:after_launch", "landing", "arrival", "globe", "loadout", "run", "results:run",
 	"chase", "cliffhanger", "end",
 ]
 ## Off the demo tour since CB-004, but still valid for --step.
 const DIG_STEPS: Array[String] = ["dig", "results:dig"]
-const CLIFFHANGER := "cliffhanger"  # story/cutscenes/cliffhanger.json
+## Steps that are a cutscene: step -> story/cutscenes/<id>.json.
+const CUTSCENE_STEPS := {"arrival": "base_arrival", "cliffhanger": "cliffhanger"}
 const SCENES := {
 	"chase": "res://missions/chase/Chase.tscn",
 	"launch": "res://missions/launch/Launch.tscn",
@@ -89,7 +90,10 @@ func _ready() -> void:
 	if start == "dig" or start == "results:dig":
 		_kind = "dig"
 	get_tree().process_frame.connect(_count_cutscene_time)
-	_go(start)
+	if start in CUTSCENE_STEPS:  # its player cannot join the tree while we are
+		_go.call_deferred(start)
+	else:
+		_go(start)
 
 
 ## A cutscene this flow started does not outlive it (it would leave the tree
@@ -152,8 +156,8 @@ func _go(to: String) -> void:
 			_show_globe()
 		"loadout":
 			_show_loadout()
-		"cliffhanger":
-			_play_cliffhanger()
+		"arrival", "cliffhanger":
+			Cutscene.play(CUTSCENE_STEPS[step])  # _on_cutscene_finished moves on
 		"results:run", "results:dig":
 			_show_results(step.trim_prefix("results:"))
 		"end":
@@ -179,8 +183,10 @@ func _after(from: String) -> String:
 			return "launch"
 		"card:after_launch":
 			return "landing"
-		"landing":
-			return "globe"  # the hub appears for the first time (CB-002 §1.4)
+		"landing":  # the first time, the base before its hub (CB-002 §1.4)
+			return "globe" if StoryDirector.flag("seen_cutscene_" + CUTSCENE_STEPS["arrival"]) else "arrival"
+		"arrival":
+			return "globe"
 		"globe":
 			return "loadout"
 		"loadout":
@@ -220,14 +226,10 @@ func _clear_screen() -> void:
 		_screen = null
 
 
-## The cutscene draws over everything and pauses the tree until it ends.
-func _play_cliffhanger() -> void:
-	Cutscene.play(CLIFFHANGER)  # _on_cutscene_finished moves on
-
-
-## The paused tree stops _process, so the cliffhanger's time is added here.
+## A cutscene pauses the tree, which stops _process, so a cutscene step's time
+## is added here.
 func _count_cutscene_time() -> void:
-	if step == "cliffhanger" and get_tree().paused:
+	if step in CUTSCENE_STEPS and get_tree().paused:
 		_game_t += get_process_delta_time()
 
 
@@ -439,10 +441,10 @@ func _play_chapter_cutscenes() -> void:
 		Cutscene.play(id)
 
 
-## The cliffhanger moves the flow on; at the hub, keep "seen" (and a reply given
+## A cutscene step moves the flow on; at the hub, keep "seen" (and a reply given
 ## in a cutscene) across a quit.
 func _on_cutscene_finished(id: String) -> void:
-	if id == CLIFFHANGER and step == "cliffhanger":
+	if id == CUTSCENE_STEPS.get(step, ""):
 		_next.call_deferred()
 	elif step == "globe":
 		SaveGame.autosave()

@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## {
 ##   "duration": 30.0,
-##   "set": "roadside" | "ridge",           // built by cutscenes/sets/
+##   "set": "roadside" | "ridge" | "base",  // built by cutscenes/sets/
 ##   "skippable": true,                     // also on the first viewing
 ##   "card": {"t", "title"},                // fades to a title card at t
 ##   "camera":    [{"t", "pos", "look", "fov"}],        // smooth between keys

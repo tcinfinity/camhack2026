@@ -143,7 +143,9 @@ func test_the_tutorial_card_leads_to_the_landing_and_then_the_hub() -> void:
 	check_eq(_main.step, "landing", "the landing after the card")
 	check_eq(_main._mission.scene_file_path, MainScript.SCENES["landing"], "the landing mission")
 	await _skip(1)
-	check_eq(_main.step, "globe", "then straight to the hub")
+	check_eq(_main.step, "arrival", "then the base")
+	await _skip(1)
+	check_eq(_main.step, "globe", "then the hub")
 
 
 func test_a_hard_landing_costs_one_hull_once() -> void:
@@ -160,7 +162,7 @@ func test_a_hard_landing_costs_one_hull_once() -> void:
 	var limit := Time.get_ticks_msec() + 15000
 	while _main.step == "landing" and Time.get_ticks_msec() < limit:
 		await tree.process_frame
-	check_eq(_main.step, "globe", "on to the hub")
+	check_eq(_main.step, "arrival", "on to the base")
 	check_eq(GameState.results.get("landing", {}).get("outcome"), "hard", "outcome")
 	check_eq(GameState.hull, Tuning.HULL_MAX - Tuning.LANDING_HARD_DAMAGE, "one hit, not two")
 

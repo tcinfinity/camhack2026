@@ -1,7 +1,7 @@
 extends Label
 ## The hub's "NEXT: …" line (CB-003 §7.2). Instance story/NextGoal.tscn anywhere;
 ## it only reads StoryDirector.next_goal() and hides when there is none, and in
-## --demo, which never moves the goal on.
+## --demo once the run is done: the demo never moves the goal on.
 
 const SIZE := 17
 
@@ -27,4 +27,4 @@ func _refresh() -> void:
 	var goal := StoryDirector.next_goal()
 	if goal != text:
 		text = goal
-	visible = goal != "" and not GameState.demo_mode
+	visible = goal != "" and not (GameState.demo_mode and GameState.results.has("run"))
