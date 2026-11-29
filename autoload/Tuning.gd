@@ -259,6 +259,7 @@ const LANDING_OUTCOME_DEMO_S := 5.5
 const LANDING_RETRY_S := 3.0          # banner after a crash, then from the descent start
 
 # Chase finale (CB-004, missions/chase/). Distances are metres of road.
+const CHASE_VARIANT := "encounter"     # "encounter" (it comes from ahead) | "pursuit" (from behind)
 const CHASE_SECONDS := 35.0            # then the rover has "escaped" (not while a missile is in the air)
 const CHASE_DELAY := 0.8               # d for lane changes and jumps
 const CHASE_MISSILE_LEAD := 6.0        # placing the marker to the blast: Earth link plus flight
@@ -277,12 +278,12 @@ const CHASE_END_HOLD_S := 3.0          # the outcome on screen before finished()
 const CHASE_TRACK_LOOPS := 4           # of levels/chase/chase_loop.json: more than a run can drive
 # The "encounter" variant: it walks up from ahead, the rover stops, it charges, the rover reverses.
 const CHASE_ENC_START_M := 480.0       # road distance at the start, so reversing never passes 0
-const CHASE_ENC_APPEAR_M := 90.0       # it appears this far ahead
+const CHASE_ENC_APPEAR_M := 100.0      # it appears this far ahead
 const CHASE_ENC_WALK_MPS := 2.0
 const CHASE_ENC_RUN_MPS := 11.0        # its charge
-const CHASE_ENC_APPROACH_S := 2.5      # driving on before Earth stops the rover
+const CHASE_ENC_APPROACH_S := 3.0      # driving on before Earth stops the rover
 const CHASE_ENC_STOP_S := 2.0          # from cruising speed to a stop
-const CHASE_ENC_LOOK_S := 2.2          # stopped, the camera up for a better look
+const CHASE_ENC_LOOK_S := 2.8          # stopped, the camera up for a better look
 const CHASE_ENC_SECONDS := 28.0        # of chase once reversing, then it has "escaped"
 const CHASE_ENC_WARN_EXTRA_S := 1.2    # hazard warnings: d + f + 1.5 s, plus this
 

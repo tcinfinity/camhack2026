@@ -70,7 +70,7 @@ static func road_m(travelled: float, turned_at: float) -> float:
 
 func state() -> Dictionary:
 	var s := super()
-	s.merge({"phase": phase, "pivot": pivot, "ahead": ahead})
+	s.merge({"phase": phase, "ahead": ahead})
 	return s
 
 

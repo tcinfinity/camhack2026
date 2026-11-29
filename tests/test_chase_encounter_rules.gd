@@ -28,7 +28,7 @@ func _road(at: float, type := "rock", lane := 1) -> Array[Dictionary]:
 
 func test_it_stops_looks_charges_and_reverses_in_that_order() -> void:
 	var rules := Rules.new()
-	check_eq(_run(rules, 10.0), ["stop", "look", "charge", "chase"])
+	check_eq(_run(rules, 12.0), ["stop", "look", "charge", "chase"])
 
 
 func test_it_walks_up_from_ahead_and_the_rover_comes_to_a_stop_short_of_it() -> void:
@@ -62,7 +62,7 @@ func test_the_drive_is_held_from_the_stop_until_the_rover_reverses() -> void:
 func test_the_chase_starts_with_the_echo_at_its_usual_gap_up_the_road() -> void:
 	var rules := Rules.new()
 	var intro := _until(rules, "chase")
-	check(intro > 7.0 and intro < 10.0, "intro %.1f s" % intro)
+	check(intro > 8.0 and intro < 11.0, "intro %.1f s" % intro)
 	check_eq(rules.time, 0.0, "the chase clock starts here")
 	var s := rules.state()
 	check_eq(s["gap"], Tuning.CHASE_GAP_M)
