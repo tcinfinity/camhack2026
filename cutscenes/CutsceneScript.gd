@@ -5,14 +5,16 @@ extends RefCounted
 ##
 ## {
 ##   "duration": 30.0,
-##   "set": "roadside",                     // built by cutscenes/sets/
+##   "set": "roadside" | "ridge",           // built by cutscenes/sets/
 ##   "camera":    [{"t", "pos", "look", "fov"}],        // smooth between keys
-##   "actors":    [{"id", "kind": "solkin"|"rover", "spawn": t, "leave": t,
-##                  "keys": [{"t", "pos", "yaw" deg, "gesture" 0..1}]}],
+##   "actors":    [{"id", "kind": "solkin"|"echo"|"rover"|"rock", "spawn": t,
+##                  "leave": t, "scale": 1.0,
+##                  "keys": [{"t", "pos", "yaw" deg, "gesture" 0..1, "flicker" 0..1}]}],
 ##   "subtitles": [{"t", "dur", "speaker", "text"}],
 ##   "pulses":    [{"t", "actor", "text", "letter_s", "decode_lag"}],
 ##   "radio":     [{"t", "line": id in story/radio.json}],
 ##   "audio":     [{"t", "sfx": id for Audio.sfx}],
+##   "glitches":  [{"t", "dur", "kind": "shift"|"repeat"|"freeze"}],  // FeedView glitches
 ##   "choice":    {"t", "flag", "replies": [{"text", "trust": int, "answer"}, x2]}
 ## }
 
@@ -56,7 +58,7 @@ func camera_at(t: float) -> Dictionary:
 	}
 
 
-## {"visible", "pos": Vector3, "yaw": degrees, "gesture": 0..1}.
+## {"visible", "pos": Vector3, "yaw": degrees, "gesture": 0..1, "flicker": 0..1}.
 func actor_at(id: String, t: float) -> Dictionary:
 	for actor: Dictionary in data.get("actors", []):
 		if actor.get("id") != id:
@@ -70,8 +72,18 @@ func actor_at(id: String, t: float) -> Dictionary:
 			"pos": vec(a.get("pos")).lerp(vec(b.get("pos")), k),
 			"yaw": lerpf(float(a.get("yaw", 0.0)), float(b.get("yaw", 0.0)), k),
 			"gesture": lerpf(float(a.get("gesture", 0.0)), float(b.get("gesture", 0.0)), k),
+			"flicker": lerpf(float(a.get("flicker", 0.0)), float(b.get("flicker", 0.0)), k),
 		}
-	return {"visible": false, "pos": Vector3.ZERO, "yaw": 0.0, "gesture": 0.0}
+	return {"visible": false, "pos": Vector3.ZERO, "yaw": 0.0, "gesture": 0.0, "flicker": 0.0}
+
+
+## The feed glitch running at t, or {}.
+func glitch_at(t: float) -> Dictionary:
+	for g: Dictionary in data.get("glitches", []):
+		var at := float(g.get("t", 0.0))
+		if t >= at and t < at + float(g.get("dur", 0.3)):
+			return g
+	return {}
 
 
 ## The subtitle on screen at t, or {}.

@@ -49,5 +49,8 @@
 	"landing_crash": {"text": "We've lost her. Resetting to the start of the descent.", "audio": ""},
 	"cs_solkin_stop": {"text": "Hold up. There's a light by the road, and it isn't one of ours.", "audio": ""},
 	"cs_solkin_hold": {"text": "Whatever that is, don't move. Let it look.", "audio": ""},
-	"cs_solkin_after": {"text": "We saw it two seconds after you did. Log everything. And go carefully.", "audio": ""}
+	"cs_solkin_after": {"text": "We saw it two seconds after you did. Log everything. And go carefully.", "audio": ""},
+	"cs_echo_ridge": {"text": "Movement on the ridge, left side. Our map says nothing lives up there.", "audio": ""},
+	"cs_echo_frames": {"text": "That isn't a Solkin. Our frames tear every time it moves.", "audio": ""},
+	"cs_echo_name": {"text": "We keep hearing it back on the link. Call it an Echo. Expect more, and keep moving.", "audio": ""}
 }

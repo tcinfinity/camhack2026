@@ -1,0 +1,58 @@
+{
+	"duration": 28.0,
+	"set": "ridge",
+	"camera": [
+		{"t": 0.0, "pos": [1.2, 3.0, 8.0], "look": [-1.0, 1.8, -8.0], "fov": 62},
+		{"t": 5.0, "pos": [0.6, 2.6, 3.0], "look": [-5.0, 3.6, -11.0], "fov": 56},
+		{"t": 10.0, "pos": [-2.4, 3.0, -4.0], "look": [-9.0, 4.8, -12.0], "fov": 46},
+		{"t": 17.0, "pos": [-3.4, 3.4, -5.6], "look": [-9.0, 5.0, -12.0], "fov": 44},
+		{"t": 19.5, "pos": [1.6, 3.0, 4.5], "look": [-4.0, 3.0, -9.0], "fov": 60},
+		{"t": 28.0, "pos": [2.4, 3.4, 7.5], "look": [-3.0, 2.2, -9.0], "fov": 58}
+	],
+	"actors": [
+		{"id": "rover", "kind": "rover", "keys": [
+			{"t": 0.0, "pos": [0.0, 0.0, 3.0], "yaw": 0},
+			{"t": 5.0, "pos": [0.2, 0.0, 0.0], "yaw": 6}
+		]},
+		{"id": "echo", "kind": "echo", "spawn": 4.2, "leave": 22.6, "scale": 1.15, "keys": [
+			{"t": 4.2, "pos": [-9.0, 3.5, -12.0], "yaw": 52, "flicker": 1.0, "gesture": 0.0},
+			{"t": 9.0, "pos": [-9.0, 3.5, -12.0], "yaw": 52, "flicker": 0.5, "gesture": 0.0},
+			{"t": 15.0, "pos": [-9.0, 3.5, -12.0], "yaw": 52, "flicker": 0.4, "gesture": 0.0},
+			{"t": 18.0, "pos": [-9.0, 3.5, -12.0], "yaw": 60, "flicker": 0.3, "gesture": 1.0},
+			{"t": 19.6, "pos": [-9.0, 3.5, -12.0], "yaw": 60, "flicker": 0.3, "gesture": 1.0},
+			{"t": 20.1, "pos": [-9.0, 3.5, -12.0], "yaw": 60, "flicker": 0.4, "gesture": 0.2},
+			{"t": 22.6, "pos": [-9.0, 3.5, -12.0], "yaw": 60, "flicker": 1.0, "gesture": 0.0}
+		]},
+		{"id": "rock", "kind": "rock", "spawn": 19.8, "scale": 0.55, "keys": [
+			{"t": 19.8, "pos": [-8.0, 6.4, -11.5], "yaw": 0},
+			{"t": 20.5, "pos": [-4.2, 5.0, -8.5], "yaw": 140},
+			{"t": 21.2, "pos": [-2.4, 0.0, -2.0], "yaw": 290}
+		]}
+	],
+	"subtitles": [
+		{"t": 0.5, "dur": 3.0, "text": "Gravel slides off the ridge, ahead and to the left."},
+		{"t": 6.0, "dur": 4.0, "text": "It is all angles, the colour of the rock it stands on."},
+		{"t": 10.5, "dur": 4.0, "text": "For whole frames it is not there at all."},
+		{"t": 17.0, "dur": 2.8, "text": "It lifts an arm."},
+		{"t": 23.5, "dur": 4.0, "text": "The picture clears. The ridge is empty. The rock is real."}
+	],
+	"radio": [
+		{"t": 1.8, "line": "cs_echo_ridge"},
+		{"t": 12.0, "line": "cs_echo_frames"},
+		{"t": 23.0, "line": "cs_echo_name"}
+	],
+	"audio": [
+		{"t": 4.2, "sfx": "alarm"},
+		{"t": 19.8, "sfx": "upload"},
+		{"t": 21.2, "sfx": "impact"}
+	],
+	"glitches": [
+		{"t": 4.0, "dur": 0.5, "kind": "shift"},
+		{"t": 4.8, "dur": 0.3, "kind": "repeat"},
+		{"t": 8.6, "dur": 0.4, "kind": "repeat"},
+		{"t": 11.4, "dur": 0.25, "kind": "shift"},
+		{"t": 14.2, "dur": 0.15, "kind": "freeze"},
+		{"t": 19.9, "dur": 0.3, "kind": "shift"},
+		{"t": 22.3, "dur": 0.6, "kind": "repeat"}
+	]
+}

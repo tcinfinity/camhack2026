@@ -38,3 +38,34 @@ static func build() -> Node3D:
 			else:
 				piece.free()
 	return root
+
+
+## The same road under a broken rock ridge on the left, flat on top at 3.5 m
+## around (-9, -12), where an Echo can stand.
+static func ridge() -> Node3D:
+	var root := build()
+	var rock := ArtKit.material(Dressing.GROUND_B.darkened(0.25), 1.0)
+	var shade := ArtKit.material(Dressing.ROCK.lerp(Dressing.GROUND_B, 0.35), 1.0)
+	_block(root, shade, Vector3(4.5, 3.5, 6.0), Vector3(-9.8, 1.75, -12.0), 0.12)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 22:
+		var z := 10.0 - i * 3.0
+		var near_perch := absf(z + 12.0) < 5.0
+		var height := rng.randf_range(1.6, 2.8) if near_perch else rng.randf_range(2.0, 5.5)
+		var x := -rng.randf_range(10.5, 13.0)
+		_block(root, rock if i % 2 == 0 else shade, Vector3(rng.randf_range(3.0, 5.0), height,
+				rng.randf_range(3.0, 4.5)), Vector3(x, height * 0.4, z), rng.randf_range(-0.5, 0.5))
+		var scree := rng.randf_range(0.7, 1.8)
+		_block(root, shade if i % 3 == 0 else rock, Vector3.ONE * scree,
+				Vector3(-rng.randf_range(7.6, 9.0), scree * 0.2, z + rng.randf_range(-1.5, 1.5)),
+				rng.randf_range(0.0, TAU))
+	return root
+
+
+static func _block(parent: Node3D, mat: Material, size: Vector3, pos: Vector3, yaw: float) -> void:
+	var box := BoxMesh.new()
+	box.size = size
+	var mi := ArtKit.part(LowPoly.flat(box), mat, pos)
+	mi.rotation = Vector3(0.0, yaw, yaw * 0.06)
+	parent.add_child(mi)

@@ -173,17 +173,79 @@ func test_the_autoload_plays_one_at_a_time_and_reports_each() -> void:
 	check(not tree.paused)
 
 
-func test_first_solkin_file_is_complete() -> void:
-	var s := Script_.load_id("first_solkin")
-	check(s != null, "story/cutscenes/first_solkin.json")
-	if s == null:
+func test_every_cutscene_file_is_complete() -> void:
+	var ids: Array[String] = []
+	for f in DirAccess.get_files_at(Script_.DIR):
+		if f.ends_with(".json"):
+			ids.append(f.get_basename())
+	check("first_solkin" in ids and "first_echo" in ids, "both meetings: %s" % [ids])
+	for id in ids:
+		var s := Script_.load_id(id)
+		for p: Dictionary in s.data.get("pulses", []):
+			var line := Pulses.new(p["text"], p["t"], p["letter_s"], p["decode_lag"])
+			check(line.end() + 0.5 < s.duration, "%s: '%s' decodes before the end" % [id, p["text"]])
+		for c: Dictionary in s.data.get("radio", []):
+			check(RadioLines.text(c["line"]) != c["line"], "%s: radio.json has %s" % [id, c["line"]])
+		for group: String in ["camera", "subtitles", "radio", "audio", "glitches"]:
+			for c: Dictionary in s.data.get(group, []):
+				check(float(c["t"]) <= s.duration, "%s: %s at %s is inside" % [id, group, c["t"]])
+	check(Script_.load_id("first_solkin").actor_at("solkin", 13.0)["visible"], "the Solkin is in it")
+	check(not Script_.load_id("first_solkin").data["pulses"].is_empty(), "and speaks in light")
+
+
+func test_the_settings_menu_holds_the_cutscene() -> void:
+	var menu: SettingsMenu = tree.root.find_child("SettingsMenu", true, false)
+	check(menu != null, "the Esc menu exists")
+	if menu == null:
 		return
-	check(s.actor_at("solkin", 13.0)["visible"], "the Solkin is in it")
-	check(not s.data.get("pulses", []).is_empty(), "and speaks in light")
-	for p: Dictionary in s.data.get("pulses", []):
-		var line := Pulses.new(p["text"], p["t"], p["letter_s"], p["decode_lag"])
-		check(line.end() + 0.5 < s.duration, "'%s' decodes before the end" % p["text"])
-	for c: Dictionary in s.data.get("radio", []):
-		check(RadioLines.text(c["line"]) != c["line"], "radio.json has %s" % c["line"])
-	for c: Dictionary in s.data.get("camera", []) + s.data.get("subtitles", []):
-		check(float(c["t"]) <= s.duration, "cue at %s is inside the cutscene" % c["t"])
+	GameState.story["seen_cutscene_t"] = true
+	var p := _open({"duration": 4.0})
+	menu.open()
+	p.advance(9.0)
+	check_eq(p.t, 0.0, "held while the menu is open")
+	check(not p.request_skip(), "Space belongs to the menu")
+	menu.close()
+	p.advance(1.0)
+	check_near(p.t, 1.0, 0.001, "then carries on")
+
+
+# --- the first Echo ---------------------------------------------------------
+
+const Echo := preload("res://cutscenes/actors/EchoActor.gd")
+
+
+func test_glitches_and_flicker_come_from_the_script() -> void:
+	var s := Script_.new({"duration": 10.0, "glitches": [{"t": 2.0, "dur": 0.5, "kind": "shift"}],
+		"actors": [{"id": "e", "kind": "echo", "keys": [
+			{"t": 0.0, "pos": [0, 0, 0], "flicker": 1.0}, {"t": 4.0, "pos": [0, 0, 0], "flicker": 0.0}]}]})
+	check(s.glitch_at(1.9).is_empty(), "before")
+	check_eq(s.glitch_at(2.2).get("kind"), "shift", "during")
+	check(s.glitch_at(2.6).is_empty(), "after")
+	check_near(s.actor_at("e", 2.0)["flicker"], 0.5, 0.001, "flicker fades")
+
+
+func test_an_echo_flickers_like_a_corrupted_frame_the_same_way_every_time() -> void:
+	var gone := 0
+	var torn := 0
+	for i in 200:
+		var t := i * 0.1
+		var f := Echo.corruption(t, 1.0)
+		check_eq(f, Echo.corruption(t, 1.0), "repeatable")
+		gone += 0 if f["visible"] else 1
+		torn += 1 if f["slices"].any(func(x: float) -> bool: return x != 0.0) else 0
+		var calm := Echo.corruption(t, 0.0)
+		check(calm["visible"] and calm["slices"].all(func(x: float) -> bool: return x == 0.0), "no flicker at 0")
+	check(gone > 10 and gone < 80, "drops whole frames sometimes (%d of 200)" % gone)
+	check(torn > 40, "and tears into slices (%d of 200)" % torn)
+
+
+func test_the_player_glitches_the_feed_on_cue() -> void:
+	var p := _open({"duration": 9.0, "glitches": [{"t": 1.0, "dur": 1.0, "kind": "shift"}]})
+	var feed: FeedView = p.find_children("*", "Control", true, false).filter(
+			func(n: Node) -> bool: return n is FeedView)[0]
+	p.advance(0.5)
+	check_eq(feed.glitch.active, "", "clean picture")
+	p.advance(1.0)
+	check_eq(feed.glitch.active, "shift", "on cue, though Link is paused")
+	p.advance(1.0)
+	check_eq(feed.glitch.active, "", "and off again")
