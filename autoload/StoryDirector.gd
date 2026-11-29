@@ -56,6 +56,18 @@ func on_event(event_name: String) -> void:
 	_advance()
 
 
+## Cutscenes of the chapters started so far that have a file and have not been
+## seen, in story order. The hub plays them.
+func unseen_cutscenes() -> Array[String]:
+	var out: Array[String] = []
+	for c: Dictionary in chapters():
+		var id := str(c.get("cutscene", ""))
+		if int(c["n"]) <= GameState.chapter and id != "" and not flag("seen_cutscene_" + id) \
+				and FileAccess.file_exists(CutsceneScript.DIR + id + ".json"):
+			out.append(id)
+	return out
+
+
 ## The hub's "NEXT: build the Armoury"; "" once the story is over.
 func next_goal() -> String:
 	var next := _entry(GameState.chapter + 1 if flag("landed") else 1)

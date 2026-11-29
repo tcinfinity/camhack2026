@@ -6,6 +6,7 @@ signal cutscene_finished(id: String)
 
 var _queue: Array[String] = []
 var _playing := false
+var _player: CutscenePlayer
 
 
 ## Plays a cutscene, after any already up; cutscene_finished follows (never within
@@ -17,12 +18,25 @@ func play(id: String) -> void:
 		_next()
 
 
+## True while one is up (or queued).
+func is_playing() -> bool:
+	return _playing
+
+
+## Ends the one that is up and drops the rest.
+func skip_all() -> void:
+	_queue.clear()
+	if is_instance_valid(_player):
+		_player.skip()
+
+
 func _next() -> void:
 	_playing = not _queue.is_empty()
 	if not _playing:
 		return
 	var id: String = _queue.pop_front()
 	var player := CutscenePlayer.play(id)
+	_player = player
 	if player == null:
 		_done.call_deferred(id)
 		return
