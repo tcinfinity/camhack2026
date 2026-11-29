@@ -1,0 +1,71 @@
+{
+	"_comment": "The tutorial dig (CB-005 section 8): L1 is the cave, L2 the reference layer of docs/design/13. One character per tile (DigState.CHARS); deeper layers are generated. Owner: C.",
+	"id": "deep_canyon",
+	"title": "DEEP DIG · DEEP CANYON",
+	"shaft": [6, 6],
+	"layers": [
+		{"id": 1,
+			"rows": [
+				"rrrrrrrrrrrrrrrrrrrr",
+				"rrrrrrrrrrrrrrrrrrrr",
+				"rrrrrrrrrrrrrrrrrrrr",
+				"rrrrrrrrr....rrrrrrr",
+				"rrrrrrrr......BBrrrr",
+				"rrrrrrr.......BBBrrr",
+				"rrrrrrO......rrBrrrr",
+				"rrrrrrr.....Grrrrrrr",
+				"rrrrrrrr....rrrrrrrr",
+				"rrrrrrrrr....rrrrrrr",
+				"rrrrrrrrrrrrrrrrrrrr",
+				"rrrrrrrrrrrrrrrrrrrr",
+				"rrrrrrrrrrrrrrrrrrrr",
+				"rrrrrrrrrrrrrrrrrrrr"
+			],
+			"ore": [
+				{"at": [13, 9], "res": "lumenite", "units": 6},
+				{"at": [5, 9], "res": "iron", "units": 3}
+			],
+			"caves": [
+				{"name": "Open cave", "cells": [[9, 3], [10, 3], [11, 3], [12, 3], [8, 4], [9, 4], [10, 4], [11, 4], [12, 4], [13, 4], [7, 5], [8, 5], [9, 5], [10, 5], [11, 5], [12, 5], [13, 5], [7, 6], [8, 6], [9, 6], [10, 6], [11, 6], [12, 6], [7, 7], [8, 7], [9, 7], [10, 7], [11, 7], [8, 8], [9, 8], [10, 8], [11, 8], [9, 9], [10, 9], [11, 9], [12, 9]]}
+			]
+		},
+		{"id": 2,
+			"rows": [
+				"ssssssssss....ssssss",
+				"ssssssss.s.....sssss",
+				"sBBsssss.s..s.Usssss",
+				"BBBsssss.ss.ssUsssss",
+				"BBsssss..sssssssssss",
+				"BBss....ssssssssssss",
+				"sBss.sO......sssssss",
+				"sss..sss..ss.sssssss",
+				"sss.ssGssss.ssssssss",
+				"sssssGGsss.sssssssss",
+				"ssssssssss.sssssssss",
+				"ssssssssss.sssssssss",
+				"ssssssssssssssssssss",
+				"ssssssssssssssssssss"
+			],
+			"ore": [
+				{"at": [6, 2], "res": "lumenite", "units": 3},
+				{"at": [2, 4], "res": "lumenite", "units": 4},
+				{"at": [13, 7], "res": "lumenite", "units": 3},
+				{"at": [4, 4], "res": "iron", "units": 3},
+				{"at": [3, 9], "res": "iron", "units": 3},
+				{"at": [10, 5], "res": "ice", "units": 3}
+			],
+			"caves": [
+				{"name": "Natural cave", "cells": [[10, 0], [11, 0], [12, 0], [13, 0], [10, 1], [11, 1], [12, 1], [13, 1], [14, 1], [10, 2], [11, 2], [13, 2], [11, 3]]}
+			]
+		}
+	],
+	"program": [
+		{"op": "forward", "n": 5},
+		{"op": "turn_right"},
+		{"op": "forward", "n": 3},
+		{"op": "turn_left"},
+		{"op": "forward", "n": 2},
+		{"op": "extract"},
+		{"op": "return_to_shaft"}
+	]
+}

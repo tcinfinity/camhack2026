@@ -7,7 +7,7 @@
 	"comms_array": {"name": "Comms Array", "about": "The dish that carries every command and every frame.", "start_tier": 1,
 		"tiers": [
 			{"cost": {}, "unlocks": "Dish downlink", "kbps": 32},
-			{"cost": {"iron": 40, "lumenite": 8}, "unlocks": "Laser comms: faster uploads", "kbps": 256, "unlock_ids": ["laser_comms"]},
+			{"cost": {"iron": 40, "lumenite": 8}, "unlocks": "Laser comms: faster uploads", "kbps": 256, "unlock_ids": ["laser_comms", "cable_relay"]},
 			{"cost": {"iron": 90, "lumenite": 20}, "unlocks": "Relay satellite uplink: less delay", "kbps": 1024, "unlock_ids": ["relay_uplink"], "flag": "relay_satellite", "flag_text": "Earth shipment: relay satellite"}]},
 	"optics_lab": {"name": "Optics Lab", "about": "Grinds better eyes for the camera.",
 		"tiers": [
@@ -17,7 +17,7 @@
 	"workshop": {"name": "Workshop", "about": "Builds and refits rovers.",
 		"tiers": [
 			{"cost": {"iron": 30}, "unlocks": "Prospector chassis and the trench shovel", "unlock_ids": ["prospector", "trench_shovel"]},
-			{"cost": {"iron": 70, "ice": 20}, "unlocks": "Hauler chassis and ice tyres", "unlock_ids": ["hauler", "ice_tyres"]},
+			{"cost": {"iron": 70, "ice": 20}, "unlocks": "Hauler chassis and ice tyres", "unlock_ids": ["hauler", "ice_tyres", "drill_mk2"]},
 			{"cost": {"iron": 140, "lumenite": 15, "areite": 2}, "unlocks": "Pathfinder chassis", "unlock_ids": ["pathfinder"]}]},
 	"refinery": {"name": "Refinery", "about": "Sieves regolith into more of everything.",
 		"tiers": [
@@ -31,7 +31,7 @@
 			{"cost": {"iron": 110, "ice": 80, "lumenite": 10}, "unlocks": "Coolant loop: Tachyon lance and deep-dig cooling", "unlock_ids": ["coolant"]}]},
 	"sensor_mast": {"name": "Sensor Mast", "about": "Sees what the camera cannot.",
 		"tiers": [
-			{"cost": {"iron": 35, "lumenite": 3}, "unlocks": "Lidar: the obstacle-ahead block", "unlock_ids": ["lidar"]},
+			{"cost": {"iron": 35, "lumenite": 3}, "unlocks": "Lidar: the obstacle-ahead block", "unlock_ids": ["lidar", "autonomy"]},
 			{"cost": {"iron": 60, "lumenite": 10}, "unlocks": "Ground radar and auto-targeting", "flag": "unlocked_sensor_mast_t2", "flag_text": "the story: chapter 4", "unlock_ids": ["ground_radar", "auto_targeting"]},
 			{"cost": {"iron": 100, "lumenite": 18, "areite": 2}, "unlocks": "Dead-zone triangulation: earlier boss telegraphs", "unlock_ids": ["triangulation"]}]},
 	"armoury": {"name": "Armoury", "about": "Weapons. Expensive, and worth it when the Echoes come.",
