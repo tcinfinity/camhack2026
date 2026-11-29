@@ -23,10 +23,13 @@ const Interceptor := preload("res://combat/Interceptor.gd")
 const ChaseStrikeView := preload("res://missions/chase/ChaseStrikeView.gd")
 const EncounterRules := preload("res://missions/chase/ChaseEncounterRules.gd")
 const EncounterView := preload("res://missions/chase/ChaseEncounterView.gd")
+const Prompt := preload("res://missions/chase/ChasePrompt.gd")
 const HINTS := "A/D lane · SPACE jump · 1 2 3 call a missile\nIt follows your tracks: steer out late"
 const INPUT_COMMANDS := {"move_left": "lane_left", "move_right": "lane_right", "primary": "jump"}
 const CUE_LEAVE_S := 0.6       # aim for the lane change to act this long before the blast
-const CUE_EARLY_S := 1.0       # "steer out" shows this long before the key is due
+# "steer out" shows this long before the key is due. Much earlier and a player
+# who obeys at once is out so soon that the Echo follows them out.
+const CUE_EARLY_S := 0.4
 const READY_LINE_S := 4.0
 const STANDALONE_RESTART_S := 6.0
 ## Seconds of chase at which the scripted win marks.
@@ -43,7 +46,10 @@ const HELD_HINTS := "DRIVE HELD BY HOUSTON\nYour commands queue but do not drive
 const REVERSE_HINTS := "A/D lane · SPACE jump · 1 2 3 call a missile\nIt is behind you, and gaining"
 const AUTOPLAY_DODGE_M := 9.0
 
+static var taught := false      # the pause-and-teach beat has been shown
+
 var variant: String = Tuning.CHASE_VARIANT
+var prompt := Prompt.new()
 var rules: Rules
 var interceptor: Interceptor
 var autoplay := false
@@ -92,6 +98,9 @@ func _ready() -> void:
 	_view.update(_start_state, 0.0)
 	HUD.set_telemetry_anchor(_view.rover)
 	_add_interceptor(feed)
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	layer.add_child(prompt)
 	if encounter:
 		_start_encounter()
 	else:
@@ -174,6 +183,9 @@ func _process(delta: float) -> void:
 		_said_ready = true
 		Link.radio("chase_unarmed")
 		Link.radio("chase_interceptor_ready")
+		if not taught:
+			taught = true
+			HUD.teach("", StoryText.text("radio", "chase_teach"))
 	var cue := _cue()
 	_strike_view.urgent = cue == "steer"
 	if not _strike.is_empty():
@@ -182,6 +194,7 @@ func _process(delta: float) -> void:
 			_said_clear = _strike["id"]
 			Link.radio("chase_clear_lane")
 	_update_hud(cue)
+	_update_prompt(cue)
 	if seen_outcome != "":
 		_wrap_up(delta)
 
@@ -212,9 +225,7 @@ func _cue() -> String:
 	if _strike.is_empty() or seen_outcome != "":
 		return ""
 	var left: float = _strike["shown_at"] - Link.now
-	# A key pressed now acts after d, and the countdown runs f behind Mars.
-	var due := Link.delay + Tuning.FEED_DELAY + CUE_LEAVE_S
-	if left > due + CUE_EARLY_S:
+	if left > _due() + CUE_EARLY_S:
 		return "stay"
 	return "steer" if _lane == _strike["lane"] else "clear"
 
@@ -290,6 +301,35 @@ func _update_hud(cue: String) -> void:
 		_echo_line(shown))
 	HUD.set_status({"hull": shown["hull"], "hull_max": Tuning.HULL_MAX,
 		"speed": float(shown["speed"]) * 3.6})
+
+
+func _update_prompt(cue: String) -> void:
+	if seen_outcome != "" or not _said_ready:
+		prompt.show_prompt("")
+	elif _strike.is_empty():
+		if interceptor.missiles == 0:
+			prompt.show_prompt("")
+		else:
+			prompt.show_prompt("PRESS 1  2  3 TO LAUNCH", "CALLS A MISSILE ON THAT LANE · IT LANDS IN %.0f s"
+				% (Tuning.CHASE_MISSILE_LEAD + Tuning.FEED_DELAY), 1.2)
+	else:
+		var lane: int = _strike["lane"]
+		var left: float = _strike["shown_at"] - Link.now
+		if cue == "stay" and _lane == lane:
+			prompt.show_prompt("LEAD IT INTO LANE %d" % (lane + 1), "GET OUT IN %.1f s" % (left - _due()))
+		elif cue == "stay":
+			prompt.show_prompt("GET INTO LANE %d" % (lane + 1), "SO IT FOLLOWS YOU THERE", 2.0)
+		elif cue == "steer":
+			var keys := "PRESS D" if lane == 0 else ("PRESS A" if lane == Tuning.RUN_LANES - 1 else "PRESS A OR D")
+			prompt.show_prompt("GET OUT OF LANE %d NOW" % (lane + 1), keys, 4.0)
+		else:
+			prompt.show_prompt("CLEAR", "IMPACT IN %.1f s" % maxf(left, 0.0))
+
+
+## Seconds before the blast shows that the steering key should be pressed: it
+## acts after d, and the countdown runs f behind Mars.
+func _due() -> float:
+	return Link.delay + Tuning.FEED_DELAY + CUE_LEAVE_S
 
 
 func _echo_line(shown: Dictionary) -> String:
