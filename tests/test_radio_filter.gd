@@ -55,7 +55,7 @@ func test_the_hiss_is_faint_before_any_mission_starts() -> void:
 
 
 func test_only_houston_goes_through_the_radio() -> void:
-	var line := str(LaunchTeach.BEATS[0]["text"])
+	var line := StoryText.text("teach", "delay")
 	Audio.voice(line, "narrator")
 	check_eq(Audio.voice_bus(), "Voice", "narrator")
 	Audio.voice(line, "control")

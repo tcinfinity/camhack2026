@@ -11,8 +11,6 @@ extends RefCounted
 
 const DIR := "res://audio/voice/"
 const MANIFEST := DIR + "manifest.json"
-## The intro title card's line (scenes/Intro.gd).
-const INTRO_LINE := "Earth sends. Mars answers. Late."
 
 static var _by_id := {}
 static var _by_text := {}
