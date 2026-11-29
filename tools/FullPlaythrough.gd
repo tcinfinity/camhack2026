@@ -36,6 +36,7 @@ const ARMOUR := "shield"
 const DODGE_LEAD_S := 1.2  # a lane change lands this long before the boulder does
 const RUN_S := 90.0       # game seconds before the scripted player calls RETURN
 const TRACE := 0.5        # a yield per 10 units below this mostly sieves to nothing
+const ICE_IN_STORE := 20    # enough to fill the tanks
 const HUB_S := 1.0        # on the globe before acting
 const STALL_S := 900.0    # one screen this long is a dead end
 
@@ -307,6 +308,10 @@ func _pick_trip() -> Array:
 		for r: String in cost:
 			if int(cost[r]) > Economy.amount(r):
 				short[r] = true
+	# A canister also needs propellant, which the Water Plant makes from ice.
+	if short.is_empty() and GameState.propellant < int(Shipments.data()["propellant"]) \
+			and Economy.amount("ice") < ICE_IN_STORE:
+		short["ice"] = true
 	var best := [home, "run"]
 	var best_score := 0.0
 	for id: String in open:

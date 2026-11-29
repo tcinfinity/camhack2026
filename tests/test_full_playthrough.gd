@@ -269,6 +269,19 @@ func test_the_player_returns_on_a_low_battery_and_ignores_traces() -> void:
 	check(Driver._share({"iron": 7, "lumenite": 1}, {"lumenite": true}) > 0.0, "a real share")
 
 
+## With the base built, the canister still burns propellant, which is ice.
+func test_the_player_goes_for_ice_when_the_tanks_are_short() -> void:
+	var d := _driver()
+	d.skip_to("earth_shipment")
+	for item: Array in Driver.SHOPPING:
+		GameState.buildings[item[0]] = maxi(int(item[1]), int(GameState.buildings.get(item[0], 0)))
+	Economy.from_dict({"iron": 500, "lumenite": 50, "vantrium": 20})
+	GameState.set_site_state("polar_rim", "available")
+	GameState.propellant = 0
+	check_eq(d.plan_hub(), {"do": "launch", "site": "polar_rim", "kind": "run"})
+	d.free()
+
+
 ## The child stops at its first missing step (exit 2) or, once the arc is whole,
 ## finishes it (exit 0). Either way the opening plays and nothing errors.
 func test_full_soak_plays_the_real_flow_and_names_where_it_stops() -> void:
