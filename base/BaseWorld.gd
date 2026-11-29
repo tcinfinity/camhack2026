@@ -79,7 +79,7 @@ func set_building(id: String, tier: int, constructing: bool) -> void:
 		holder.add_child(BaseArt.building(id, tier))
 	if constructing:
 		holder.add_child(BaseArt.scaffold(id, tier > 0))
-	elif tier == 0 and id != "comms_array":
+	elif tier == 0:
 		holder.add_child(BaseArt.empty_plot(id))
 
 

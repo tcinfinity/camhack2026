@@ -6,9 +6,9 @@
 			{"cost": {"iron": 150, "ice": 60, "rare": 3}, "unlocks": "One more plot and the final chapter", "plots": 9}]},
 	"comms_array": {"name": "Comms Array", "about": "The dish that carries every command and every frame.", "start_tier": 1,
 		"tiers": [
-			{"cost": {}, "unlocks": "Dish downlink"},
-			{"cost": {"iron": 40, "lumenite": 8}, "unlocks": "Laser comms: faster uploads", "unlock_ids": ["laser_comms"]},
-			{"cost": {"iron": 90, "lumenite": 20}, "unlocks": "Relay satellite uplink: less delay", "unlock_ids": ["relay_uplink"], "flag": "relay_satellite", "flag_text": "Earth shipment: relay satellite"}]},
+			{"cost": {}, "unlocks": "Dish downlink", "kbps": 32},
+			{"cost": {"iron": 40, "lumenite": 8}, "unlocks": "Laser comms: faster uploads", "kbps": 256, "unlock_ids": ["laser_comms"]},
+			{"cost": {"iron": 90, "lumenite": 20}, "unlocks": "Relay satellite uplink: less delay", "kbps": 1024, "unlock_ids": ["relay_uplink"], "flag": "relay_satellite", "flag_text": "Earth shipment: relay satellite"}]},
 	"optics_lab": {"name": "Optics Lab", "about": "Grinds better eyes for the camera.",
 		"tiers": [
 			{"cost": {"iron": 25, "lumenite": 4}, "unlocks": "Camera Mk II", "unlock_ids": ["camera_mk2"]},
