@@ -102,7 +102,7 @@ const CARD_LINE_REVEAL_S := 0.7       # story card lines appear one by one
 const CARD_AUTO_CONTINUE_DEMO_S := 6.0  # --demo: cards continue by themselves
 const INTRO_CARD_S := 5.0             # intro title card when there is no video
 const INTRO_CARD_DEMO_S := 2.5
-const SPLASH_AUTO_S := 2.5            # --autoplay: the splash presses New Game
+const SPLASH_AUTO_S := 3.2            # --autoplay: New Game, after the spoken tagline
 const GLOBE_AUTO_SELECT_S := 2.0      # --autoplay: the globe opens Deep Canyon's briefing...
 const GLOBE_AUTO_LAUNCH_S := 1.8      # ...and launches it this much later
 const GLOBE_DEMO_SITE := "deep_canyon"  # the playable site (CB-001 §5.2 demo scope)
@@ -111,6 +111,10 @@ const PROSPECT_DEMO_END_S := 45.0     # --autoplay: a prospect run still going t
 ## cards. Above 0.5 the link also drops out now and then.
 const RADIO_STRENGTH := {"menu": 0.2, "launch": 0.2, "landing": 0.75, "run": 0.8,
 		"mining": 0.85, "dig": 1.0}
+## Countdown numbers: the word takes this long; the rest of the clip is silence
+## the next line may start over.
+const VOICE_COUNT_LINES: Array[String] = ["radio:launch_e_t5", "radio:launch_e_t4"]
+const VOICE_COUNT_WORD_S := 0.9
 ## The mix: voices are lifted (limited) and the music drops while one speaks.
 const NARRATOR_GAIN_DB := 4.0
 const HOUSTON_GAIN_DB := 4.0
@@ -173,7 +177,7 @@ const LAUNCH_SHAKE_M := 0.3
 
 # --- Earth launch and landing (E) ------------------------------------------
 const EARTH_COUNT_S := 20.0          # the countdown starts at T-minus this
-const EARTH_COUNT_DEMO_S := 6.0
+const EARTH_COUNT_DEMO_S := 9.8      # room for the pad line before "Five"
 const EARTH_PROMPT_AT_S := 10.0      # "Hold SPACE to launch" from T-minus this
 const EARTH_IGNITION_AT_S := 3.0     # engines light; the count holds here until SPACE is held
 const EARTH_RECYCLE_S := 6.0         # SPACE let go during ignition: back to T-minus this
@@ -216,7 +220,7 @@ const ARRIVAL_TRIM_DEMO_S := 8.0
 const ARRIVAL_BURN_S := 5.0
 const ARRIVAL_BURN_DEMO_S := 3.0
 const ARRIVAL_ORBIT_S := 4.0
-const ARRIVAL_ORBIT_DEMO_S := 1.5
+const ARRIVAL_ORBIT_DEMO_S := 3.0   # "Captured" is heard out
 ## Mission-elapsed seconds on the clock in each part (about 203 days out).
 const ARRIVAL_MET := {"approach": 17560800.0, "burn": 17568000.0, "orbit": 17571600.0}
 const MARS_QUALITY := 0.3             # camera quality at Mars
@@ -250,8 +254,8 @@ const LANDING_GUST_TILT := 0.045      # rad/s a gust can roll the lander
 const LANDING_SOFT := Vector3(3.8, 1.5, 0.17)
 const LANDING_HARD := Vector3(6.5, 4.0, 0.36)
 const LANDING_HARD_DAMAGE := 1        # hull lost in a hard landing
-const LANDING_OUTCOME_S := 4.0        # the result on screen before moving on
-const LANDING_OUTCOME_DEMO_S := 2.0
+const LANDING_OUTCOME_S := 5.5        # the result on screen (and heard) before moving on
+const LANDING_OUTCOME_DEMO_S := 5.5
 const LANDING_RETRY_S := 3.0          # banner after a crash, then from the descent start
 
 # Chase finale (CB-004, missions/chase/). Distances are metres of road.
