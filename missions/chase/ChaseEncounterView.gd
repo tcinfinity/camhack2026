@@ -43,7 +43,7 @@ func _ready() -> void:
 func update(shown: Dictionary, delta: float) -> void:
 	super(shown, delta)
 	# A held command does nothing, so it gets no marker.
-	_markers.visible = not Rules.HELD.has(shown["phase"])
+	_markers.visible = _off < 0.0 and not Rules.HELD.has(shown["phase"])
 	if shown["phase"] != "chase":
 		_pulse.set_closeness(0.0)
 	_fade(shown, delta)

@@ -73,6 +73,8 @@ var _start_state := {}
 var _said_ready := false
 var _said_clear := 0           # strike id the "get clear" line was said for
 var _over_for := 0.0
+var _driving_off := false
+var _off_s: float = Tuning.pick(Tuning.CHASE_OFF_S, Tuning.CHASE_OFF_DEMO_S)
 var _jumped_at := -INF
 var _old_feed_delay := 0.0
 var _phase := "chase"          # the encounter's phase on the feed
@@ -217,11 +219,27 @@ func _process(delta: float) -> void:
 
 func _wrap_up(delta: float) -> void:
 	_over_for += delta
-	if _over_for >= Tuning.CHASE_END_HOLD_S and not _finished:
+	var hold := Tuning.CHASE_END_HOLD_S
+	if seen_outcome == "destroyed":
+		hold = Tuning.CHASE_OFF_BEAT_S + _off_s
+		if not _driving_off and _over_for >= Tuning.CHASE_OFF_BEAT_S:
+			_drive_off()
+	if _over_for >= hold and not _finished:
 		GameState.hull = rules.rover.hull
 		finish(result())
 	if _over_for >= STANDALONE_RESTART_S and get_tree().current_scene == self:
 		get_tree().reload_current_scene()
+
+
+## The road beyond the wreck clears and the rover is let go.
+func _drive_off() -> void:
+	_driving_off = true
+	rules.clear_road()
+	_view.clear_road(rules.pursuer_distance())
+	_view.drive_off(float(_shown()["speed"]), _off_s)
+	HUD.set_telemetry_anchor(null)
+	HUD.set_hints("")
+	HUD.notify("ROAD CLEAR", "pickup", 3.0, "Drive released")
 
 
 func _unhandled_input(event: InputEvent) -> void:
