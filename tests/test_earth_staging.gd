@@ -25,31 +25,38 @@ func test_the_plume_dies_down_after_cutoff() -> void:
 	check(not world._plume_first[0].visible, "gone in the end")
 
 
-func test_cold_gas_jets_fire_in_short_bursts_after_separation() -> void:
+func test_cold_gas_jets_steady_the_upper_stage_in_short_pulses() -> void:
 	_run(0.5, {"first": 1.0})
 	_run(0.5, {})
-	check(not _any(world.staging.upper_jets), "quiet before separation")
+	var rcs := world.staging.upper_rcs
+	check(not _lit(rcs), "quiet before separation")
 	var on := 0
-	var bursts := 0
-	var spent := 0
-	var was := false
-	var frames := 150
+	var frames := 240
+	_run(DT, {"sep": 0.0})
+	var kicked := rcs.rate.length()
 	for i in frames:
-		_run(DT, {"sep": i * DT})
-		var firing := _any(world.staging.upper_jets)
-		on += int(firing)
-		bursts += int(firing and not was)
-		spent += int(_any(world.staging.first_jets))
-		was = firing
-	check(bursts >= 3, "%d bursts" % bursts)
-	check(on > 0 and on < frames * 0.45, "short ones (%d of %d frames)" % [on, frames])
-	check(spent > 0, "the spent stage steadies itself too")
+		_run(DT, {"sep": (i + 1) * DT})
+		on += int(rcs.firing())
+	check(rcs.pulses >= 3, "%d pulses" % rcs.pulses)
+	check(on > 0 and on < frames * 0.6, "short ones (%d of %d frames)" % [on, frames])
+	check(rcs.rate.length() < kicked * 0.35, "the kick is stopped (%.3f of %.3f rad/s)" % [rcs.rate.length(), kicked])
+
+
+func test_the_spent_stage_tumbles_freely() -> void:
+	_run(DT, {"sep": 0.0})
+	var spent := world.staging.spent_rcs
+	var before := spent.attitude
+	_run(3.0, {"sep": 3.0})
+	check_eq(spent.pulses, 0, "no jets")
+	check(not _lit(spent), "nothing lit")
+	check(before.get_rotation_quaternion().angle_to(spent.attitude.get_rotation_quaternion()) > 0.3, "turned")
+	check(world.rocket.first_stage.basis.is_equal_approx(spent.attitude), "and drawn that way")
 
 
 func test_jets_stay_shut_while_the_second_stage_burns() -> void:
 	for i in 120:
 		_run(DT, {"sep": 3.0 + i * DT, "upper": 1.0})
-		check(not _any(world.staging.upper_jets), "burning: no cold gas")
+		check(not world.staging.upper_rcs.firing(), "burning: no cold gas")
 
 
 func _run(seconds: float, change: Dictionary) -> void:
@@ -63,5 +70,5 @@ func _power(plume: MeshInstance3D) -> float:
 	return (plume.material_override as ShaderMaterial).get_shader_parameter("power") * plume.scale.y
 
 
-func _any(jets: Array) -> bool:
-	return jets.any(func(j: Node3D) -> bool: return j.visible)
+func _lit(rcs: Rcs) -> bool:
+	return rcs.jets.any(func(j: Node3D) -> bool: return j.visible)

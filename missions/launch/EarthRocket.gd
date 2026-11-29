@@ -187,4 +187,8 @@ func _rcs_pods(parent: Node3D, body: Material, nozzle: Material, y: float) -> vo
 				Vector3(0.04, 0.0, side * 0.26))
 			jet.rotation.x = PI * 0.5 * side
 			pod.add_child(jet)
+			var axial := ArtKit.part(ArtKit.cone(0.05, 0.09, 0.13, 10), nozzle,
+				Vector3(0.04, side * 0.33, 0.0))
+			axial.rotation.x = PI if side < 0.0 else 0.0
+			pod.add_child(axial)
 		parent.add_child(pod)
