@@ -20,6 +20,7 @@ var _settings: VBoxContainer
 var _buttons := {}  # id -> Button
 var _t := 0.0
 var _chosen := false
+var _volume: HSlider
 
 
 func _ready() -> void:
@@ -198,8 +199,13 @@ func _build_menu() -> void:
 	volume.max_value = 1.0
 	volume.step = 0.05
 	volume.value = db_to_linear(AudioServer.get_bus_volume_db(0))
+	_volume = volume
 	volume.custom_minimum_size.x = 320.0
-	volume.value_changed.connect(func(v: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.0001))))
+	volume.value_changed.connect(func(v: float) -> void: Controls.settings_menu.set_volume("master", v))
+	volume.drag_ended.connect(func(_changed: bool) -> void: Controls.settings_menu.release_volume("master"))
+	# the Esc menu may have moved it meanwhile
+	Controls.settings_menu.closed.connect(func() -> void:
+		_volume.set_value_no_signal(db_to_linear(AudioServer.get_bus_volume_db(0))))
 	_settings.add_child(volume)
 	_settings.add_child(_make_button("Graphics & FPS", func() -> void: Controls.settings_menu.open()))
 	_settings.add_child(HudStyle.text("Dev panel: the key left of 1 · delay: - and =", 14, HudStyle.TEXT_DIM, "label"))
