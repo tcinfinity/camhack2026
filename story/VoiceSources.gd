@@ -1,9 +1,8 @@
 extends RefCounted
 ## Every voiced line of the game, read from where it is written, and the merge
 ## that turns it into audio/voice/manifest.json without losing recordings. Used
-## by tools/voice_lines.gd and tests/test_voice.gd; load() it after the
-## autoloads exist (LaunchTeach needs them). The words themselves are written in
-## story/ and levels/ (story/README.md). Owner: A.
+## by tools/voice_lines.gd and tests/test_voice.gd. The words themselves are
+## written in story/ and levels/ (story/README.md). Owner: A.
 ##
 ## Roles: "control" (Houston, over the radio), "narrator" (cards, titles),
 ## "solkin" (the Martians).
@@ -24,14 +23,12 @@ static func collect() -> Array:
 		lines.append(line)
 
 	# Houston: radio lines (cutscene cues are radio ids) and the teach beats.
-	var radio: Dictionary = _json("res://story/radio.json")
+	var radio: Dictionary = StoryText.all("radio")
 	for id: String in radio:
 		add.call("radio:" + id, str(radio[id]["text"]), "control", str(radio[id].get("speak", "")))
-	var teach: GDScript = load("res://missions/launch/LaunchTeach.gd")
-	var written: Dictionary = _json("res://story/teach.json")
-	for beat: Dictionary in teach.BEATS + teach.DEMO_BEATS:
-		var said: Dictionary = written[str(beat["id"])]
-		add.call("teach:" + str(beat["id"]), str(said["text"]), "control", str(said.get("speak", "")))
+	var teach: Dictionary = StoryText.all("teach")
+	for id: String in teach:
+		add.call("teach:" + id, str(teach[id]["text"]), "control", str(teach[id].get("speak", "")))
 	# Narrator: titles and story cards.
 	var titles: Dictionary = _json("res://story/titles.json")
 	for id: String in titles:
@@ -58,12 +55,13 @@ static func collect() -> Array:
 	return lines
 
 
-## "file line N: why" for each JSON file holding lines that does not parse. With
-## no `paths`, all of them. tools/voice_lines.gd stops on any.
+## "file line N: why" for each JSON file holding lines that does not parse, and
+## each id written twice. With no `paths`, all of them. tools/voice_lines.gd stops on any.
 static func problems(paths: Array = []) -> Array:
-	if paths.is_empty():
-		paths = ["res://story/radio.json", "res://story/teach.json",
-				"res://story/titles.json", "res://story/cards.json"]
+	var everything := paths.is_empty()
+	if everything:
+		paths = StoryText.paths("radio") + StoryText.paths("teach") \
+				+ ["res://story/titles.json", "res://story/cards.json"]
 		for f in DirAccess.get_files_at("res://levels"):
 			if f.ends_with(".json"):
 				paths.append("res://levels/" + f)
@@ -72,6 +70,9 @@ static func problems(paths: Array = []) -> Array:
 		var json := JSON.new()
 		if json.parse(FileAccess.get_file_as_string(path)) != OK:
 			out.append("%s line %d: %s" % [path, json.get_error_line() + 1, json.get_error_message()])
+	if everything and out.is_empty():
+		for file: String in ["radio", "teach"]:
+			out.append_array(StoryText.read(StoryText.paths(file))["duplicates"])
 	return out
 
 
