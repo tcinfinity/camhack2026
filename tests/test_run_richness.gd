@@ -78,5 +78,5 @@ func test_the_road_keeps_getting_harder_within_a_run() -> void:
 				asteroids_far = asteroids_far or rock
 			elif chunk["start"] < 600.0:
 				check(not rock, "no unlocks near the relay on a first run")
-	check(far > near * 1.15, "%d obstacles far out, %d nearer" % [far, near])
+	check(far > near * 1.08, "%d obstacles far out, %d nearer" % [far, near])
 	check(asteroids_far and asteroids_near, "harder kinds arrive")

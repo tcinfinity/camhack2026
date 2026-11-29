@@ -9,6 +9,7 @@ var result := {}
 var done := false
 var bot := false
 var _bot_lane := 1
+var _braking := false
 var _handled := {}
 var _chassis := ""
 
@@ -99,6 +100,7 @@ func _start(site: String, run_seed: int) -> void:
 	done = false
 	result = {}
 	_handled = {}
+	_braking = false
 	RunState.begin("prospect", site, int(Loadout.stats()["cargo"]))
 	var scene: PackedScene = load("res://missions/run/Run.tscn")
 	run = scene.instantiate()
@@ -141,7 +143,15 @@ func _bot_step() -> void:
 			continue
 		hazards.append(item)
 	hazards.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
+	# CB-005 aimed asteroids: brake while one is in the air, then speed up again
+	var aimed: bool = run.hazards().any(func(h: Dictionary) -> bool:
+		return h.get("aim", false) and h["state"] == RunSky.FALLING)
+	if aimed != _braking:
+		_braking = aimed
+		Link.send({"type": "slow_down" if aimed else "speed_up"})
 	for item in hazards:
+		if item.get("aim", false):
+			continue
 		if item["at"] < rover.distance:
 			_handled[item] = true
 			continue

@@ -506,6 +506,7 @@ func _process(delta: float) -> void:
 		_ice_view.prune(shown_d - Tuning.RUN_BEHIND_M)
 	_watch_hull(int(shown["hull"]))
 	_sky.update_view()
+	_teach_aimed()
 	if _volcanic != null:
 		_volcanic.update(_camera, shown_d)
 	_update_volcano(shown)
@@ -700,6 +701,22 @@ func get_true_state() -> Dictionary:
 		state["load"] = RunState.load
 		state["banked"] = RunState.banked
 	return state
+
+
+## CB-005: the first time an aimed asteroid is in the air, stop and say how to
+## dodge it. Once per save; never in --demo.
+func _teach_aimed() -> void:
+	if GameState.demo_mode or HUD.is_teaching() or GameState.story.get("taught_aim", false):
+		return
+	for item in _sky.items:
+		if item["aim"] and item["state"] == RunSky.FALLING:
+			GameState.story["taught_aim"] = true
+			var focus := {"node": item["warn"], "size": Vector3(3.0, 0.5, 3.0)}
+			HUD.teach_focus = func() -> Rect2: return RunTutorial.screen_rect(_feed, focus)
+			var text := StoryText.text("teach", "run_aim")
+			Audio.voice(text, "control", "teach:run_aim")
+			HUD.teach("world", text)
+			return
 
 
 ## The moment the rover on screen reaches richer ground.
