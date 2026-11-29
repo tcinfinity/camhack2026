@@ -16,7 +16,7 @@ const SKY_LOW := Color(0.13, 0.27, 0.52)
 const SKY_HIGH := Color(0.002, 0.003, 0.008)
 const FRAME_LEFT := 0.13          # radians
 const PIVOT_Y := 29.0            # height on the rocket that stays at the origin
-const UPPER_NOZZLE_Y := 21.4
+const UPPER_NOZZLE_Y := EarthRocket.UPPER_NOZZLE_Y
 
 var rocket := EarthRocket.new()
 var camera := Camera3D.new()
@@ -238,15 +238,6 @@ func _build_rocket() -> void:
 	add_child(_attitude)
 	rocket.position.y = -PIVOT_Y
 	_attitude.add_child(rocket)
-	# The second-stage engine, hidden inside the interstage until separation.
-	var bell := EarthFx.lathe(PackedVector2Array([Vector2(1.15, UPPER_NOZZLE_Y),
-		Vector2(0.85, UPPER_NOZZLE_Y + 0.6), Vector2(0.45, UPPER_NOZZLE_Y + 1.7)]), 24)
-	var metal := ArtKit.material(Color("8a7a6a"), 0.35, 0.9)
-	metal.cull_mode = BaseMaterial3D.CULL_DISABLED
-	rocket.upper.add_child(ArtKit.part(bell, metal))
-	rocket.upper.add_child(ArtKit.part(ArtKit.cylinder(EarthRocket.RADIUS * 0.96, 0.3, 32),
-		ArtKit.material(Color("26272c"), 0.6, 0.4), Vector3(0, 23.15, 0)))
-
 	for spec: Array in [[1.8, 22.0], [0.9, 12.0]]:
 		_plume_first.append(_plume(rocket.first_stage, spec[0], spec[1], 0.0, Color(1.0, 0.93, 0.80),
 			Color(1.0, 0.45, 0.14)))
