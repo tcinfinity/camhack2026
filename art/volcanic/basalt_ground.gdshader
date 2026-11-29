@@ -3,7 +3,10 @@ shader_type spatial;
 // Black basalt with an ash-grey track. Glowing cracks flow on the open ground
 // only: a glow on a lane must always mean a hazard. The banks of the lava
 // rivers (VolcanicScenery.river_x) glow with their light, and so does the rock
-// round an open crack.
+// round an open crack. The final boss's shockwave heaves this same ground
+// (ground_wave.gdshaderinc); with wave_amp at zero it lies still.
+
+#include "res://bosses/silence/ground_wave.gdshaderinc"
 
 uniform vec3 road : source_color;
 uniform vec3 ground_dark : source_color;
@@ -22,10 +25,35 @@ uniform float river_reach = 1.5;    // metres the banks' glow falls off over
 uniform float river_glow = 0.0;     // 0: no rivers beside this ground
 uniform bool natural = false;       // thin, dim, uneven cracks (the last fight)
 
-varying vec3 world;
+varying vec3 world;   // where the ground lay, before any wave
+
+float lump_hash(vec2 p) {
+	vec3 a = fract(vec3(p.xyx) * 0.1031);
+	a += dot(a, a.yzx + 33.33);
+	return fract((a.x + a.y) * a.z);
+}
+
+float lump_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(lump_hash(i), lump_hash(i + vec2(1.0, 0.0)), f.x),
+		mix(lump_hash(i + vec2(0.0, 1.0)), lump_hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// Broken rock: uneven lumps that stand proud only where the wave is up.
+float rubble(vec2 p) {
+	return lump_noise(p * 1.1) - 0.5 + (lump_noise(p * 2.7 + 7.3) - 0.5) * 0.5;
+}
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (wave_amp.x + wave_amp.y > 0.0) {
+		float h = wave_offset(world.x, -world.z);
+		// the lumps belong to the wave, so they stay put on its back as it runs
+		vec2 on_wave = vec2(world.x, -world.z - (wave_amp.x > 0.0 ? wave_d.x : wave_d.y) * 0.85);
+		VERTEX.y += h + rubble(on_wave) * 0.45 * smoothstep(0.15, 0.9, h);
+	}
 }
 
 vec2 hash22(vec2 p) {
@@ -114,4 +142,40 @@ void fragment() {
 	EMISSION = glow;
 	ALBEDO = mix(ALBEDO, natural ? vec3(0.06, 0.01, 0.0) : warm * 0.4, crack);
 	ALBEDO = mix(ALBEDO, ALBEDO * 0.6 + warm * 0.08, clamp(river, 0.0, 1.0));
+
+	if (wave_amp.x + wave_amp.y > 0.0) {
+		float wd = -world.z;
+		float h = wave_offset(world.x, wd);
+		float up = h / WAVE_HEIGHT_M;
+		// how much the ground here is being worked by the wave at all
+		float moved = clamp(abs(up) * 3.0, 0.0, 1.0);
+		float slope_x = (wave_offset(world.x + 0.12, wd) - wave_offset(world.x - 0.12, wd)) / 0.24;
+		float slope_d = (wave_offset(world.x, wd + 0.12) - wave_offset(world.x, wd - 0.12)) / 0.24;
+		vec3 n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		n = normalize(n + vec3(-slope_x, 0.0, slope_d));
+		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+		// the crown breaks into flat-faced slabs
+		float broken = smoothstep(0.25, 0.75, up);
+		vec3 facet = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
+		NORMAL = normalize(mix(NORMAL, facet, broken * 0.85));
+		// fresh rock and ash turned up on the crest; the troughs fall into shadow
+		vec3 fresh = vec3(0.22, 0.15, 0.12) * (0.35 + 0.8 * grain + 0.9 * lump_noise(world.xz * 2.3));
+		ALBEDO = mix(ALBEDO, fresh, smoothstep(0.05, 0.6, up) * 0.85);
+		ALBEDO *= 1.0 - 0.75 * smoothstep(0.02, 0.32, -up);
+		ROUGHNESS = mix(ROUGHNESS, 0.95, broken);
+		// cracks torn open along the crest, red heat down in them
+		vec2 q = world.xz * 1.15;
+		q += vec2(lump_noise(world.xz * 1.9), lump_noise(world.xz * 1.9 + 31.7)) * 0.9;
+		float gap = cell_edge(q);
+		float split = (1.0 - smoothstep(0.02, 0.09, gap)) * moved;
+		ALBEDO *= 1.0 - 0.8 * split;
+		// only some of the cracks go down to the heat
+		float molten = (1.0 - smoothstep(0.0, 0.055, gap)) * smoothstep(0.25, 0.8, up)
+			* smoothstep(0.42, 0.62, lump_noise(world.xz * 0.8 + 11.0));
+		EMISSION *= 1.0 - moved;
+		EMISSION += mix(warm, hot, 0.35) * molten * 2.6 * (energy / 2.9);
+		// lit edge along the top, so the crest reads against the dark road
+		EMISSION += vec3(warm.r, warm.g * 0.7, warm.b * 0.5) * smoothstep(0.62, 1.0, up)
+			* (0.25 + 0.5 * lump_noise(world.xz * 3.0));
+	}
 }

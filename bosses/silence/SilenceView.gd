@@ -11,6 +11,7 @@ extends Node3D
 
 const Fight := preload("res://bosses/silence/SilenceFight.gd")
 const Ghost := preload("res://bosses/Ghost.gd")
+const Shockwave := preload("res://bosses/silence/SilenceShockwave.gd")
 const ROVER := preload("res://art/rover.tscn")
 const SHADOW := preload("res://art/shadow.tscn")
 
@@ -33,6 +34,7 @@ var boss := Node3D.new()
 ## func(distance) -> Vector3: where eruptions throw from.
 var crater: Callable
 var core_mark := Node3D.new()  # what the HUD brackets as the target
+var wave := Shockwave.new()    # the ground heaving; give it the ground material
 
 var _strikes: Array[Dictionary] = []   # {s, node, ground, track, from}
 var _nodes: Array[Node3D] = []
@@ -56,6 +58,7 @@ const LIGHTS: Array = [[0.0, 0.0, 0.0, 2.0], [2.5, 32.0, 1.5, 2.0], [3.0, 40.0, 
 
 func setup(the_fight: Fight) -> void:
 	fight = the_fight
+	add_child(wave)
 	add_child(boss)
 	_build_boss(boss, 1.25)
 	for mi in boss.find_children("*", "MeshInstance3D", true, false):
@@ -98,6 +101,7 @@ func setup(the_fight: Fight) -> void:
 ## The lights and glow for graphics quality `q`; safe to repeat.
 func set_quality(q: int) -> void:
 	var look: Array = LIGHTS[clampi(q, 0, LIGHTS.size() - 1)]
+	wave.set_quality(q)
 	_boss_light.light_energy = look[0]
 	_boss_light.omni_range = maxf(look[1], 0.1)
 	_boss_light.visible = float(look[0]) > 0.0
@@ -141,6 +145,7 @@ func update(shown: Dictionary, delta: float) -> void:
 	_draw_copies(phase == Fight.STATIC and not over, d, seen)
 	_draw_core(phase == Fight.SYNC and not over, d, seen)
 	var speed := float(shown["speed"])
+	wave.update(d, speed, seen)
 	for a in _strikes.duplicate():
 		var s: Dictionary = a["s"]
 		var cleared: bool = s["done"] and Link.now < s["t"]
@@ -258,10 +263,7 @@ func _make_strike(s: Dictionary, warned_at: float) -> Dictionary:
 			ground = _stripe(WARN, 30.0, 0.14)
 			label = "BOULDER"
 		"wave":
-			for i in 14:
-				var flame := ArtKit.part(ArtKit.cone(0.6, 0.02, 1.0 + (i % 3) * 0.35, 6),
-						_glow(LAVA, 3.0), Vector3(-LANE_W * 1.5 + i * LANE_W * 3.0 / 13.0, 0.5, 0.0))
-				node.add_child(flame)
+			wave.start(float(s["t"]))   # the ground itself; the node is only the HUD's mark
 			label = "SHOCKWAVE · JUMP"
 			box = Vector3(LANE_W * 3.0, 1.4, 1.0)
 		"flood":
@@ -367,6 +369,7 @@ func _drop(a: Dictionary) -> void:
 
 
 func _clear_strikes() -> void:
+	wave.cancel(Link.now - Tuning.FEED_DELAY)
 	for a in _strikes.duplicate():
 		_drop(a)
 
