@@ -15,6 +15,8 @@ const THICK := 0.045
 
 ## "idle" | "moving" | "inside" | "blocked"
 var state := "idle"
+## The rock that makes it red; {} when none does.
+var blocking := {}
 ## Where the ship will come to rest, in the steering box.
 var target := Vector2.ZERO
 
@@ -49,7 +51,8 @@ func update(rocket: LaunchRocket, shown: Vector2, sent: Array, delay: float,
 	_green_left = Tuning.LAUNCH_RETICLE_GREEN_S if _was_moving and not moving \
 		else maxf(_green_left - dt, 0.0)
 	_was_moving = moving
-	if _blocked(path, rocks):
+	blocking = _blocker(path, rocks)
+	if not blocking.is_empty():
 		state = "blocked"
 	elif moving:
 		state = "inside" if shown.distance_to(target) <= Tuning.LAUNCH_RETICLE_INSIDE_M else "moving"
@@ -91,17 +94,22 @@ static func predict(rocket: LaunchRocket, sent: Array, delay: float) -> PackedVe
 
 ## A rock will meet the ship somewhere along that path.
 static func _blocked(path: PackedVector2Array, rocks: Array[Dictionary]) -> bool:
+	return not _blocker(path, rocks).is_empty()
+
+
+## The first such rock; {} if none.
+static func _blocker(path: PackedVector2Array, rocks: Array[Dictionary]) -> Dictionary:
 	for rock in rocks:
 		if rock["crossed"]:
 			continue
 		var pos: Vector3 = rock["pos"]
-		var t := -pos.z / Tuning.LAUNCH_ROCK_SPEED
+		var t := -pos.z / LaunchField.speed_of(rock)
 		if t < 0.0 or t > Tuning.LAUNCH_RETICLE_LOOK_S:
 			continue
 		var there := path[mini(roundi(t / STEP_S), path.size() - 1)]
 		if there.distance_to(Vector2(pos.x, pos.y)) < float(rock["radius"]) + Tuning.LAUNCH_ROCKET_RADIUS:
-			return true
-	return false
+			return rock
+	return {}
 
 
 ## A ring with four ticks, open in the middle.

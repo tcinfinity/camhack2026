@@ -13,6 +13,10 @@ extends Mission
 ## tracked as hazards). Three hits restart the current phase from its start.
 ## Until the radio line "launch_predictor_off" ARRIVES, a dashed outline shows
 ## the TRUE position: "est. true position (tutorial only)".
+## For the field's last LAUNCH_BLIND_S (shorter in --demo) Houston says the targeting telemetry is
+## going; when that line arrives the crosshair flickers and switches off.
+## A player who has not steered at the first red crosshair is paused and told to
+## move (LaunchMoveNow).
 ##
 ## The field is the tutorial (CB-002 §1.3): slow rocks, pause-and-teach beats
 ## (LaunchTeach) and the delay ramping 0.2 -> 1.0 s. start_tutorial() starts it
@@ -62,11 +66,14 @@ var _shake := 0.0
 var _helper_on := false
 var _helper_track := -1
 var _predictor_line_sent := false
+var _targeting_line_sent := false
+var _targeting_lost_s := -1.0   # seconds since Earth heard it; < 0 while targeting works
 var _predictor_off_before: float = Tuning.pick(
 	Tuning.LAUNCH_PREDICTOR_OFF_BEFORE, Tuning.LAUNCH_PREDICTOR_OFF_BEFORE_DEMO)
 var _teach := LaunchTeach.new(GameState.demo_mode)
 var _climb_s: float = Tuning.pick(Tuning.LAUNCH_CLIMB_S, Tuning.LAUNCH_CLIMB_DEMO_S)
 var _field_s: float = Tuning.pick(Tuning.LAUNCH_FIELD_S, Tuning.LAUNCH_FIELD_DEMO_S)
+var _blind_s: float = Tuning.pick(Tuning.LAUNCH_BLIND_S, Tuning.LAUNCH_BLIND_DEMO_S)
 
 var _camera: Camera3D
 var _rocket_view: Node3D
@@ -79,6 +86,7 @@ var _tag_anchor: Node3D
 var _field: LaunchField
 var _helper: MeshInstance3D
 var _reticle := LaunchReticle.new()
+var _move_now := LaunchMoveNow.new()
 
 
 func _ready() -> void:
@@ -87,6 +95,9 @@ func _ready() -> void:
 		_earth = EarthLaunch.new()
 		add_child(_earth)   # before the tutorial's feed, so the HUD keeps that one
 	_build_world()
+	add_child(_move_now)
+	_move_now.resumed.connect(func() -> void: _resend_axis.call_deferred())
+	Debug.skip_mission.connect(_move_now.close)
 	Link.reset(0.0)
 	Link.set_craft(self)
 	Link.command_arrived.connect(_on_command_arrived)
@@ -172,6 +183,7 @@ func start_tutorial() -> void:
 	_launch_t = maxf(_launch_t, Tuning.LAUNCH_PITCH_S + _climb_s)   # chase view, ground gone
 	_field.clear()
 	_restart_in = -1.0
+	_targeting_lost_s = -1.0
 	_shown_hull = Tuning.HULL_MAX
 	_shown_misses = 0
 	_last_axis = Vector2.ZERO
@@ -307,6 +319,8 @@ func send_axis(axis: Vector2) -> void:
 	if axis == _last_axis or _arrival != null:
 		return
 	_last_axis = axis
+	if axis != Vector2.ZERO:
+		_move_now.steered()
 	Link.send({"type": "axis", "x": axis.x, "y": axis.y})
 
 
@@ -330,6 +344,8 @@ func _on_command_arrived(cmd: Dictionary) -> void:
 func _on_radio_arrived(line_id: String, _lateness: float) -> void:
 	if line_id == "launch_predictor_off":
 		_helper_on = false
+	elif line_id == "launch_targeting_off":
+		_targeting_lost_s = 0.0
 
 
 func _process(delta: float) -> void:
@@ -359,9 +375,12 @@ func _process(delta: float) -> void:
 		"field":
 			_teach.update(_phase_t, _field, _rocket)
 			if Tuning.FEED_DELAY > 0.0 and not _predictor_line_sent \
-					and _phase_t >= _field_s - _predictor_off_before:
+					and _phase_t >= _field_s - _blind_s - _predictor_off_before:
 				_predictor_line_sent = true
 				Link.radio("launch_predictor_off")   # the helper goes when it arrives
+			if not _targeting_line_sent and _phase_t >= _field_s - _blind_s:
+				_targeting_line_sent = true
+				Link.radio("launch_targeting_off")   # the crosshair goes when it arrives
 			if _phase_t >= _field_s:
 				if earth:
 					_start_arrival()
@@ -383,6 +402,7 @@ func _process(delta: float) -> void:
 	_update_helper()
 	_update_reticle(Vector2(shown_pos.x, shown_pos.y), delta)
 	_draw_displayed(delta)
+	_watch_first_red()
 	HUD.set_status({"hull": hull, "hull_max": Tuning.HULL_MAX})
 	_update_objective(hull)
 
@@ -451,10 +471,32 @@ func _restart() -> void:
 
 
 ## The targeting crosshair (tutorial): predicted from the commands in flight.
+## Once targeting is lost it flickers, then stays off.
 func _update_reticle(shown: Vector2, delta: float) -> void:
 	_reticle.visible = _phase in ["climb", "field"]
+	if _reticle.visible and _targeting_lost_s >= 0.0:
+		var before := _targeting_lost_s
+		_targeting_lost_s += delta
+		var flickering := _targeting_lost_s < Tuning.LAUNCH_RETICLE_FLICKER_S
+		_reticle.visible = flickering \
+			and fmod(_targeting_lost_s * Tuning.LAUNCH_RETICLE_FLICKER_HZ, 1.0) < 0.5
+		if not flickering and before < Tuning.LAUNCH_RETICLE_FLICKER_S:
+			HUD.notify("TARGETING LOST", "hazard", 3.0, "fly by eye")
 	if _reticle.visible:
 		_reticle.update(_rocket, shown, Link.in_flight_commands(), Link.delay, _field.rocks, delta)
+
+
+## Before the blind stretch: has the player moved at the first red crosshair?
+func _watch_first_red() -> void:
+	if _phase != "field" or _phase_t >= _field_s - _blind_s or _restart_in >= 0.0 \
+			or HUD.is_teaching():
+		return
+	var moving := _last_axis != Vector2.ZERO or Link.in_flight_commands().any(
+		func(e: Dictionary) -> bool:
+			return e["cmd"].get("type", "") == "axis" \
+				and Vector2(e["cmd"]["x"], e["cmd"]["y"]) != Vector2.ZERO)
+	_move_now.watch(_feed, _rocket.pos, _reticle.blocking if _reticle.state == "blocked" else {},
+		Link.delay, moving)
 
 
 ## The dashed TRUE-position outline (tutorial only), from Link.true_state().
@@ -482,11 +524,13 @@ func _enter(phase: String) -> void:
 			_field.mode = "debris"
 			_helper_on = true
 		"field":
-			Link.ramp_delay(Tuning.LAUNCH_DELAY_FIELD, _field_s * Tuning.LAUNCH_FIELD_RAMP_SHARE)
+			Link.ramp_delay(Tuning.LAUNCH_DELAY_FIELD,
+				(_field_s - _blind_s) * Tuning.LAUNCH_FIELD_RAMP_SHARE)
 			Link.radio("launch_field")
 			_field.mode = "asteroids"
 			_field.hold_s = _teach.calm_s() if not _teach.finished() else 0.0
 			_predictor_line_sent = false
+			_targeting_line_sent = false
 			_helper_on = true
 		"done":
 			_field.mode = ""
