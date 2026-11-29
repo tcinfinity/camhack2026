@@ -18,6 +18,7 @@ func _ready() -> void:
 	for i in 5:
 		var martian: Node3D = MARTIAN.instantiate()
 		martian.position = Vector3((i - 2) * 1.9, 0.0, absf(i - 2) * 0.9)
+		martian.rotation.y = PI  # it faces +Z; turn it to the camera
 		add_child(martian)
 
 	# Looking +Z, so the low sun is behind the camera and lights their fronts.

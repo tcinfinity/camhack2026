@@ -1,6 +1,7 @@
 extends Node3D
 ## A rigged martian for the cliffhanger crowd: 2.2 m, origin on the ground
-## between its feet, facing -Z like the Pursuer, standing in its rest pose.
+## between its feet, facing +Z like the cutscene's EchoActor placeholder,
+## standing in its rest pose.
 ## LICENCE UNCONFIRMED: see README.md beside this file.
 
 const MODEL := preload("res://art/enemies/martian/martian.fbx")
@@ -22,6 +23,5 @@ func _init() -> void:
 		high = maxf(high, y)
 	var s := HEIGHT / (high - low)
 	model.scale = Vector3.ONE * s
-	model.rotation.y = PI  # the model faces +Z
 	model.position.y = -low * s
 	add_child(model)
