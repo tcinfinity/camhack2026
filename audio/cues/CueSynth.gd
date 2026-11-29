@@ -124,8 +124,9 @@ static func _render(id: String, n: int, length: float) -> PackedFloat32Array:
 			"throttle":        # engine roar: rumble, rasp and a throb
 				s = deep * 3.5 + (low - deep) * 0.7 + _sine(48.0, t) * 0.25 * (0.7 + 0.3 * _sine(11.0, t))
 			"low_fuel":        # two short beeps, then a gap
-				if fmod(t, 0.2) < 0.11 and t < 0.4:
-					s = _square(1180.0, t)
+				var into := fmod(t, 0.2)
+				if into < 0.11 and t < 0.4:   # soft edges: no click
+					s = _square(1180.0, t) * minf(1.0, minf(into, 0.11 - into) / 0.004)
 			"touchdown_soft":  # legs settle, a little dust
 				s = _thump(t, 90.0, 12.0) + low * 0.35 * exp(-7.0 * t)
 			"touchdown_hard":  # heavy thud and a creaking strut
