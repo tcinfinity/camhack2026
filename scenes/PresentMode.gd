@@ -43,6 +43,7 @@ var _screen: Control = null
 var _title_left := 0.0
 var _haul := {}
 var _layer := CanvasLayer.new()
+var _hint: Label
 var _generation := 0   # bumps on every move, so a late signal cannot move twice
 var _section_s := 0.0
 var _total_s := 0.0
@@ -133,6 +134,7 @@ func _go(index: int) -> void:
 	SaveGame.new_game()
 	GameState.reset()
 	section_changed.emit(id)
+	_hint.visible = id != "end"   # nothing left to skip
 	if TITLES.has(id):
 		_show_title(TITLES[id])
 	else:
@@ -238,8 +240,12 @@ func _show_haul() -> void:
 
 func _show_end() -> void:
 	var main: Node = load("res://Main.gd").new()
-	_set_screen(main._end_card())   # the demo's: title and closing lines
+	var card: Control = main._end_card()   # the demo's: title and closing lines
 	main.free()
+	_set_screen(card)
+	for child in card.get_children():
+		if child is SkipHint:
+			child.hide()   # the pitch ends here
 	_report()
 	if _autoplay:
 		print("PRESENT total %.1f s" % _total_s)
@@ -282,12 +288,12 @@ func _add_hint() -> void:
 	var over := CanvasLayer.new()
 	over.layer = 110   # over missions, cards and cutscenes; under Settings
 	add_child(over)
-	var hint := HudStyle.text("TAB  SKIP", 13, HudStyle.TEXT_DIM, "caps_bold")
-	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	hint.offset_right = -HudStyle.INSET
-	hint.offset_left = -HudStyle.INSET
-	hint.offset_bottom = -10.0
-	hint.offset_top = -10.0
-	over.add_child(hint)
+	_hint = HudStyle.text("TAB  SKIP", 13, HudStyle.TEXT_DIM, "caps_bold")
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hint.offset_right = -HudStyle.INSET
+	_hint.offset_left = -HudStyle.INSET
+	_hint.offset_bottom = -10.0
+	_hint.offset_top = -10.0
+	over.add_child(_hint)
