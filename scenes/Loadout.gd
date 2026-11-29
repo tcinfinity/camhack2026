@@ -493,7 +493,10 @@ func _standalone_args() -> void:
 ## --loadout-fit: everything built and paid for, then the named chassis, modules
 ## and consumables picked.
 func _wear_for_capture(ids: PackedStringArray) -> void:
-	Economy.earn({"iron": 400, "ice": 200, "lumenite": 60, "rare": 5})
+	var lots := {}
+	for r: String in Economy.RESOURCES:  # whatever the ores are called
+		lots[r] = 400
+	Economy.earn(lots)
 	GameState.buildings = {"armoury": 3, "workshop": 3, "sensor_mast": 3, "optics_lab": 3,
 			"water_plant": 3, "comms_array": 3}
 	Loadout.from_dict({})
