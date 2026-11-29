@@ -963,6 +963,42 @@
 		"voiced_by": "kokoro:am_michael|0.95"
 	},
 	{
+		"file": "radio_chase_after_what.mp3",
+		"hash": "aaeb8c9988a0",
+		"id": "radio:chase_after_what",
+		"role": "control",
+		"speak": "What was that thing?",
+		"text": "What was that thing?",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_after_guess.mp3",
+		"hash": "6c4b5b6f0ac2",
+		"id": "radio:chase_after_guess",
+		"role": "control",
+		"speak": "Honestly? No idea. It matches nothing we've got.",
+		"text": "Honestly? No idea. It matches nothing we've got.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_after_theory.mp3",
+		"hash": "07156627fd26",
+		"id": "radio:chase_after_theory",
+		"role": "control",
+		"speak": "Best guess? Some old machine, still standing guard.",
+		"text": "Best guess? Some old machine, still standing guard.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_chase_after_short.mp3",
+		"hash": "b69964ec483d",
+		"id": "radio:chase_after_short",
+		"role": "control",
+		"speak": "No idea. An old sentry?",
+		"text": "No idea. An old sentry?",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
 		"file": "radio_echo_boss_ahead.mp3",
 		"hash": "e4b256fdc5a2",
 		"id": "radio:echo_boss_ahead",
@@ -1068,6 +1104,33 @@
 		"role": "control",
 		"speak": "You're very welcome. Last Signal, this is Houston, signing off.",
 		"text": "You're very welcome. Last Signal, this is Houston, signing off.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_arrival_flip.mp3",
+		"hash": "5551d3a2ff5c",
+		"id": "radio:arrival_flip",
+		"role": "control",
+		"speak": "Flipping you, engine first.",
+		"text": "Flipping you engine first.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_arrival_cutoff.mp3",
+		"hash": "da066eaabcff",
+		"id": "radio:arrival_cutoff",
+		"role": "control",
+		"speak": "Cutoff. Just trimming now.",
+		"text": "Cutoff. Just trimming now.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_launch_targeting_off.mp3",
+		"hash": "9bff85a36911",
+		"id": "radio:launch_targeting_off",
+		"role": "control",
+		"speak": "We're losing your targeting telemetry, so fly this last stretch by eye.",
+		"text": "We're losing your targeting telemetry, so fly this last stretch by eye.",
 		"voiced_by": "kokoro:am_michael|0.95"
 	},
 	{
@@ -1278,6 +1341,60 @@
 		"voiced_by": "kokoro:am_michael|0.95"
 	},
 	{
+		"file": "radio_cs_shard_lab.mp3",
+		"hash": "8bde0c5387c6",
+		"id": "radio:cs_shard_lab",
+		"role": "control",
+		"speak": "The lab's been through what that one dropped. It's shot full of ore from very deep down.",
+		"text": "The lab's been through what that one dropped. It's shot full of ore from very deep down.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_shard_why.mp3",
+		"hash": "1a81823e8e96",
+		"id": "radio:cs_shard_why",
+		"role": "control",
+		"speak": "Nothing should grow round rock like that. We don't know what to make of it yet.",
+		"text": "Nothing should grow round rock like that. We don't know what to make of it yet.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_ore_new.mp3",
+		"hash": "aabc34678fdc",
+		"id": "radio:cs_ore_new",
+		"role": "control",
+		"speak": "That's a rare one. It only forms deep down, under a lot of heat and pressure.",
+		"text": "That's a rare one. It only forms deep down, under a lot of heat and pressure.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_ore_echo.mp3",
+		"hash": "562080988ceb",
+		"id": "radio:cs_ore_echo",
+		"role": "control",
+		"speak": "And here's the odd part. There are traces of the same stuff in that first Echo.",
+		"text": "And here's the odd part. There are traces of the same stuff in that first Echo.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_silence_kin.mp3",
+		"hash": "568f504884e6",
+		"id": "radio:cs_silence_kin",
+		"role": "control",
+		"speak": "So the Echoes are Solkin, changed by the deep ores, the heat and the pressure.",
+		"text": "So the Echoes are Solkin, changed by the deep ores, the heat and the pressure.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "radio_cs_epi_changed.mp3",
+		"hash": "2a65c5b0fba1",
+		"id": "radio:cs_epi_changed",
+		"role": "control",
+		"speak": "As for the changed ones, the lab thinks some may come back, away from those ores.",
+		"text": "As for the changed ones, the lab thinks some may come back, away from those ores.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
 		"file": "d5c176f7b009.mp3",
 		"hash": "e9fe237fd7ec",
 		"id": "teach:delay",
@@ -1392,6 +1509,24 @@
 		"role": "control",
 		"speak": "We're too high to be caught. Hold S to burn and LOWER our orbit into the green band. Let go early.",
 		"text": "We're too high to be caught. Hold S to burn and LOWER our orbit into the green band. Let go early.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_move_now.mp3",
+		"hash": "9bbb3ced3e06",
+		"id": "teach:move_now",
+		"role": "control",
+		"speak": "That rock's going to hit us. Move now, and hold a direction with W, A, S, or D.",
+		"text": "That rock's going to hit us. Move now, and hold a direction with W A S D.",
+		"voiced_by": "kokoro:am_michael|0.95"
+	},
+	{
+		"file": "teach_run_aim.mp3",
+		"hash": "3bb4447398ca",
+		"id": "teach:run_aim",
+		"role": "control",
+		"speak": "That big one is aimed at where you're going to be, and changing lane won't help. Press W to speed up or S to slow down, away from the flashing ring.",
+		"text": "That big one is aimed at where you're going to be, and changing lane won't help. Press W to speed up or S to slow down, away from the flashing ring.",
 		"voiced_by": "kokoro:am_michael|0.95"
 	},
 	{
