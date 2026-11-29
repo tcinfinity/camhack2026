@@ -28,7 +28,7 @@ func _ready() -> void:
 	_build_menu()
 	resized.connect(_fit)
 	_fit()
-	Audio.music("")
+	Audio.music("menu")
 	# A returning player lands on Load; a presenter (--demo) always on New Game,
 	# so one SPACE starts the demo even after a rehearsal left a save.
 	var focus := "load" if SaveGame.has_slot(SaveGame.AUTO_SLOT) and not GameState.demo_mode else "new"

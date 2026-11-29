@@ -169,7 +169,7 @@ func _reset_between_missions() -> void:
 	Link.downlink_scale = 1.0  # reset() leaves it alone; each mission sets its own
 	HUD.clear()
 	HUD.set_mode("")
-	Audio.music("")
+	Audio.music("menu")   # the soundtrack carries the cards and the hub
 
 
 func _end_card() -> StoryCard:

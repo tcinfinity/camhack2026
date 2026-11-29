@@ -12,10 +12,22 @@ extends Node
 
 const MIX_RATE := 22050
 const SFX_FILES := {}    # id -> "res://audio/....ogg"
-const MUSIC_FILES := {}  # track -> "res://audio/....ogg"
+## track -> file. The tutorial (the launch) has its own theme; everything else
+## shares the soundtrack, which carries on between scenes without restarting.
+const TUTORIAL_THEME := "res://audio/music/dunes_of_tharsis.mp3"
+const SOUNDTRACK := "res://audio/music/beyond_the_red.mp3"
+const MUSIC_FILES := {
+	"launch": TUTORIAL_THEME,
+	"menu": SOUNDTRACK,
+	"run": SOUNDTRACK,
+	"mining": SOUNDTRACK,
+	"landing": SOUNDTRACK,
+	"dig": SOUNDTRACK,
+}
 const MUSIC_ROOTS := {"launch": 220.0, "run": 196.0, "mining": 174.6}
 const SFX_VOICES := 8
-const MUSIC_DB := -14.0
+const MUSIC_DB := -14.0        # the generated tones
+const MUSIC_FILE_DB := -11.0   # recorded tracks, under the voice-over
 
 var _sfx: Dictionary = {}   # id -> AudioStream
 var _players: Array[AudioStreamPlayer] = []
@@ -61,19 +73,35 @@ func sfx(id: String) -> void:
 	p.play()
 
 
-## Starts looping music for a mission ("launch", "run", "mining", "" to stop).
+## Starts looping music: a mission ("launch", "run", "mining", ...), "menu"
+## (splash, hub, cards) or "" to stop. A track that uses the file already
+## playing keeps playing from where it is.
 func music(track: String) -> void:
 	if track == _music_track:
 		return
+	var file: String = MUSIC_FILES.get(track, "")
+	var playing_file: String = MUSIC_FILES.get(_music_track, "")
 	_music_track = track
+	if file != "" and file == playing_file and _music.playing:
+		return
 	_music.stop()
 	if track == "" or _silent():
 		return
-	if MUSIC_FILES.has(track):
-		_music.stream = load(MUSIC_FILES[track])
+	if file != "":
+		var stream: AudioStream = load(file)
+		if stream is AudioStreamMP3:
+			(stream as AudioStreamMP3).loop = true
+		_music.stream = stream
+		_music.volume_db = MUSIC_FILE_DB
 	else:
 		_music.stream = _music_loop(MUSIC_ROOTS.get(track, 196.0))
+		_music.volume_db = MUSIC_DB
 	_music.play()
+
+
+## The track id music() was last given ("" = silence).
+func music_track() -> String:
+	return _music_track
 
 
 func _on_radio_arrived(line_id: String, _lateness: float) -> void:
