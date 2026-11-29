@@ -24,7 +24,7 @@ extends Mission
 ##
 ## Flags (after `--`): --launch-phase=climb|field|arrival skips ahead (captures).
 
-const ROCKET_ART := preload("res://art/rocket.tscn")
+const ROCKET_ART := preload("res://art/rocket_detailed.gd")
 const PAD_ART := preload("res://art/launch_pad.tscn")
 const EARTH_SKY_TOP := Color("3a6ea8")
 const EARTH_SKY_HORIZON := Color("b9d3ea")
@@ -205,7 +205,7 @@ func _build_world() -> void:
 	_pad = PAD_ART.instantiate()
 	_pad.position.y = -0.3
 	world.add_child(_pad)
-	_rocket_view = ROCKET_ART.instantiate()
+	_rocket_view = ROCKET_ART.make(GameState.arg_value("--rocket", Tuning.LAUNCH_ROCKET_STYLE))
 	world.add_child(_rocket_view)
 	_tag_anchor = Node3D.new()   # the telemetry tag hangs below the rocket, not on its engine
 	_tag_anchor.name = "TelemetryAnchor"
