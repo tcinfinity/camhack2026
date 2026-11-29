@@ -24,9 +24,12 @@ var _pads: Array[float] = []
 
 
 ## Generates the road far enough ahead of `start` to build the world.
-func setup(site: String, run_seed: int, start: float, difficulty := 0) -> RunLevel:
+func setup(site: String, run_seed: int, start: float, difficulty := 0,
+		chunks: Array = []) -> RunLevel:
 	gen = RunGenerator.new(site, run_seed, difficulty)
 	_scout = RunGenerator.new(site, run_seed, difficulty)
+	gen.script_ids = chunks.duplicate()
+	_scout.script_ids = chunks.duplicate()
 	_pads.clear()
 	level = RunLevel.endless(gen.site_id)
 	level.difficulty = difficulty

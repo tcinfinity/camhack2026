@@ -83,7 +83,7 @@ func test_every_section_is_reached_and_tab_skips_mid_mission() -> void:
 	await _frames(20)
 	await _tab()
 	check_eq(_mode.section(), "launch", "Tab skips the splash too")
-	for id: String in ["run", "chase", "home", "silence", "tbc", "end"]:
+	for id: String in ["run", "chase", "home", "hub", "silence", "tbc", "end"]:
 		await _into()
 		await _frames(20)  # mid-mission
 		var mission: Mission = _mode.mission()
@@ -95,7 +95,7 @@ func test_every_section_is_reached_and_tab_skips_mid_mission() -> void:
 		if mission != null:
 			check_eq(results, [{"skipped": true}] as Array[Dictionary], "ended cleanly before " + id)
 		check(not tree.paused, "not left paused at " + id)
-	check_eq(_seen, ["splash", "launch", "run", "chase", "home", "silence", "tbc", "end"] as Array[String])
+	check_eq(_seen, ["splash", "launch", "run", "chase", "home", "hub", "silence", "tbc", "end"] as Array[String])
 	await _tab()
 	check_eq(_mode.section(), "end", "the end card stays")
 
@@ -191,3 +191,68 @@ func test_a_lost_fight_starts_again_and_a_won_one_is_to_be_continued() -> void:
 	_mode._process(Tuning.SILENCE_DEMO_CARD_S + 0.1)
 	await _frames()
 	check_eq(_mode.section(), "end", "then the end card")
+
+
+func _to(section: String) -> void:
+	await _new_game()
+	for i in 20:
+		if _mode.section() == section and not _mode.on_title():
+			return
+		await _tab()
+
+
+func test_the_run_is_a_real_prospecting_run_with_a_weapon_and_lessons() -> void:
+	await _to("run")
+	var run: Mission = _mode.mission()
+	check(not run.is_tutorial() and RunState.kind == "prospect", "the endless kind")
+	check("rover_cannon" in Loadout.fitted_weapons(), "F fires")
+	run.get("_endless").update(0.0, 1000.0, 0.0)   # the road as far as the run goes
+	var level: RunLevel = run.true_rover().level
+	var types: Array = level.hazards.map(func(h: Dictionary) -> String: return h["type"])
+	check("rock" in types and "lava" in types, "rocks and the ridge to jump")
+	check(not level.pads.is_empty() and level.pads[0] > 300.0, "an uplink pad, after a drive")
+	var coach: Node = run.get_node("PresentCoach")
+	var taught: Array[String] = []
+	for d in range(0, 900, 4):
+		var id: String = coach.due(float(d))
+		if id != "":
+			taught.append(id)
+	for id: String in ["run_soil", "run_lanes", "run_speed", "run_ridge", "run_fire", "run_pad", "run_falling"]:
+		check(taught.count(id) == 1, "%s taught once, got %s" % [id, taught])
+	check(run.get_meta("return_after_m") >= 800.0, "about 75-90 s before home")
+
+
+func test_the_hub_is_alive_browsable_and_saves_nothing() -> void:
+	var slot := FileAccess.get_file_as_string(SaveGame.path(SaveGame.AUTO_SLOT))
+	await _to("hub")
+	var hub: Globe = _mode.screen() as Globe
+	check(hub != null and hub.page == "base", "opens on the base")
+	check(GameState.buildings.size() >= 4 and Economy.amount("iron") > 0, "built and stocked")
+	check(not GameState.demo_mode, "the real hub, goal card and all")
+	for tab: String in ["globe", "upgrades", "base"]:
+		hub.tabs.button(tab).pressed.emit()
+		await _frames()
+		check_eq(hub.page, tab)
+	check(not hub.tabs.button("loadout").visible, "no way to a mission by tab")
+	hub.show_page("globe")
+	hub.proceed()   # a site's Surface run
+	await _frames()
+	check_eq(_mode.section(), "hub", "a launch goes nowhere")
+	check_eq(FileAccess.get_file_as_string(SaveGame.path(SaveGame.AUTO_SLOT)), slot, "no slot written")
+	await _tab()
+	check(_mode.section() == "silence" and GameState.demo_mode, "Tab on, the demo back")
+	await _tab(true)
+	check_eq(_mode.section(), "hub", "Shift+Tab back")
+
+
+func test_under_autoplay_the_hub_turns_its_own_pages() -> void:
+	await _to("hub")
+	_mode._autoplay = true
+	var pages: Array[String] = [_mode.screen().page]
+	for i in 3:
+		_mode._process(5.1)
+		await _frames()
+		if _mode.section() == "hub":
+			pages.append(_mode.screen().page)
+	check_eq(pages, ["base", "globe", "upgrades"] as Array[String])
+	check_eq(_mode.section(), "silence")
