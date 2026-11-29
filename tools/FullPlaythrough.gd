@@ -35,6 +35,8 @@ const WEAPON := "rover_cannon"
 const ARMOUR := "shield"
 const DODGE_LEAD_S := 1.2  # a lane change lands this long before the boulder does
 const RUN_S := 90.0       # game seconds before the scripted player calls RETURN
+const TRACE := 0.5        # a yield per 10 units below this mostly sieves to nothing
+const ICE_IN_STORE := 20    # enough to fill the tanks
 const HUB_S := 1.0        # on the globe before acting
 const STALL_S := 900.0    # one screen this long is a dead end
 
@@ -306,6 +308,10 @@ func _pick_trip() -> Array:
 		for r: String in cost:
 			if int(cost[r]) > Economy.amount(r):
 				short[r] = true
+	# A canister also needs propellant, which the Water Plant makes from ice.
+	if short.is_empty() and GameState.propellant < int(Shipments.data()["propellant"]) \
+			and Economy.amount("ice") < ICE_IN_STORE:
+		short["ice"] = true
 	var best := [home, "run"]
 	var best_score := 0.0
 	for id: String in open:
@@ -325,7 +331,7 @@ static func _share(row: Dictionary, wanted: Dictionary) -> float:
 	var useful := 0.0
 	for r: String in row:
 		total += float(row[r])
-		if wanted.has(r):
+		if wanted.has(r) and float(row[r]) >= TRACE:
 			useful += float(row[r])
 	return 0.0 if total <= 0.0 else useful / total
 
@@ -351,9 +357,21 @@ func _process(delta: float) -> void:
 				return
 			_run_t += delta
 			_fight_in_run()
-			if _run_t >= RUN_S and not _return_sent and may_call_return(main.mission()):
+			if not _return_sent and may_call_return(main.mission()) \
+					and time_to_return(_run_t, _battery_left()):
 				_return_sent = true
 				Link.send({"type": "return", "label": "Return"})
+
+
+## After a full outing, or at once when the battery warning shows.
+static func time_to_return(seconds: float, battery_share: float) -> bool:
+	return seconds >= RUN_S or battery_share <= Tuning.RUN_BATTERY_LOW
+
+
+func _battery_left() -> float:
+	var run: Mission = main.mission()
+	var rover: RunRover = run.true_rover() if run != null and run.has_method("true_rover") else null
+	return 1.0 if rover == null or rover.battery_max <= 0.0 else rover.battery / rover.battery_max
 
 
 func _fight_in_run() -> void:
