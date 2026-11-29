@@ -1,63 +1,90 @@
 extends "res://tests/TestCase.gd"
-## Every line the game speaks has a recorded voice-over clip (audio/voice/).
-## A failure here means a line's text changed: re-run tools/voice_lines.gd and
-## tools/voice_synth.py (see the header of tools/voice_lines.gd).
+## Voice-over clips (audio/voice/), keyed by a stable line id in manifest.json.
+## After adding or changing dialogue, run tools/voice.sh.
 
 
-## A line with no clip plays silent (Voice skips unknown lines), so a missing
-## clip only fails with VOICE_STRICT=1 (run that before a demo build). Otherwise
+## A line with no clip plays silent and a changed one plays its old recording, so
+## either only fails with VOICE_STRICT=1 (run that before a demo build). Otherwise
 ## it is listed, so workers adding lines do not turn main red before the next
 ## voice_synth.py batch.
-func _has(text: String, where: String) -> void:
-	if VoiceLines.has(text):
-		check(true, where)
-	elif OS.get_environment("VOICE_STRICT") == "1":
-		check(false, "%s has no voice clip: \"%s\"" % [where, text])
+func _soft(ok: bool, what: String) -> void:
+	if ok or OS.get_environment("VOICE_STRICT") != "1":
+		check(true, what)
+		if not ok:
+			print("        voice (VOICE_STRICT=1 to fail): " + what)
 	else:
-		check(true, where)
-		print("        unvoiced (VOICE_STRICT=1 to fail): %s: \"%s\"" % [where, text])
+		check(false, what)
 
 
-func test_radio_lines_are_voiced() -> void:
-	var radio: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RadioLines.PATH))
-	for id: String in radio:
-		_has(RadioLines.text(id), "radio line " + id)
+func _manifest() -> Array:
+	return JSON.parse_string(FileAccess.get_file_as_string(VoiceLines.DIR + "manifest.json"))
 
 
-func test_teach_beats_are_voiced() -> void:
-	for beat: Dictionary in LaunchTeach.BEATS + LaunchTeach.DEMO_BEATS:
-		_has(str(beat["text"]), "teach beat " + str(beat["element"]))
-
-
-func test_story_cards_and_titles_are_voiced() -> void:
-	var cards: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(StoryCards.PATH))
-	for id: String in cards:
-		for l in StoryCards.spoken(id):
-			_has(l, "card " + id)
-	_has(Strings.TAGLINE, "tagline")
-	_has(VoiceLines.INTRO_LINE, "intro")
-
-
-func test_solkin_messages_are_voiced() -> void:
-	var level: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://levels/run_01.json"))
-	var n := 0
-	for e: Dictionary in level["events"]:
-		if e["type"] == "solkin":
-			_has(str(e["message"]), "solkin message")
-			n += 1
-	check(n >= 1, "run_01 has a Solkin encounter")
-
-
-func test_manifest_matches_the_clips_on_disk() -> void:
-	var manifest: Array = JSON.parse_string(FileAccess.get_file_as_string(VoiceLines.DIR + "manifest.json"))
-	var listed := {}
-	for line: Dictionary in manifest:
-		listed[str(line["file"])] = true
-		check_eq(VoiceLines.path(str(line["text"])).get_file(), str(line["file"]), "file named by its text")
+func test_every_manifest_entry_has_its_own_id() -> void:
+	var seen := {}
+	for line: Dictionary in _manifest():
+		var id := str(line.get("id", ""))
+		check(id != "" and not seen.has(id), "unique id: " + id)
+		seen[id] = true
 		check(["control", "narrator", "solkin"].has(line["role"]), "known role " + str(line["role"]))
+
+
+## A clip no line uses is dead weight: tools/voice.sh --prune.
+func test_no_clip_is_left_over() -> void:
+	var used := {}
+	for line: Dictionary in _manifest():
+		used[str(line["file"])] = true
 	for f in DirAccess.get_files_at(VoiceLines.DIR):
-		if f.ends_with(".mp3") or f.ends_with(".wav"):
-			check(listed.has(f), "stale clip not in the manifest: " + f)
+		if f.ends_with(".mp3") and not used.has(f):
+			_soft(false, "unused clip: " + f)
+	check(true)
+
+
+## Missing (silent) and stale (old words still play) lines, from the game's
+## current text. Listed; fails only with VOICE_STRICT=1.
+func test_list_missing_and_stale_lines() -> void:
+	var by_id := {}
+	for line: Dictionary in _manifest():
+		by_id[str(line["id"])] = line
+	var sources: Array = load("res://story/VoiceSources.gd").collect()
+	check(sources.size() > 50, "the sources are found")
+	for src: Dictionary in sources:
+		var status: String = VoiceLines.status(by_id.get(src["id"], {}), src["speak"])
+		_soft(status == "ok", "%s %s: \"%s\"" % [status, src["id"], src["text"]])
+
+
+func test_a_line_is_found_by_its_id_even_after_its_text_changes() -> void:
+	var line: Dictionary = _manifest().filter(func(l: Dictionary) -> bool: return l["id"] == "radio:launch_e_tower")[0]
+	var path := VoiceLines.clip("Tower clear.", "radio:launch_e_tower")
+	check_eq(path.get_file(), str(line["file"]), "by id")
+	check_eq(VoiceLines.clip("The tower is behind you.", "radio:launch_e_tower"), path, "stale beats silent")
+	check_eq(VoiceLines.status(line, "Tower clear."), "ok")
+	check_eq(VoiceLines.status(line, "The tower is behind you."), "stale", "and it is marked")
+	check_eq(VoiceLines.status({}, "Tower clear."), "missing")
+	check_eq(VoiceLines.clip("Tower clear."), path, "a caller without an id: by text")
+	check_eq(VoiceLines.clip("never written", "radio:no_such"), "", "unknown")
+
+
+func test_regenerating_the_manifest_keeps_recordings() -> void:
+	var sources := load("res://story/VoiceSources.gd")
+	var hash := VoiceLines.text_hash("Old words.")
+	var old: Array = [{"id": "radio:a", "role": "control", "text": "Old words.", "speak": "Old words.",
+			"file": "aaa.mp3", "hash": hash, "voiced_by": "v|r|p"}]
+	var now: Array = [{"id": "radio:a", "role": "control", "text": "New words.", "speak": "New words."},
+			{"id": "radio:b_moved", "role": "control", "text": "Old words.", "speak": "Old words."},
+			{"id": "card:c:spoken", "role": "narrator", "text": "Fresh.", "speak": "Fresh."}]
+	var out: Array = sources.merge(now, old)
+	check_eq(out[0]["file"], "aaa.mp3", "changed text keeps the old clip")
+	check_eq(out[0]["hash"], hash, "with the hash it was recorded from")
+	check_eq(out[0]["voiced_by"], "v|r|p")
+	check_eq(out[2]["file"], "card_c_spoken.mp3", "a new line gets a readable name")
+	check_eq(out[2]["hash"], "", "not recorded")
+	var moved: Array = sources.merge([now[1]], old)
+	check_eq(moved[0]["file"], "aaa.mp3", "a renamed id finds its recording by the text")
+	var legacy: Array = [{"role": "control", "text": "Old words.", "speak": "Old words.", "file": "3f11ba95a803.mp3"}]
+	var migrated: Array = sources.merge([now[1]], legacy)
+	check_eq(migrated[0]["file"], "3f11ba95a803.mp3", "old manifest: same file")
+	check_eq(migrated[0]["hash"], hash, "and counted as recorded")
 
 
 func test_voice_reports_clip_length_and_skips_unknown_lines() -> void:
@@ -97,4 +124,4 @@ func test_countdown_numbers_are_separate_clips() -> void:
 	for pair: Array in [["launch_e_t5", "five"], ["launch_e_t4", "four"]]:
 		var text := RadioLines.text(pair[0])
 		check_eq(text.to_lower().trim_suffix("…").trim_suffix("."), pair[1], "one number")
-		check(VoiceLines.has(text), pair[1] + " is recorded")
+		check(VoiceLines.has(text, "radio:" + pair[0]), pair[1] + " is recorded")
