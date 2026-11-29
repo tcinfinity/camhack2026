@@ -8,10 +8,7 @@ extends Node3D
 const ROCK := Color("4a3630")
 const CORE := Color("ff6a5c")
 const CORE_OPEN := Color("ffc46b")
-const RING := Color("f4f1ec")
 const HEIGHT := 1.7
-const RING_RADIUS := 1.7
-const RING_STEPS := 48
 
 ## The hit box and its hit points. It lives outside this node: it follows the
 ## true time.
@@ -25,7 +22,7 @@ var _slide_s := 0.5
 var _distance := 22.0
 var _model := Node3D.new()
 var _core_mat: StandardMaterial3D
-var _ring_mesh := ImmediateMesh.new()
+var _ring := RingTimer.new()
 var _hurt := 0.0
 
 
@@ -72,41 +69,11 @@ func show_at(t: float, delta: float) -> void:
 	# Echoes flicker like corrupted frames; a hit makes it jump.
 	var jitter := (0.25 if fposmod(t, 1.7) < 0.06 else 0.0) + _hurt * 0.4
 	_model.position = Vector3(randf_range(-jitter, jitter), HEIGHT + sin(t * 2.0) * 0.12, 0.0)
-	_draw_ring(t, open)
+	_ring.show_at(body, t)
 
 
 func flash() -> void:
 	_hurt = 1.0
-
-
-## The ring timer: fills while the core is shut, then turns amber and drains
-## for as long as it is open.
-func _draw_ring(t: float, open: bool) -> void:
-	var window: Dictionary = body.weak_windows[0]
-	var length: float = window["to"] - window["from"]
-	var share := 0.0
-	if open:
-		share = (window["to"] - body.phase(t)) / length
-	else:
-		share = 1.0 - body.time_to_open(t) / (_beat_s - length)
-	_ring_mesh.clear_surfaces()
-	_ring_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	var color := CORE_OPEN if open else Color(RING, 0.8)
-	var width := 0.24 if open else 0.12
-	for i in ceili(RING_STEPS * clampf(share, 0.0, 1.0)):
-		var a0 := PI * 0.5 - TAU * i / RING_STEPS
-		var a1 := PI * 0.5 - TAU * (i + 1) / RING_STEPS
-		var p0 := Vector3(cos(a0), sin(a0), 0.0)
-		var p1 := Vector3(cos(a1), sin(a1), 0.0)
-		for v: Vector3 in [p0 * RING_RADIUS, p1 * RING_RADIUS, p1 * (RING_RADIUS - width),
-				p0 * RING_RADIUS, p1 * (RING_RADIUS - width), p0 * (RING_RADIUS - width)]:
-			_ring_mesh.surface_set_color(color)
-			_ring_mesh.surface_add_vertex(v)
-	# A surface must not be empty.
-	for i in 3:
-		_ring_mesh.surface_set_color(color)
-		_ring_mesh.surface_add_vertex(Vector3.ZERO)
-	_ring_mesh.surface_end()
 
 
 func _build() -> void:
@@ -129,15 +96,5 @@ func _build() -> void:
 	_core_mat = ArtKit.material(CORE, 0.3, 0.0, 0.6)
 	var core := ArtKit.part(ArtKit.sphere(0.38, 0.76, 12), _core_mat, Vector3(0, 0.1, 0.35))
 	_model.add_child(core)
-	var ring_mat := StandardMaterial3D.new()
-	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ring_mat.vertex_color_use_as_albedo = true
-	ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	ring_mat.no_depth_test = true
-	ring_mat.disable_fog = true
-	var ring := MeshInstance3D.new()
-	ring.mesh = _ring_mesh
-	ring.material_override = ring_mat
-	ring.position = Vector3(0, HEIGHT, 0.8)
-	add_child(ring)
+	_ring.position = Vector3(0, HEIGHT, 0.8)
+	add_child(_ring)
