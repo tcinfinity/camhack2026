@@ -27,9 +27,10 @@ func _ready() -> void:
 		add_child(_player)
 		_player.play()
 		return
+	var line := StoryText.text("titles", "intro")
 	# long enough for the narrator to finish the line
 	_length = maxf(Tuning.pick(Tuning.INTRO_CARD_S, Tuning.INTRO_CARD_DEMO_S),
-			Audio.voice(VoiceLines.INTRO_LINE, "narrator", "title:intro") + 0.3)
+			Audio.voice(line, "narrator", "title:intro") + 0.3)
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER)
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -38,7 +39,7 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 16)
 	add_child(box)
 	for row: Array in [["MARS · SOL 1", 13, HudStyle.AMBER, "caps"],
-			[VoiceLines.INTRO_LINE, 26, HudStyle.TEXT, "label"],
+			[line, 26, HudStyle.TEXT, "label"],
 			["One-way light time: rising", 15, HudStyle.TEXT_DIM, "mono"]]:
 		var l := HudStyle.label(row[0], row[1], row[2], row[3])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

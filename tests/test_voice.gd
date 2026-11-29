@@ -91,7 +91,7 @@ func test_voice_reports_clip_length_and_skips_unknown_lines() -> void:
 	var len := Audio.voice("Hold to throttle up. Let go in the green.")
 	check(len > 1.0 and len < 6.0, "a real clip has a length (%.2f s)" % len)
 	check_eq(Audio.voice("no such line"), 0.0, "an unrecorded line is silent")
-	var both := Audio.voice_lines([LaunchTeach.BEATS[0]["text"], LaunchTeach.BEATS[1]["text"]] as Array[String])
+	var both := Audio.voice_lines([StoryText.text("teach", "delay"), StoryText.text("teach", "packet_line")] as Array[String])
 	check(both > len, "a card's lines add up")
 	Audio.stop_voice()
 	check(not Audio.is_speaking(), "stopped")

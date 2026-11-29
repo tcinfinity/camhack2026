@@ -2,31 +2,23 @@ extends RefCounted
 ## Every voiced line of the game, read from where it is written, and the merge
 ## that turns it into audio/voice/manifest.json without losing recordings. Used
 ## by tools/voice_lines.gd and tests/test_voice.gd; load() it after the
-## autoloads exist (LaunchTeach needs them). Owner: A.
+## autoloads exist (LaunchTeach needs them). The words themselves are written in
+## story/ and levels/ (story/README.md). Owner: A.
 ##
 ## Roles: "control" (Houston, over the radio), "narrator" (cards, titles),
 ## "solkin" (the Martians).
 
-const STRINGS := preload("res://autoload/Strings.gd")
 const VOICE := preload("res://story/VoiceLines.gd")
 
-## How to say a line when the written text trips the voice up (plain text).
-const SPEAK := {
-	"Rock ahead. Steer early with W A S D: your command takes a moment to arrive.":
-		"Rock ahead. Steer early with W, A, S, D: your command takes a moment to arrive.",
-	"Five…": "Five.",
-	"Four…": "Four.",
-}
-
-
-## [{id, role, text, speak, shown?}], in the order they are listed.
+## [{id, role, text, speak, shown?}], in the order they are listed. "speak" is
+## the written "speak" beside a line, else its text.
 static func collect() -> Array:
 	var lines: Array = []
-	var add := func(id: String, text: String, role: String, shown := "") -> void:
+	var add := func(id: String, text: String, role: String, speak := "", shown := "") -> void:
 		text = text.strip_edges()
 		if text == "":
 			return
-		var line := {"id": id, "role": role, "text": text, "speak": str(SPEAK.get(text, text))}
+		var line := {"id": id, "role": role, "text": text, "speak": text if speak == "" else speak}
 		if shown != "":
 			line["shown"] = shown   # what is on screen while this is said
 		lines.append(line)
@@ -34,19 +26,22 @@ static func collect() -> Array:
 	# Houston: radio lines (cutscene cues are radio ids) and the teach beats.
 	var radio: Dictionary = _json("res://story/radio.json")
 	for id: String in radio:
-		add.call("radio:" + id, str(radio[id]["text"]), "control")
+		add.call("radio:" + id, str(radio[id]["text"]), "control", str(radio[id].get("speak", "")))
 	var teach: GDScript = load("res://missions/launch/LaunchTeach.gd")
+	var written: Dictionary = _json("res://story/teach.json")
 	for beat: Dictionary in teach.BEATS + teach.DEMO_BEATS:
-		add.call("teach:" + str(beat["id"]), str(beat["text"]), "control")
+		var said: Dictionary = written[str(beat["id"])]
+		add.call("teach:" + str(beat["id"]), str(said["text"]), "control", str(said.get("speak", "")))
 	# Narrator: titles and story cards.
-	add.call("title:tagline", STRINGS.TAGLINE, "narrator")
-	add.call("title:intro", VOICE.INTRO_LINE, "narrator")
+	var titles: Dictionary = _json("res://story/titles.json")
+	for id: String in titles:
+		add.call("title:" + id, str(titles[id]["text"]), "narrator", str(titles[id].get("speak", "")))
 	var cards: Dictionary = _json("res://story/cards.json")
 	for id: String in cards:
 		var shown: Array = cards[id].get("lines", [])
 		if cards[id].has("spoken"):
 			add.call("card:%s:spoken" % id, str(cards[id]["spoken"]), "narrator",
-					" ".join(PackedStringArray(shown)))
+					"", " ".join(PackedStringArray(shown)))
 			continue
 		for i in shown.size():
 			add.call("card:%s:%d" % [id, i], str(shown[i]), "narrator")

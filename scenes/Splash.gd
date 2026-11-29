@@ -30,7 +30,7 @@ func _ready() -> void:
 	resized.connect(_fit)
 	_fit()
 	Audio.music("menu")
-	Audio.voice(Strings.TAGLINE, "narrator", "title:tagline")
+	Audio.voice(StoryText.text("titles", "tagline"), "narrator", "title:tagline")
 	# A returning player lands on Load; a presenter (--demo) always on New Game,
 	# so one SPACE starts the demo even after a rehearsal left a save.
 	var focus := "load" if SaveGame.has_slot(SaveGame.AUTO_SLOT) and not GameState.demo_mode else "new"
@@ -161,7 +161,7 @@ func _build_menu() -> void:
 	add_child(column)
 	column.add_child(HudStyle.text("Earth · Mars", 15, HudStyle.AMBER, "caps"))
 	column.add_child(HudStyle.text(Strings.GAME_TITLE, 92, HudStyle.TEXT, "bold"))
-	column.add_child(HudStyle.text(Strings.TAGLINE, 22, HudStyle.TEXT_DIM, "label"))
+	column.add_child(HudStyle.text(StoryText.text("titles", "tagline"), 22, HudStyle.TEXT_DIM, "label"))
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 48.0
 	column.add_child(gap)
