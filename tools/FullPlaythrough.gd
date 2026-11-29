@@ -49,6 +49,7 @@ var _at := 0
 var _runs := 0            # runs, digs and chases since the step became current
 var _total_runs := 0
 var _noted := {}          # milestone id -> true
+var _dry := {}            # site -> true once a dig there brought nothing home
 var _lessons := 0         # teaching pauses in the current run
 var _first_site := ""
 var _step := ""
@@ -105,6 +106,9 @@ func on_step(from: String, to: String) -> void:
 		_runs += 1
 		_total_runs += 1
 		_say_run(from)
+	var dug: Dictionary = GameState.results.get("dig", {})
+	if from == "dig" and dug.get("ore", 1) == 0:
+		_dry[str(dug.get("site_id", ""))] = true
 	if from == "run" and _first_site == "":
 		_first_site = str(GameState.results.get("run", {}).get("site_id", ""))
 	_note_milestones()
@@ -300,7 +304,7 @@ func _pick_trip() -> Array:
 	var best_score := 0.0
 	for id: String in open:
 		for kind: String in ["run", "dig"]:
-			if kind == "dig" and not Globe.has_deposit(id):
+			if kind == "dig" and (not Globe.has_deposit(id) or _dry.has(id)):
 				continue
 			var score := _share(Sieve.yields(id, "surface" if kind == "run" else "dig"), short)
 			if score > best_score:

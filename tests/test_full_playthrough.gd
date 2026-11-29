@@ -160,6 +160,20 @@ func test_the_hub_digs_for_what_only_a_dig_gives() -> void:
 	d.free()
 
 
+## A dig that brought nothing home says the shaft is worked out (the autoplay's
+## program cannot mine it twice).
+func test_the_hub_does_not_go_back_to_a_dry_dig() -> void:
+	var d := _driver()
+	d.skip_to("first_upgrade")
+	GameState.story["deposits"] = ["deep_canyon"]
+	StoryDirector.set_flag("lumenite_found")
+	Economy.from_dict({"iron": 100})
+	GameState.results["dig"] = {"reason": "returned", "site_id": "deep_canyon", "ore": 0}
+	d.on_step("dig", "results:dig")
+	check_eq(d.plan_hub()["kind"], "run")
+	d.free()
+
+
 ## The child stops at its first missing step (exit 2) or, once the arc is whole,
 ## finishes it (exit 0). Either way the opening plays and nothing errors.
 func test_full_soak_plays_the_real_flow_and_names_where_it_stops() -> void:
