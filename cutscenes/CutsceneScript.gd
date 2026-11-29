@@ -19,10 +19,12 @@ extends RefCounted
 ##   "radio":     [{"t", "line": id in story/radio.json}],
 ##   "audio":     [{"t", "sfx": id for Audio.sfx}],
 ##   "glitches":  [{"t", "dur", "kind": "shift"|"repeat"|"freeze"}],  // FeedView glitches
+##   "recap": true,                         // card and radio from story/Recap.gd
 ##   "choice":    {"t", "flag", "replies": [{"text", "trust": int, "answer"}, x2]}
 ## }
 
 const DIR := "res://story/cutscenes/"
+const Recap := preload("res://story/Recap.gd")
 
 var data := {}
 var duration := 0.0
@@ -43,6 +45,8 @@ static func load_id(id: String) -> CutsceneScript:
 	if not parsed is Dictionary:
 		push_warning("Cutscene: %s is not a JSON object" % path)
 		return null
+	if parsed.get("recap", false):
+		Recap.fill(parsed)  # the words depend on the save
 	return CutsceneScript.new(parsed)
 
 
