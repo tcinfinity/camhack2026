@@ -149,6 +149,30 @@ func test_an_unknown_id_plays_nothing() -> void:
 	await tree.process_frame  # let the finished players go before the run ends
 
 
+func test_the_autoload_plays_one_at_a_time_and_reports_each() -> void:
+	var cut: Node = tree.root.get_node("Cutscene")
+	var got: Array[String] = []
+	var on_done := func(id: String) -> void: got.append(id)
+	cut.cutscene_finished.connect(on_done)
+	cut.play("first_solkin")
+	cut.play("first_solkin")  # asked again while the first is up
+	var up := tree.root.find_children("Cutscene_*", "CutscenePlayer", true, false)
+	check_eq(up.size(), 1, "the second waits its turn")
+	check(got.is_empty(), "nothing has finished yet")
+	up[0].skip()
+	check_eq(got, ["first_solkin"] as Array[String], "reported")
+	for i in 3:
+		await tree.process_frame
+	up = tree.root.find_children("Cutscene_*", "CutscenePlayer", true, false)
+	check_eq(up.size(), 1, "then the second starts")
+	if up.size() == 1:
+		up[0].skip()
+	check_eq(got.size(), 2)
+	cut.cutscene_finished.disconnect(on_done)
+	await tree.process_frame
+	check(not tree.paused)
+
+
 func test_first_solkin_file_is_complete() -> void:
 	var s := Script_.load_id("first_solkin")
 	check(s != null, "story/cutscenes/first_solkin.json")
