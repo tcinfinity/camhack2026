@@ -305,6 +305,7 @@ const CHASE_END_HOLD_S := 3.0          # a lost chase: the outcome on screen bef
 # The kill: a beat, then the rover zooms off up a cleared road, camera held.
 const CHASE_OFF_BEAT_S := 0.6
 const CHASE_OFF_S := 4.0
+const CHASE_OFF_DEMO_S := 2.8
 const CHASE_OFF_M := 170.0             # this far up the road, into the haze
 const CHASE_TRACK_LOOPS := 4           # of levels/chase/chase_loop.json: more than a run can drive
 # The "encounter" variant: it walks up from ahead, the rover stops, it charges, the rover flees.

@@ -6,12 +6,17 @@ extends VBoxContainer
 ## story/radio/chase.json
 const LINES: Array[String] = ["chase_after_what", "chase_after_guess", "chase_after_theory"]
 const SECONDS: Array[float] = [1.6, 2.0, 2.4]   # each on screen, or its clip if longer
+## --demo says it shorter (the soak has a time limit).
+const DEMO_LINES: Array[String] = ["chase_after_what", "chase_after_short"]
+const DEMO_SECONDS: Array[float] = [1.6, 2.4]
 const WIDTH := 760.0
 const ABOVE_FOOT := 64.0
 
 var _screen: ResultsScreen
 var _words := HudStyle.text("", 24, HudStyle.TEXT)
 var _at := -1
+var _lines := DEMO_LINES if GameState.demo_mode else LINES
+var _seconds := DEMO_SECONDS if GameState.demo_mode else SECONDS
 var _left := 0.0
 
 
@@ -43,10 +48,10 @@ func advance(delta: float) -> void:
 	_left -= delta
 	if _left > 0.0:
 		return
-	if _at + 1 >= LINES.size():
+	if _at + 1 >= _lines.size():
 		_screen.waiting = false   # the last line stays up
 		return
 	_at += 1
-	var said := RadioLines.text(LINES[_at])
+	var said := RadioLines.text(_lines[_at])
 	_words.text = "“%s”" % said
-	_left = maxf(SECONDS[_at], Audio.voice(said, "control", "radio:" + LINES[_at]))
+	_left = maxf(_seconds[_at], Audio.voice(said, "control", "radio:" + _lines[_at]))

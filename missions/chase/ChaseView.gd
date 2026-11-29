@@ -38,6 +38,7 @@ var _items: Array[Node3D] = []   # the hazards on the road
 var _off := -1.0                 # seconds into the drive-off; < 0 before it
 var _off_from := Vector3.ZERO
 var _off_speed := 0.0
+var _off_s := Tuning.CHASE_OFF_S
 
 
 func build(hazards: Array[Dictionary]) -> void:
@@ -88,8 +89,9 @@ func clear_road(from_m: float) -> void:
 
 
 ## The rover zooms off up the road and into the haze; the camera stays put.
-func drive_off(speed_mps: float) -> void:
+func drive_off(speed_mps: float, seconds: float) -> void:
 	_off = 0.0
+	_off_s = seconds
 	_off_from = rover.position
 	_off_speed = speed_mps
 	_guides.visible = false
@@ -140,9 +142,9 @@ func update(shown: Dictionary, delta: float) -> void:
 
 ## Eased: from the speed it had, ever faster.
 func _advance_off(delta: float) -> void:
-	_off = minf(_off + delta, Tuning.CHASE_OFF_S)
-	var p := _off / Tuning.CHASE_OFF_S
-	var gone := _off_speed * _off + (Tuning.CHASE_OFF_M - _off_speed * Tuning.CHASE_OFF_S) * p * p * p
+	_off = minf(_off + delta, _off_s)
+	var p := _off / _off_s
+	var gone := _off_speed * _off + (Tuning.CHASE_OFF_M - _off_speed * _off_s) * p * p * p
 	var d := -_off_from.z + gone
 	var x := _off_from.x
 	rover.position = Vector3(x, move_toward(rover.position.y, RunTerrain.bump(x, d), delta * 4.0), -d)

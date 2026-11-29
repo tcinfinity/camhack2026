@@ -9,9 +9,12 @@ const ChaseTalk := preload("res://story/ChaseTalk.gd")
 
 var _chase: Mission = null
 var _done: Array[Dictionary] = []
+var _demo := false
 
 
 func before() -> void:
+	_demo = GameState.demo_mode
+	GameState.demo_mode = false
 	Link.auto_step = false
 	Chase.taught = true
 	_done = []
@@ -23,6 +26,7 @@ func after() -> void:
 		_chase = null
 	Link.reset(0.0)
 	Link.auto_step = true
+	GameState.demo_mode = _demo
 
 
 func _start(variant: String) -> void:
@@ -106,17 +110,45 @@ func test_a_lost_chase_does_not_drive_off() -> void:
 	check_eq(_chase.rules.hazards.size(), hazards, "road left alone")
 
 
-func test_houston_does_not_know_what_it_was() -> void:
-	for id: String in ChaseTalk.LINES:
-		check(RadioLines.text(id) != id, id + " is not written")
+## The demo soak has a 240 s limit: over the 3 s a won chase used to hold, the
+## drive-off and the exchange (recorded or not) add at most 5 s.
+func test_the_demo_cut_adds_at_most_5_s() -> void:
+	GameState.demo_mode = true
+	_start("pursuit")
+	_kill()
+	var drive := 0.0
+	while _done.is_empty() and drive < 10.0:
+		_tick(0.1)
+		drive += 0.1
+	var screen := _home()
+	var talk: Node = screen.get_node("ChaseTalk")
+	check(screen.stage() == "turn", "the empty box is not poured")
+	var page := 0.0
+	while (screen.waiting or page < Tuning.BANKED_AUTO_CONTINUE_S) and page < 20.0:
+		talk.advance(DT)
+		page += DT
+	var added := drive - Tuning.CHASE_END_HOLD_S + page
+	check(added <= 5.0, "%.1f s drive + %.1f s page adds %.1f s" % [drive, page, added])
+	screen.free()
+
+
+func _home() -> ResultsScreen:
 	var screen: ResultsScreen = load("res://scenes/Results.tscn").instantiate()
 	screen.result = {"reason": "returned", "kind": "chase", "site_id": "deep_canyon", "banked": 0, "lost": 0}
-	var before_ore := Economy.RESOURCES.map(func(r: String) -> int: return Economy.amount(r))
 	tree.root.add_child(screen)
 	screen.set_process(false)
 	var talk := ChaseTalk.new(screen)
 	screen.add_child(talk)
 	talk.set_process(false)
+	return screen
+
+
+func test_houston_does_not_know_what_it_was() -> void:
+	for id: String in ChaseTalk.LINES + ChaseTalk.DEMO_LINES:
+		check(RadioLines.text(id) != id, id + " is not written")
+	var before_ore := Economy.RESOURCES.map(func(r: String) -> int: return Economy.amount(r))
+	var screen := _home()
+	var talk: Node = screen.get_node("ChaseTalk")
 	check_eq(Economy.RESOURCES.map(func(r: String) -> int: return Economy.amount(r)), before_ore,
 		"the chase earns nothing")
 	var words := func() -> String:

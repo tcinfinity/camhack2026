@@ -74,6 +74,7 @@ var _said_ready := false
 var _said_clear := 0           # strike id the "get clear" line was said for
 var _over_for := 0.0
 var _driving_off := false
+var _off_s: float = Tuning.pick(Tuning.CHASE_OFF_S, Tuning.CHASE_OFF_DEMO_S)
 var _jumped_at := -INF
 var _old_feed_delay := 0.0
 var _phase := "chase"          # the encounter's phase on the feed
@@ -220,7 +221,7 @@ func _wrap_up(delta: float) -> void:
 	_over_for += delta
 	var hold := Tuning.CHASE_END_HOLD_S
 	if seen_outcome == "destroyed":
-		hold = Tuning.CHASE_OFF_BEAT_S + Tuning.CHASE_OFF_S
+		hold = Tuning.CHASE_OFF_BEAT_S + _off_s
 		if not _driving_off and _over_for >= Tuning.CHASE_OFF_BEAT_S:
 			_drive_off()
 	if _over_for >= hold and not _finished:
@@ -235,7 +236,7 @@ func _drive_off() -> void:
 	_driving_off = true
 	rules.clear_road()
 	_view.clear_road(rules.pursuer_distance())
-	_view.drive_off(float(_shown()["speed"]))
+	_view.drive_off(float(_shown()["speed"]), _off_s)
 	HUD.set_telemetry_anchor(null)
 	HUD.set_hints("")
 	HUD.notify("ROAD CLEAR", "pickup", 3.0, "Drive released")

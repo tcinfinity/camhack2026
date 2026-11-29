@@ -52,6 +52,8 @@ func _ready() -> void:
 		_build_banked()
 	else:
 		_build_lost()
+	if _from_chase() and GameState.demo_mode:
+		_t = BankedSequence.end_s()   # no empty box to pour: the demo is timed
 	_refresh()
 
 
