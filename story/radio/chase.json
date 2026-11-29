@@ -1,7 +1,7 @@
 {
 	"chase_speed_up": {"text": "It's gaining on you. Press W and speed up!", "audio": ""},
-	"chase_after_what": {"text": "Okay... what was that thing?", "audio": ""},
+	"chase_after_what": {"text": "What was that thing?", "audio": ""},
 	"chase_after_guess": {"text": "Honestly? No idea. It matches nothing we've got.", "audio": ""},
 	"chase_after_theory": {"text": "Best guess? Some old machine, still standing guard.", "audio": ""},
-	"chase_after_short": {"text": "No idea. Something old, still on guard?", "audio": ""}
+	"chase_after_short": {"text": "No idea. An old sentry?", "audio": ""}
 }

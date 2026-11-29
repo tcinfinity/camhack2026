@@ -1,5 +1,5 @@
 {
-	"arrival_flip": {"text": "Flipping you engine first.", "audio": ""},
+	"arrival_flip": {"text": "Flipping you engine first.", "audio": "", "speak": "Flipping you, engine first."},
 	"arrival_cutoff": {"text": "Cutoff. Just trimming now.", "audio": ""},
 	"launch_targeting_off": {"text": "We're losing your targeting telemetry, so fly this last stretch by eye.", "audio": ""}
 }
