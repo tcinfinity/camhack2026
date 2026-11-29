@@ -63,6 +63,7 @@ const SCENES := {
 	"mining": "res://missions/mining/Mining.tscn",
 	"silence": "res://bosses/silence/SilenceArena.tscn",
 }
+const PresentMode := preload("res://scenes/PresentMode.gd")
 const RunDebrief := preload("res://story/RunDebrief.gd")
 const EchoDebrief := preload("res://story/EchoDebrief.gd")
 const ChaseTalk := preload("res://story/ChaseTalk.gd")
@@ -89,6 +90,7 @@ var transition: Transition
 var _skipped_at := -10  # process frame of the last dev skip
 var _screen: Control = null
 var _screens: CanvasLayer
+var _leaving := false  # on the way back to the main menu from the Esc menu
 var _started_at := 0.0  # wall clock of the first mission, for the end card
 var _autoplay := false
 var _full := false  # --autoplay --full: normal play, tools/FullPlaythrough chooses
@@ -117,8 +119,9 @@ func _ready() -> void:
 	add_child(transition)
 	Debug.skip_mission.connect(_on_debug_skip)
 	Cutscene.cutscene_finished.connect(_on_cutscene_finished)
+	Controls.settings_menu.host = self
 	if GameState.has_arg("--present"):  # the live pitch runs its own flow
-		add_child(load("res://scenes/PresentMode.gd").new())
+		add_child(PresentMode.new())
 		return
 	_autoplay = GameState.has_arg("--autoplay")
 	_full = _autoplay and GameState.has_arg("--full") and not GameState.demo_mode
@@ -143,9 +146,81 @@ func _ready() -> void:
 ## A cutscene this flow started does not outlive it (it would leave the tree
 ## paused). Disconnected first, so quitting mid-way does not save it as seen.
 func _exit_tree() -> void:
+	if Controls.settings_menu.host == self:
+		Controls.settings_menu.host = null
 	SaveGame.watch(false)
 	Cutscene.cutscene_finished.disconnect(_on_cutscene_finished)
 	Cutscene.skip_all()
+
+
+## True wherever the Esc menu should offer the main menu: anywhere but there.
+func can_return_to_title() -> bool:
+	var pitch := _pitch()
+	if pitch != null:
+		return pitch.section() != "splash"
+	return not _leaving and step not in ["", "splash"]
+
+
+## True if leaving now would throw a mission away, so the menu asks first.
+func mission_running() -> bool:
+	var pitch := _pitch()
+	return (pitch.mission() if pitch != null else _mission) != null
+
+
+## The Esc menu's "Save and return to main menu". Between missions the game is
+## saved to its slot as it stands; out of a mission nothing is written, so the
+## slot keeps the save made on leaving the hub. --demo writes nothing, and
+## --present goes back to its own title.
+func return_to_title() -> void:
+	if not can_return_to_title():
+		return
+	var pitch := _pitch()
+	if pitch != null:
+		transition.play(pitch.to_title)
+		return
+	transition.finish()  # a wipe under way lands first
+	var between := step in ["arrival", "globe", "loadout", "epilogue"] or step.begins_with("results:")
+	if between and _mission == null and not GameState.demo_mode:
+		SaveGame.autosave()
+	SaveGame.stop_watching()
+	_leaving = true
+	if _mission != null:
+		for c: Dictionary in _mission.finished.get_connections():
+			_mission.finished.disconnect(c["callable"])
+	for held: Node in [_mission, _screen]:
+		if held != null:
+			held.process_mode = Node.PROCESS_MODE_DISABLED
+	transition.play(_swap_to_title)
+
+
+## Under the wipe's black: everything the game had going is dropped.
+func _swap_to_title() -> void:
+	Cutscene.skip_all()
+	# Closed as lost first, with no kind: a dig leaving the tree would otherwise
+	# bank what is aboard.
+	if RunState.active:
+		RunState.finish("destroyed")
+	RunState.kind = ""
+	if _mission != null:
+		_done_mission = _mission  # _go frees it, as after any mission
+		_mission = null
+	_kind = "run"
+	_site = Tuning.GLOBE_DEMO_SITE
+	_show_checklist = false
+	_recap = false
+	Audio.cues.stop()
+	Audio.set_radio_location("menu")
+	_go("splash")
+	get_tree().paused = false  # a cutscene or teach beat leaving may have held it
+	_leaving = false
+
+
+## The --present flow while it runs, else null.
+func _pitch() -> Node:
+	for child in get_children():
+		if child.get_script() == PresentMode:
+			return child
+	return null
 
 
 ## F1. Over a cutscene it is the cutscene's alone (it skips itself).
@@ -622,6 +697,8 @@ func _play_chapter_cutscenes() -> void:
 ## A cutscene step moves the flow on; at the hub, keep "seen" (and a reply given
 ## in a cutscene) across a quit.
 func _on_cutscene_finished(id: String) -> void:
+	if _leaving:
+		return  # cut off for the main menu: the flow does not move on
 	# The player is about to free itself: keep its last frame for the wipe.
 	var still := _last_frame()
 	if id == _cutscene_of(step):

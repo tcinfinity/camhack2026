@@ -86,6 +86,11 @@ func screen() -> Control:
 	return _screen
 
 
+## The Esc menu's main menu: back to the pitch's own title.
+func to_title() -> void:
+	_go(0)
+
+
 ## Before any GUI or teach overlay sees it: Tab is also focus-next.
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
