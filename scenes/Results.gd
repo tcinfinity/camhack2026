@@ -160,6 +160,9 @@ func _build_banked() -> void:
 	var banked := int(result.get("banked", 0))
 	head.add_child(HudStyle.text("%d units banked safely" % banked if banked > 0
 			else "Nothing was banked, so there is nothing to sieve", 20, HudStyle.TEXT))
+	var left := int(result.get("lost", 0))
+	if left > 0:
+		head.add_child(HudStyle.text("%d unbanked units left behind" % left, 17, HudStyle.AMBER))
 	add_child(head)
 
 	var foot := VBoxContainer.new()
@@ -232,8 +235,10 @@ func _build() -> void:
 			else "Nothing was banked, so there is nothing to sieve", 20, HudStyle.TEXT))
 	var lost := int(result.get("lost", 0))
 	if lost > 0:
-		page.add_child(_line("%d unbanked units lost with the rover" % lost, 20, HudStyle.AMBER))
-	page.add_child(_line("Its paid modules and chassis are gone", HudStyle.SMALL, HudStyle.TEXT_DIM))
+		page.add_child(_line("%d unbanked units lost" % lost, 20, HudStyle.AMBER))
+	# A run says whether the craft was lost; a dig loses it unless it returned.
+	page.add_child(_line("Its paid modules and chassis are gone" if result.get("craft_lost", true)
+			else "Rover recovered: its modules and chassis are kept", HudStyle.SMALL, HudStyle.TEXT_DIM))
 
 	_stage_label = _line("", 13, HudStyle.CYAN, "caps_bold")
 	page.add_child(_stage_label)

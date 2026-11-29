@@ -95,3 +95,25 @@ func test_a_lost_rover_keeps_the_sieve_page() -> void:
 	_open(0, "destroyed")
 	check_eq(_screen.stage(), "sieve", "as before")
 	check(_screen.scene == null, "no turntable")
+
+
+func _words() -> String:
+	return " ".join(_screen.find_children("*", "Label", true, false).map(
+			func(l: Label) -> String: return l.text))
+
+
+func test_what_a_return_left_behind_is_said() -> void:
+	_screen = load("res://scenes/Results.tscn").instantiate()
+	_screen.result = {"reason": "returned", "site_id": "deep_canyon", "banked": 9, "lost": 4}
+	tree.root.add_child(_screen)
+	check("4 unbanked units left behind" in _words(), _words())
+
+
+func test_a_recovered_flat_rover_is_not_said_to_be_gone() -> void:
+	_screen = load("res://scenes/Results.tscn").instantiate()
+	_screen.result = {"reason": "battery", "site_id": "deep_canyon", "banked": 9, "lost": 4,
+			"craft_lost": false}
+	tree.root.add_child(_screen)
+	check("4 unbanked units lost" in _words(), "the cargo: %s" % _words())
+	check("chassis are gone" not in _words(), "but not the craft")
+	check("Rover recovered" in _words(), "and it says so")
