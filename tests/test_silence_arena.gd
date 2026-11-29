@@ -65,3 +65,12 @@ func test_a_defeat_is_counted_and_loses_the_rover() -> void:
 	check_eq(results[0].get("reason"), "wrecked")
 	check_eq(int(GameState.story.get("silence_attempts", 0)), 1)
 	check_eq(Loadout.chassis, Loadout.FREE_CHASSIS, "the rover is lost")
+
+
+func test_an_earth_missile_shakes_the_screen() -> void:
+	_open(false)
+	var shake := WeaponShake.of(arena._feed.world)
+	shake.auto_step = false
+	check_eq(shake._shake.strength, 0.0, "still")
+	arena._on_event({"type": "node", "hit": true, "lane": 1, "left": 3})
+	check(shake._shake.strength > 0.0, "shaken")

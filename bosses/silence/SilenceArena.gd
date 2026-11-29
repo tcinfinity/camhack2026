@@ -211,6 +211,8 @@ func _on_event(e: Dictionary) -> void:
 			HUD.notify("INTERCEPTOR · LANE %d CLEARED" % (e["lane"] + 1), "powerup", 2.0)
 		"node":
 			_blast(e["lane"], Fight.AHEAD_M)
+			WeaponShake.of(_feed.world).kick(Fight.MISSILE,
+					_view.spot(e["lane"], float(_shown["distance"]), Fight.AHEAD_M))
 			if e["hit"]:
 				HUD.notify("NODE DOWN · %d LEFT" % e["left"], "pickup", 3.0, "The delay eases")
 			else:
