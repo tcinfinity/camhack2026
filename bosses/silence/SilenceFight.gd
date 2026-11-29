@@ -16,7 +16,7 @@ extends RefCounted
 
 const Attacks := preload("res://bosses/silence/SilenceAttacks.gd")
 const Hazards := preload("res://bosses/silence/SilenceHazards.gd")
-const Arsenal := preload("res://bosses/silence/ArsenalStub.gd")
+const Arsenal := preload("res://combat/EarthArsenal.gd")
 
 const BOMBARDMENT := 0
 const STATIC := 1
