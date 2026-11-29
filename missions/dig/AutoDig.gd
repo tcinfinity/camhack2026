@@ -10,7 +10,12 @@ class_name AutoDig
 ##
 ## A report: {site_id, res: {resource: units paid}, lost, reason, running, trips}.
 
-const DigSite := preload("res://missions/dig/DigSite.gd")
+## Loaded when a trip runs: Main names this class, and naming the dig model here
+## leaks the whole game at exit (a script reference cycle).
+const DIG_SITE := "res://missions/dig/DigSite.gd"
+const DIG_STATE := "res://missions/dig/DigState.gd"
+const LAYER_GATE := "res://missions/dig/LayerGate.gd"
+const INTERPRETER := "res://blocks/Interpreter.gd"
 const Sieve := preload("res://data/Sieve.gd")
 const REPORTS := "dig_reports"
 const MAX_STEPS := 3000  # program steps in one trip: ends one that never would
@@ -74,8 +79,9 @@ static func _auto(site_id: String) -> Dictionary:
 
 static func _trip(site_id: String, auto: Dictionary) -> Dictionary:
 	var opts: Dictionary = auto["rig"].duplicate()
-	opts["can_enter"] = func(layer: int) -> Dictionary: return LayerGate.can_enter(layer, site_id)
-	var dig := DigState.new(DigSite.level(site_id), opts)
+	var gate: GDScript = load(LAYER_GATE)
+	opts["can_enter"] = func(layer: int) -> Dictionary: return gate.can_enter(layer, site_id)
+	var dig: RefCounted = load(DIG_STATE).new(load(DIG_SITE).level(site_id), opts)
 	dig.from_save(GameState.sites[site_id].get("dig", {}))
 	_run(dig, auto["program"])
 	GameState.sites[site_id]["dig"] = dig.to_save()
@@ -99,8 +105,8 @@ static func _trip(site_id: String, auto: Dictionary) -> Dictionary:
 
 ## One run of the program from the shaft. Below the radio shadow a rover the program
 ## leaves away from the shaft can never be called home: it is lost.
-static func _run(dig: DigState, program: Array) -> void:
-	var interp := Interpreter.new()
+static func _run(dig: RefCounted, program: Array) -> void:
+	var interp: RefCounted = load(INTERPRETER).new()
 	interp.load_program(program, dig)
 	for i in MAX_STEPS:
 		if dig.lost or interp.state != "running":
