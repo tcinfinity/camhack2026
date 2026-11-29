@@ -535,3 +535,36 @@ func test_the_echo_probe_is_used_from_a_block() -> void:
 	check_eq(w.consumables.get("echo_probe", 0), 0, "used up")
 	it.step()
 	check(w.last_blocked, "none left: blocked, not a crash")
+
+
+func test_layered_dig_ops_and_conditions_reach_the_world_through_act_and_check() -> void:
+	var w := LayerStub.new()
+	var it := Interp.new()
+	it.load_program([{"op": "lift_to", "n": 3},
+		{"op": "if", "cond": {"cond": "on_layer", "n": 3}, "then": [{"op": "go_to_shaft"}], "else": []},
+		{"op": "if", "cond": {"cond": "on_layer", "n": 2}, "not": true, "then": [{"op": "extract"}], "else": []}], w)
+	_steps(it)
+	check_eq(w.log, [{"op": "lift_to", "n": 3}, "go_to_shaft", "go_to_shaft", "extract"], "log")
+	check_eq(it.state, "done")
+
+
+## As DigStub, but ops and conditions may be dictionaries.
+class LayerStub:
+	extends RefCounted
+	var log: Array = []
+	var home_in := 2
+
+	func check(cond: Variant) -> bool:
+		return cond is Dictionary and cond["cond"] == "on_layer" and int(cond["n"]) == 3
+
+	func act(op: Variant) -> bool:
+		log.append(op)
+		if op is String and op == "go_to_shaft":
+			home_in -= 1
+		return true
+
+	func battery() -> float:
+		return 1.0
+
+	func at_shaft() -> bool:
+		return home_in <= 0

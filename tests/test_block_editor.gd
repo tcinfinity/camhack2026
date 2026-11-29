@@ -184,3 +184,36 @@ func test_a_dig_editor_offers_dig_blocks_and_shows_dig_programs() -> void:
 	dig.upload()
 	check_eq(sent, ["DIG_DEEP v1"], "dig upload name")
 	dig.free()
+
+
+func test_a_layered_dig_editor_offers_flat_moves_the_shaft_and_the_lift() -> void:
+	var dig := BlockEditor.new("dig_layers")
+	tree.root.add_child(dig)
+	for op: String in ["forward", "turn_left", "turn_right", "go_to_shaft", "lift_to", "extract", "use"]:
+		check(op in dig.palette.ops, "palette has %s" % op)
+	for op: String in ["turn_up", "turn_down", "return_to_shaft", "move_to_safe_tile"]:
+		check(not op in dig.palette.ops, "palette lacks %s" % op)
+	dig.drop({"kind": "new", "op": "lift_to"}, [], 0)
+	check_eq(dig.program[0], {"op": "lift_to", "n": 2})
+	dig.drop({"kind": "new", "op": "use"}, [], 1)
+	check_eq(dig.program[1], {"op": "use", "item": "deep_sonar"})
+	dig.drop({"kind": "new", "op": "if"}, [], 2)
+	await tree.process_frame  # the rows are rebuilt after a drop
+	var offered: Array = []
+	for pick: OptionButton in dig.row([2]).find_children("*", "OptionButton", true, false):
+		for i in pick.item_count:
+			offered.append(pick.get_item_text(i))
+	for text: String in ["unmapped ahead", "on layer 2", "gas ahead", "hard rock ahead"]:
+		check(text in offered, "offers %s" % text)
+	# A layer condition loaded from JSON keeps its dropdown and its meaning.
+	var program: Array = JSON.parse_string('[{"op":"if","cond":{"cond":"on_layer","n":4},"then":[],"else":[]}]')
+	dig.set_program(program)
+	var picks := dig.row([0]).find_children("*", "OptionButton", true, false)
+	check_eq(picks.size(), 1)
+	check_eq((picks[0] as OptionButton).text, "on layer 4")
+	check_eq(BlockRow.cond_text(program[0]["cond"]), "on layer 4")
+	var sent: Array = []
+	dig.upload_requested.connect(func(_p: Array, n: String) -> void: sent.append(n))
+	dig.upload()
+	check_eq(sent, ["DIG_DEEP v1"])
+	dig.free()
