@@ -89,7 +89,8 @@ func _ready() -> void:
 	_level.append_chunk({"slope": 0.0, "length": 100000.0})
 	var cut: DemoCut = DemoCut.new(self) if has_meta("demo_cut") else null
 	var seed_value := int(GameState.arg_value("--silence-seed",
-			str(Tuning.SILENCE_DEMO_SEED if cut != null else randi() % 100000)))
+			str(get_meta("silence_seed",
+					Tuning.SILENCE_DEMO_SEED if cut != null else randi() % 100000))))
 	fight = Fight.new(loadout(), Shipments.missiles(), GameState.solkin_trust,
 			int(GameState.story.get(ATTEMPTS, 0)), seed_value)
 	add_child(fight.arsenal)

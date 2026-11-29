@@ -83,7 +83,7 @@ func test_every_section_is_reached_and_tab_skips_mid_mission() -> void:
 	await _frames(20)
 	await _tab()
 	check_eq(_mode.section(), "launch", "Tab skips the splash too")
-	for id: String in ["run", "chase", "home", "silence", "end"]:
+	for id: String in ["run", "chase", "home", "silence", "tbc", "end"]:
 		await _into()
 		await _frames(20)  # mid-mission
 		var mission: Mission = _mode.mission()
@@ -95,7 +95,7 @@ func test_every_section_is_reached_and_tab_skips_mid_mission() -> void:
 		if mission != null:
 			check_eq(results, [{"skipped": true}] as Array[Dictionary], "ended cleanly before " + id)
 		check(not tree.paused, "not left paused at " + id)
-	check_eq(_seen, ["splash", "launch", "run", "chase", "home", "silence", "end"] as Array[String])
+	check_eq(_seen, ["splash", "launch", "run", "chase", "home", "silence", "tbc", "end"] as Array[String])
 	await _tab()
 	check_eq(_mode.section(), "end", "the end card stays")
 
@@ -152,3 +152,42 @@ func test_a_lost_mission_moves_on_and_the_haul_is_still_sieved() -> void:
 	await _into()
 	check(_mode.screen() is ResultsScreen, "the Back safe page")
 	check(Economy.amount("iron") > iron, "ore counted into the store")
+
+
+## Straight to The Silence's fight.
+func _to_the_fight() -> void:
+	await _new_game()
+	for i in 20:
+		if _mode.section() == "silence" and not _mode.on_title():
+			return
+		await _tab()
+
+
+func test_the_final_fight_plays_itself_in_full_and_ignores_the_presenters_keys() -> void:
+	await _to_the_fight()
+	var arena: Mission = _mode.mission()
+	check(arena.autoplay, "the autopilot flies")
+	check(arena.get_node_or_null("DemoCut") == null, "the whole fight: no cut, no time limit")
+	check(not arena.is_processing_unhandled_input(), "stray keys do nothing")
+	check_eq(arena.fight.missiles, 8, "pre-equipped")
+	check(arena.fight.lance, "with the lance")
+
+
+func test_a_lost_fight_starts_again_and_a_won_one_is_to_be_continued() -> void:
+	await _to_the_fight()
+	var first: Mission = _mode.mission()
+	first.finish({"kind": "silence", "won": false, "reason": "wrecked"})
+	await _frames()
+	check_eq(_mode.section(), "silence", "no dead end")
+	check(not _mode.on_title() and _mode.mission() != null and _mode.mission() != first,
+			"straight back into a new fight")
+	_mode.mission().finish({"kind": "silence", "won": true, "reason": "core_destroyed", "time": 90.0})
+	await _frames()
+	check_eq(_mode.section(), "tbc")
+	var text := ""
+	for l: Label in _mode.screen().find_children("*", "Label", true, false):
+		text += l.text
+	check_eq(text, StoryText.text("titles", "to_be_continued"))
+	_mode._process(Tuning.SILENCE_DEMO_CARD_S + 0.1)
+	await _frames()
+	check_eq(_mode.section(), "end", "then the end card")
