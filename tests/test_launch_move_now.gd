@@ -91,7 +91,7 @@ func test_autoplay_is_never_paused() -> void:
 
 
 func test_never_in_the_blind_stretch() -> void:
-	launch._phase_t = launch._field_s - Tuning.LAUNCH_BLIND_S
+	launch._phase_t = launch._field_s - launch._blind_s
 	launch._field._t = launch._phase_t
 	_tick(0.2)
 	_send_rock()

@@ -10,7 +10,7 @@ extends Node3D
 ## Rock: {node, pos: Vector3, radius, track, crossed, speed}.
 ##
 ## Asteroids come gently at first, then (LAUNCH_RAMP_S) faster and two at a time.
-## Over the last LAUNCH_BLIND_S (no crosshair) they keep closing up, each new one
+## Over the last LAUNCH_BLIND_S (demo: _DEMO_S; no crosshair) they keep closing up, each new one
 ## flies faster, and they come in threes.
 ##
 ## The asteroid field also times itself (it only steps while the game is not
@@ -37,6 +37,7 @@ var _t := 0.0   # seconds of asteroid field so far
 var _length_s: float = Tuning.pick(Tuning.LAUNCH_FIELD_S, Tuning.LAUNCH_FIELD_DEMO_S)
 var _approach_s: float = Tuning.pick(Tuning.LAUNCH_MARS_APPROACH_S, Tuning.LAUNCH_MARS_APPROACH_DEMO_S)
 var _ramp_s: Vector2 = Tuning.pick(Tuning.LAUNCH_RAMP_S, Tuning.LAUNCH_RAMP_DEMO_S)
+var _blind_s: float = Tuning.pick(Tuning.LAUNCH_BLIND_S, Tuning.LAUNCH_BLIND_DEMO_S)
 var _scenery := SpaceScenery.new()
 
 
@@ -118,9 +119,9 @@ func _ramp() -> float:
 
 ## 0 until the blind stretch, 1 by its last wave (spawning stops early).
 func _surge() -> float:
-	var waves_s := Tuning.LAUNCH_BLIND_S \
+	var waves_s := _blind_s \
 		- (Tuning.LAUNCH_SPAWN_Z + DESPAWN_Z) / Tuning.LAUNCH_ROCK_SPEED_BLIND
-	return clampf((_t - (_length_s - Tuning.LAUNCH_BLIND_S)) / waves_s, 0.0, 1.0)
+	return clampf((_t - (_length_s - _blind_s)) / waves_s, 0.0, 1.0)
 
 
 ## Seconds between asteroid waves now.

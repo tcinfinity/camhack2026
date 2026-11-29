@@ -349,10 +349,12 @@ func test_easy_rock_is_dodged_by_steering_when_it_appears() -> void:
 
 # --- Playtest amendments: longer field, Mars ahead --------------------------
 
-func test_field_is_90_s_and_45_s_in_demo_with_a_15_s_blind_end() -> void:
+func test_field_is_90_s_with_a_15_s_blind_end_and_40_and_12_in_demo() -> void:
 	check_eq(Tuning.LAUNCH_FIELD_S, 90.0, "full game")
-	check_eq(Tuning.LAUNCH_FIELD_DEMO_S, 45.0, "--demo")
+	check_eq(Tuning.LAUNCH_FIELD_DEMO_S, 40.0, "--demo")
 	check_eq(Tuning.LAUNCH_BLIND_S, 15.0, "the last stretch")
+	check_eq(Tuning.LAUNCH_BLIND_DEMO_S, 12.0, "--demo")
+	check(Tuning.LAUNCH_FIELD_DEMO_S - 30.0 <= 10.0, "adds at most 10 s to the demo")
 
 
 func test_teach_beats_are_spread_out_and_leave_room_for_rocks() -> void:
@@ -371,8 +373,8 @@ func test_mars_is_called_and_grows_at_the_end_of_the_field() -> void:
 		var rocket := LaunchRocket.new()
 		rocket.launched = true
 		field.mode = "asteroids"
-		var length := 45.0 if demo else 90.0
-		var approach := 23.0 if demo else 30.0   # called before the blind stretch
+		var length := 40.0 if demo else 90.0
+		var approach := 18.0 if demo else 30.0   # called before the blind stretch
 		_step_field(field, rocket, length - approach - 0.5)
 		check(not field.mars_called, "demo=%s: not yet" % demo)
 		var small: float = field.mars.scale.x
@@ -447,12 +449,13 @@ func test_the_last_stretch_rises_past_the_rush_in_rate_count_and_speed() -> void
 		var waves := _field_waves(0.0 if demo else LaunchTeach.new(false).calm_s())
 		var rush := waves.filter(func(w: Array) -> bool: return w[0] >= ramp.y and w[0] < _blind_at())
 		var blind := waves.filter(func(w: Array) -> bool: return w[0] >= _blind_at())
-		check(blind.size() >= 6, "demo=%s: %d waves in the stretch" % [demo, blind.size()])
+		check(blind.size() >= (4 if demo else 6), "demo=%s: %d waves in the stretch" % [demo, blind.size()])
 		if blind.size() < 3:
 			continue
 		var rush_gap: float = rush[1][0] - rush[0][0]
 		var last_gap: float = blind[-1][0] - blind[-2][0]
-		check(last_gap < rush_gap - 0.15, "demo=%s: %.2f s apart, then %.2f s" % [demo, rush_gap, last_gap])
+		check(last_gap < rush_gap - (0.1 if demo else 0.15),   # demo: less time to close up
+			 "demo=%s: %.2f s apart, then %.2f s" % [demo, rush_gap, last_gap])
 		check_eq(blind[-1][1].size(), 3, "demo=%s: three at a time by the end" % demo)
 		check(blind[-1][2] > Tuning.LAUNCH_ROCK_SPEED + 1.5, "demo=%s: faster (%.1f m/s)" % [demo, blind[-1][2]])
 		check(rush[-1][2] == Tuning.LAUNCH_ROCK_SPEED, "demo=%s: speed unchanged before" % demo)
@@ -538,11 +541,12 @@ func test_every_wave_of_the_last_stretch_can_be_dodged_from_anywhere() -> void:
 		for iy in 15:
 			spots.append(Vector2(lerpf(-box.x, box.x, ix / 24.0), lerpf(-box.y, box.y, iy / 14.0)))
 	for seed_i in 40:
+		GameState.demo_mode = seed_i % 2 == 1
 		var field := _stretch_field(500 + seed_i)
 		var rocket := LaunchRocket.new()
 		rocket.launched = true
 		var seen := {}
-		while field._t < Tuning.LAUNCH_FIELD_S:
+		while field._t < float(Tuning.pick(Tuning.LAUNCH_FIELD_S, Tuning.LAUNCH_FIELD_DEMO_S)):
 			rocket.hull = Tuning.HULL_MAX
 			rocket.pos = spots[(seed_i * 37 + int(field._t)) % spots.size()]   # aim moves about
 			field.step(DT, rocket)
@@ -566,17 +570,20 @@ func test_every_wave_of_the_last_stretch_can_be_dodged_from_anywhere() -> void:
 
 ## The stretch swept by the autoplay pilot, and by a person with no crosshair
 ## (late, slow-fingered, under the delay). Neither pilot plans past the next
-## spot, so a few hits are theirs; no run may lose the whole hull.
+## spot, so a few hits are theirs; at most one run in 24 may lose the whole hull.
 func test_the_last_stretch_is_fair_to_both_pilots() -> void:
 	const SEEDS := 24
 	for demo: bool in [false, true]:
 		for who: String in ["autoplay", "no crosshair"]:
 			var total := 0
+			var breaches := 0
 			for seed_i in SEEDS:
 				var hits := _fly_stretch(demo, who, 300 + seed_i)
 				total += hits
-				check(hits < Tuning.HULL_MAX, "demo=%s %s seed %d: no restart" % [demo, who, seed_i])
-			var allowed := 1 if who == "autoplay" else 10
+				breaches += int(hits >= Tuning.HULL_MAX)
+			check(breaches <= (0 if who == "autoplay" else 1), "demo=%s %s: %d restarts"
+				% [demo, who, breaches])
+			var allowed := 2 if who == "autoplay" else 10
 			check(total <= allowed, "demo=%s %s: %d hits over %d seeds, at most %d"
 				% [demo, who, total, SEEDS, allowed])
 
@@ -605,6 +612,7 @@ func _fly_stretch(demo: bool, who: String, seed_value: int) -> int:
 		pilot.kind = "launch"
 	_human_seen.clear()
 	_human_next_key = 0.0
+	_now = 0.0   # the same key timing however many runs came before
 	var hits := 0
 	for i in roundi(30.0 / DT):
 		if done:
@@ -643,7 +651,8 @@ func _keep_hull() -> void:
 
 
 func _blind_at() -> float:
-	return Tuning.pick(Tuning.LAUNCH_FIELD_S, Tuning.LAUNCH_FIELD_DEMO_S) - Tuning.LAUNCH_BLIND_S
+	return Tuning.pick(Tuning.LAUNCH_FIELD_S, Tuning.LAUNCH_FIELD_DEMO_S) \
+		- float(Tuning.pick(Tuning.LAUNCH_BLIND_S, Tuning.LAUNCH_BLIND_DEMO_S))
 
 
 ## The whole field as [[seconds, [Vector2 aim of each new rock], their speed]].

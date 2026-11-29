@@ -13,7 +13,7 @@ extends Mission
 ## tracked as hazards). Three hits restart the current phase from its start.
 ## Until the radio line "launch_predictor_off" ARRIVES, a dashed outline shows
 ## the TRUE position: "est. true position (tutorial only)".
-## For the field's last LAUNCH_BLIND_S Houston says the targeting telemetry is
+## For the field's last LAUNCH_BLIND_S (shorter in --demo) Houston says the targeting telemetry is
 ## going; when that line arrives the crosshair flickers and switches off.
 ## A player who has not steered at the first red crosshair is paused and told to
 ## move (LaunchMoveNow).
@@ -73,6 +73,7 @@ var _predictor_off_before: float = Tuning.pick(
 var _teach := LaunchTeach.new(GameState.demo_mode)
 var _climb_s: float = Tuning.pick(Tuning.LAUNCH_CLIMB_S, Tuning.LAUNCH_CLIMB_DEMO_S)
 var _field_s: float = Tuning.pick(Tuning.LAUNCH_FIELD_S, Tuning.LAUNCH_FIELD_DEMO_S)
+var _blind_s: float = Tuning.pick(Tuning.LAUNCH_BLIND_S, Tuning.LAUNCH_BLIND_DEMO_S)
 
 var _camera: Camera3D
 var _rocket_view: Node3D
@@ -374,10 +375,10 @@ func _process(delta: float) -> void:
 		"field":
 			_teach.update(_phase_t, _field, _rocket)
 			if Tuning.FEED_DELAY > 0.0 and not _predictor_line_sent \
-					and _phase_t >= _field_s - Tuning.LAUNCH_BLIND_S - _predictor_off_before:
+					and _phase_t >= _field_s - _blind_s - _predictor_off_before:
 				_predictor_line_sent = true
 				Link.radio("launch_predictor_off")   # the helper goes when it arrives
-			if not _targeting_line_sent and _phase_t >= _field_s - Tuning.LAUNCH_BLIND_S:
+			if not _targeting_line_sent and _phase_t >= _field_s - _blind_s:
 				_targeting_line_sent = true
 				Link.radio("launch_targeting_off")   # the crosshair goes when it arrives
 			if _phase_t >= _field_s:
@@ -487,7 +488,7 @@ func _update_reticle(shown: Vector2, delta: float) -> void:
 
 ## Before the blind stretch: has the player moved at the first red crosshair?
 func _watch_first_red() -> void:
-	if _phase != "field" or _phase_t >= _field_s - Tuning.LAUNCH_BLIND_S or _restart_in >= 0.0 \
+	if _phase != "field" or _phase_t >= _field_s - _blind_s or _restart_in >= 0.0 \
 			or HUD.is_teaching():
 		return
 	var moving := _last_axis != Vector2.ZERO or Link.in_flight_commands().any(
@@ -524,7 +525,7 @@ func _enter(phase: String) -> void:
 			_helper_on = true
 		"field":
 			Link.ramp_delay(Tuning.LAUNCH_DELAY_FIELD,
-				(_field_s - Tuning.LAUNCH_BLIND_S) * Tuning.LAUNCH_FIELD_RAMP_SHARE)
+				(_field_s - _blind_s) * Tuning.LAUNCH_FIELD_RAMP_SHARE)
 			Link.radio("launch_field")
 			_field.mode = "asteroids"
 			_field.hold_s = _teach.calm_s() if not _teach.finished() else 0.0
