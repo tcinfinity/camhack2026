@@ -99,7 +99,7 @@ func advance(dt: float) -> void:
 		t = float(_choice()["t"])
 	for cue in script_.cues_between(_cued, t):
 		if cue.has("line"):
-			_radio.show_line(RadioLines.text(cue["line"]), float(cue.get("late", Link.delay)))
+			_radio.show_line(RadioLines.text(cue["line"]), float(cue.get("late", Tuning.FEED_DELAY)))
 			Audio.sfx("packet")
 		else:
 			Audio.sfx(cue["sfx"])

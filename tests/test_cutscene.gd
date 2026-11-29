@@ -193,6 +193,22 @@ func test_every_cutscene_file_is_complete() -> void:
 	check(not Script_.load_id("first_solkin").data["pulses"].is_empty(), "and speaks in light")
 
 
+func test_cutscene_radio_is_as_late_as_the_feed() -> void:
+	Link.reset(5.0)  # commands are five seconds out; that is not the radio's delay
+	for f: float in [0.0, 2.0]:
+		Tuning.FEED_DELAY = f
+		var p := _open({"duration": 4.0, "radio": [{"t": 1.0, "line": "run_start"}]})
+		p.advance(1.5)
+		var tags := p.find_children("*", "Label", true, false).filter(
+				func(l: Label) -> bool: return l.text.contains("RECEIVED"))
+		check_eq(tags.size(), 1)
+		check(tags.size() == 1 and tags[0].text.contains("%.1fs LATE" % f), "feed delay %.1f" % f)
+		p.skip()
+		await tree.process_frame
+	Tuning.FEED_DELAY = 0.0
+	Link.reset(0.0)
+
+
 func test_the_settings_menu_holds_the_cutscene() -> void:
 	var menu: SettingsMenu = tree.root.find_child("SettingsMenu", true, false)
 	check(menu != null, "the Esc menu exists")
