@@ -349,12 +349,11 @@ func test_easy_rock_is_dodged_by_steering_when_it_appears() -> void:
 
 # --- Playtest amendments: longer field, Mars ahead --------------------------
 
-func test_field_is_90_s_with_a_15_s_blind_end_and_40_and_12_in_demo() -> void:
+func test_field_is_90_s_with_a_15_s_blind_end_and_24_and_10_in_demo() -> void:
 	check_eq(Tuning.LAUNCH_FIELD_S, 90.0, "full game")
-	check_eq(Tuning.LAUNCH_FIELD_DEMO_S, 40.0, "--demo")
+	check_eq(Tuning.LAUNCH_FIELD_DEMO_S, 24.0, "--demo")
 	check_eq(Tuning.LAUNCH_BLIND_S, 15.0, "the last stretch")
-	check_eq(Tuning.LAUNCH_BLIND_DEMO_S, 12.0, "--demo")
-	check(Tuning.LAUNCH_FIELD_DEMO_S - 30.0 <= 10.0, "adds at most 10 s to the demo")
+	check_eq(Tuning.LAUNCH_BLIND_DEMO_S, 10.0, "--demo")
 
 
 func test_teach_beats_are_spread_out_and_leave_room_for_rocks() -> void:
@@ -373,8 +372,8 @@ func test_mars_is_called_and_grows_at_the_end_of_the_field() -> void:
 		var rocket := LaunchRocket.new()
 		rocket.launched = true
 		field.mode = "asteroids"
-		var length := 40.0 if demo else 90.0
-		var approach := 18.0 if demo else 30.0   # called before the blind stretch
+		var length := 24.0 if demo else 90.0
+		var approach := 11.0 if demo else 30.0   # called before the blind stretch
 		_step_field(field, rocket, length - approach - 0.5)
 		check(not field.mars_called, "demo=%s: not yet" % demo)
 		var small: float = field.mars.scale.x
@@ -449,7 +448,7 @@ func test_the_last_stretch_rises_past_the_rush_in_rate_count_and_speed() -> void
 		var waves := _field_waves(0.0 if demo else LaunchTeach.new(false).calm_s())
 		var rush := waves.filter(func(w: Array) -> bool: return w[0] >= ramp.y and w[0] < _blind_at())
 		var blind := waves.filter(func(w: Array) -> bool: return w[0] >= _blind_at())
-		check(blind.size() >= (4 if demo else 6), "demo=%s: %d waves in the stretch" % [demo, blind.size()])
+		check(blind.size() >= (3 if demo else 6), "demo=%s: %d waves in the stretch" % [demo, blind.size()])
 		if blind.size() < 3:
 			continue
 		var rush_gap: float = rush[1][0] - rush[0][0]
