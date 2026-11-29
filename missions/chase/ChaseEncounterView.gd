@@ -17,7 +17,7 @@ const ROVER_MID_M := 1.0
 const SHOTS := {
 	"drive": Vector3(Tuning.RUN_CAM_HEIGHT, Tuning.RUN_CAM_BACK, Tuning.RUN_CAM_LOOK_AHEAD),
 	"look": Vector3(8.0, 9.0, 8.0),
-	"chase": Vector3(9.0, 28.0, 10.0),   # far back: the Echo is between it and the rover
+	"chase": Vector3(7.5, 23.0, 2.0),    # back enough: the Echo is between it and the rover
 }
 const SHOT_OF := {"approach": "drive", "stop": "drive", "look": "look", "charge": "look",
 	"chase": "chase"}

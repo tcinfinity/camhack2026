@@ -26,7 +26,7 @@ const EncounterRules := preload("res://missions/chase/ChaseEncounterRules.gd")
 const EncounterView := preload("res://missions/chase/ChaseEncounterView.gd")
 const Prompt := preload("res://missions/chase/ChasePrompt.gd")
 const ChaseWarm := preload("res://missions/chase/ChaseWarm.gd")
-const HINTS := "A/D lane · W/S speed · SPACE jump · 1 2 3 missile\nIt follows your tracks: steer out late"
+const HINTS := "A/D lane · W/S speed · SPACE jump · 1 2 3 missile"
 const INPUT_COMMANDS := {"move_left": "lane_left", "move_right": "lane_right", "primary": "jump",
 	"move_up": "speed_up", "move_down": "slow_down"}
 const CUE_LEAVE_S := 0.6       # aim for the lane change to act this long before the blast
@@ -45,8 +45,8 @@ const BEATS := {
 	"chase": ["TURN IT ROUND", "chase_reverse"],
 }
 const AHEAD_LINE_S := 0.8
-const HELD_HINTS := "DRIVE HELD BY HOUSTON\nYour commands queue but do not drive"
-const REVERSE_HINTS := "A/D lane · W/S speed · SPACE jump · 1 2 3 missile\nIt is behind you, and gaining"
+const APPROACH_HINTS := "A/D lane · SPACE jump"
+const HELD_HINTS := "DRIVE HELD BY HOUSTON"
 const AUTOPLAY_DODGE_M := 9.0
 const AUTOPLAY_CLEAR_M := 45.0     # road before the impact that it wants free of rocks
 # Back to the marked lane between these many seconds before it must leave it.
@@ -113,7 +113,6 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(prompt)
-	speed_prompt.y = 0.28
 	layer.add_child(speed_prompt)
 	if encounter:
 		_start_encounter()
@@ -210,9 +209,10 @@ func _process(delta: float) -> void:
 		if cue == "steer" and _said_clear != _strike["id"]:
 			_said_clear = _strike["id"]
 			Link.radio("chase_clear_lane")
-	_update_hud(cue)
+	_update_hud()
 	_update_prompt(cue)
 	_update_speed_prompt()
+	_one_instruction(cue)
 	if seen_outcome != "":
 		_wrap_up(delta)
 
@@ -281,7 +281,7 @@ func _on_shown(s: Dictionary, _ids: Array) -> void:
 	if did["destroyed"]:
 		_end("destroyed")
 	elif did["pursuer_hit"]:
-		HUD.notify("HIT · IT IS STILL COMING", "pickup", 4.0, "It is projecting copies: only the real one counts")
+		HUD.notify("HIT · IT IS STILL COMING", "pickup", 3.0)
 		Link.radio("chase_hit")
 		Link.radio("chase_copies")
 	else:
@@ -315,23 +315,10 @@ func _end(how: String) -> void:
 	Link.radio("chase_" + how)
 
 
-func _update_hud(cue: String) -> void:
+## Facts only: what to do is said in the centre of the screen.
+func _update_hud() -> void:
 	var shown := _shown()
-	var detail := "Press 1, 2 or 3 to call a missile"
-	if seen_outcome != "":
-		detail = "The chase is over"
-	elif _phase != "chase":
-		detail = "Something on the track ahead" if _phase == "approach" \
-			else "DRIVE HELD · commands are not moving the rover"
-	elif cue == "stay":
-		detail = "Stay in lane %d so it follows you" % (_strike["lane"] + 1)
-	elif cue == "steer":
-		detail = "STEER OUT OF LANE %d NOW" % (_strike["lane"] + 1)
-	elif cue == "clear":
-		detail = "Clear. Watch it land"
-	elif interceptor.missiles == 0:
-		detail = "No missiles left"
-	HUD.set_objective("CHASE · MISSILES %d" % interceptor.missiles, detail,
+	HUD.set_objective("CHASE · MISSILES %d" % interceptor.missiles, "",
 		clampf((rules.time - Tuning.FEED_DELAY) / rules.limit, 0.0, 1.0),
 		_echo_line(shown))
 	HUD.set_status({"hull": shown["hull"], "hull_max": Tuning.HULL_MAX,
@@ -379,6 +366,22 @@ func _update_speed_prompt() -> void:
 		speed_prompt.show_prompt("")
 
 
+## One thing to read at a time: getting out beats speeding up, which beats the
+## rest of the strike prompt. The key list gives way to either, and both wait
+## while the teach card is up.
+func _one_instruction(cue: String) -> void:
+	var teaching := HUD.is_teaching()
+	var speed := speed_prompt.title != "" and cue != "steer"
+	speed_prompt.visible = speed and not teaching
+	prompt.visible = not speed and not teaching
+	if seen_outcome != "":
+		return
+	var keys := HINTS
+	if variant == "encounter" and _phase != "chase":
+		keys = APPROACH_HINTS if _phase == "approach" else HELD_HINTS
+	HUD.set_hints("" if teaching or speed or prompt.title != "" else keys)
+
+
 ## Seconds before the blast shows that the steering key should be pressed: it
 ## acts after d, and the countdown runs f behind Mars.
 func _due() -> float:
@@ -396,7 +399,7 @@ func _start_encounter() -> void:
 	_phase = "approach"
 	_ready_at = INF
 	interceptor.keys = false
-	HUD.set_hints("A/D lane · SPACE jump")
+	HUD.set_hints(APPROACH_HINTS)
 
 
 ## Moves the screen and Houston on as the feed reaches each phase.
@@ -414,7 +417,6 @@ func _follow_encounter() -> void:
 			Link.radio(BEATS[phase][1])
 		if phase == "stop":
 			HUD.set_hints(HELD_HINTS)
-			HUD.notify("DRIVE HELD", "hazard", 4.0, "Houston has stopped the rover")
 		elif phase == "chase":
 			_turned_round(shown)
 
@@ -423,7 +425,7 @@ func _turned_round(shown: Dictionary) -> void:
 	_view.add_hazards(rules.hazards)
 	interceptor.keys = true
 	_ready_at = Link.now + READY_LINE_S * 0.5
-	HUD.set_hints(REVERSE_HINTS)
+	HUD.set_hints(HINTS)
 	HUD.notify("NO WEAPONS ABOARD", "hazard", 4.0, "Earth is readying an interceptor")
 	# The commands sent while held did nothing: count only those still on the way.
 	_lane = int(shown["lane"])

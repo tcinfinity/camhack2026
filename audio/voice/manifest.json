@@ -595,11 +595,11 @@
 	},
 	{
 		"file": "radio_chase_teach.mp3",
-		"hash": "f96caa9e8299",
+		"hash": "35070aa60fd2",
 		"id": "radio:chase_teach",
 		"role": "control",
-		"speak": "Press 1, 2 or 3 to call a missile onto that lane. It takes nine seconds, so call it early, lead the Echo there, then get out.",
-		"text": "Press 1, 2 or 3 to call a missile onto that lane. It takes nine seconds, so call it early, lead the Echo there, then get out.",
+		"speak": "Press 1, 2 or 3 to call a missile on that lane. Nine seconds.",
+		"text": "Press 1, 2 or 3 to call a missile on that lane. Nine seconds.",
 		"voiced_by": "kokoro:am_michael|0.95"
 	},
 	{
