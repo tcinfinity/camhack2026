@@ -5,6 +5,8 @@ extends Node
 ## Main adds one ahead of the chase; Chase calls finish().
 
 const PURSUER := preload("res://art/enemies/pursuer.tscn")
+const EchoLook := preload("res://missions/chase/EchoLook.gd")
+const StrikeColumn := preload("res://missions/chase/ChaseStrikeColumn.gd")
 const DRAWN_FRAMES := 10       # then the off-screen scene is thrown away
 
 static var _task := -1
@@ -58,7 +60,13 @@ func _draw_once() -> void:
 	sun.shadow_enabled = true
 	sun.rotation_degrees = Vector3(-40.0, 30.0, 0.0)
 	_view.add_child(sun)
-	_view.add_child(PURSUER.instantiate())
+	var echo := PURSUER.instantiate()
+	_view.add_child(echo)
+	EchoLook.real(echo)
+	var fake := PURSUER.instantiate()
+	_view.add_child(fake)
+	EchoLook.copy(fake, 3)
+	StrikeColumn.spawn(_view, Vector3.ZERO).set_progress(0.1)
 	_view.add_child(ChaseStrikeMarker.new(Tuning.RUN_LANE_WIDTH, Tuning.CHASE_BLAST_HALF_M * 2.0))
 	# Posed part-way through, so they hold still and every part is visible.
 	ChaseBlast.spawn(_view, Vector3.ZERO).set_progress(0.1)

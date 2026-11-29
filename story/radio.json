@@ -65,7 +65,7 @@
 	"chase_stop": {"text": "We're stopping the rover. Hold still while we take a look.", "audio": ""},
 	"chase_charge": {"text": "It's coming straight at you!", "audio": ""},
 	"chase_reverse": {"text": "Turn it round! Go back the way you came!", "audio": ""},
-	"chase_teach": {"text": "Press 1, 2 or 3 to call a missile onto that lane. It takes nine seconds, so call it early, lead the Echo there, then get out.", "audio": ""},
+	"chase_teach": {"text": "Press 1, 2 or 3: missile on that lane. Nine seconds.", "audio": ""},
 	"chase_unarmed": {"text": "You've got no weapons, so keep driving.", "audio": ""},
 	"chase_interceptor_ready": {"text": "Interceptor's ready. Mark its lane, then get clear.", "audio": ""},
 	"chase_missile_away": {"text": "Missile away, nine seconds.", "audio": ""},

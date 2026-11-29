@@ -5,12 +5,14 @@ extends Node3D
 
 const ROVER := preload("res://art/rover.tscn")
 const HAZARDS := {"rock": preload("res://art/rock.tscn"), "crack": preload("res://art/lava_crack.tscn")}
-const Ghost := preload("res://bosses/Ghost.gd")
+const EchoLook := preload("res://missions/chase/EchoLook.gd")
+const StrikeColumn := preload("res://missions/chase/ChaseStrikeColumn.gd")
 const PURSUER := preload("res://art/enemies/pursuer.tscn")
-const CAM_HEIGHT := 9.0        # high and far back, so the Echo is in shot
-const CAM_BACK := 25.0
-const CAM_LOOK_AHEAD := 10.0
+const CAM_HEIGHT := 7.5        # high and back far enough that the Echo is in shot
+const CAM_BACK := 21.0
+const CAM_LOOK_AHEAD := 2.0
 const CHANGE_LANE_MPS := 9.0
+const COLUMN_CARRY := 0.85     # a strike's dust trails the chase this much of its pace
 ## The Echo's bracket: chest high and shallow, so it ends at its feet and stays
 ## clear of Houston's subtitle.
 const ECHO_BOX := Vector3(1.6, 2.2, 0.4)
@@ -29,6 +31,7 @@ var _camera := Camera3D.new()
 var _guides := RunLaneGuides.new()
 var _markers := RunMarkers.new()
 var _scenery := ChaseScenery.new()
+var _columns: Array[Node3D] = []   # strike dust still in the air
 var _dust: RunDust
 var _fakes: Array[Node3D] = []
 var _pulse := ChaseProximity.new()
@@ -62,6 +65,7 @@ func build(hazards: Array[Dictionary]) -> void:
 	add_child(rover)
 	pursuer = _make_pursuer()
 	add_child(pursuer)
+	EchoLook.real(pursuer)
 	echo_mark.position.y = CHEST_M
 	pursuer.add_child(echo_mark)
 	_echo_track = HUD.track(echo_mark, "hazard", "ECHO", {"size": ECHO_BOX})
@@ -111,7 +115,9 @@ func update(shown: Dictionary, delta: float) -> void:
 	var down: bool = shown["outcome"] == "destroyed"
 	pursuer.rotation.z = 1.4 if down else 0.0
 	if not driving_off:
+		var was := _camera.position.z
 		_aim_camera(pos.x, d, shown, delta)
+		_carry_columns((_camera.position.z - was) * COLUMN_CARRY)
 	var echo_at := _echo_m(shown)
 	if down and echo_tracked():   # the wreck drops out of shot, past the subtitle
 		HUD.untrack(_echo_track)
@@ -131,13 +137,21 @@ func update(shown: Dictionary, delta: float) -> void:
 				fake.position.x = x
 			_place_echo(fake, x, echo_at, delta)
 			_gait(fake, _echo_gait(shown), _echo_speed(shown))
-			Ghost.apply(fake, GameState.camera_tier)
+			EchoLook.copy(fake, GameState.camera_tier)
 	if not driving_off:
 		_guides.update(d)
 		_markers.update(shown)
 	_scenery.follow(d)
 	_dust.follow(rover.position, float(shown["speed"]), not driving_off and pos.y > 0.15)
 	_shake.apply(_camera, delta, feed == null or feed.glitch.can_glitch())
+
+
+func _carry_columns(dz: float) -> void:
+	for i in range(_columns.size() - 1, -1, -1):
+		if is_instance_valid(_columns[i]):
+			_columns[i].position.z += dz
+		else:
+			_columns.remove_at(i)
 
 
 ## Eased: from the speed it had, ever faster.
@@ -192,6 +206,7 @@ func incoming(shot_id: int, seconds_left: float) -> void:
 func strike_landed(lane: int, at: float, hit: bool, destroyed: bool) -> void:
 	var blast := ChaseBlast.spawn(feed.world, on_road(lane, at), feed.glitch)
 	blast.shake.connect(_shake.add)
+	_columns.append(StrikeColumn.spawn(feed.world, on_road(lane, at), feed.glitch))
 	_play("blast")
 	if hit:
 		var struck := ChaseHit.spawn(feed.world, pursuer.position, destroyed, feed.glitch)
