@@ -1,6 +1,8 @@
-# Rigged martian: licence UNCONFIRMED
+# Rigged martian
 
-Do not merge or ship these files until the owner confirms we may use them.
+Timothy confirmed on 2026-12-26 that the model is open source and we may use it.
+Still to add here: the licence's name and a link to where it came from, which most
+open licences ask for.
 
 - Source: `martian3D.unitypackage` (not in git), folder `Assets/Codersan/AlienMonster/`.
   The package holds no licence text and its readme covers Unity setup only.

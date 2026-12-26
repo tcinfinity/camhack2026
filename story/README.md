@@ -54,14 +54,10 @@ model once.
 
 ## Voices
 
-The voices are Kokoro-82M (Apache-2.0), recorded on your own machine. Each role
-has one setting, in the `roles` table of `class Kokoro` in
-`tools/voice_backends.py`:
+Who speaks for each role, and how to change it, is in `tools/voice_refs/README.md`:
+Kokoro today, with free Houston-accent voices, ElevenLabs or your own recording a
+one-line change away.
 
-| Role | Who | Voice | Speed |
-|---|---|---|---|
-| `control` | Houston | `am_michael` | 0.95 |
-| `narrator` | titles and story cards | `bf_emma` | 0.92 |
-| `solkin` | the Martians | `am_onyx` | 0.8 |
-
-Change a voice or speed there and run `tools/voice.sh`: it re-records that role.
+To record lines yourself, run `tools/record.sh`. It opens a page that shows each
+line, records it from the microphone and puts it in the game. `tools/voice.sh`
+leaves those lines alone, and lists them as "retake" if their words change.

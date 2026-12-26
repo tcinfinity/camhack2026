@@ -144,7 +144,7 @@ class Qwen:
     same person. The clips were made by the VoiceDesign model from the words in
     tools/voice_refs/README.md; add a .wav there to add a voice."""
 
-    uv = ["--python", "3.12", "--with", "mlx-audio", "--with", "soundfile"]
+    uv = ["--python", "3.12", "--with", "mlx-audio", "--with", "soundfile", "--with", "brotli>=1.2"]
     MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"
     REFS = pathlib.Path(__file__).resolve().parent / "voice_refs"
     # What the clips say; the model needs the words as well as the sound.
