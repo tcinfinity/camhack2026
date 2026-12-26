@@ -1,10 +1,10 @@
 {
-	"cs_silence_site": {"text": "This is it. Every bad signal we've chased comes from down there.", "audio": ""},
-	"cs_silence_held": {"text": "I can see the Solkin. It's holding them right under the mountain.", "audio": ""},
-	"cs_silence_voice": {"text": "It's playing our own voices back at us. We're calling it the Silence.", "audio": ""},
-	"cs_silence_go": {"text": "You've got everything Earth could send. Go and bring them home.", "audio": ""},
-	"cs_epi_free": {"text": "The Silence is down, and the Solkin are walking free.", "audio": ""},
-	"cs_epi_link": {"text": "Hear that? The whole link's clean. Still late, but that's only the distance.", "audio": ""},
-	"cs_epi_thanks": {"text": "Hang on, there's more coming through. They sent it before they left.", "audio": ""},
-	"cs_epi_end": {"text": "You're very welcome. Last Signal, this is Houston, signing off.", "audio": ""}
+	"cs_silence_site": {"text": "This is the source. Every bad signal we've had came from down there.", "audio": ""},
+	"cs_silence_held": {"text": "I can see Solkin under the mountain. It's holding them.", "audio": ""},
+	"cs_silence_voice": {"text": "It's sending our own voices back to us. Somebody here called it the Silence, and it stuck.", "audio": ""},
+	"cs_silence_go": {"text": "That's everything Earth can send you. Go and bring them home.", "audio": ""},
+	"cs_epi_free": {"text": "The Silence is down. The Solkin are free, they're walking out.", "audio": ""},
+	"cs_epi_link": {"text": "Listen to that. Clean link. Still late, but that's just distance.", "audio": ""},
+	"cs_epi_thanks": {"text": "Wait one, there's more coming through. They sent this before they left.", "audio": ""},
+	"cs_epi_end": {"text": "You're welcome. Houston out.", "audio": ""}
 }

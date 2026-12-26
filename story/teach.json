@@ -1,9 +1,9 @@
 {
-	"delay": {"text": "See that number? It's how long our signals take to reach you. The further out you go, the bigger it gets."},
-	"packet_line": {"text": "This is your link. Your commands go out to the ship along it, and its telemetry comes back."},
-	"status_light": {"text": "Watch this strip. Each command you send turns red while it's on its way, yellow once the ship has it, and green when you can see it happen."},
-	"queue": {"text": "Your view is live, but your commands aren't. So each one waits here until the ship has it."},
-	"reticle": {"text": "This crosshair shows where your commands will take the ship. It's white while you hold still, yellow while the ship is on its way and green once it's there. If it turns red, there's an asteroid in the way."},
-	"rock_ahead": {"text": "There's a rock ahead. Steer early with W A S D, because your command takes a moment to arrive.", "speak": "There's a rock ahead. Steer early with W, A, S, and D, because your command takes a moment to arrive."},
-	"demo": {"text": "That's how late your commands arrive. So steer early, and watch the crosshair to see where you'll end up."}
+	"delay": {"text": "That number's the delay. It's how long a command takes to reach the ship, and it grows as the ship gets further out."},
+	"packet_line": {"text": "This is the link. Commands go up along it, telemetry comes back."},
+	"status_light": {"text": "Each command you send shows up here. Red is on its way, yellow means the ship has it, green means you can see it happen."},
+	"queue": {"text": "The picture's live. Your commands aren't. They wait here until the ship gets them."},
+	"reticle": {"text": "The crosshair is where your commands will put the ship. White, it's holding still. Yellow, it's on the way. Green, it's there. Red means there's a rock in that spot."},
+	"rock_ahead": {"text": "Rock ahead. Steer early with W A S D, it takes a moment to get there.", "speak": "Rock ahead. Steer early with W, A, S, and D. It takes a moment to get there."},
+	"demo": {"text": "That's how late your commands are. Steer early and watch the crosshair."}
 }

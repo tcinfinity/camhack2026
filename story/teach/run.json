@@ -1,4 +1,4 @@
 {
-	"run_aim": {"text": "That big one is aimed at where you're going to be, and changing lane won't help. Press W to speed up or S to slow down, away from the flashing ring."},
-	"run_fire": {"text": "You are armed. Press F to fire at the rock ahead in your lane. The shot goes through the Link, so it lands late. Fire early, and lead anything that moves."}
+	"run_aim": {"text": "The big one's aimed at where you're going to be. Changing lane won't help. Press W to speed up or S to slow down, out of the flashing ring."},
+	"run_fire": {"text": "The cannon's live. Press F to fire at the rock ahead in your lane. The shot's late like everything else, so fire early."}
 }
