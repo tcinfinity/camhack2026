@@ -183,7 +183,7 @@ func _trigger(item: Dictionary, rover: RunRover, seconds: float) -> void:
 	var name_text := "LAVA BOMB" if item["type"] == "lava_bomb" else "IMPACT"
 	var label := "BIG IMPACT · W OR S" if item["aim"] else "%s · LANE %d" % [name_text, lane + 1]
 	item["track"] = HUD.track(body, "falling_rock", label, {
-		"shadow": shadow, "lane": (1 if item["aim"] else lane) + 1, "impact_at": item["impact_at"],
+		"shadow": shadow, "lane": (Tuning.RUN_PAD_LANE if item["aim"] else lane) + 1, "impact_at": item["impact_at"],
 	})
 	update_view()
 

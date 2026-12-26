@@ -175,7 +175,7 @@ func _lay_trenches(from: float, seconds: float) -> void:
 	var at := from + Tuning.ECHO_TRENCH_FIRST_M
 	var i := 0
 	while at < end:
-		var trench := {"lane": Tuning.ECHO_TRENCH_LANES[i % Tuning.ECHO_TRENCH_LANES.size()],
+		var trench := {"lane": Tuning.RUN_PAD_LANE + Tuning.ECHO_TRENCH_LANES[i % Tuning.ECHO_TRENCH_LANES.size()],
 			"at": at, "length": Tuning.ECHO_TRENCH_LENGTH_M}
 		hurler.trenches.append(trench)
 		at += Tuning.ECHO_TRENCH_EVERY_M

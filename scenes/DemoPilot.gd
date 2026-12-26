@@ -20,7 +20,7 @@ var kind := ""          # "launch" | "run"
 var _phase := "wait"    # wait -> hold -> released -> flying
 var _phase_t := 0.0
 # run
-var _lane := 1
+var _lane := 1   # set to the rover's as a run starts
 var _handled := {}
 
 
@@ -100,6 +100,8 @@ func _launch_steer() -> void:
 
 func _run_step() -> void:
 	var rover: RunRover = mission.true_rover()
+	if _handled.is_empty():
+		_lane = rover.lane
 	var all: Array[Dictionary] = mission.hazards()
 	var ghost := RunRover.from_state(rover.get_true_state(), rover.level, rover.end_distance)
 	for i in roundi(Link.delay / 0.05):

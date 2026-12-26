@@ -11,9 +11,11 @@ extends MeshInstance3D
 ## Deeper than the HUD cyan: the feed's tonemap and glow wash bright cyan to
 ## white at the higher camera tiers.
 const CYAN := Color("2fb8c4")
+const ON_SNOW := Color("0b3f5c")   # cyan is lost on snow
 const LIFT := 0.04            # metres above the road
 
 var level: RunLevel
+var colour := CYAN
 
 var _mesh := ImmediateMesh.new()
 
@@ -46,7 +48,7 @@ func update(shown: float) -> void:
 		var d1 := minf(d + Tuning.RUN_GUIDE_DASH_M, to)
 		if d1 > d0:
 			for x in line_xs():
-				var outer := absf(x) > Tuning.RUN_LANE_WIDTH
+				var outer := absf(x) > (Tuning.RUN_LANES - 1) * Tuning.RUN_LANE_WIDTH * 0.5
 				_dash(x, d0, d1, shown, Tuning.RUN_GUIDE_EDGE_ALPHA if outer else 1.0)
 				any = true
 		d += period
@@ -85,8 +87,8 @@ static func tier_scale() -> float:
 func _dash(x: float, d0: float, d1: float, shown: float, strength: float) -> void:
 	var widths: Array[float] = Tuning.RUN_GUIDE_TIER_WIDTH
 	var w := Tuning.RUN_GUIDE_WIDTH_M * 0.5 * widths[clampi(GraphicsSettings.look_tier(GameState.camera_tier), 1, widths.size()) - 1]
-	var a0 := Color(CYAN, alpha_at(d0 - shown) * strength)
-	var a1 := Color(CYAN, alpha_at(d1 - shown) * strength)
+	var a0 := Color(colour, alpha_at(d0 - shown) * strength)
+	var a1 := Color(colour, alpha_at(d1 - shown) * strength)
 	var p0 := Vector3(x, RunTerrain.height(level, x, d0) + LIFT, -d0)
 	var p1 := Vector3(x, RunTerrain.height(level, x, d1) + LIFT, -d1)
 	var verts := [p0 + Vector3(-w, 0, 0), p0 + Vector3(w, 0, 0), p1 + Vector3(w, 0, 0),

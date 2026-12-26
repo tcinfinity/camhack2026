@@ -4,11 +4,11 @@ extends RefCounted
 ## Commands arrive from Link (already delayed) through apply(); step() runs once
 ## per physics tick. Earth never sees this directly, only its snapshots.
 
-var lane := 1
+var lane := Tuning.RUN_PAD_LANE
 var speed_step := Tuning.RUN_START_STEP
 var speed := Tuning.RUN_SPEEDS[Tuning.RUN_START_STEP]
 var distance := 0.0          # metres along the road
-var x := 0.0                 # sideways offset; lane 1 is 0
+var x := 0.0                 # sideways offset; the middle lane is 0
 var jump_height := 0.0
 var hull := Tuning.HULL_MAX
 ## The rover stops here (the mine entrance).
@@ -29,6 +29,9 @@ var bank_armed := false
 ## RETURN drives this far to extraction; return_at is that distance, -1 before.
 var return_m := Tuning.RUN_RETURN_M
 var return_at := -1
+
+## Obstacles passed in a row without a hit (endless runs, RunDifficulty.streak_bonus).
+var streak := 0
 
 var _air_time := -1.0        # seconds since take-off; negative on the ground
 
@@ -120,6 +123,7 @@ func road_height() -> float:
 
 ## One hit on the hull.
 func damage() -> void:
+	streak = 0
 	if shield:
 		shield = false
 		return
@@ -167,6 +171,7 @@ func get_true_state() -> Dictionary:
 		"lane": lane, "speed": speed, "speed_step": speed_step,
 		"distance": distance, "hull": hull, "powerup": powerup, "shield": shield,
 		"boost_left": boost_left, "return_at": return_at, "bank_armed": bank_armed,
+		"streak": streak,
 	}
 	if battery_max > 0.0:
 		state["battery"] = battery / battery_max

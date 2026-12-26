@@ -19,6 +19,9 @@ extends RefCounted
 ## clouds only appear from the levels in Tuning.RUN_DIFF_LAVA. Aimed asteroids
 ## never fall on the Polar Rim: its ice would hold back the speed order.
 ##
+## The pools are written for three lanes. On a five-lane road (Tuning.RUN_LANES)
+## each chunk is spread over all five (_widen).
+##
 ## next_chunk() returns that chunk placed on the road: {id, start, length,
 ## slope, hazards, events, patches, pads} with absolute distances.
 
@@ -42,6 +45,7 @@ var run_seed := 0
 ## Chunk ids to lay first, in order (--present's run: every lesson's hazard).
 var script_ids: Array = []
 var _extra := RandomNumberGenerator.new()   # added rocks: level 0 draws nothing
+var _wide := RandomNumberGenerator.new()    # five lanes: which ones a row takes
 
 
 func _init(site: String, seed_n: int, level_n := 0) -> void:
@@ -57,6 +61,7 @@ func _init(site: String, seed_n: int, level_n := 0) -> void:
 	difficulty = level_n
 	_rng.seed = seed_n
 	_extra.seed = seed_n + 1
+	_wide.seed = seed_n + 2
 	_pad_gap = _next_pad_gap()
 
 
@@ -85,6 +90,8 @@ func next_chunk() -> Dictionary:
 		"pads": [] as Array[float],
 	}
 	_add_rock(chunk, def)
+	if Tuning.RUN_LANES > Tuning.RUN_LANES_BASE:
+		_widen(chunk)
 	if def.has("pad"):
 		var at := distance + float(def["pad"])
 		chunk["pads"].append(at)
@@ -184,8 +191,60 @@ func _add_rock(chunk: Dictionary, def: Dictionary) -> void:
 		at += 5.0
 	if spots.is_empty():
 		return
-	chunk["hazards"].append({"type": "rock", "lanes": [_extra.randi() % Tuning.RUN_LANES],
+	chunk["hazards"].append({"type": "rock", "lanes": [_extra.randi() % Tuning.RUN_LANES_BASE],
 		"at": chunk["start"] + spots[_extra.randi() % spots.size()]})
+
+
+## Spreads a three-lane chunk over five lanes: cracks still cross the whole road,
+## a row of rocks or bombs fills more of it, and soil and ice move to their side.
+func _widen(chunk: Dictionary) -> void:
+	for entry: Dictionary in chunk["hazards"] + chunk["events"]:
+		if not entry.has("lanes") and int(entry.get("lane", -1)) < 0:
+			continue   # aimed at the rover, or from one side
+		var count: int = entry["lanes"].size() if entry.has("lanes") else 1
+		entry.erase("lane")
+		entry["lanes"] = range(Tuning.RUN_LANES) if count >= Tuning.RUN_LANES_BASE else _wide_row(count)
+	for entry: Dictionary in chunk["patches"]:
+		entry["lane"] = _wide_lane(int(entry["lane"]))
+	for entry: Dictionary in chunk["surfaces"]:
+		var lanes := []
+		for lane: Variant in entry.get("lanes", [entry.get("lane", 1)]):
+			lanes.append_array([[0, 1], [2], [3, 4]][int(lane)])
+		entry.erase("lane")
+		entry["lanes"] = lanes
+
+
+## Lanes a row takes: two for one of three, three (from the top levels on, four)
+## for two of three, always with a free lane within RUN_WIDE_REACH of any lane.
+func _wide_row(count: int) -> Array:
+	var want := 2 if count <= 1 else (4 if level_here() >= Tuning.RUN_DIFF_MAX_LEVEL else 3)
+	var rows := wide_rows(want)
+	return rows[_wide.randi() % rows.size()].duplicate()
+
+
+## Every fair way to block `count` lanes of the road.
+static func wide_rows(count: int) -> Array:
+	var out := []
+	for mask in 1 << Tuning.RUN_LANES:
+		var lanes := range(Tuning.RUN_LANES).filter(func(l: int) -> bool: return mask & (1 << l))
+		if lanes.size() == count and row_is_fair(lanes):
+			out.append(lanes)
+	return out
+
+
+## A free lane is never more than RUN_WIDE_REACH lanes away.
+static func row_is_fair(blocked: Array) -> bool:
+	return range(Tuning.RUN_LANES).all(func(from: int) -> bool:
+		return range(Tuning.RUN_LANES).any(func(to: int) -> bool:
+			return to not in blocked and absi(to - from) <= Tuning.RUN_WIDE_REACH))
+
+
+## A lane of the pools (0 left, 1 middle, 2 right) on the wide road.
+func _wide_lane(lane: int) -> int:
+	if lane == 1:
+		return Tuning.RUN_PAD_LANE
+	var beside := 1 if _wide.randf() < Tuning.RUN_WIDE_PATCH_BESIDE else 0
+	return beside if lane == 0 else Tuning.RUN_LANES - 1 - beside
 
 
 ## Distance to the next pad. Chosen low enough that the chunk it lands after

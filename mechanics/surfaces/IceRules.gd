@@ -27,7 +27,7 @@ static func notice_lead(d: float, f: float) -> float:
 
 ## The fastest the rover can drive on a prospecting road.
 static func top_speed() -> float:
-	return Tuning.RUN_SPEEDS.max() * Tuning.RUN_SLOPE_DOWN_MULT * Tuning.RUN_SPEED_MULT_MAX
+	return Tuning.RUN_SPEEDS.max() * Tuning.RUN_SLOPE_DOWN_MULT * RunDifficulty.speed_mult(INF, Tuning.RUN_DIFF_MAX_LEVEL)
 
 
 ## The fairness rule: hazards (in any lane) on a patch or within

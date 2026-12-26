@@ -12,7 +12,7 @@ extends RefCounted
 
 const SLICE_M := 1.0          # grid spacing along the road
 const FINE_M := 0.3           # grid spacing across the track and its edge
-const FINE_REACH_M := 7.2     # fine columns out to this |x|
+const FINE_PAST_EDGE_M := 2.7 # fine columns out to this far past the outer lane
 ## Coarser ground columns beyond, as |x| in metres. About 1.5 m apart out to
 ## 44 m so the craters there keep their rims, denser again between 44 and 110 m
 ## where the terraced canyon walls rise.
@@ -41,7 +41,7 @@ static func build(from: float, to: float, level: RunLevel) -> MeshInstance3D:
 
 
 static func key(from: float, to: float, level: RunLevel) -> String:
-	return "%s|%.1f|%.1f|%.1f" % [level.name, level.length, from, to]
+	return "%s|%d|%.1f|%.1f|%.1f" % [level.name, Tuning.RUN_LANES, level.length, from, to]
 
 
 static func cached(from: float, to: float, level: RunLevel) -> ArrayMesh:
@@ -109,12 +109,14 @@ static func _noise_texture(as_normal: bool) -> NoiseTexture2D:
 ## x of every grid column, left to right.
 static func columns() -> PackedFloat32Array:
 	var xs := PackedFloat32Array()
-	for gx in range(GROUND_XS.size() - 1, -1, -1):
-		xs.append(-GROUND_XS[gx])
-	var n := ceili(FINE_REACH_M / FINE_M)
+	var reach := Tuning.RUN_LANES * Tuning.RUN_LANE_WIDTH * 0.5 + FINE_PAST_EDGE_M
+	var ground := Array(GROUND_XS).filter(func(gx: float) -> bool: return gx > reach + 1.0)
+	for gx in range(ground.size() - 1, -1, -1):
+		xs.append(-ground[gx])
+	var n := ceili(reach / FINE_M)
 	for i in range(-n, n + 1):
-		xs.append(i * FINE_REACH_M / n)
-	for gx in GROUND_XS:
+		xs.append(i * reach / n)
+	for gx: float in ground:
 		xs.append(gx)
 	return xs
 

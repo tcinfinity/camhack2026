@@ -23,15 +23,29 @@ func after() -> void:
 func test_the_first_run_is_untouched_and_the_level_rises_slowly() -> void:
 	check_eq(RunDifficulty.level("deep_canyon"), 0, "first run")
 	check_eq(RunDifficulty.level("polar_rim"), 0, "first run, even on a hard site")
-	var last := 0
-	for runs in range(1, 20):
+	for site in SITES:
+		var last := 0
+		for runs in range(1, 20):
+			GameState.story["surface_runs"] = runs
+			var now := RunDifficulty.level(site)
+			check(now >= maxi(last, 1), "%s run %d: %d then %d" % [site, runs + 1, last, now])
+			check(last == 0 or now - last <= 1, "%s run %d: %d then %d" % [site, runs + 1, last, now])
+			check(now <= Tuning.RUN_DIFF_MAX_LEVEL, "capped")
+			last = now
+
+
+func test_the_number_on_the_globe_is_how_hard_the_site_is() -> void:
+	var by_danger := SITES.duplicate()
+	by_danger.sort_custom(func(a: String, b: String) -> bool:
+		return SiteCatalog.site(a)["danger"] < SiteCatalog.site(b)["danger"])
+	check_eq(by_danger, ["deep_canyon", "plains_of_dust", "polar_rim", "ash_ridge"], "easiest first")
+	check_eq(int(SiteCatalog.site("deep_canyon")["danger"]), 1, "the first site is the easiest")
+	for runs: int in [1, 6, 20]:
 		GameState.story["surface_runs"] = runs
-		var now := RunDifficulty.level("deep_canyon")
-		check(now >= maxi(last, 1) and now - last <= 1, "run %d: %d then %d" % [runs + 1, last, now])
-		last = now
-	check_eq(last, Tuning.RUN_DIFF_MAX_LEVEL, "capped")
-	GameState.story = {"surface_runs": 2}
-	check(RunDifficulty.level("polar_rim") > RunDifficulty.level("deep_canyon"), "the site counts")
+		var levels := by_danger.map(func(s: String) -> int: return RunDifficulty.level(s))
+		for i in range(1, levels.size()):
+			check(levels[i] >= levels[i - 1], "after %d runs: %s" % [runs, levels])
+		check(levels[-1] > levels[0], "after %d runs: %s" % [runs, levels])
 
 
 func test_an_old_save_with_a_deposit_has_done_a_run() -> void:

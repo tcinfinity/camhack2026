@@ -110,6 +110,8 @@ func collide(rover: RunRover, from: float) -> void:
 			continue
 		if item["at"] > rover.distance:
 			break
+		if item["kind"] == "hazard" and not item["hit"]:
+			rover.streak += 1   # damage() takes it back to nothing
 		if item["hit"] or lane not in item["lanes"]:
 			continue
 		match item["type"]:

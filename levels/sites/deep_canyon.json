@@ -1,7 +1,7 @@
 {
 	"id": "deep_canyon",
 	"name": "Deep Canyon",
-	"danger": 4,
+	"danger": 1,
 	"hazards": [
 		"rockfall",
 		"quake",

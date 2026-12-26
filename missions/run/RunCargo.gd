@@ -67,6 +67,13 @@ static func richness_at(metres: float) -> int:
 	return mult
 
 
+## The ground's richness plus what clean driving adds (not in --demo or on an
+## authored road).
+func worth(metres: float, streak: int) -> int:
+	var clean := 0 if GameState.demo_mode or not _level.is_endless else RunDifficulty.streak_bonus(streak)
+	return richness_at(metres) + clean
+
+
 ## Mars side: the TRUE rover moved from distance `from` to rover.distance.
 func collide(rover: RunRover, from: float) -> void:
 	if not RunState.active or rover.dead() or rover.distance <= from:
@@ -153,7 +160,7 @@ func _scoop(rover: RunRover, from: float) -> void:
 	var whole := int(_scoop_fraction)
 	if whole > 0:
 		_scoop_fraction -= whole   # what does not fit stays on the ground
-		RunState.scoop(whole, richness_at(rover.distance))
+		RunState.scoop(whole, worth(rover.distance, rover.streak))
 
 
 ## Earth sees the rover cross a pad.
