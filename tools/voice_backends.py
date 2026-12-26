@@ -1,10 +1,13 @@
 """The speech engines voice_synth.py can record with. Each backend has its own
-role settings, audition candidates and uv dependencies; pick one with
-VOICE_BACKEND (default kokoro).
+role settings, audition candidates and uv dependencies. tools/voice_refs/voices.json
+says which engine speaks for each role; VOICE_BACKEND overrides it for all of them.
 
   edge        Microsoft neural voices via edge-tts. Online, no key. Unofficial
               client of a Microsoft service: no licence granted for the output.
   kokoro      Kokoro-82M via kokoro-onnx. Local. Model Apache-2.0, code MIT.
+  qwen        Qwen3-TTS 1.7B through mlx-audio. Local, Apple silicon only.
+              Apache-2.0. Speaks in the voice of a clip in tools/voice_refs/;
+              ours were designed from a description, so they are nobody's voice.
   chatterbox  Resemble AI Chatterbox. Local. MIT; output carries an inaudible
               Perth watermark; the project is retired (August 2026).
   elevenlabs  Online, needs ELEVENLABS_API_KEY. The free plan is
@@ -136,6 +139,66 @@ class Kokoro:
         write_mp3(*self.model().create(text, voice=voice, speed=setting["speed"], lang=lang), out)
 
 
+class Qwen:
+    """Says every line in the voice of one reference clip, so Houston stays the
+    same person. The clips were made by the VoiceDesign model from the words in
+    tools/voice_refs/README.md; add a .wav there to add a voice."""
+
+    uv = ["--python", "3.12", "--with", "mlx-audio", "--with", "soundfile", "--with", "brotli>=1.2"]
+    MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"
+    REFS = pathlib.Path(__file__).resolve().parent / "voice_refs"
+    # What the clips say; the model needs the words as well as the sound.
+    REFERENCE_TEXT = (
+        "Morning. We've got your telemetry on the board and it all looks good from here. "
+        "Take your time with it, watch your fuel, and call us when you're ready to go."
+    )
+    roles = {
+        "control": {"voice": "houston-engineer"},
+        "narrator": {"voice": "houston-woman"},
+        "solkin": {"voice": "houston-veteran"},
+    }
+    candidates = {
+        "control": {name: {"voice": name} for name in ["houston-engineer", "houston-veteran", "houston-woman"]},
+        "narrator": {name: {"voice": name} for name in ["houston-woman"]},
+    }
+    _model = None
+
+    def ready(self) -> str:
+        if sys.platform != "darwin" or os.uname().machine != "arm64":
+            return "qwen needs a Mac with Apple silicon"
+        return ""
+
+    def signature(self, setting: dict) -> str:
+        return f'qwen:{setting["voice"]}'
+
+    def model(self):
+        if self._model is None:
+            os.environ.setdefault("HF_HOME", str(CACHE / "hf"))
+            from mlx_audio.tts.utils import load_model
+
+            self._model = load_model(self.MODEL)
+        return self._model
+
+    async def record(self, text: str, setting: dict, out: pathlib.Path) -> None:
+        import mlx.core as mx
+        import numpy as np
+
+        model = self.model()
+        # the same take each time the same line is recorded
+        mx.random.seed(int(hashlib.sha256(text.encode()).hexdigest()[:8], 16))
+        parts = model.generate(
+            text=text,
+            ref_audio=str(self.REFS / f'{setting["voice"]}.wav'),
+            ref_text=self.REFERENCE_TEXT,
+            lang_code="English",
+        )
+        samples = np.concatenate([np.array(part.audio) for part in parts])
+        # A runaway take: nobody needs a second a word and three more.
+        if samples.size / model.sample_rate > 3.0 + len(text.split()):
+            raise RuntimeError("the take is far too long")
+        write_mp3(samples, model.sample_rate, out)
+
+
 class Chatterbox:
     """One built-in voice. For others it copies a reference clip, which we make
     with a Kokoro voice, so no real person's voice is cloned."""
@@ -208,6 +271,7 @@ class ElevenLabs:
         "matilda": "XrExE9yKIg1WjnI4C7aC",
         "alice": "Xb7hH8MSUJpSbSDYk0k2",
     }
+    # Any other voice: put its id from elevenlabs.io in voices.json as "voice".
     roles = {
         "control": {"voice": "brian", "stability": 0.5, "speed": 1.0},
         "narrator": {"voice": "matilda", "stability": 0.6, "speed": 0.92},
@@ -234,7 +298,7 @@ class ElevenLabs:
             "model_id": self.MODEL,
             "voice_settings": {"stability": setting["stability"], "similarity_boost": 0.75, "speed": setting["speed"]},
         }
-        url = f'https://api.elevenlabs.io/v1/text-to-speech/{self.VOICES[setting["voice"]]}?output_format=pcm_24000'
+        url = f'https://api.elevenlabs.io/v1/text-to-speech/{self.VOICES.get(setting["voice"], setting["voice"])}?output_format=pcm_24000'
         headers = {"xi-api-key": os.environ["ELEVENLABS_API_KEY"], "Content-Type": "application/json"}
         request = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers)
         with urllib.request.urlopen(request, timeout=60) as response:
@@ -244,15 +308,25 @@ class ElevenLabs:
         write_mp3(np.frombuffer(pcm, dtype="<i2") / 32768.0, 24000, out)
 
 
-BACKENDS = {"edge": Edge(), "kokoro": Kokoro(), "chatterbox": Chatterbox(), "elevenlabs": ElevenLabs()}
-DEFAULT = "kokoro"  # the engine the shipped clips are recorded with
+BACKENDS = {"edge": Edge(), "kokoro": Kokoro(), "qwen": Qwen(), "chatterbox": Chatterbox(), "elevenlabs": ElevenLabs()}
+ROLES = ["control", "narrator", "solkin"]
+CONFIG = pathlib.Path(__file__).resolve().parent / "voice_refs" / "voices.json"
 
 
-def chosen() -> str:
-    name = os.environ.get("VOICE_BACKEND") or DEFAULT
-    if name not in BACKENDS:
-        raise SystemExit(f"unknown VOICE_BACKEND {name!r}: one of {', '.join(BACKENDS)}")
-    return name
+def cast() -> dict:
+    """role -> {"engine", "setting"}: who says what."""
+    config = json.loads(CONFIG.read_text(encoding="utf-8"))
+    out = {}
+    for role in ROLES:
+        entry = config.get(role, {})
+        name = os.environ.get("VOICE_BACKEND") or entry.get("engine", "kokoro")
+        if name not in BACKENDS:
+            raise SystemExit(f"unknown voice engine {name!r}: one of {', '.join(BACKENDS)}")
+        setting = dict(BACKENDS[name].roles[role])
+        if entry.get("voice") and name == entry.get("engine"):
+            setting["voice"] = entry["voice"]
+        out[role] = {"engine": name, "setting": setting}
+    return out
 
 
 if __name__ == "__main__":

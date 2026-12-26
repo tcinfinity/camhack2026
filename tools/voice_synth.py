@@ -1,6 +1,7 @@
-"""Records the lines in audio/voice/manifest.json. The engine comes from
-VOICE_BACKEND (default Kokoro, local); see voice_backends.py for the others. Run tools/voice.sh, which updates the manifest first, sets up the
-engine's uv environment and imports afterwards.
+"""Records the lines in audio/voice/manifest.json, one engine at a time: each
+role's engine is in tools/voice_refs/voices.json (voice_backends.py has them all).
+Run tools/voice.sh, which updates the manifest first, sets up each engine's uv
+environment and imports afterwards.
 
     voice_synth.py              # missing and stale lines only
     voice_synth.py --all        # every line
@@ -10,13 +11,16 @@ engine's uv environment and imports afterwards.
     voice_synth.py --audition   # samples per candidate voice into out/voice-audition2/
 
 A line is stale when its words, or its role's voice setting (which names the
-backend), changed since it was recorded.
+backend), changed since it was recorded. A line a person recorded (tools/record.sh) is never
+replaced by an engine; if its words change it is listed as "retake" until someone
+records it again.
 """
 
 import argparse
 import asyncio
 import hashlib
 import json
+import os
 import pathlib
 import shlex
 import sys
@@ -27,8 +31,11 @@ import voice_backends
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 VOICE_DIR = ROOT / "audio" / "voice"
 MANIFEST = VOICE_DIR / "manifest.json"
-NAME = voice_backends.chosen()
+CAST = voice_backends.cast()
+# The engine this process runs: the environment only has one engine's packages.
+NAME = os.environ.get("VOICE_ENGINE") or CAST["control"]["engine"]
 BACKEND = voice_backends.BACKENDS[NAME]
+HUMAN = "human:"  # voiced_by of a line a person recorded
 
 # --audition: role -> {short name: line}; every candidate voice says each one
 AUDITION = {
@@ -86,14 +93,21 @@ def text_hash(text: str) -> str:
 
 
 def signature(role: str) -> str:
-    return BACKEND.signature(BACKEND.roles[role])
+    who = CAST[role]
+    return voice_backends.BACKENDS[who["engine"]].signature(who["setting"])
+
+
+def by_person(line: dict) -> bool:
+    return str(line.get("voiced_by", "")).startswith(HUMAN)
 
 
 def status(line: dict) -> str:
     if not (VOICE_DIR / line["file"]).exists():
         return "missing"
     if line["hash"] != text_hash(line["speak"]):
-        return "stale"
+        return "retake" if by_person(line) else "stale"
+    if by_person(line):
+        return "ok"
     if line.get("voiced_by", signature(line["role"])) != signature(line["role"]):
         return "stale"
     return "ok"
@@ -119,22 +133,26 @@ def unused(lines: list) -> list:
 async def main(args: argparse.Namespace) -> int:
     lines = json.loads(MANIFEST.read_text(encoding="utf-8"))
     only = set(args.only)
-    count = {"missing": 0, "stale": 0, "ok": 0}
+    count = {"missing": 0, "stale": 0, "retake": 0, "ok": 0}
     recorded = failed = 0
     for line in lines:
+        if CAST[line["role"]]["engine"] != NAME:
+            continue
         state = status(line)
         count[state] += 1
+        if state == "retake":
+            print(f'retake   {line["voiced_by"]:14} {line["id"]:32} {line["text"]}')
         if only:
             wanted = line["id"] in only or line["file"] in only
         else:
-            wanted = args.all or state != "ok"
+            wanted = (args.all or state != "ok") and not by_person(line)
         if not wanted:
             continue
         print(f'{state:8} {line["role"]:8} {line["id"]:32} {line["text"]}')
         if args.dry_run:
             continue
         name = own_file(line, lines)
-        if await speak(line["speak"], BACKEND.roles[line["role"]], VOICE_DIR / name):
+        if await speak(line["speak"], CAST[line["role"]]["setting"], VOICE_DIR / name):
             line.update(file=name, hash=text_hash(line["speak"]), voiced_by=signature(line["role"]))
             save(lines)  # a run stopped half-way keeps what it has
             recorded += 1
@@ -148,7 +166,7 @@ async def main(args: argparse.Namespace) -> int:
             clip.with_name(clip.name + ".import").unlink(missing_ok=True)
     pruned = len(leftover) if args.prune and not args.dry_run else 0
     print(
-        f'voice_synth: {len(lines)} lines ({count["ok"]} ok, {count["stale"]} stale, {count["missing"]} missing); '
+        f'voice_synth: {NAME}: {sum(count.values())} lines ({count["ok"]} ok, {count["stale"]} stale, {count["missing"]} missing, {count["retake"]} to retake); '
         f"recorded {recorded}, failed {failed}, unused {len(leftover)}, pruned {pruned}"
     )
     return 1 if failed else 0
@@ -161,8 +179,12 @@ if __name__ == "__main__":
     parser.add_argument("--prune", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--audition", action="store_true")
-    parser.add_argument("--uv-args", action="store_true", help="print the backend's uv flags (for voice.sh)")
+    parser.add_argument("--uv-args", action="store_true", help="print the engine's uv flags (for voice.sh)")
+    parser.add_argument("--engines", action="store_true", help="print the engines the roles use (for voice.sh)")
     options = parser.parse_args()
+    if options.engines:
+        print(*sorted({who["engine"] for who in CAST.values()}))
+        raise SystemExit(0)
     if options.uv_args:
         print(shlex.join(BACKEND.uv))
         raise SystemExit(0)

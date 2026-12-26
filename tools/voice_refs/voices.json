@@ -1,0 +1,6 @@
+{
+	"_comment": "Which engine and voice says each role. Engines: kokoro, qwen, elevenlabs, chatterbox, edge (tools/voice_backends.py). Leave voice out for the engine's own choice. Change one, then run tools/voice.sh. Lines recorded by a person (tools/record.sh) are kept whatever this says.",
+	"control": {"engine": "kokoro"},
+	"narrator": {"engine": "kokoro"},
+	"solkin": {"engine": "kokoro"}
+}

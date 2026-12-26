@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Record the voices</title>
+<style>
+  :root { color-scheme: dark; --ink: #f4f1ec; --dim: #a8a199; --bg: #0b0d10; --line: #33363b; --red: #ff6a5c; --green: #8cf5b5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 B612, Verdana, sans-serif; background: var(--bg); color: var(--ink); display: grid; grid-template-columns: 340px 1fr; height: 100vh; }
+  aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .tools { padding: 16px; display: grid; gap: 10px; border-bottom: 1px solid var(--line); }
+  label { font-size: 13px; color: var(--dim); display: grid; gap: 4px; }
+  input, select { font: inherit; color: var(--ink); background: #15181c; border: 1px solid var(--line); padding: 6px 8px; width: 100%; }
+  ol { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; }
+  li button { all: unset; box-sizing: border-box; width: 100%; padding: 7px 16px; cursor: pointer; font-size: 14px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  li button.done { color: var(--ink); }
+  li button.done::before { content: "✓ "; color: var(--green); }
+  li button.retake::before { content: "again: "; color: var(--red); }
+  li button:hover, li button:focus-visible { background: #1b1f24; }
+  li button[aria-current=true] { background: var(--ink); color: var(--bg); }
+  main { padding: 6vh 6vw; display: flex; flex-direction: column; gap: 28px; overflow: auto; }
+  #line { font-size: clamp(26px, 3.4vw, 44px); line-height: 1.3; max-width: 24em; margin: 0; }
+  #about { color: var(--dim); margin: 0; }
+  meter { width: 100%; max-width: 520px; height: 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .row button { font: inherit; font-weight: 700; color: var(--ink); background: none; border: 1px solid var(--ink); padding: 10px 18px; cursor: pointer; }
+  .row button:hover:not(:disabled), .row button:focus-visible { background: var(--ink); color: var(--bg); }
+  .row button:disabled { opacity: .35; cursor: default; }
+  #record.on { background: var(--red); border-color: var(--red); color: var(--bg); }
+  #status { min-height: 1.5em; margin: 0; }
+  #status.bad { color: var(--red); }
+  .tips { color: var(--dim); font-size: 14px; max-width: 46em; margin: auto 0 0; }
+  @media (max-width: 760px) { body { grid-template-columns: 1fr; grid-template-rows: 40vh 1fr; } aside { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+<aside>
+  <div class="tools">
+    <label>Your name <input id="name" autocomplete="off"></label>
+    <label>Speaker <select id="role"><option value="control">Houston</option><option value="narrator">Narrator</option><option value="solkin">Solkin</option></select></label>
+    <label>Show <select id="show"><option value="todo">Lines still to record</option><option value="all">All lines</option></select></label>
+    <span id="count"></span>
+  </div>
+  <ol id="list"></ol>
+</aside>
+<main>
+  <p id="about"></p>
+  <h1 id="line">Loading the lines…</h1>
+  <meter id="level" min="0" max="1" high="0.9" aria-label="Microphone level"></meter>
+  <div class="row">
+    <button id="record">Record (Space)</button>
+    <button id="play" disabled>Play take (P)</button>
+    <button id="keep" disabled>Keep and go on (Enter)</button>
+    <button id="now">Hear the current clip</button>
+    <button id="skip">Skip (→)</button>
+    <button id="finish">Finish</button>
+  </div>
+  <p id="status" role="status"></p>
+  <p class="tips">The game adds the radio sound, so record dry: a quiet room, a hand's width from the microphone, and talk past it instead of into it. Say it to one person, not to an audience. The level should reach about the middle and never fill the bar.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let lines = [], current = null, recorder = null, take = null, stream = null, busy = false;
+const player = new Audio();
+
+const shown = () => lines.filter(l => l.role === $('role').value && ($('show').value === 'all' || !l.person || l.retake || l === current));
+const say = (text, bad = false) => { $('status').textContent = text; $('status').className = bad ? 'bad' : ''; };
+
+function draw() {
+  const mine = lines.filter(l => l.role === $('role').value);
+  $('count').textContent = `${mine.filter(l => l.person && !l.retake).length} of ${mine.length} recorded`;
+  $('list').replaceChildren(...shown().map(l => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.textContent = l.speak; b.title = l.speak;
+    b.className = l.retake ? 'retake' : l.person ? 'done' : '';
+    b.setAttribute('aria-current', l === current);
+    b.onclick = () => { b.blur(); pick(l); };
+    li.append(b); return li;
+  }));
+  $('list').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
+}
+
+function pick(line) {
+  if (recorder || busy) return;
+  current = line; take = null; player.pause();
+  $('line').textContent = line ? line.speak : 'Every line here is recorded.';
+  $('about').textContent = line ? line.id.replace(':', ': ').replaceAll('_', ' ') + (line.person ? `, recorded by ${line.person}` : '') : '';
+  buttons(); draw();
+}
+
+function next() {
+  const all = lines.filter(l => l.role === $('role').value), from = all.indexOf(current);
+  const after = [...all.slice(from + 1), ...all.slice(0, from + 1)];
+  pick(after.find(l => l !== current && ($('show').value === 'all' || !l.person || l.retake)) ?? null);
+}
+
+function buttons() {
+  $('record').textContent = recorder ? 'Stop (Space)' : take ? 'Record again (Space)' : 'Record (Space)';
+  $('record').classList.toggle('on', !!recorder);
+  $('record').disabled = !current || busy;
+  $('play').disabled = $('keep').disabled = !take || !!recorder || busy;
+  $('now').disabled = $('skip').disabled = !current || !!recorder || busy;
+}
+
+async function microphone() {
+  if (stream) return;
+  // As it is: the browser's own clean-up pumps the level and thins the voice.
+  stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const context = new AudioContext(), meter = context.createAnalyser(), data = new Float32Array(1024);
+  context.createMediaStreamSource(stream).connect(meter);
+  (function look() {
+    meter.getFloatTimeDomainData(data);
+    $('level').value = Math.max(...data.map(Math.abs));
+    requestAnimationFrame(look);
+  })();
+}
+
+async function record() {
+  if (recorder) return recorder.stop();
+  if (!current || busy) return;
+  player.pause();
+  try { await microphone(); } catch { return say('The browser has no microphone to use. Allow it for this page, then try again.', true); }
+  const parts = [];
+  recorder = new MediaRecorder(stream, { audioBitsPerSecond: 256000 });
+  recorder.ondataavailable = e => parts.push(e.data);
+  recorder.onstop = () => { take = new Blob(parts, { type: recorder.mimeType }); recorder = null; say('Listen to it, keep it, or record again.'); buttons(); };
+  recorder.start(); say('Recording.'); buttons();
+}
+
+function play(source) { player.src = source; player.play(); }
+
+async function keep() {
+  if (!take || recorder || busy) return;
+  if (!$('name').value.trim()) { say('Put your name in first, so the take is credited.', true); return $('name').focus(); }
+  busy = true; buttons(); say('Saving.');
+  try {
+    const reply = await fetch(`/take?id=${encodeURIComponent(current.id)}&name=${encodeURIComponent($('name').value)}`, { method: 'POST', body: take });
+    const saved = await reply.json();
+    if (!reply.ok) throw new Error(saved.error);
+    Object.assign(current, { file: saved.file, person: $('name').value.trim(), retake: false });
+    busy = false; next(); say(`Saved, ${saved.seconds} seconds.`);
+  } catch (error) { busy = false; say(`Not saved: ${error.message}.`, true); buttons(); }
+}
+
+$('record').onclick = record;
+$('play').onclick = () => play(URL.createObjectURL(take));
+$('keep').onclick = keep;
+$('now').onclick = () => play(`/clip/${encodeURIComponent(current.file)}?${Date.now()}`);
+$('skip').onclick = next;
+$('finish').onclick = async () => { await fetch('/finish', { method: 'POST' }); document.body.innerHTML = '<main><h1 id="line">Saved. You can close this page; the terminal is importing the clips.</h1></main>'; };
+$('role').onchange = $('show').onchange = () => { current = null; next(); };
+$('name').value = localStorage.getItem('name') ?? '';
+$('name').onchange = () => localStorage.setItem('name', $('name').value);
+addEventListener('keydown', e => {
+  if (e.target.matches('input, select') || e.repeat) return;
+  const act = { ' ': record, Enter: keep, ArrowRight: () => !$('skip').disabled && next(), p: () => !$('play').disabled && $('play').click() }[e.key];
+  if (act) { e.preventDefault(); act(); }
+});
+fetch('/lines').then(r => r.json()).then(all => { lines = all; next(); });
+</script>
+</html>

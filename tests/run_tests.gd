@@ -43,6 +43,7 @@ func _initialize() -> void:
 			total += 1
 			var case: Object = script.new()
 			case.tree = self
+			_empty_slots()
 			if case.has_method("before"):
 				case.before()
 			await case.call(method)
@@ -58,3 +59,14 @@ func _initialize() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(scratch))
 	print("%d tests, %d failed" % [total, failed])
 	quit(1 if failed > 0 or total == 0 else 0)
+
+
+## Every test starts in slot 1 with nothing saved, whatever the last one played.
+## Only ever this process's scratch folder (SaveGame.SCRATCH_PREFIX).
+func _empty_slots() -> void:
+	var saves: Variant = root.get_node("SaveGame")
+	if not str(saves.dir).begins_with(saves.SCRATCH_PREFIX):
+		return
+	for n in range(1, saves.SLOTS + 1):
+		saves.delete_slot(n)
+	saves.current_slot = saves.AUTO_SLOT
