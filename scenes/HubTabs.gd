@@ -6,6 +6,7 @@ signal pressed(tab: String)
 
 const TABS: Array[String] = ["globe", "base", "upgrades", "logistics", "loadout"]
 const PULSE_S := 1.1
+const PlotMarks := preload("res://base/PlotMarks.gd")
 
 var _buttons := {}  # tab -> Button
 var _active := "globe"
@@ -25,6 +26,7 @@ func _init() -> void:
 		_buttons[tab] = b
 		add_child(b)
 	_buttons["logistics"].draw.connect(_draw_new_flag)
+	_buttons["base"].draw.connect(_draw_news)
 	show_active("globe")
 
 
@@ -34,17 +36,20 @@ func button(tab: String) -> Button:
 
 func _enter_tree() -> void:
 	Buildings.building_changed.connect(_on_building_changed)
+	Economy.changed.connect(_buttons["base"].queue_redraw)
 	show_active(_active)
 
 
 func _exit_tree() -> void:
 	Buildings.building_changed.disconnect(_on_building_changed)
+	Economy.changed.disconnect(_buttons["base"].queue_redraw)
 
 
 ## CB-005: no UPGRADES before the base opens (the first lumenite), and no
 ## LOGISTICS before the Return Launcher can send anything.
 func show_active(active: String) -> void:
 	_active = active
+	_buttons["base"].queue_redraw()
 	_buttons["upgrades"].visible = Buildings.open()
 	_buttons["logistics"].visible = Buildings.unlocked("return_launch")
 	for tab: String in _buttons:
@@ -87,6 +92,20 @@ func _draw_new_flag() -> void:
 	tab.draw_rect(tag, HudStyle.AMBER)
 	tab.draw_string(HudStyle.font("caps_bold"), tag.position + Vector2(0.0, 11.5), "NEW",
 			HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, 11, Color("140d04"))
+
+
+## A glowing "!" on Base while something new can be built there.
+func _draw_news() -> void:
+	if _active == "base" or not Buildings.any_fresh():
+		return
+	var tab: Button = _buttons["base"]
+	var box := Rect2(tab.size.x - 8.0, -8.0, 16.0, 16.0)
+	for ring in 4:
+		tab.draw_rect(box.grow(1.5 + ring * 2.0), Color(PlotMarks.NEON, 0.2 - ring * 0.045), false, 2.0)
+	tab.draw_rect(box, Color(0.03, 0.045, 0.06))
+	tab.draw_rect(box, PlotMarks.NEON, false, 1.5)
+	tab.draw_rect(Rect2(box.get_center() + Vector2(-1.5, -5.0), Vector2(3.0, 6.5)), PlotMarks.NEON)
+	tab.draw_rect(Rect2(box.get_center() + Vector2(-1.5, 3.0), Vector2(3.0, 2.5)), PlotMarks.NEON)
 
 
 func _on_building_changed(_id: String, _tier: int) -> void:

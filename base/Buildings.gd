@@ -28,6 +28,7 @@ const HAB := "command_hab"
 const PATH := "res://data/buildings.json"
 const PENDING := "building_pending"    # GameState.story: id -> {tier, runs_left}
 const PLACED := "building_plots"      # GameState.story: id -> plot, if not its own
+const SEEN := "buildings_seen"         # GameState.story: "id:tier" the player has been shown as buildable
 const FINISHED := "buildings_finished" # GameState.story: ids Houston has not announced
 
 ## The table, loaded on first use. Tests assign their own; {} reloads.
@@ -86,6 +87,44 @@ func options(plot: String) -> Array[String]:
 		if data.has(id) and not _placed(id) and not _story_locked(id):
 			out.insert(0 if id == plot else out.size(), id)
 	return out
+
+
+## What could be built at `plot` right now, all needs and costs met: new
+## buildings on a free plot, else the next tier of the one standing there.
+func available(plot: String) -> Array[String]:
+	var here: Array[String] = options(plot)
+	if on_plot(plot) != "":
+		here = [on_plot(plot)]
+	return here.filter(func(id: String) -> bool: return can_build(id)["ok"])
+
+
+## The available ones nobody has pointed at yet. A new building is announced on
+## one plot only, the one it would take by itself.
+func fresh(plot: String) -> Array[String]:
+	if not open():
+		return []
+	var seen: Dictionary = GameState.story.get(SEEN, {})
+	return available(plot).filter(func(id: String) -> bool:
+		return not seen.has(_next_key(id)) and (_placed(id) or _free_plot(id) == plot))
+
+
+func any_fresh() -> bool:
+	return ids().any(func(plot: String) -> bool: return not fresh(plot).is_empty())
+
+
+## The player has looked at `plot`: what it offers is no longer news.
+func mark_seen(plot: String) -> void:
+	var news := fresh(plot)
+	if news.is_empty():
+		return
+	var seen: Dictionary = GameState.story.get(SEEN, {})
+	for id in news:
+		seen[_next_key(id)] = true
+	GameState.story[SEEN] = seen
+
+
+func _next_key(id: String) -> String:
+	return "%s:%d" % [id, tier(id) + 1]
 
 
 ## {"ok": bool, "reason": the first thing in the way, "" if nothing is}.

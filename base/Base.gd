@@ -1,7 +1,8 @@
 extends Control
 ## The hub's BASE view (CB-003 §1.1, CB-005): the diorama through the camera
 ## feed at the player's current camera tier. Once the base is open, point at a
-## plot (mouse, or left/right) and BUILD (click, or Space/Enter); the building
+## plot or its marker (PlotMarks; a click holds it until another click, or
+## left/right) and Build (click, or Space/Enter); the building
 ## picked from the fan stands on the plot as a hologram until confirmed. The
 ## first time, a short pause-and-teach introduces it. Tabs that leave the base
 ## emit tab_pressed for the hub. Owner: WS-1.
@@ -16,6 +17,7 @@ signal tab_pressed(tab: String)
 
 const World := preload("res://base/BaseWorld.gd")
 const UI := preload("res://base/BaseUI.gd")
+const Marks := preload("res://base/PlotMarks.gd")
 const Teach := preload("res://hud/TeachOverlay.gd")
 const INTRO_SEEN := "base_intro_seen"  # GameState.story
 ## [element ringed, radio line]
@@ -33,6 +35,8 @@ const SAMPLES := {
 var feed: FeedView
 var world: World
 var ui: UI
+var marks: Marks
+var held := false      # a clicked plot stays selected while the mouse moves on
 var teach: Teach       # the introduction, while it runs
 var _intro_wait := 0   # frames until it starts: the feed must be laid out first
 
@@ -43,6 +47,9 @@ func _ready() -> void:
 	add_child(feed)
 	world = World.new()
 	feed.world.add_child(world)
+	marks = Marks.new()
+	marks.anchor = _top_of
+	add_child(marks)
 	ui = UI.new()
 	ui.tab_pressed.connect(func(tab: String) -> void: tab_pressed.emit(tab))
 	ui.anchor = _top_of
@@ -65,11 +72,13 @@ func _enter_tree() -> void:
 func _listen() -> void:
 	Buildings.building_changed.connect(_on_building_changed)
 	Economy.changed.connect(ui.refresh)
+	Economy.changed.connect(marks.refresh)
 
 
 func _exit_tree() -> void:
 	Buildings.building_changed.disconnect(_on_building_changed)
 	Economy.changed.disconnect(ui.refresh)
+	Economy.changed.disconnect(marks.refresh)
 	HUD.clear()
 
 
@@ -82,12 +91,15 @@ func refresh() -> void:
 			world.set_building(plot, 0, false)
 		else:
 			world.set_building(id, Buildings.tier(id), id in building, plot)
+	marks.refresh()
 	ui.refresh()
 	_queue_intro()
 
 
 func select(plot: String) -> void:
 	ui.select(plot)
+	Buildings.mark_seen(plot)
+	marks.refresh()
 
 
 func show_tab(tab: String) -> void:
@@ -95,17 +107,31 @@ func show_tab(tab: String) -> void:
 	_queue_intro()
 
 
-## The plot drawn at screen position `at`, nearest first; "" for none.
+## The plot at screen position `at`: its marker's, else the first one the line
+## of sight meets, so what shows past or over a building can be pointed at.
 func pick(at: Vector2) -> String:
-	var best := ""
+	var best := marks.at(at)
+	if best != "":
+		return best
 	var nearest := INF
+	var from := world.camera.position
+	var along := world.ray(_uv(at), Vector2(feed.world.size))
 	for plot: String in BaseArt.PLOTS:
-		var centre: Vector2 = BaseArt.PLOTS[plot][0]
-		var distance := feed.camera().position.distance_to(BaseKit.at(centre.x, centre.y, 1.0))
-		if plot_rect(plot).has_point(at) and distance < nearest:
+		var spec: Array = BaseArt.PLOTS[plot]
+		var centre: Vector2 = spec[0]
+		var box := AABB(BaseKit.at(centre.x - spec[1] * 0.5, centre.y + spec[2] * 0.5, 0.0),
+			Vector3(spec[1], _height(plot), spec[2]))
+		var hit: Variant = box.intersects_ray(from, along)
+		var distance: float = from.distance_to(hit) if hit != null else INF
+		if distance < nearest:
 			best = plot
 			nearest = distance
 	return best
+
+
+func _uv(at: Vector2) -> Vector2:
+	var rect: Rect2 = feed._feed_rect()
+	return (at - rect.position) / rect.size
 
 
 ## World position -> position on screen.
@@ -135,13 +161,14 @@ func _gui_input(event: InputEvent) -> void:
 		return  # a selection would switch view under the UPGRADES tab
 	if event is InputEventMouseMotion:
 		var plot := pick(event.position)
-		if plot != "" and plot != ui.selected and not ui.menu_open:
+		if plot != "" and plot != ui.selected and not ui.menu_open and not held:
 			select(plot)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var plot := pick(event.position)
 		if ui.menu_open and plot != ui.selected:
 			ui.close_menu()
-		if plot != "":
+		held = plot != ""
+		if held:
 			select(plot)
 
 
@@ -241,6 +268,8 @@ func _top_of(plot: String) -> Vector2:
 
 
 func _on_pointed() -> void:
+	marks.visible = ui.tab == "base" and Buildings.open()
+	marks.selected = ui.selected
 	world.highlight(ui.selected if ui.tab == "base" and Buildings.open() else "")
 	var id := ui.preview_id()
 	world.preview(id, Buildings.tier(id) + 1 if id != "" else 1, ui.selected)
