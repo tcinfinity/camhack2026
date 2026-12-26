@@ -226,7 +226,7 @@ func _build_menu() -> void:
 	bar.add_theme_constant_override("separation", 12)
 	confirm_button = _button(confirm)
 	back_button = _button(close_menu)
-	back_button.text = "BACK"
+	back_button.text = "Back"
 	bar.add_child(confirm_button)
 	bar.add_child(back_button)
 	menu.add_child(bar)
@@ -249,7 +249,7 @@ func _fill_tag() -> void:
 		_add(_tag_lines, "Empty plot", 24, HudStyle.TEXT, "bold")
 		_add(_tag_lines, "%d building%s fit%s here" % [fit, "" if fit == 1 else "s", "s" if fit == 1 else ""],
 				HudStyle.SMALL, HudStyle.TEXT_DIM)
-		build_button.text = "BUILD"
+		build_button.text = "Build"
 		build_button.visible = fit > 0
 		build_button.disabled = false
 		return
@@ -267,7 +267,7 @@ func _fill_tag() -> void:
 				HudStyle.SMALL, HudStyle.GREEN if upgrade["locked"] == "" else HudStyle.TEXT_DIM)
 	if built >= tiers.size():
 		_add(_tag_lines, "Fully built", 17, HudStyle.GREEN)
-	build_button.text = "UPGRADE"
+	build_button.text = "Upgrade"
 	build_button.visible = built < tiers.size()
 	build_button.disabled = false
 
@@ -327,8 +327,8 @@ func _mark_focus() -> void:
 	_reason.text = check["reason"]
 	_reason.visible = not check["ok"]
 	confirm_button.disabled = not check["ok"]
-	confirm_button.text = "%s %s" % ["BUILD" if Buildings.tier(id) == 0 else "UPGRADE",
-			str(Buildings.info(id)["name"]).to_upper()]
+	confirm_button.text = "%s %s" % ["Build" if Buildings.tier(id) == 0 else "Upgrade",
+			str(Buildings.info(id)["name"])]
 	pointed.emit()
 
 

@@ -151,7 +151,7 @@ func test_every_chapter_has_its_next_goal() -> void:
 		"NEXT: drive 5 km in total",
 		"NEXT: build the Return Launcher and send a canister home",
 		"NEXT: build the Armoury",
-		"NEXT: defeat The Mirror",
+		"NEXT: drive off the Echo on the ridge",
 		"NEXT: raise the Command Hab to tier 3 and finish the readiness list",
 		"NEXT: face The Silence",
 		"",

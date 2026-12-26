@@ -109,7 +109,7 @@ func test_a_built_building_offers_its_next_tier_the_same_way() -> void:
 	GameState.buildings["workshop"] = 1
 	base.refresh()
 	base.select("workshop")
-	check_eq(base.ui.build_button.text, "UPGRADE")
+	check_eq(base.ui.build_button.text, "Upgrade")
 	base.ui.open_menu()
 	check_eq(base.ui.cards.size(), 1)
 	check("Hauler chassis and ice tyres" in _text(), _text())

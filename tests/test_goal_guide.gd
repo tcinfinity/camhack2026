@@ -44,7 +44,7 @@ func test_the_launcher_step_says_where_and_what_is_short() -> void:
 	_canister_goal()
 	Economy.from_dict({"iron": 60, "ice": 30})
 	var step := _step("chapter:4", "Build the Return Launcher")
-	check_eq(step["where"], "BASE tab · point at an empty plot · BUILD · Return Launcher")
+	check_eq(step["where"], "On the Base tab, point at an empty plot, press Build and pick Return Launcher")
 	check_eq(step["costs"], [{"id": "iron", "need": 100, "have": 60}, {"id": "ice", "need": 30, "have": 30}])
 	check_eq(step["note"], "Short 40 iron: surface run at Deep Canyon.")
 	check(not step["done"])

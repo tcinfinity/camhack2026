@@ -196,7 +196,7 @@ func _launch_button(id: String, n: int) -> Button:
 	var cargo := Shipments.payload_for(id, n)
 	var button := Button.new()
 	button.name = "launch_%s_%d" % [id, n]
-	button.text = "LAUNCH" if n == 1 else "LAUNCH ×%d" % n
+	button.text = "Launch" if n == 1 else "Launch ×%d" % n
 	button.disabled = not Shipments.can_send(cargo)["ok"]
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(func() -> void:

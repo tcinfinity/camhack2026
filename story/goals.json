@@ -3,23 +3,23 @@
 	"land": [
 		{"title": "Land on Mars", "where": "Fly the launch and the landing"}],
 	"surface_run_done": [
-		{"title": "Pick a site on the globe", "where": "GLOBE tab · click Deep Canyon · SURFACE RUN", "tab": "globe"},
-		{"title": "Fit out and launch", "where": "LOADOUT screen · LAUNCH"},
+		{"title": "Pick a site on the globe", "where": "On the Globe tab, click Deep Canyon, then Surface run", "tab": "globe"},
+		{"title": "Fit out and launch", "where": "Press Launch on the loadout screen"},
 		{"title": "Drive the run to its end", "where": "Bank your haul at the uplink pads, then you come home to the base"}],
 	"distance": [
-		{"title": "Drive surface runs", "where": "GLOBE tab · click a site · SURFACE RUN · LAUNCH", "tab": "globe"}],
+		{"title": "Drive surface runs", "where": "On the Globe tab, click a site, then Surface run, then Launch", "tab": "globe"}],
 	"mirror_defeated": [
-		{"title": "Defeat The Mirror", "where": "Houston has no fix on it yet: this stage is not open in this build"}],
+		{"title": "Drive off the Echo on the ridge", "where": "It waits a few hundred metres into every surface run. Fit the Rover cannon, and fire when its shell opens.", "tab": "globe"}],
 	"finale": [
-		{"title": "Face The Silence", "where": "GLOBE tab · The Silence is waiting · face it", "tab": "globe"}],
+		{"title": "Face The Silence", "where": "On the Globe tab, press Face the Silence", "tab": "globe"}],
 	"readiness": {
-		"Earth missiles": "LOGISTICS tab · send Earth missiles canisters until enough have arrived",
-		"Armoury tier 3": "BASE tab · point at the Armoury · UPGRADE",
-		"Comms Array tier 3": "LOGISTICS tab · send for the relay satellite, then BASE tab · Comms Array · UPGRADE",
-		"Laser array": "LOGISTICS tab · launch the Laser array (needs the interceptor first)",
-		"Orbital interceptor": "LOGISTICS tab · launch the Orbital interceptor (needs missiles delivered first)",
-		"Tachyon lance": "LOADOUT screen · fit the Tachyon lance",
-		"Shield": "LOADOUT screen · fit the Shield",
+		"Earth missiles": "On the Logistics tab, send Earth missiles canisters until enough have arrived",
+		"Armoury tier 3": "On the Base tab, point at the Armoury and press Upgrade",
+		"Comms Array tier 3": "On the Logistics tab, send for the relay satellite. Then upgrade the Comms Array on the Base tab",
+		"Laser array": "On the Logistics tab, launch the Laser array (needs the interceptor first)",
+		"Orbital interceptor": "On the Logistics tab, launch the Orbital interceptor (needs missiles delivered first)",
+		"Tachyon lance": "Fit the Tachyon lance on the loadout screen",
+		"Shield": "Fit the Shield on the loadout screen",
 		"Solkin": "Answer the Solkin kindly, and meet them again on surface runs"
 	}
 }

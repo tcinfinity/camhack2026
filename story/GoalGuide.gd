@@ -142,7 +142,7 @@ static func _canister(out: Array[Dictionary]) -> void:
 		_price(fuel, {"ice": _ice_for(need - GameState.propellant, recipes)})
 	out.append(fuel)
 	var recipe := _payload()
-	var send := _step("Send a canister home", "LOGISTICS tab · LAUNCH next to %s"
+	var send := _step("Send a canister home", "On the Logistics tab, press Launch next to %s"
 			% Shipments.data()["recipes"][recipe]["name"], false, "logistics" if launcher else "")
 	_price(send, Shipments.payload_for(recipe))
 	out.append(send)
@@ -187,7 +187,7 @@ static func _build(out: Array[Dictionary], id: String, tier: int) -> void:
 		return
 	if not Buildings.open():
 		_add(out, _step("Open the base: bring lumenite up",
-				"GLOBE tab · a site's DEEP DIG (a surface run there finds the deposit)", false, "globe"))
+				"On the Globe tab, open a site and choose Deep dig (a surface run there finds the deposit)", false, "globe"))
 	for t in range(built + 1, tier + 1):
 		var level: Dictionary = spec["tiers"][t - 1]
 		var requires: Dictionary = level.get("requires", {})
@@ -197,8 +197,8 @@ static func _build(out: Array[Dictionary], id: String, tier: int) -> void:
 		if t == 1 and Buildings.can_build(id)["reason"].begins_with("No free plot"):
 			_build(out, Buildings.HAB, Buildings.tier(Buildings.HAB) + 1)
 		var plot := _plot_for(id)
-		var where := "BASE tab · point at an empty plot · BUILD · %s" % called if t == 1 \
-				else "BASE tab · point at the %s · UPGRADE" % called
+		var where := "On the Base tab, point at an empty plot, press Build and pick %s" % called if t == 1 \
+				else "On the Base tab, point at the %s and press Upgrade" % called
 		var step := _step(_build_title(called, t), where, false, "base", plot)
 		if Buildings.pending().any(func(p: Dictionary) -> bool: return p["id"] == id and p["tier"] == t):
 			step["where"] = "Under construction: finish a run or dig"
@@ -218,7 +218,7 @@ static func _gate(out: Array[Dictionary], level: Dictionary) -> void:
 		return
 	if Shipments.data()["recipes"].has(flag):
 		var name: String = Shipments.data()["recipes"][flag]["name"]
-		var step := _step("Get the %s from Earth" % name.to_lower(), "LOGISTICS tab · LAUNCH next to %s" % name,
+		var step := _step("Get the %s from Earth" % name.to_lower(), "On the Logistics tab, press Launch next to %s" % name,
 				false, "logistics" if Buildings.tier("return_launcher") >= 1 else "")
 		_price(step, Shipments.payload_for(flag))
 		_add(out, step)
@@ -229,7 +229,7 @@ static func _gate(out: Array[Dictionary], level: Dictionary) -> void:
 static func _fit_weapon(out: Array[Dictionary], module: String) -> void:
 	var spec: Dictionary = Loadout.table("modules")[module]
 	var step := _step("Fit the %s and launch" % spec["name"],
-			"LOADOUT tab · %s · LAUNCH" % spec["name"], false, "loadout")
+			"On the Loadout tab, pick %s and press Launch" % spec["name"], false, "loadout")
 	_price(step, spec.get("cost", {}))
 	out.append(step)
 
@@ -237,7 +237,7 @@ static func _fit_weapon(out: Array[Dictionary], module: String) -> void:
 static func _readiness(out: Array[Dictionary], boss: String) -> void:
 	var how: Dictionary = _json(WORDS).get("readiness", {})
 	for item: Dictionary in Bosses.readiness(boss):
-		var where := "See the readiness list on the GLOBE tab"
+		var where := "See the readiness list on the Globe tab"
 		for start: String in how:
 			if start in str(item["item"]):
 				where = how[start]
