@@ -13,15 +13,14 @@ var _pulse: Tween
 
 
 func _init() -> void:
-	add_theme_constant_override("separation", 28)
+	add_theme_constant_override("separation", 6)
 	position = Vector2(HudStyle.INSET, 64.0)  # below the settings hint
 	for tab in TABS:
 		var b := Button.new()
 		b.name = tab
-		b.text = tab.to_upper()
-		b.flat = true
+		b.text = tab.capitalize()
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_override("font", HudStyle.font("caps_bold", 18))
+		HudStyle.menu_button(b, 17, HudStyle.TEXT, false, 10.0)
 		b.pressed.connect(func() -> void: pressed.emit(tab))
 		_buttons[tab] = b
 		add_child(b)
@@ -49,7 +48,12 @@ func show_active(active: String) -> void:
 	_buttons["upgrades"].visible = Buildings.open()
 	_buttons["logistics"].visible = Buildings.unlocked("return_launch")
 	for tab: String in _buttons:
-		_buttons[tab].add_theme_color_override("font_color", HudStyle.CYAN if tab == active else HudStyle.TEXT)
+		var b: Button = _buttons[tab]
+		b.add_theme_color_override("font_color", HudStyle.INK if tab == active else HudStyle.TEXT)
+		var box: StyleBoxFlat = b.get_theme_stylebox("hover").duplicate()
+		box.draw_center = tab == active
+		box.border_color = Color.TRANSPARENT
+		b.add_theme_stylebox_override("normal", box)
 	_set_pulse(active != "logistics" and _buttons["logistics"].visible and LogisticsTutorial.wanted())
 
 

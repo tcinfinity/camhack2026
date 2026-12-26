@@ -511,7 +511,7 @@ func test_4c_objective_names_the_site_and_counts_down_to_the_conjunction() -> vo
 	_run(0.1)
 	mission._process(0.0)
 	var o := _objective()
-	check_eq(o[0], "MINE · DEEP CANYON", "title")
+	check_eq(o[0], "MINE, DEEP CANYON", "title")
 	check_eq(o[1], MiningWorld.load_level("4c")["objective"], "the level's goal sentence")
 	check_near(o[2], 0.0, 0.001, "nothing drilled yet")
 	var left := Tuning.MINING_BLACKOUT_AT - 0.1
@@ -525,7 +525,7 @@ func test_4c_objective_names_the_site_and_counts_down_to_the_conjunction() -> vo
 func test_objective_counts_ore_as_earth_sees_it() -> void:
 	mission.start_level("4b")
 	mission._process(0.0)
-	check_eq(_objective()[0], "MINE · " + str(MiningWorld.load_level("4b")["title"]), "no site: the level title")
+	check_eq(_objective()[0], "MINE, " + str(MiningWorld.load_level("4b")["title"]), "no site: the level title")
 	check_eq(_objective()[3], "0 / 3 ore", "detail")
 	mission.upload(MiningWorld.load_level("4b")["solution"], "TEST")
 	_run(Tuning.MINING_DELAY + 5.0)  # the first deposit is drilled on Mars ...

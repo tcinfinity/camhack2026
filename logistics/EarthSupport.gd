@@ -21,7 +21,7 @@ static func block(width: float) -> Control:
 	column.name = "EarthSupport"
 	column.custom_minimum_size.x = width
 	column.add_theme_constant_override("separation", 6)
-	column.add_child(HudStyle.text("From Earth · on call", 13, HudStyle.CYAN, "caps_bold"))
+	column.add_child(HudStyle.text("On call from Earth", 16, HudStyle.TEXT, "bold"))
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", LoadoutCard.style())
 	column.add_child(panel)

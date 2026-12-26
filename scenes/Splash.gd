@@ -168,7 +168,7 @@ func _build_list() -> void:
 	_details = {}
 	if _mode == "":
 		return
-	_list.add_child(HudStyle.text(StoryText.text("titles", _mode + "_list"), 15, HudStyle.CYAN, "caps"))
+	_list.add_child(HudStyle.text(StoryText.text("titles", _mode + "_list"), 20, HudStyle.TEXT, "bold"))
 	if _mode == "load":
 		var latest := SaveGame.latest_slot()
 		_add_row("auto", "Autosave", "slot %d · %s" % [latest, _summary(latest)] if latest > 0
@@ -242,8 +242,8 @@ func _ask_first(from: String, question: String, no: String, yes: String, on_yes:
 	_asked_from = from
 	_on_yes = on_yes
 	_ask.text = question
-	(_buttons["keep"] as Button).text = StoryText.text("titles", no).to_upper()
-	(_buttons["replace"] as Button).text = StoryText.text("titles", yes).to_upper()
+	(_buttons["keep"] as Button).text = StoryText.text("titles", no)
+	(_buttons["replace"] as Button).text = StoryText.text("titles", yes)
 	_confirm.visible = true
 	_list.visible = false
 	_focus("keep")
@@ -379,7 +379,6 @@ func _build_menu() -> void:
 	column.add_theme_constant_override("separation", 6)
 	column.position = Vector2(96.0, 0.0)
 	add_child(column)
-	column.add_child(HudStyle.text("Earth · Mars", 15, HudStyle.AMBER, "caps"))
 	column.add_child(HudStyle.text(Strings.GAME_TITLE, 92, HudStyle.TEXT, "bold"))
 	column.add_child(HudStyle.text(StoryText.text("titles", "tagline"), 22, HudStyle.TEXT_DIM, "label"))
 	var gap := Control.new()
@@ -394,8 +393,8 @@ func _build_menu() -> void:
 	_add_item("settings", "Settings", func() -> void: show_settings(true))
 	_add_item("quit", "Quit", func() -> void: Controls.settings_menu.request_quit())
 	var slot := MarginContainer.new()  # indented to the menu items' text
-	slot.add_theme_constant_override("margin_left", 16)
-	_note = HudStyle.text("", 12, HudStyle.TEXT_DIM, "caps")
+	slot.add_theme_constant_override("margin_left", 12)
+	_note = HudStyle.text("", 14, HudStyle.TEXT_DIM, "label")
 	slot.add_child(_note)
 	_menu.add_child(slot)
 	_menu.move_child(slot, (_buttons["load"] as Button).get_index() + 1)
@@ -421,7 +420,7 @@ func _build_menu() -> void:
 	_settings.visible = false
 	_settings.add_theme_constant_override("separation", 10)
 	column.add_child(_settings)
-	_settings.add_child(HudStyle.text("Settings", 15, HudStyle.CYAN, "caps"))
+	_settings.add_child(HudStyle.text("Settings", 20, HudStyle.TEXT, "bold"))
 	_settings.add_child(HudStyle.text("Master volume", 16, HudStyle.TEXT, "label"))
 	var volume := HSlider.new()
 	volume.min_value = 0.0
@@ -436,8 +435,8 @@ func _build_menu() -> void:
 	Controls.settings_menu.closed.connect(func() -> void:
 		_volume.set_value_no_signal(db_to_linear(AudioServer.get_bus_volume_db(0))))
 	_settings.add_child(volume)
-	_settings.add_child(_make_button("Graphics & FPS", func() -> void: Controls.settings_menu.open()))
-	_settings.add_child(HudStyle.text("Dev panel: the key left of 1 · delay: - and =", 14, HudStyle.TEXT_DIM, "label"))
+	_settings.add_child(_make_button("Graphics and sound", func() -> void: Controls.settings_menu.open()))
+	_settings.add_child(HudStyle.text("The key left of 1 opens the dev panel. - and = change the delay.", 14, HudStyle.TEXT_DIM, "label"))
 	var back := _make_button("Back", func() -> void: show_settings(false))
 	back.name = "Back"
 	_settings.add_child(back)
@@ -471,27 +470,13 @@ func _add_item(id: String, text: String, action: Callable) -> void:
 	_menu.add_child(b)
 
 
-## A boxless menu item: spaced caps, a cyan accent bar while focused or hovered.
+## A menu item: plain text, inverse while focused or hovered.
 func _make_button(text: String, action: Callable) -> Button:
 	var b := Button.new()
-	b.text = text.to_upper()
-	b.flat = true
+	b.text = text
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.custom_minimum_size = Vector2(320.0, 38.0)
-	b.add_theme_font_override("font", HudStyle.font("caps_bold", 22))
-	b.add_theme_font_size_override("font_size", 22)
-	b.add_theme_color_override("font_color", HudStyle.TEXT)
-	b.add_theme_color_override("font_hover_color", HudStyle.CYAN)
-	b.add_theme_color_override("font_focus_color", HudStyle.CYAN)
-	b.add_theme_color_override("font_pressed_color", HudStyle.CYAN)
-	b.add_theme_color_override("font_disabled_color", Color(HudStyle.TEXT, 0.3))
-	var pad := StyleBoxEmpty.new()
-	pad.content_margin_left = 16.0
-	for st: String in ["normal", "hover", "pressed", "focus", "disabled"]:
-		b.add_theme_stylebox_override(st, pad)
-	b.draw.connect(func() -> void:
-		if b.has_focus() or b.is_hovered():
-			b.draw_rect(Rect2(0.0, 8.0, 3.0, b.size.y - 16.0), HudStyle.CYAN))
+	HudStyle.menu_button(b, 22)
 	b.mouse_entered.connect(func() -> void:
 		if not b.disabled:
 			b.grab_focus())

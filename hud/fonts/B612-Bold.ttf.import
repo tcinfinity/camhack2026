@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://ql07rn5njno3"
-path="res://.godot/imported/Barlow-SemiBold.ttf-046ab53b40bb52aae166e6ee3ba5d023.fontdata"
+uid="uid://w8bl0gb1sd3d"
+path="res://.godot/imported/B612-Bold.ttf-8ec1d4799c6187e1bf7b6822a7395c9a.fontdata"
 
 [deps]
 
-source_file="res://hud/fonts/Barlow-SemiBold.ttf"
-dest_files=["res://.godot/imported/Barlow-SemiBold.ttf-046ab53b40bb52aae166e6ee3ba5d023.fontdata"]
+source_file="res://hud/fonts/B612-Bold.ttf"
+dest_files=["res://.godot/imported/B612-Bold.ttf-8ec1d4799c6187e1bf7b6822a7395c9a.fontdata"]
 
 [params]
 

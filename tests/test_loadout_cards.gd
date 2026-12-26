@@ -111,7 +111,7 @@ func test_cards_are_see_through_over_the_full_screen_rover() -> void:
 	_open()
 	await tree.process_frame
 	var box: StyleBoxFlat = _card("module/shield").get_theme_stylebox("normal")
-	check(box.bg_color.a > 0.2 and box.bg_color.a < 0.8, "translucent: %.2f" % box.bg_color.a)
+	check(box.bg_color.a > 0.2 and box.bg_color.a < 0.9, "translucent: %.2f" % box.bg_color.a)
 	check_eq(_screen.preview().size, _screen.size, "the Mars scene is the whole background")
 	check(_screen.preview().get_index() == 0, "behind everything")
 

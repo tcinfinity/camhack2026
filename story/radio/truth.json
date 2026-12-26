@@ -1,8 +1,8 @@
 {
-	"cs_shard_lab": {"text": "The lab's been through what that one dropped. It's shot full of ore from very deep down.", "audio": ""},
-	"cs_shard_why": {"text": "Nothing should grow round rock like that. We don't know what to make of it yet.", "audio": ""},
-	"cs_ore_new": {"text": "That's a rare one. It only forms deep down, under a lot of heat and pressure.", "audio": ""},
-	"cs_ore_echo": {"text": "And here's the odd part. There are traces of the same stuff in that first Echo.", "audio": ""},
-	"cs_silence_kin": {"text": "So the Echoes are Solkin, changed by the deep ores, the heat and the pressure.", "audio": ""},
-	"cs_epi_changed": {"text": "As for the changed ones, the lab thinks some may come back, away from those ores.", "audio": ""}
+	"cs_shard_lab": {"text": "The lab's been through the wreckage. It's full of ore from a long way down.", "audio": ""},
+	"cs_shard_why": {"text": "It had grown into the stuff. We don't know how.", "audio": ""},
+	"cs_ore_new": {"text": "That's a rare one. You only get it deep, under heat and pressure.", "audio": ""},
+	"cs_ore_echo": {"text": "There were traces of it in that first Echo, too. Nobody can tell me why.", "audio": ""},
+	"cs_silence_kin": {"text": "The Echoes are Solkin, changed. The deep ores did it, with the heat and the pressure.", "audio": ""},
+	"cs_epi_changed": {"text": "The lab thinks some of the changed ones may come back, once they're away from the ore.", "audio": ""}
 }

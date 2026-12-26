@@ -25,7 +25,7 @@
 			"needs": {"building": "armoury", "tier": 1}, "cutscene": "mirror_intro",
 			"unlocks": ["deep_canyon_deposits", "echo_shards"],
 			"on": {"boss_defeated": "mirror_defeated"}},
-		{"n": 6, "title": "The delay creeps", "recap": "recap_6", "goal": "NEXT: defeat The Mirror",
+		{"n": 6, "title": "The delay creeps", "recap": "recap_6", "goal": "NEXT: drive off the Echo on the ridge",
 			"beat": "The delay rises everywhere. The Solkin show why.",
 			"needs": {"flag": "mirror_defeated"}, "cutscene": "the_jammer",
 			"unlocks": ["comms_t3", "earth_missiles", "tachyon_lance"]},

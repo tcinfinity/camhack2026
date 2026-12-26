@@ -1,6 +1,6 @@
 {
-	"base_locked": {"text": "Not much of a base yet. We need something better than iron to build with, so let's look underground.", "audio": ""},
-	"base_intro_pads": {"text": "Lumenite. Now we can build. Every bare pad round the base is an empty plot.", "audio": ""},
+	"base_locked": {"text": "We can't build much out of iron. There might be something better underground.", "audio": ""},
+	"base_intro_pads": {"text": "That's lumenite, so we can build now. The bare pads around the base are empty plots.", "audio": ""},
 	"base_intro_build": {"text": "Point at a plot and press Build, then pick what goes there.", "audio": ""},
 	"base_intro_upgrades": {"text": "Upgrades lists every rover and module, and which building it needs.", "audio": ""}
 }

@@ -10,13 +10,14 @@ static func strength(location: String) -> float:
 	return float(Tuning.RADIO_STRENGTH.get(location, Tuning.RADIO_STRENGTH["menu"]))
 
 
-## {low_hz, high_hz: the band; drive, gain_db: distortion; static_db: the hiss
+## {low_hz, high_hz: the band; makeup_db: what a narrower band costs in loudness; drive, gain_db: distortion; static_db: the hiss
 ## under a line; dropouts_per_s}
 static func params(s: float) -> Dictionary:
 	s = clampf(s, 0.0, 1.0)
 	return {
 		"low_hz": lerpf(270.0, 520.0, s),
 		"high_hz": lerpf(4100.0, 2300.0, s),
+		"makeup_db": lerpf(8.0, 14.0, s),
 		"drive": lerpf(0.05, 0.4, s),
 		"static_db": lerpf(-46.0, -26.0, s),
 		"dropouts_per_s": maxf(s - 0.5, 0.0) * 1.2,
@@ -28,15 +29,18 @@ static func build(bus: int) -> void:
 	var high := AudioEffectHighPassFilter.new()
 	var low := AudioEffectLowPassFilter.new()
 	for f: AudioEffectFilter in [high, low]:
-		f.db = AudioEffectFilter.FILTER_12DB
+		f.db = AudioEffectFilter.FILTER_24DB  # a real voice channel ends abruptly
 		AudioServer.add_bus_effect(bus, f)
+	# The transmitter levels the voice hard, then clips it a little.
+	var comp := AudioEffectCompressor.new()
+	comp.threshold = -26.0
+	comp.ratio = 8.0
+	comp.attack_us = 500.0
+	comp.release_ms = 120.0
+	AudioServer.add_bus_effect(bus, comp)
 	var dist := AudioEffectDistortion.new()
 	dist.mode = AudioEffectDistortion.MODE_LOFI
 	AudioServer.add_bus_effect(bus, dist)
-	var comp := AudioEffectCompressor.new()
-	comp.threshold = -16.0
-	comp.ratio = 4.0
-	AudioServer.add_bus_effect(bus, comp)
 	apply(bus, strength("menu"))
 
 
@@ -48,5 +52,7 @@ static func apply(bus: int, s: float) -> void:
 			fx.cutoff_hz = p["low_hz"]
 		elif fx is AudioEffectLowPassFilter:
 			fx.cutoff_hz = p["high_hz"]
+		elif fx is AudioEffectCompressor:
+			fx.gain = p["makeup_db"]
 		elif fx is AudioEffectDistortion:
 			fx.drive = p["drive"]

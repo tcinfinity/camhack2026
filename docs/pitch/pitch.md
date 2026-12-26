@@ -18,7 +18,7 @@
 - **What you know can be old.** Underground you see only what sonar last sent. In a blackout the picture freezes and its age counts up.
 - **The enemy uses it.** The Mirror and the Echoes fake telemetry. (Story and The Mirror's arena; not in today's demo path.)
 
-The video is **live** by default (`Tuning.FEED_DELAY = 0`); only commands are late. The splash still reads "You see the past. You control the future.", which describes the old delayed video. If asked, say it plainly: "you see now, but you act later". F9 turns the video delay on.
+The video is **live** by default (`Tuning.FEED_DELAY = 0`); only commands are late. The splash reads "Every order arrives late." F9 turns the video delay on.
 
 ## What is technically interesting
 

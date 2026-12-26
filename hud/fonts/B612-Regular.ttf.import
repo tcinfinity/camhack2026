@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://n1ut616s4o73"
-path="res://.godot/imported/Barlow-Regular.ttf-25b5a63752fae9c6a2494ea93ef9c241.fontdata"
+uid="uid://ct0oghvsj65rm"
+path="res://.godot/imported/B612-Regular.ttf-5ef8254c5f06309062f5233f131ad1e5.fontdata"
 
 [deps]
 
-source_file="res://hud/fonts/Barlow-Regular.ttf"
-dest_files=["res://.godot/imported/Barlow-Regular.ttf-25b5a63752fae9c6a2494ea93ef9c241.fontdata"]
+source_file="res://hud/fonts/B612-Regular.ttf"
+dest_files=["res://.godot/imported/B612-Regular.ttf-5ef8254c5f06309062f5233f131ad1e5.fontdata"]
 
 [params]
 

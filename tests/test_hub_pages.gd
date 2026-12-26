@@ -40,7 +40,7 @@ func _press(tab: String) -> void:
 
 
 func test_the_globe_page_shows_one_tab_row_and_the_next_goal() -> void:
-	for tab: String in ["GLOBE", "BASE", "UPGRADES", "LOGISTICS", "LOADOUT"]:
+	for tab: String in ["Globe", "Base", "Upgrades", "Logistics", "Loadout"]:
 		check_eq(_text().count(tab + "\n"), 1, tab)
 	check("Drive a surface run" in _text())  # on the goal card
 
@@ -49,7 +49,7 @@ func test_base_opens_over_the_globe_and_closes_again() -> void:
 	_press("base")
 	check_eq(_globe.page, "base")
 	check(_globe.page_node() != null and _globe.page_node().has_method("pick"), "the diorama")
-	check_eq(_text().count("BASE\n"), 1, "still one tab row")
+	check_eq(_text().count("Base\n"), 1, "still one tab row")
 	_press("upgrades")
 	_globe.page_node().ui._upgrades.select("item:prospector")
 	check("Needs Workshop tier 1" in _text())

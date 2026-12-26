@@ -1,11 +1,11 @@
 {
-	"silence_start": {"text": "That's it. The Silence. Earth's missiles are slow to get there, so aim where that node is going to be.", "audio": ""},
-	"silence_static": {"text": "It's flooding your feed with copies. Fire the laser only at the one the Solkin mark.", "audio": ""},
-	"silence_surge": {"text": "Delay's climbing. Hold on. The Solkin are doing something.", "audio": ""},
-	"silence_sync": {"text": "No delay. None. They've linked you straight through. Drive it yourself, and finish it.", "audio": ""},
-	"silence_titan": {"text": "That one fills the whole road. Call an interceptor down a lane, then drive through the gap.", "audio": ""},
-	"boss_silence_down": {"text": "It's broken. Listen... the link is coming back. All of it.", "audio": ""},
-	"silence_lost": {"text": "We've lost the rover. The Silence is weaker than it was. Rebuild, and go again.", "audio": ""},
-	"silence_lost_missiles": {"text": "That was our last missile. Ship more home before you try again.", "audio": ""},
-	"silence_lost_sync": {"text": "We fell out of sync. Next time make every shot count.", "audio": ""}
+	"silence_start": {"text": "There it is. Earth's missiles are slow, so put them where that node's going to be.", "audio": ""},
+	"silence_static": {"text": "It's flooding the feed with copies. Laser the one the Solkin mark, nothing else.", "audio": ""},
+	"silence_surge": {"text": "Delay's climbing. Hang on, the Solkin are doing something.", "audio": ""},
+	"silence_sync": {"text": "Zero delay. They've patched you straight through. It's all yours.", "audio": ""},
+	"silence_titan": {"text": "That one's the full width of the road. Put an interceptor down a lane and go through the gap.", "audio": ""},
+	"boss_silence_down": {"text": "It's down. Listen, the link's coming back. All of it.", "audio": ""},
+	"silence_lost": {"text": "Rover's gone. We did hurt it, though. Rebuild and go again.", "audio": ""},
+	"silence_lost_missiles": {"text": "That was the last missile. Ship more home first.", "audio": ""},
+	"silence_lost_sync": {"text": "We lost sync. Make the shots count next time.", "audio": ""}
 }

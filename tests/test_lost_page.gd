@@ -1,6 +1,6 @@
 extends "res://tests/TestCase.gd"
 ## The "Rover lost" page: every run or dig that did not come back shows the wreck,
-## what was lost and what was kept, and one CONTINUE.
+## what was lost and what was kept, and one Continue.
 
 const DT := 1.0 / 30.0
 
@@ -67,13 +67,13 @@ func _check_wreck_page() -> void:
 	for old: String in ["Back safe", "Sieving", "Separating", "sieve", "per 10"]:
 		check(old not in _words(), "nothing of the old layout: %s" % old)
 	check_eq(_screen.find_children("*", "Button", true, false).size(), 1, "one button")
-	check(_screen.button("continue").text.begins_with("CONTINUE"), "which continues")
+	check(_screen.button("continue").text.begins_with("Continue"), "which continues")
 
 
 func test_a_destroyed_rover_says_what_was_lost_and_what_was_kept() -> void:
 	_open(_lost())
 	_check_wreck_page()
-	_check_says(["ROVER LOST", "LOST", "7 unbanked units", "chassis and paid modules",
+	_check_says(["Rover lost", "LOST", "7 unbanked units", "chassis and paid modules",
 			"KEPT", "20 units banked", "+20"])
 	check_eq(Economy.amount("iron"), 20, "what was banked is still earned")
 
@@ -88,7 +88,7 @@ func test_a_flat_dig_bot_is_lost_but_not_mangled() -> void:
 	_open({"reason": "battery", "site_id": "deep_canyon", "kind": "dig", "banked": 3, "lost": 2})
 	_check_wreck_page()
 	check(not _screen.wreck.mangled, "intact")
-	_check_says(["ROVER LOST", "Battery empty", "chassis and paid modules"])
+	_check_says(["Rover lost", "Battery empty", "chassis and paid modules"])
 
 
 func test_a_held_space_does_not_dismiss_it_at_once() -> void:
@@ -142,7 +142,7 @@ func test_a_run_that_wrecks_the_rover_ends_on_the_wreck() -> void:
 	_open(_result)
 	_check_wreck_page()
 	check(_screen.wreck.mangled, "mangled")
-	_check_says(["ROVER LOST", "3 unbanked units"])
+	_check_says(["Rover lost", "3 unbanked units"])
 
 
 func test_a_run_that_runs_flat_ends_on_the_dark_rover() -> void:
@@ -152,7 +152,7 @@ func test_a_run_that_runs_flat_ends_on_the_dark_rover() -> void:
 	_open(_result)
 	_check_wreck_page()
 	check(not _screen.wreck.mangled, "intact")
-	_check_says(["BATTERY EMPTY"])
+	_check_says(["Battery empty"])
 
 
 func _lose_the_dig(lost_reason: String) -> void:
@@ -162,7 +162,7 @@ func _lose_the_dig(lost_reason: String) -> void:
 	_until_finished(30.0)
 	_open(_result)
 	_check_wreck_page()
-	_check_says(["ROVER LOST"])
+	_check_says(["Rover lost"])
 
 
 func test_a_dig_lost_to_magma_ends_on_the_wreck() -> void:

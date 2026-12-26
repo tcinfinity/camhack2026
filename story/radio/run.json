@@ -1,5 +1,5 @@
 {
-	"run_harder": {"text": "Survey says it's rougher out there this time. More rock, faster ground. Stay sharp.", "audio": ""},
-	"run_richer": {"text": "Ground's getting richer out here. Every scoop's worth double. Watch your battery.", "audio": ""},
-	"run_richest": {"text": "That's the good seam. It's worth triple, so find a pad and don't lose it now.", "audio": ""}
+	"run_harder": {"text": "Survey has this stretch down as rougher. More rock, faster ground.", "audio": ""},
+	"run_richer": {"text": "Better ground out here. Double per scoop. Watch the battery.", "audio": ""},
+	"run_richest": {"text": "This is the good seam, triple. Find a pad before you lose it.", "audio": ""}
 }

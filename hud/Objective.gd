@@ -36,7 +36,7 @@ func _init() -> void:
 ## Empty title and text hide the block; progress < 0 hides the line, otherwise
 ## it is clamped to 0..1.
 func set_objective(title: String, text: String, progress: float, detail: String) -> void:
-	_title.text = title
+	_title.text = HudStyle.plain(title)
 	_title.visible = title != ""
 	_text.text = text
 	_text.visible = text != ""
@@ -45,7 +45,7 @@ func set_objective(title: String, text: String, progress: float, detail: String)
 	if not had_line:
 		_shown = maxf(_progress, 0.0)  # a new line starts where it is, no sweep
 	_line.visible = _progress >= 0.0
-	_detail.text = detail
+	_detail.text = HudStyle.plain(detail)
 	_detail.visible = detail != ""
 	visible = title != "" or text != ""
 	_line.queue_redraw()

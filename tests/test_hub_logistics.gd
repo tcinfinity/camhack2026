@@ -92,7 +92,7 @@ func test_switching_tabs_keeps_the_built_base() -> void:
 	_press("upgrades")
 	check_eq(_globe.page_node(), base)
 	check_eq(base.world, world)
-	check(_text().count("BASE\n") == 1, "still one tab row")
+	check(_text().count("Base\n") == 1, "still one tab row")
 
 
 func test_only_what_changed_is_rebuilt() -> void:

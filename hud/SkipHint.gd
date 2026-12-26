@@ -53,12 +53,12 @@ func _draw() -> void:
 	box.border_color = colour
 	box.set_border_width_all(2)
 	box.border_width_bottom = 4  # the side of the key
-	box.set_corner_radius_all(6)
+	box.set_corner_radius_all(2)
 	draw_style_box(box, cap)
 	# The return arrow: down the right, along to the left, with a head.
 	var c := cap.get_center() + Vector2(0.0, -1.0)
 	var tip := c + Vector2(-10.0, 4.0)
 	draw_polyline([c + Vector2(9.0, -8.0), c + Vector2(9.0, 4.0), tip], colour, 2.0, true)
 	draw_polyline([tip + Vector2(6.0, -5.0), tip, tip + Vector2(6.0, 5.0)], colour, 2.0, true)
-	HudStyle.draw_text(self, HudStyle.font("caps_bold", HudStyle.LABEL), Vector2(CAP.x + 12.0, 23.0),
-			"SKIP", HudStyle.LABEL, colour)
+	HudStyle.draw_text(self, HudStyle.font("label"), Vector2(CAP.x + 12.0, 23.0),
+			"Skip", HudStyle.LABEL, colour)

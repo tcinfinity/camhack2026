@@ -23,20 +23,31 @@ import sys
 import urllib.request
 
 CACHE = pathlib.Path.home() / ".cache" / "last-signal-voices"
-PEAK = 0.63  # -4 dBFS, as loud as the edge-tts clips the game was mixed with
+PEAK = 0.8
+SPEECH_RMS = 0.085  # every clip talks this loud, so no line is quieter than the last
 
 
 def write_mp3(samples, rate: int, out: pathlib.Path) -> None:
-    """Mono float samples to an mp3 like the edge-tts ones, peak-normalised."""
+    """Mono float samples to an mp3, at the same speech level for every clip."""
     import numpy as np
 
     samples = np.asarray(samples, dtype=np.float32).reshape(-1)
     top = float(np.abs(samples).max()) if samples.size else 0.0
     if top == 0.0:
         raise RuntimeError("the engine returned silence")
+    # The level while talking: the loudest 60 % of 50 ms frames, pauses left out.
+    frame = rate // 20
+    frames = samples[: samples.size // frame * frame].reshape(-1, frame) if samples.size >= frame else samples[None]
+    power = np.sort((frames**2).mean(axis=1))[::-1]
+    rms = float(np.sqrt(power[: max(1, int(power.size * 0.6))].mean()))
+    samples = samples * (SPEECH_RMS / rms)
+    # Peaks above PEAK bend over instead of clipping.
+    knee = PEAK * 0.7
+    over = np.abs(samples) > knee
+    samples[over] = np.sign(samples[over]) * (knee + (PEAK - knee) * np.tanh((np.abs(samples[over]) - knee) / (PEAK - knee)))
     command = ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", "1", "-i", "-"]
     command += ["-ar", "24000", "-b:a", "48k", "-f", "mp3", str(out)]
-    subprocess.run(command, input=(samples * (PEAK / top)).tobytes(), check=True)
+    subprocess.run(command, input=samples.tobytes(), check=True)
 
 
 def download(url: str, out: pathlib.Path) -> pathlib.Path:

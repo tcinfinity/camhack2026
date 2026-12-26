@@ -1,6 +1,6 @@
 {
-	"logistics_canister": {"text": "This is how we help each other now. A canister is a capsule your Return Launcher throws home. Load it with what Earth asks for, and the payload you pick decides what we build."},
-	"logistics_propellant": {"text": "Every launch burns propellant, however much is inside. Your Water Plant makes it from ice after a run, once the plant reaches tier two.", "speak": "Every launch burns propellant, however much is inside. Your water plant makes it from ice after a run, once the plant reaches tier two."},
-	"logistics_transit": {"text": "It's a long way. The trip there, our work and the trip back are counted in your runs, not in seconds. Keep driving, and watch it cross here."},
-	"logistics_returns": {"text": "What comes back is worth it. Missiles and weapon platforms from our arsenal, better optics, and a relay satellite to hold your link."}
+	"logistics_canister": {"text": "The Return Launcher throws a canister home. Load what Earth's asking for. What you send decides what we can build you."},
+	"logistics_propellant": {"text": "Every launch burns propellant, full or empty. The Water Plant makes it from ice after each run, once it's at tier two."},
+	"logistics_transit": {"text": "It's a long trip, so we count it in runs. There, the work here, and back. Keep driving."},
+	"logistics_returns": {"text": "You get missiles, weapon platforms, better optics, and a relay satellite for the link."}
 }

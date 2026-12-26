@@ -417,7 +417,7 @@ func _next_voice() -> void:
 	_voice.bus = voice_bus()
 	_voice.play()
 	if _voice_role == "control":
-		_squelch()
+		_squelch("key_on")
 		_static.play()
 	else:
 		_static.stop()
@@ -425,14 +425,16 @@ func _next_voice() -> void:
 
 func _on_voice_finished() -> void:
 	if _voice_role == "control":
-		_squelch()  # the key click as Houston lets go
+		_squelch("key_off")
 	_next_voice()
 
 
-func _squelch() -> void:
+## The tones round a transmission: the Quindar tones of the real Houston loop
+## (2525 Hz as the key goes down, 2475 Hz as it comes up).
+func _squelch(id := "radio") -> void:
 	if _silent():
 		return
-	_radio.stream = _sfx_stream("radio")
+	_radio.stream = _sfx_stream(id)
 	_radio.play()
 
 
@@ -564,6 +566,10 @@ func _sfx_stream(id: String) -> AudioStream:
 			"chime":
 				stream = _wav([[1046.5, 0.09, 0.35], [1318.5, 0.09, 0.35], [1568.0, 0.09, 0.35],
 						[2093.0, 0.4, 0.3]], "sine")
+			"key_on":
+				stream = _wav([[2525.0, 0.25, 0.12]], "sine")
+			"key_off":
+				stream = _wav([[2475.0, 0.25, 0.12]], "sine")
 			"radio":
 				stream = _wav([[0.0, 0.07, 0.3], [1200.0, 0.05, 0.2]], "noise")
 	if stream != null:

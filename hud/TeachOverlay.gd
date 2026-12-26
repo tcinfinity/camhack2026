@@ -50,7 +50,7 @@ func _init() -> void:
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_text.custom_minimum_size.x = TEXT_W
 	_box.add_child(_text)
-	_prompt = HudStyle.text("SPACE · CONTINUE", HudStyle.LABEL, HudStyle.CYAN, "caps_bold")
+	_prompt = HudStyle.text("Continue (Space)", HudStyle.LABEL, HudStyle.TEXT, "bold")
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_box.add_child(_prompt)
 	HudStyle.ignore_mouse(_paint)
@@ -184,7 +184,6 @@ func _draw_dim_and_ring() -> void:
 	var breath := 0.5 + 0.5 * sin(_t * 4.0)
 	var sb := StyleBoxFlat.new()
 	sb.draw_center = false
-	sb.set_corner_radius_all(10)
 	sb.set_border_width_all(2)
 	sb.border_color = HudStyle.AMBER
 	sb.shadow_color = Color(HudStyle.AMBER, 0.18 + 0.14 * breath)

@@ -69,7 +69,7 @@ func _draw() -> void:
 		_draw_reticle(drift, tilt, grade(drift.length(), soft.y, hard.y), grade(tilt.length(), soft.z, hard.z))
 	var off := Vector2(at.x, at.z).length()
 	var x := size.x - RIGHT - COLUMN_W
-	var y := size.y * 0.335   # under the HUD's notifications
+	var y := size.y * 0.30   # under the HUD's notifications
 	y = _row(x, y, "ALTITUDE", "%.1f m" % maxf(at.y, 0.0), HudStyle.AMBER, 40)
 	var descent := maxf(-vel.y, 0.0)
 	y = _row(x, y, "DRIFT", "%.1f m/s" % drift.length(), grade(drift.length(), soft.y, hard.y), 30)
@@ -202,7 +202,7 @@ func _row(x: float, y: float, label: String, value: String, colour: Color, value
 		HudStyle.LABEL, HudStyle.TEXT_DIM, HORIZONTAL_ALIGNMENT_RIGHT, COLUMN_W)
 	HudStyle.draw_text(self, HudStyle.font("mono", value_size), Vector2(x, y + value_size + 2.0), value,
 		value_size, colour, HORIZONTAL_ALIGNMENT_RIGHT, COLUMN_W)
-	return y + value_size + 22.0
+	return y + value_size + 30.0
 
 
 ## Centre: a ring, an arrow showing where the lander is sliding (steer against
@@ -221,8 +221,8 @@ func _draw_reticle(drift: Vector2, tilt: Vector2, drift_colour: Color, tilt_colo
 		var dir := (tip - c).normalized()
 		draw_colored_polygon(PackedVector2Array([tip + dir * 10.0, tip + dir.orthogonal() * 6.0,
 			tip - dir.orthogonal() * 6.0]), drift_colour)
-	HudStyle.draw_text(self, HudStyle.font("caps", HudStyle.LABEL), Vector2(c.x - 220.0, c.y - ring - 18.0),
-		"arrow: drift · keep the dot in the ring", HudStyle.LABEL, HudStyle.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER, 440.0)
+	HudStyle.draw_text(self, HudStyle.font("label"), Vector2(c.x - 220.0, c.y - ring - 18.0),
+		"Arrow shows drift. Keep the dot in the ring.", HudStyle.LABEL, HudStyle.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER, 440.0)
 
 
 func _draw_storm() -> void:

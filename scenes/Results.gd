@@ -189,8 +189,8 @@ func _add_shade(preset: LayoutPreset, edge: float, reach: float, alpha: float) -
 func _add_head(title: String, color: Color) -> VBoxContainer:
 	var head := VBoxContainer.new()
 	head.position = Vector2(HudStyle.INSET, HudStyle.INSET)
-	head.add_child(HudStyle.text(_where(), 13, HudStyle.AMBER, "caps"))
 	head.add_child(HudStyle.text(title, 44, color, "bold"))
+	head.add_child(HudStyle.text(_where(), 16, HudStyle.TEXT_DIM, "label"))
 	add_child(head)
 	return head
 
@@ -246,7 +246,7 @@ func _build_banked() -> void:
 		bin.add_child(words)
 		bins.add_child(bin)
 	foot.add_child(bins)
-	_stage_label = HudStyle.text("", 13, HudStyle.CYAN, "caps_bold")
+	_stage_label = HudStyle.text("", 15, HudStyle.TEXT, "label")
 	_stage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stage_label.visible = not _from_chase()   # nothing in the box to talk about
 	foot.add_child(_stage_label)
@@ -267,7 +267,7 @@ func _where() -> String:
 	var site: String = result.get("site_id", "")
 	var where: String = SiteCatalog.site(site).get("name", site.capitalize())
 	if result.get("kind", "") != "dig" and result.has("distance"):
-		where += " · %.1f km" % (float(result["distance"]) / 1000.0)
+		where += ", %.1f km" % (float(result["distance"]) / 1000.0)
 	return where
 
 
@@ -294,7 +294,7 @@ func _build_lost() -> void:
 	_add_view(wreck)
 	wreck.setup(not flat)
 
-	var head := _add_head("ROVER LOST" if craft_lost else "BATTERY EMPTY", HudStyle.RED)
+	var head := _add_head("Rover lost" if craft_lost else "Battery empty", HudStyle.RED)
 	var cause := "The rover was destroyed"
 	if flat:
 		cause = "Battery empty" if craft_lost else "The rover stopped where it stood"
@@ -313,7 +313,7 @@ func _build_lost() -> void:
 	if craft_lost:
 		gone.add_child(HudStyle.text("The rover, with its chassis and paid modules", 17, HudStyle.TEXT))
 
-	var kept := _column(columns, "KEPT", HudStyle.CYAN)
+	var kept := _column(columns, "KEPT", HudStyle.GREEN)
 	var banked := int(result.get("banked", 0))
 	kept.add_child(HudStyle.text("%d units banked" % banked if banked > 0 else "Nothing was banked",
 			22, HudStyle.TEXT))
@@ -341,24 +341,20 @@ func _column(row: HBoxContainer, title: String, color: Color) -> VBoxContainer:
 
 func _continue_button() -> Button:
 	_continue = Button.new()
-	_continue.flat = true
 	_continue.focus_mode = Control.FOCUS_NONE
-	_continue.add_theme_font_override("font", HudStyle.font("caps_bold", 17))
-	_continue.add_theme_font_size_override("font_size", 17)
-	_continue.add_theme_color_override("font_color", HudStyle.CYAN)
-	for state: String in ["normal", "hover", "pressed", "focus"]:
-		_continue.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	_continue.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	HudStyle.menu_button(_continue, 17, HudStyle.TEXT, true, 14.0)
 	_continue.pressed.connect(_press)
 	return _continue
 
 
 func _refresh() -> void:
-	_continue.text = "CONTINUE · SPACE" if _is_final() else "SKIP · SPACE"
+	_continue.text = "Continue (Space)" if _is_final() else "Skip (Space)"
 	if sequence == null:
 		wreck.update(_t)
 		return
 	_stage_label.text = {"tip": "Tipping the box", "pour": "Collecting",
-			"settle": "Added to store", "turn": "Added to store"}[stage()].to_upper()
+			"settle": "Added to store", "turn": "Added to store"}[stage()]
 	var shown := sequence.shown(_t)
 	for r: String in _counts:
 		_counts[r].text = "+%d" % shown[r]

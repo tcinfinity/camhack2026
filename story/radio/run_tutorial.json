@@ -1,4 +1,4 @@
 {
-	"run_tutorial_start": {"text": "First drive on Mars. Take it gently, we'll talk you through it.", "audio": ""},
-	"run_cave": {"text": "Hmm. This looks interesting to explore.", "audio": ""}
+	"run_tutorial_start": {"text": "First drive. Take it slow, we'll call things out as you go.", "audio": ""},
+	"run_cave": {"text": "That's a cave mouth. We'd like a look in there.", "audio": ""}
 }

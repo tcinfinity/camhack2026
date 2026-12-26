@@ -1,27 +1,27 @@
 {
 	"after_launch": {
 		"lines": [
-			"That asteroid field is denser than predicted…",
-			"On approach: a freak dust storm, right over the landing site.",
-			"Next stop: Mars."
+			"The ship is in orbit around Mars.",
+			"There is a dust storm over the landing site.",
+			"Next: the descent."
 		],
-		"spoken": "Nice flying. You're through the worst of the rocks. Get some rest, because the landing won't be gentle.",
+		"spoken": "Good flying. The ship's in Mars orbit, and the asteroids are behind it. There's a dust storm over the landing site, so get some rest while you can.",
 		"image": ""
 	},
 	"after_run": {
 		"lines": [
-			"Strange tracks run beside the road. Not ours.",
-			"On the ridge, for a few frames of the feed, something stood and watched."
+			"There are tracks beside the road that we didn't make.",
+			"For a few frames, something was standing on the ridge."
 		],
-		"spoken": "That's the drive done. We're going back over your footage, and nobody here likes what's in it.",
+		"spoken": "We're going back over the footage from that drive. Nobody here likes what's in it.",
 		"image": ""
 	},
 	"after_mining": {
 		"lines": [
-			"The Lumenite crystals trap light and release it later.",
-			"The rockfall during the blackout was placed, not fallen."
+			"The lumenite crystals store light and release it later.",
+			"The rockfall during the blackout was no accident."
 		],
-		"spoken": "The dig's safe, and the lab has your samples. Now we need to talk about what happened while you were dark.",
+		"spoken": "The dig's safe and the lab has your samples. We need to talk about what happened while the link was down.",
 		"image": ""
 	},
 	"end": {
@@ -29,7 +29,7 @@
 			"Every order you gave arrived late.",
 			"Somewhere out there, something has been watching the same delay."
 		],
-		"spoken": "That's the end of this transmission. Stay by the radio, though. We might not be the only ones calling.",
+		"spoken": "End of transmission. Stay near the radio. We don't think we're the only ones using it.",
 		"image": ""
 	}
 }
