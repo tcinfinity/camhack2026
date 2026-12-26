@@ -70,6 +70,7 @@ func _process(delta: float) -> void:
 
 ## The theme's turn, in words a judge reads across a room.
 func _announce_sync() -> void:
+	HUD.clear_banner()   # it says the same, smaller
 	_title_for = 0.0
 	var column := VBoxContainer.new()
 	column.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)

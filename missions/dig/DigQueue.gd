@@ -36,7 +36,7 @@ func refresh() -> void:
 	for c: Dictionary in commands.slice(0, max_rows):
 		var cmd: Dictionary = c["cmd"]
 		var type := str(cmd.get("type", ""))
-		var text := "Upload · %s" % cmd.get("name", "program") if type == "program" \
+		var text := "Upload: %s" % cmd.get("name", "program") if type == "program" \
 			else _sentence(str(cmd.get("label", type)))
 		var left := maxf(float(c["arrive_at"]) - Link.link_time, 0.0)
 		var transit := maxf(float(c["arrive_at"]) - float(c["sent_at"]), 0.001)
@@ -65,7 +65,7 @@ func _set_max_rows(n: int) -> void:
 
 
 func _draw() -> void:
-	_text(Vector2(0, 15), "COMMANDS IN FLIGHT" + (" · +%d MORE" % _more if _more > 0 else ""), 15,
+	_text(Vector2(0, 15), "COMMANDS IN FLIGHT" + (", +%d MORE" % _more if _more > 0 else ""), 15,
 		HudStyle.TEXT_DIM, "caps")
 	if _rows.is_empty():
 		_text(Vector2(0, HEAD_H + 17), "None", 15, HudStyle.TEXT_DIM, "label")
@@ -75,7 +75,7 @@ func _draw() -> void:
 		var light := HudStyle.light_color(row["state"])
 		draw_rect(Rect2(0, y + 6, 10, 10), light)
 		_text(Vector2(20, y + 17), row["text"], 15, HudStyle.TEXT, "label")
-		var right: String = row["word"] + (" · %.1f s" % row["left"] if row["state"] == "sent" else "")
+		var right: String = row["word"] + (", %.1f s" % row["left"] if row["state"] == "sent" else "")
 		_text(Vector2(0, y + 16), right, 13, HudStyle.TEXT_DIM, "caps", HORIZONTAL_ALIGNMENT_RIGHT, size.x)
 		draw_rect(Rect2(20, y + 23, size.x - 20, 2), HudStyle.SEGMENT_OFF)
 		draw_rect(Rect2(20, y + 23, (size.x - 20) * row["progress"], 2), light)

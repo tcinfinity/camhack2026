@@ -171,7 +171,7 @@ func _build_list() -> void:
 	_list.add_child(HudStyle.text(StoryText.text("titles", _mode + "_list"), 20, HudStyle.TEXT, "bold"))
 	if _mode == "load":
 		var latest := SaveGame.latest_slot()
-		_add_row("auto", "Autosave", "slot %d · %s" % [latest, _summary(latest)] if latest > 0
+		_add_row("auto", "Autosave", "slot %d, %s" % [latest, _summary(latest)] if latest > 0
 				else StoryText.text("titles", "slot_empty"), latest == 0, start_load.bind(latest))
 	for slot in range(1, SaveGame.SLOTS + 1):
 		var used := SaveGame.has_slot(slot)
@@ -235,7 +235,7 @@ func _summary(slot: int) -> String:
 	parts.append("saved %d %s %02d:%02d" % [when["day"], MONTHS[when["month"] - 1], when["hour"], when["minute"]])
 	if status == "backup":
 		parts.append(StoryText.text("titles", "save_backup"))
-	return " · ".join(parts)
+	return ", ".join(parts)
 
 
 func _ask_first(from: String, question: String, no: String, yes: String, on_yes: Callable) -> void:
@@ -458,7 +458,7 @@ func _refresh_note() -> void:
 		var info := SaveGame.slot_info(latest)
 		var when := Time.get_datetime_dict_from_unix_time(int(info["saved_at"]) + _utc_offset_s())
 		var stock: Dictionary = info["economy"]
-		text = "slot %d · %02d:%02d · iron %d · ice %d · lumenite %d" % [latest, when["hour"], when["minute"],
+		text = "slot %d, %02d:%02d, iron %d, ice %d, lumenite %d" % [latest, when["hour"], when["minute"],
 				int(stock.get("iron", 0)), int(stock.get("ice", 0)), int(stock.get("lumenite", 0))]
 	_note.text = text
 	HudStyle.recolor(_note, HudStyle.AMBER if status in ["backup", "damaged", "newer"] else HudStyle.TEXT_DIM)

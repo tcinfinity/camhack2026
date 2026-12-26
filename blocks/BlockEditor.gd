@@ -61,7 +61,7 @@ func _init(editor_kind := "") -> void:
 	palette = BlockPalette.new(self, BlockPalette.LAYER_OPS if is_dig() else BlockPalette.OPS)
 	col.add_child(palette)
 	if not is_dig():  # the dig's column is short
-		col.add_child(HudStyle.label("drag blocks below · drag back to the palette to delete", 11,
+		col.add_child(HudStyle.label("Drag blocks below. Drag one back here to delete it.", 11,
 			HudStyle.TEXT_DIM, "label"))
 
 	_scroll = ScrollContainer.new()
@@ -187,7 +187,7 @@ func show_note(text: String, color := HudStyle.TEXT_DIM) -> void:
 
 ## Dig: the upload button says when the program would arrive.
 func set_arrival(seconds: float) -> void:
-	_upload_button.text = "UPLOAD · ARRIVES IN %.1fs" % seconds
+	_upload_button.text = "UPLOAD (arrives in %.1f s)" % seconds
 
 
 func version_name(upload_number: int) -> String:
@@ -237,15 +237,15 @@ func show_telemetry(active_path: Array, state: String, program_name := "") -> vo
 			_scroll.ensure_control_visible(r)
 	match state if program_name not in ["RETREAT", "ABORTED"] else program_name:
 		"RETREAT":
-			_state_label.text = "ROVER RETREATING · T−%.1f s" % Link.displayed_age() if state == "running" \
+			_state_label.text = "ROVER RETREATING, T−%.1f s" % Link.displayed_age() if state == "running" \
 				else "RETREAT FINISHED"
 		"ABORTED":
 			_state_label.text = "PROGRAM ABORTED"
 		"running":
-			_state_label.text = "%s RUNNING · T−%.1f s" % [craft, Link.displayed_age()] if _matches_upload \
+			_state_label.text = "%s RUNNING, T−%.1f s" % [craft, Link.displayed_age()] if _matches_upload \
 				else "%s RUNNING AN OLDER UPLOAD" % craft
 		"crashed":
-			_state_label.text = "%s CRASHED · program stopped" % craft
+			_state_label.text = "%s CRASHED, program stopped" % craft
 		"done":
 			_state_label.text = "PROGRAM FINISHED"
 		_:
@@ -309,12 +309,12 @@ func _update_footer() -> void:
 		return
 	var bytes := JSON.stringify(program).length()
 	var transit := Link.delay + bytes / Tuning.BANDWIDTH_BYTES_PER_S
-	_footer.text = "%d B · uplink ≈ %.1f s" % [bytes, transit]
+	_footer.text = "%d B, uplink ≈ %.1f s" % [bytes, transit]
 	_name_label.text = version_name(_uploads if _matches_upload else _uploads + 1)
 	_name_label.add_theme_color_override("font_color",
 		HudStyle.CYAN if _matches_upload else HudStyle.TEXT)
 	if _uploads > 0 and not _matches_upload:
-		_state_label.text = "EDITED · not uploaded"
+		_state_label.text = "EDITED, not uploaded"
 		_state_label.add_theme_color_override("font_color", HudStyle.TEXT_DIM)
 	_upload_button.disabled = program.is_empty()
 

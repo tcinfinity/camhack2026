@@ -32,7 +32,7 @@ func test_a_depth_range_reads_as_one() -> void:
 	var hud := _hud({"layer": 0, "layers": [{"id": 1, "name": "Regolith", "depth_m": [0, 18],
 			"explored": 0.0, "locked": false, "reason": ""}]})
 	check(hud.layer_rows()[0]["here"], "layer 0 is the surface")
-	check_eq(hud.layer_rows()[1]["head"], "L1 · −0–18 M", "the data file's range")
+	check_eq(hud.layer_rows()[1]["head"], "L1: 0–18 M", "the data file's range")
 	hud.free()
 
 
@@ -51,7 +51,7 @@ func test_title_tabs_and_rover_stats() -> void:
 	check_eq(hud.stats().map(func(s: Dictionary) -> String: return "%s %s" % [s["value"], s["label"]]),
 			["61% BATTERY", "7 / 16 CARGO", "MK I DRILL", "2 LUMENITE"], "stats, empty counts left out")
 	hud.apply(Preview.STATE.merged({"mode": "manual", "program_locked": true, "drill_tier": 2}, true))
-	check_eq(hud.tabs(), [{"text": "MANUAL", "active": true}, {"text": "PROGRAM · LOCKED", "active": false}],
+	check_eq(hud.tabs(), [{"text": "MANUAL", "active": true}, {"text": "PROGRAM (LOCKED)", "active": false}],
 			"locked program tab")
 	check_eq(hud.stats()[2]["value"], "MK II", "drill tier")
 	hud.free()

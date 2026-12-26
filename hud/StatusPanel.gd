@@ -338,10 +338,10 @@ func _refresh() -> void:
 		var load: int = _values.get("load", unbanked)
 		var full := load >= cargo_max
 		_cargo_bar.fraction = float(load) / cargo_max
-		_cargo_text.text = "HOLD FULL · bank it to keep scooping" if full else "hold %d / %d" % [load, cargo_max]
+		_cargo_text.text = "Hold full, bank it to keep scooping" if full else "hold %d / %d" % [load, cargo_max]
 		var richness: int = _values.get("richness", 1)
 		if richness > 1 and not full:
-			_cargo_text.text += " · RICHER ×%d" % richness
+			_cargo_text.text += ", each scoop ×%d" % richness
 		HudStyle.recolor(_cargo_text, HudStyle.AMBER if full else HudStyle.TEXT_DIM)
 	_depth.text = "%d m" % roundi(_values.get("depth", 0.0))
 	var battery: float = clampf(_values.get("battery", 1.0), 0.0, 1.0)
