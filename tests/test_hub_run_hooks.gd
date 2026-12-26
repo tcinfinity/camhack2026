@@ -23,7 +23,9 @@ func after() -> void:
 	_main.free()
 	GameState.demo_mode = _demo
 	SaveGame.restore(_saved)
-	SaveGame.current_slot = _slot   # New Game took the first empty one
+	if SaveGame.current_slot != _slot:   # New Game took the first empty one
+		SaveGame.delete_slot(SaveGame.current_slot)
+		SaveGame.current_slot = _slot
 	Link.reset(0.0)
 	HUD.clear()
 	HUD.set_mode("")
