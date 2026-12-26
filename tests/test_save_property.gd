@@ -6,18 +6,23 @@ const SEQUENCES := 25
 const STEPS := 40
 
 var _snap := {}
+var _slot := 1
 var _rng := RandomNumberGenerator.new()
 var _seen := {"transit": 0, "owned": 0}
 
 
 func before() -> void:
 	_snap = SaveGame.snapshot()
+	# an earlier test may have played in another slot: autosave() follows it
+	_slot = SaveGame.current_slot
+	SaveGame.current_slot = SaveGame.AUTO_SLOT
 
 
 func after() -> void:
 	RunState.kind = ""
 	RunState.distance = 0.0
 	SaveGame.restore(_snap)
+	SaveGame.current_slot = _slot
 
 
 func test_a_reloaded_game_is_the_same_game() -> void:
