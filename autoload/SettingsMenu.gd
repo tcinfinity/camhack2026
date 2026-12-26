@@ -375,7 +375,6 @@ func _build() -> void:
 	box.add_theme_constant_override("separation", 14)
 	panel.add_child(box)
 
-	box.add_child(HudStyle.text("Paused", 13, HudStyle.AMBER, "caps"))
 	box.add_child(HudStyle.text("Settings", 34, HudStyle.TEXT, "bold"))
 	box.add_child(_rule())
 
@@ -500,12 +499,12 @@ func _key_box(text: String) -> PanelContainer:
 	key.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := StyleBoxFlat.new()
 	box.draw_center = false
-	box.border_color = Color(HudStyle.CYAN, 0.8)
+	box.border_color = Color(HudStyle.TEXT, 0.8)
 	box.set_border_width_all(1)
 	box.content_margin_left = 6.0
 	box.content_margin_right = 4.0
 	key.add_theme_stylebox_override("panel", box)
-	key.add_child(HudStyle.text(text, HINT_SIZE, HudStyle.CYAN, "caps_bold"))
+	key.add_child(HudStyle.text(text, HINT_SIZE, HudStyle.TEXT, "caps_bold"))
 	return key
 
 
@@ -558,25 +557,25 @@ func _build_hint() -> void:
 	row.add_theme_constant_override("separation", 7)
 	row.position = HINT_POS
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(HudStyle.text("Press", HINT_SIZE, HudStyle.TEXT_DIM, "caps_bold"))
+	row.add_child(HudStyle.text("Press", HINT_SIZE, HudStyle.TEXT_DIM, "label"))
 	var key := PanelContainer.new()
 	key.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := StyleBoxFlat.new()
 	box.draw_center = false
-	box.border_color = Color(HudStyle.CYAN, 0.8)
+	box.border_color = Color(HudStyle.TEXT, 0.8)
 	box.set_border_width_all(1)
 	box.content_margin_left = 6.0
 	box.content_margin_right = 4.0
 	key.add_theme_stylebox_override("panel", box)
-	key.add_child(HudStyle.text("Esc", HINT_SIZE, HudStyle.CYAN, "caps_bold"))
+	key.add_child(HudStyle.text("Esc", HINT_SIZE, HudStyle.TEXT, "bold"))
 	row.add_child(key)
-	row.add_child(HudStyle.text("for settings", HINT_SIZE, HudStyle.TEXT_DIM, "caps_bold"))
+	row.add_child(HudStyle.text("for settings", HINT_SIZE, HudStyle.TEXT_DIM, "label"))
 	add_child(row)
 	hint = row
 
 
 func _add_sliders(box: VBoxContainer, title: String, ids: Array) -> void:
-	box.add_child(HudStyle.text(title, 13, HudStyle.CYAN, "caps"))
+	box.add_child(HudStyle.text(title, 16, HudStyle.TEXT, "bold"))
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 14)
@@ -620,37 +619,28 @@ func _add_row(grid: GridContainer, id: String, title: String, options: PackedStr
 	b.add_theme_font_override("font", HudStyle.font("label", 16))
 	b.add_theme_font_size_override("font_size", 16)
 	b.add_theme_color_override("font_color", HudStyle.TEXT)
-	b.add_theme_color_override("font_hover_color", HudStyle.CYAN)
-	b.add_theme_color_override("font_focus_color", HudStyle.CYAN)
-	b.add_theme_color_override("font_pressed_color", HudStyle.CYAN)
 	for state: String in ["normal", "hover", "pressed", "focus"]:
-		var sb := HudStyle.panel(Color(HudStyle.CYAN, 0.9 if state == "focus" else 0.45 if state == "hover" else 0.2),
+		var sb := HudStyle.panel(Color(HudStyle.TEXT, 0.9 if state == "focus" else 0.45 if state == "hover" else 0.2),
 				Color(HudStyle.TEXT, 0.0 if state == "focus" else 0.07), 6.0)
 		sb.content_margin_left = 10.0
 		b.add_theme_stylebox_override(state, sb)
 	var popup := b.get_popup()
-	popup.add_theme_stylebox_override("panel", HudStyle.panel(Color(HudStyle.CYAN, 0.45), Color(HudStyle.PANEL_BG, 0.98), 4.0))
+	popup.add_theme_stylebox_override("panel", HudStyle.panel(Color(HudStyle.TEXT, 0.45), Color(HudStyle.PANEL_BG, 0.98), 4.0))
 	var hover := StyleBoxFlat.new()
-	hover.bg_color = Color(HudStyle.CYAN, 0.14)
+	hover.bg_color = HudStyle.TEXT
 	popup.add_theme_stylebox_override("hover", hover)
 	popup.add_theme_font_override("font", HudStyle.font("label"))
 	popup.add_theme_font_size_override("font_size", 16)
 	popup.add_theme_color_override("font_color", HudStyle.TEXT)
-	popup.add_theme_color_override("font_hover_color", HudStyle.CYAN)
+	popup.add_theme_color_override("font_hover_color", HudStyle.INK)
 	b.item_selected.connect(func(i: int) -> void: choose(id, i))
 	grid.add_child(b)
 	_rows[id] = b
 
 
 func _style_button(b: Button) -> void:
-	b.flat = true
 	b.custom_minimum_size = Vector2(150.0, 38.0)
-	b.add_theme_font_override("font", HudStyle.font("caps_bold", 20))
-	b.add_theme_font_size_override("font_size", 20)
-	b.add_theme_color_override("font_color", HudStyle.TEXT)
-	b.add_theme_color_override("font_hover_color", HudStyle.CYAN)
-	b.add_theme_color_override("font_focus_color", HudStyle.CYAN)
-	b.add_theme_color_override("font_pressed_color", HudStyle.CYAN)
+	HudStyle.menu_button(b, 17, HudStyle.TEXT, true)
 
 
 func _rule() -> ColorRect:

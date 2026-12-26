@@ -76,7 +76,7 @@ func add(text: String, kind: String, seconds: float, subtext: String) -> void:
 ## Floating text with the strong shadow (notes sit over bright canyon walls and
 ## sky), wrapped when wider than the column.
 func _text(content: String, font_size: int, color: Color, kind := "label") -> Label:
-	var l := HudStyle.floating(HudStyle.label(content, font_size, color, kind), HudStyle.TRACK_SHADOW)
+	var l := HudStyle.floating(HudStyle.label(HudStyle.plain(content), font_size, color, kind), HudStyle.TRACK_SHADOW)
 	var max_w: float = MAX_W[_left]
 	if l.get_combined_minimum_size().x > max_w:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

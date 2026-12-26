@@ -13,7 +13,7 @@ const SUMMARY := 16.0      # summary square side
 const SMALL := 10.0        # per-command square side
 const SMALL_GAP := 4.0
 const WORD_X := 34.0       # lines up with the command labels below
-const WORD_W := 112.0
+const WORD_W := 128.0
 const MAX_LIGHTS := 12     # more than this: the newest, with "+n" for the rest
 const HEIGHT := 20.0
 

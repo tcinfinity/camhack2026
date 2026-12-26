@@ -565,8 +565,6 @@ func _end_card() -> StoryCard:
 		for l: Label in bare.find_children("*", "Label", true, false):
 			if l.text in StoryCards.lines("end"):
 				l.label_settings.font_size = DEMO_END_LINE_SIZE
-			elif l.text.to_upper() == "INCOMING TRANSMISSION":
-				l.visible = false
 		return bare
 	var rows := []
 	var total_time := 0.0

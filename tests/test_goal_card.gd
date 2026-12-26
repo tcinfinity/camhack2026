@@ -1,6 +1,6 @@
 extends "res://tests/TestCase.gd"
-## The hub's gold goal card (base/GoalCard.gd): one on every hub page, HELP's
-## steps, SHOW ME, the flash when a goal completes.
+## The hub's goal card (base/GoalCard.gd): one on every hub page, Help's
+## steps, Show me, the flash when a goal completes.
 
 const Card := preload("res://base/GoalCard.gd")
 
@@ -82,7 +82,7 @@ func test_help_opens_the_steps_and_closes_again() -> void:
 	check(not card.help.visible)
 	card.help_button.pressed.emit()
 	check(card.help.visible)
-	for wanted: String in ["Build the Return Launcher", "point at an empty plot", "need 100 · have 60",
+	for wanted: String in ["Build the Return Launcher", "point at an empty plot", "need 100, have 60",
 			"Short 40 iron", "Send a canister home"]:
 		check(wanted in _text(card.help), wanted + " in " + _text(card.help))
 	var cancel := InputEventAction.new()
@@ -97,7 +97,7 @@ func test_show_me_opens_the_page_and_lights_the_plot() -> void:
 	var card: Control = await _open()
 	card.help_button.pressed.emit()
 	var show: Button = card.help.find_children("*", "Button", true, false).filter(
-			func(b: Button) -> bool: return b.text == "SHOW ME")[0]
+			func(b: Button) -> bool: return b.text == "Show me")[0]
 	show.pressed.emit()
 	await _frames(2)
 	check_eq(globe.page, "base")

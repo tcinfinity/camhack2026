@@ -33,21 +33,12 @@ func setup(header: String, stats: String, card_id: String, rows: Array = []) -> 
 	box.add_theme_constant_override("separation", 18)
 	centre.add_child(box)
 
-	# Header: a thin amber accent bar beside the label, title and stats.
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 18)
-	var accent := ColorRect.new()
-	accent.color = HudStyle.AMBER
-	accent.custom_minimum_size.x = 2.0
-	head.add_child(accent)
 	var titles := VBoxContainer.new()
 	titles.add_theme_constant_override("separation", 4)
-	titles.add_child(HudStyle.text("Incoming transmission", 13, HudStyle.AMBER, "caps"))
 	titles.add_child(HudStyle.text(header, 46, HudStyle.TEXT, "bold"))
 	if stats != "":
-		titles.add_child(HudStyle.text(stats, 14, HudStyle.CYAN, "caps"))
-	head.add_child(titles)
-	box.add_child(head)
+		titles.add_child(HudStyle.text(stats, 16, HudStyle.TEXT_DIM, "label"))
+	box.add_child(titles)
 
 	# The end card's per-mission table: thin rules between rows, no box.
 	if not rows.is_empty():
@@ -98,7 +89,7 @@ func setup(header: String, stats: String, card_id: String, rows: Array = []) -> 
 	track.custom_minimum_size = Vector2(WIDTH, 1.0)
 	box.add_child(track)
 	_bar = ColorRect.new()
-	_bar.color = HudStyle.CYAN
+	_bar.color = HudStyle.TEXT_DIM
 	_bar.size = Vector2(0.0, 2.0)
 	_bar.position = Vector2(0.0, -0.5)
 	track.add_child(_bar)
@@ -112,7 +103,7 @@ func setup(header: String, stats: String, card_id: String, rows: Array = []) -> 
 		_auto = clampf(spoken + 0.8, Tuning.CARD_AUTO_CONTINUE_DEMO_S, Tuning.CARD_AUTO_CONTINUE_DEMO_S * 2.0)
 
 
-## Dark mission-control backdrop, as on the globe: a gradient and a faint grid.
+## The dark backdrop, as on the globe.
 func _build_backdrop() -> void:
 	var bg := TextureRect.new()
 	var grad := Gradient.new()
@@ -127,21 +118,6 @@ func _build_backdrop() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
-	var grid := Control.new()
-	grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	grid.draw.connect(func() -> void:
-		var c := Color(HudStyle.CYAN, 0.035)
-		var step := 48.0
-		var x := fmod(grid.size.x * 0.5, step)
-		while x < grid.size.x:
-			grid.draw_line(Vector2(x, 0.0), Vector2(x, grid.size.y), c, 1.0)
-			x += step
-		var y := fmod(grid.size.y * 0.5, step)
-		while y < grid.size.y:
-			grid.draw_line(Vector2(0.0, y), Vector2(grid.size.x, y), c, 1.0)
-			y += step)
-	add_child(grid)
 
 
 func _rule(alpha: float) -> ColorRect:

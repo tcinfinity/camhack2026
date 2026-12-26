@@ -203,19 +203,13 @@ func _build_detail_panel() -> void:
 	buy_button = Button.new()
 	buy_button.focus_mode = Control.FOCUS_NONE
 	buy_button.custom_minimum_size.y = 42.0
-	buy_button.add_theme_font_override("font", HudStyle.font("caps_bold", 18))
-	buy_button.add_theme_color_override("font_color", HudStyle.CYAN)
-	buy_button.add_theme_color_override("font_disabled_color", Color(HudStyle.TEXT, 0.35))
-	buy_button.add_theme_stylebox_override("normal", HudStyle.panel(HudStyle.CYAN, Color(HudStyle.CYAN, 0.12)))
-	buy_button.add_theme_stylebox_override("hover", HudStyle.panel(HudStyle.CYAN, Color(HudStyle.CYAN, 0.28)))
-	buy_button.add_theme_stylebox_override("disabled", HudStyle.panel())
+	HudStyle.menu_button(buy_button, 17, HudStyle.TEXT, true)
 	buy_button.pressed.connect(buy)
 	column.add_child(buy_button)
 
 
 func _glass(margin: float) -> StyleBoxFlat:
 	var box := HudStyle.panel(HudStyle.BORDER, Color(0.02, 0.035, 0.065, 0.9), margin)
-	box.set_corner_radius_all(6)
 	return box
 
 
@@ -250,12 +244,12 @@ func _build_nodes() -> void:
 			var top: float = HEAD_H if level == 0 else row_y[level] + NodeButton.TILE.y + PRICE_H
 			var centre := x + (SPINE_X if level == 0 else ITEM_X)
 			widget.position = Vector2(centre - widget.size.x * 0.5, top + n * ITEM_H)
-			var title := HudStyle.label("", 13, HudStyle.TEXT, "cond_medium")
+			var title := HudStyle.label("", 12, HudStyle.TEXT, "label")
 			title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			title.autowrap_mode = TextServer.AUTOWRAP_WORD
 			title.add_theme_constant_override("line_spacing", -3)
-			title.position = Vector2(centre - 30.0, widget.position.y + widget.size.y + 2.0)
-			title.size = Vector2(60.0, 0.0)
+			title.position = Vector2(centre - 34.0, widget.position.y + widget.size.y + 2.0)
+			title.size = Vector2(68.0, 0.0)
 			HudStyle.floating(title)
 			title.label_settings.line_spacing = -4.0
 			_names[key] = title
@@ -286,7 +280,7 @@ func _build_legend(bottom: float) -> void:
 	var legend := VBoxContainer.new()
 	legend.add_theme_constant_override("separation", 2)
 	legend.position = Vector2(4.0, bottom - 66.0)
-	for entry: Array in [["Built", HudStyle.GREEN], ["Available", HudStyle.CYAN], ["Locked", Color(HudStyle.TEXT, 0.4)]]:
+	for entry: Array in [["Built", HudStyle.GREEN], ["Available", HudStyle.TEXT], ["Locked", Color(HudStyle.TEXT, 0.4)]]:
 		var swatch := HBoxContainer.new()
 		swatch.add_theme_constant_override("separation", 6)
 		var dot := ColorRect.new()
@@ -406,7 +400,7 @@ func _fill_detail() -> void:
 		"available":
 			var short := _shortfall(node["cost"])
 			_line("Available now" if short == "" else short, 17,
-					HudStyle.CYAN if short == "" else HudStyle.RED, "medium")
+					HudStyle.TEXT if short == "" else HudStyle.RED, "medium")
 		_:
 			for reason: String in node["reasons"]:
 				_line(reason, 16, HudStyle.AMBER if state == "locked" else HudStyle.TEXT_DIM, "medium")
@@ -419,7 +413,7 @@ func _fill_detail() -> void:
 	var verb := "Buy"
 	if node["kind"] == "building" and state != "hidden":
 		verb = "Build" if node["tier"] == 1 else "Upgrade"
-	buy_button.text = verb.to_upper()
+	buy_button.text = verb.left(1).to_upper() + verb.substr(1)
 
 
 func _fill_cost(cost: Dictionary) -> void:

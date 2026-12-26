@@ -2,8 +2,9 @@ class_name HudStyle
 extends RefCounted
 ## The HUD look in one place: colours, fonts, text shadow, label factory.
 ## CB-001 §4 / docs/design/06: no panels on the feed, text floats over it with a
-## soft dark shadow, lines are 1-2 px. Barlow Condensed (spaced caps) for labels,
-## Barlow for sentences and numbers.
+## soft dark shadow, lines are 1-2 px. One family, B612 (drawn for Airbus cockpit
+## displays), for labels, sentences and numbers. Caps are set close, corners are
+## square, and a picked menu item is inverse video: cyan belongs to commands.
 ## Colour meaning is fixed everywhere: cyan = commands going up, amber = telemetry
 ## coming down and delay readouts, red = hazards, green = power-ups.
 
@@ -15,6 +16,7 @@ const LIGHT_SENT := Color("ff6a5c")       # red: sent, not yet at the craft
 const LIGHT_RECEIVED := Color("ffe14d")   # yellow: executing, confirmation not back
 const LIGHT_CONFIRMED := Color("8cf5b5")  # green: telemetry shows its effect
 const TEXT_DIM := Color("d6cfc6")
+const INK := Color("0b0d10")  # letters on a picked (inverse) item
 const CYAN := Color("6fe3e8")
 const AMBER := Color("ffc46b")
 const RED := Color("ff6a5c")
@@ -43,62 +45,38 @@ const SHADOW_LAYERS: Array[Vector2] = [Vector2(3, 0.14), Vector2(6, 0.12), Vecto
 ## deepens the whole blur instead of turning the innermost layer into a hard rim
 ## (which made small caps look outlined at 1512x982).
 const SHADOW_LAYER_MAX := 0.3
-## Letter spacing of the caps labels, as a fraction of the font size (0.2 em).
-const CAPS_SPACING := 0.2
+## Letter spacing of the caps labels, as a fraction of the font size.
+const CAPS_SPACING := 0.03
 ## Shadow multiplier for floating caps labels (review #66 finding 3).
 const CAPS_SHADOW := 1.6
 ## Tracked-object label stacks: red and amber labels over pale sand and sky
 ## need more than the link block, which sits on a steadier background.
 const TRACK_SHADOW := 2.4
-const TITLE_SPACING := 0.14
 
 const _FONTS := {
-	"label": "res://hud/fonts/Barlow-Regular.ttf",
-	"medium": "res://hud/fonts/Barlow-Medium.ttf",
-	"bold": "res://hud/fonts/Barlow-SemiBold.ttf",
-	"cond": "res://hud/fonts/BarlowCondensed-Regular.ttf",
-	"cond_medium": "res://hud/fonts/BarlowCondensed-Medium.ttf",
-	"cond_bold": "res://hud/fonts/BarlowCondensed-SemiBold.ttf",
+	"label": "res://hud/fonts/B612-Regular.ttf",
+	"bold": "res://hud/fonts/B612-Bold.ttf",
 }
 static var _cache := {}
 
 
-## kind: "label" (Barlow, sentences) | "medium" | "bold"
-## | "caps" / "caps_bold" (Barlow Condensed, wide letter spacing; pass `size` for
-## 0.2 em spacing at that size) | "cond" (Barlow Condensed, no spacing)
-## | "mono" / "mono_bold" (Barlow with tabular figures, for numbers that tick)
-## | "title" (Barlow Medium, spaced, for the banner title; pass `size`).
+## kind: "label" (sentences, and numbers: every B612 figure is equally wide, so
+## clocks tick without jitter) | "bold" | "caps" / "caps_bold" (label() sets these
+## in capitals; pass `size` for their slight spacing). "medium", "mono_bold",
+## "cond_medium", "cond_bold" and "title" are the bold; "mono" and "cond" the regular.
 static func font(kind: String, size := 0) -> Font:
-	var key := "%s@%d" % [kind, size] if kind.begins_with("caps") or kind == "title" else kind
+	var key := "%s@%d" % [kind, size] if kind.begins_with("caps") else kind
 	if _cache.has(key):
 		return _cache[key]
-	var f: Font
-	match kind:
-		"caps", "caps_bold":
-			var fv := FontVariation.new()
-			fv.base_font = load(_FONTS["cond_medium" if kind == "caps" else "cond_bold"])
-			fv.spacing_glyph = maxi(roundi(size * CAPS_SPACING), 1) if size > 0 else 2
-			fv.opentype_features = _tnum()  # clocks tick without jitter
-			f = fv
-		"title":
-			var fv := FontVariation.new()
-			fv.base_font = load(_FONTS["medium"])
-			fv.spacing_glyph = maxi(roundi(size * TITLE_SPACING), 1) if size > 0 else 3
-			f = fv
-		"mono", "mono_bold":
-			var fv := FontVariation.new()
-			fv.base_font = load(_FONTS["label" if kind == "mono" else "medium"])
-			fv.opentype_features = _tnum()
-			f = fv
-		_:
-			f = load(_FONTS.get(kind, _FONTS["label"]))
+	var heavy := kind.ends_with("bold") or kind in ["medium", "cond_medium", "title"]
+	var f: Font = load(_FONTS["bold" if heavy else "label"])
+	if kind.begins_with("caps"):
+		var spaced := FontVariation.new()
+		spaced.base_font = f
+		spaced.spacing_glyph = roundi(size * CAPS_SPACING)
+		f = spaced
 	_cache[key] = f
 	return f
-
-
-## Tabular (equal-width) figures.
-static func _tnum() -> Dictionary:
-	return {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
 
 
 static func label(text: String, size: int, color := TEXT, kind := "label") -> Label:
@@ -124,10 +102,29 @@ static func panel(border := BORDER, bg := PANEL_BG, margin := 14.0) -> StyleBoxF
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(4)
 	sb.set_content_margin_all(margin)
 	sb.anti_aliasing = false
 	return sb
+
+
+## A menu button: plain bold text that turns inverse (dark on a light bar) while
+## it is pointed at or has the keyboard. `framed` draws its outline at rest.
+static func menu_button(b: Button, size: int, color := TEXT, framed := false, pad := 12.0) -> void:
+	b.flat = false
+	b.add_theme_font_override("font", font("bold"))
+	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_color_override("font_color", color)
+	b.add_theme_color_override("font_disabled_color", Color(color, 0.35))
+	for state: String in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(state, INK)
+	for state: String in ["normal", "disabled", "hover", "pressed", "focus"]:
+		var lit := state in ["hover", "pressed", "focus"]
+		var box := panel(color if framed else Color.TRANSPARENT, color if lit else Color(PANEL_BG, 0.72 if framed else 0.0), pad)
+		if state == "disabled":
+			box.border_color.a *= 0.35
+		box.content_margin_top = pad * 0.5
+		box.content_margin_bottom = pad * 0.5
+		b.add_theme_stylebox_override(state, box)
 
 
 ## Gives a label the soft dark shadow so it reads over bright sky and dark rock.
@@ -148,6 +145,11 @@ static func floating(l: Label, strength := 1.0) -> Label:
 		ls.set_stacked_shadow_color(i, Color(SHADOW, _layer_alpha(layer, strength)))
 	l.label_settings = ls
 	return l
+
+
+## Status text as a sentence would put it: "HIT · STILL COMING" -> "HIT, STILL COMING".
+static func plain(s: String) -> String:
+	return s.replace(" · ", ", ")
 
 
 ## "LANES 2–3" -> "Lanes 2–3": caps text for a sentence line.

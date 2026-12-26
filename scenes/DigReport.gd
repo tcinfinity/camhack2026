@@ -68,11 +68,8 @@ func _add(text: String, size: int, color: Color, kind: String) -> void:
 func _button(text: String) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	b.add_theme_font_override("font", HudStyle.font("caps_bold", 14))
-	b.add_theme_font_size_override("font_size", 14)
-	b.add_theme_color_override("font_color", HudStyle.CYAN)
+	HudStyle.menu_button(b, 15, HudStyle.TEXT, true)
 	add_child(b)
 	return b

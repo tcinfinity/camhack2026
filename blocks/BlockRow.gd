@@ -131,7 +131,7 @@ func _pill(text: String) -> Control:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var sb := HudStyle.panel(Color(HudStyle.CYAN, 0.55), Color(HudStyle.CYAN, 0.06), 8.0)
-	sb.set_corner_radius_all(10)
+	sb.set_corner_radius_all(2)
 	sb.content_margin_left = 9
 	sb.content_margin_right = 9
 	sb.content_margin_top = 0

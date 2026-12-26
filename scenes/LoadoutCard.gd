@@ -1,13 +1,13 @@
 class_name LoadoutCard
 extends Button
-## One translucent pick on the loadout screen: the upgrade's icon, its name, a
-## line about it and its price. States: "open", "selected" (cyan, ticked),
+## One pick on the loadout screen: the upgrade's icon, its name, a
+## line about it and its price. States: "open", "selected" (light edge, ticked),
 ## "unaffordable" (red edge, short numbers red) and "locked" (dimmed, padlock,
 ## what it needs). Owner: D.
 
-const GLASS := Color(0.03, 0.05, 0.09, 0.56)
-const GLASS_LOCKED := Color(0.03, 0.04, 0.06, 0.4)
-const GLASS_SELECTED := Color(0.07, 0.28, 0.34, 0.74)
+const GLASS := Color(0.05, 0.045, 0.045, 0.84)
+const GLASS_LOCKED := Color(0.05, 0.045, 0.045, 0.62)
+const GLASS_SELECTED := Color(0.2, 0.185, 0.175, 0.95)
 const EDGE := Color(1.0, 1.0, 1.0, 0.16)
 const ICON := 32
 
@@ -85,7 +85,7 @@ func set_state(to: String) -> void:
 	match state:
 		"selected":
 			bg = GLASS_SELECTED
-			edge = HudStyle.CYAN
+			edge = HudStyle.TEXT
 		"unaffordable":
 			edge = Color(HudStyle.RED, 0.6)
 		"locked":
@@ -93,31 +93,29 @@ func set_state(to: String) -> void:
 			edge = Color(1.0, 1.0, 1.0, 0.07)
 	var box := style(bg, edge, 2 if state == "selected" else 1)
 	var hover: StyleBoxFlat = box.duplicate()
-	hover.border_color = HudStyle.CYAN
+	hover.border_color = HudStyle.TEXT
 	hover.bg_color = bg.lightened(0.08)
 	for slot: String in ["normal", "pressed", "disabled"]:
 		add_theme_stylebox_override(slot, box)
 	add_theme_stylebox_override("hover", hover)
 	var faded := 0.45 if state == "locked" else (0.7 if state == "unaffordable" else 1.0)
-	_icon.color = Color(HudStyle.CYAN if state == "selected" else HudStyle.TEXT, faded)
+	_icon.color = Color(HudStyle.TEXT, faded)
 	_name.modulate.a = faded
 	_mark.visible = state in ["selected", "locked"]
 	_mark.queue_redraw()
 
 
-## The see-through panel the screen's cards, summary and buttons share.
+## The panel the screen's cards, summary and buttons share.
 static func style(bg := GLASS, edge := EDGE, border := 1) -> StyleBoxFlat:
 	var box := HudStyle.panel(edge, bg, 12.0)
 	box.set_border_width_all(border)
-	box.set_corner_radius_all(8)
-	box.anti_aliasing = true
 	return box
 
 
 func _draw_mark() -> void:
 	if state == "selected":
 		_mark.draw_polyline(PackedVector2Array([Vector2(1, 7), Vector2(5, 11), Vector2(13, 3)]),
-				HudStyle.CYAN, 2.4, true)
+				HudStyle.TEXT, 2.4, true)
 	elif state == "locked":
 		var c := Color(HudStyle.AMBER, 0.8)
 		_mark.draw_rect(Rect2(2, 6, 10, 8), c)

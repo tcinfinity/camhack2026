@@ -202,7 +202,7 @@ func test_cutscene_radio_is_as_late_as_the_feed() -> void:
 		p.advance(1.5)
 		var tags := p.find_children("*", "Label", true, false).filter(
 				func(l: Label) -> bool: return l.text.begins_with(Strings.MISSION_CONTROL))
-		var want := Strings.MISSION_CONTROL if f == 0.0 else "%s · RECEIVED 2.0s LATE" % Strings.MISSION_CONTROL
+		var want := Strings.MISSION_CONTROL if f == 0.0 else "%s, received 2.0s late" % Strings.MISSION_CONTROL
 		check_eq(tags.map(func(l: Label) -> String: return l.text), [want], "feed delay %.1f" % f)
 		p.skip()
 		await tree.process_frame

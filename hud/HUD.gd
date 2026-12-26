@@ -147,7 +147,7 @@ func set_status(values: Dictionary) -> void:
 
 
 func set_hints(text: String) -> void:
-	_queue.set_hints(text)
+	_queue.set_hints(text.replace(" · ", "    "))
 
 
 ## Brackets + label chip that follow `node` in the feed. kinds: hazard, powerup,

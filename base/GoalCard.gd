@@ -1,6 +1,5 @@
 extends Control
-## The hub's goal card: gold, top right on every hub page, its bottom-left
-## corner cut. It names the goal and the next step; HELP (or H) lists every step
+## The hub's goal card, top right on every hub page. It names the goal and the next step; HELP (or H) lists every step
 ## with its costs against the stores, and SHOW ME goes there. When a goal
 ## completes it flashes and moves on. Words and conditions: story/GoalGuide.gd.
 ## The hub adds one; BaseUI's is for the BASE view run alone. Not in --demo.
@@ -14,9 +13,6 @@ const SEEN := "goal_card"     # GameState.story: {key, title} last shown
 const WIDTH := 296.0          # clears the LOGISTICS panel
 const HELP_WIDTH := 460.0
 const TOP := 58.0             # level with the hub tabs
-const LIFT := 6.0             # hovering: up ...
-const GROW := 0.025           # ... out ...
-const TILT := 0.016           # ... and tipped toward the pointer (radians)
 const CELEBRATE_S := 2.4
 const FLASH_S := 0.7
 const POLL_S := 0.5
@@ -124,14 +120,14 @@ func open_help() -> void:
 	if _goal.is_empty() or celebrating():
 		return
 	help.visible = true
-	help_button.text = "CLOSE"
+	help_button.text = "Close"
 	_fill_help()
 	Audio.sfx("click")
 
 
 func close_help() -> void:
 	help.visible = false
-	help_button.text = "HELP"
+	help_button.text = "Help"
 
 
 func _process(delta: float) -> void:
@@ -197,25 +193,24 @@ func _build_face() -> void:
 	_lines.add_theme_constant_override("separation", 4)
 	_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.add_child(_lines)
-	_head = _label(_lines, 14, Face.GOLD, "caps_bold")
+	_head = _label(_lines, 14, Face.GOLD, "label")
 	_title = _label(_lines, 23, Face.PALE, "bold")
 	_next = _label(_lines, 15, HudStyle.TEXT, "medium")
 	_note = _label(_lines, 14, Face.WARN, "label")
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lines.add_child(row)
-	_count = HudStyle.label("", 14, Face.GOLD, "caps")
+	_count = HudStyle.label("", 14, Face.GOLD, "label")
 	_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_count.size_flags_vertical = Control.SIZE_SHRINK_END
 	row.add_child(_count)
-	help_button = _button("HELP", func() -> void:
+	help_button = _button("Help", func() -> void:
 		if help.visible:
 			close_help()
 		else:
 			open_help())
 	help_button.name = "Help"
 	help_button.custom_minimum_size.x = 104.0
-	_solid(help_button)
 	row.add_child(help_button)
 
 
@@ -229,7 +224,7 @@ func _build_help() -> void:
 	column.position = Vector2(22.0, 16.0)
 	column.add_theme_constant_override("separation", 10)
 	help.add_child(column)
-	column.add_child(HudStyle.label("HOW TO DO IT", 14, Face.GOLD, "caps_bold"))
+	column.add_child(HudStyle.label("How to do it", 14, Face.GOLD, "label"))
 	_help_title = _label(column, 20, Face.PALE, "bold", HELP_WIDTH - 44.0)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -299,7 +294,7 @@ func _step_row(i: int, step: Dictionary, current: bool) -> Control:
 	if dim:
 		row.modulate.a = 0.6
 		return row
-	_label(column, 15, HudStyle.TEXT_DIM, "label", width).text = step["where"]
+	_label(column, 15, HudStyle.TEXT_DIM, "label", width).text = HudStyle.plain(step["where"])
 	if not (step["costs"] as Array).is_empty():
 		var costs := HFlowContainer.new()
 		costs.custom_minimum_size.x = width
@@ -307,7 +302,7 @@ func _step_row(i: int, step: Dictionary, current: bool) -> Control:
 		for cost: Dictionary in step["costs"]:
 			var id: String = cost["id"]
 			costs.add_child(ResourceIcon.make("echo_shard" if id == "echo_shards" else id, 18))
-			costs.add_child(HudStyle.label("need %d · have %d" % [cost["need"], cost["have"]], 14,
+			costs.add_child(HudStyle.label("need %d, have %d" % [cost["need"], cost["have"]], 14,
 					HudStyle.GREEN if cost["have"] >= cost["need"] else HudStyle.RED, "mono_bold"))
 			var gap := Control.new()
 			gap.custom_minimum_size.x = 12.0
@@ -316,7 +311,7 @@ func _step_row(i: int, step: Dictionary, current: bool) -> Control:
 	if step["note"] != "":
 		_label(column, 14, Face.WARN, "label", width).text = step["note"]
 	if step.has("tab") and current:
-		var go := _button("SHOW ME", _show_me.bind(step))
+		var go := _button("Show me", _show_me.bind(step))
 		go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		column.add_child(go)
 	return row
@@ -344,13 +339,8 @@ func _place(delta: float) -> void:
 	var mouse := get_local_mouse_position()
 	var over := Rect2(home, face.size).grow(4.0).has_point(mouse) or GameState.has_arg("--goal-hover")
 	_hover = move_toward(_hover, 1.0 if over else 0.0, delta * 6.0)
-	var ease_in := smoothstep(0.0, 1.0, _hover)
-	var lean := clampf((mouse.x - home.x) / WIDTH * 2.0 - 1.0, -1.0, 1.0)
-	face.pivot_offset = face.size * 0.5
-	face.position = home + Vector2(0.0, -LIFT * ease_in)
-	face.scale = Vector2.ONE * (1.0 + GROW * ease_in + 0.04 * sin(PI * _flash / FLASH_S))
-	face.rotation = lean * TILT * ease_in
-	face.hover = ease_in
+	face.position = home
+	face.hover = _hover
 	face.flash = _flash / FLASH_S
 	if not help.visible:
 		return
@@ -372,25 +362,10 @@ func _label(to: Container, at: int, color: Color, kind: String, width := WIDTH -
 	return l
 
 
-## The card's one call to action: solid gold, dark letters.
-func _solid(b: Button) -> void:
-	for colour: String in ["font_color", "font_hover_color", "font_pressed_color"]:
-		b.add_theme_color_override(colour, Face.INK)
-	b.add_theme_stylebox_override("normal", HudStyle.panel(Face.PALE, Face.GOLD, 6.0))
-	b.add_theme_stylebox_override("hover", HudStyle.panel(Color.WHITE, Face.PALE, 6.0))
-	b.add_theme_stylebox_override("pressed", HudStyle.panel(Face.PALE, Face.DEEP, 6.0))
-
-
 func _button(content: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = content
 	b.focus_mode = Control.FOCUS_NONE  # keys: H and Esc
-	b.add_theme_font_override("font", HudStyle.font("caps_bold", 16))
-	b.add_theme_font_size_override("font_size", 16)
-	for colour: String in ["font_color", "font_hover_color", "font_pressed_color"]:
-		b.add_theme_color_override(colour, Face.PALE)
-	b.add_theme_stylebox_override("normal", HudStyle.panel(Face.GOLD, Color(Face.GOLD, 0.12), 6.0))
-	b.add_theme_stylebox_override("hover", HudStyle.panel(Face.PALE, Color(Face.GOLD, 0.35), 6.0))
-	b.add_theme_stylebox_override("pressed", HudStyle.panel(Face.PALE, Color(Face.GOLD, 0.5), 6.0))
+	HudStyle.menu_button(b, 15, HudStyle.TEXT, true)
 	b.pressed.connect(action)
 	return b

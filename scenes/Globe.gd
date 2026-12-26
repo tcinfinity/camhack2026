@@ -415,21 +415,6 @@ func _build_backdrop() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
-	var grid := Control.new()
-	grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	grid.draw.connect(func() -> void:
-		var c := Color(HudStyle.CYAN, 0.045)
-		var step := 48.0
-		var x := fmod(grid.size.x * 0.5, step)
-		while x < grid.size.x:
-			grid.draw_line(Vector2(x, 0.0), Vector2(x, grid.size.y), c, 1.0)
-			x += step
-		var y := fmod(grid.size.y * 0.5, step)
-		while y < grid.size.y:
-			grid.draw_line(Vector2(0.0, y), Vector2(grid.size.x, y), c, 1.0)
-			y += step)
-	add_child(grid)
 
 
 func _build_world() -> void:
@@ -532,31 +517,30 @@ func _build_overlay() -> void:
 	var title := VBoxContainer.new()
 	title.position = Vector2(HudStyle.INSET, 112.0)  # below the tabs
 	title.add_theme_constant_override("separation", 2)
-	title.add_child(HudStyle.text("Mars · Base", 13, HudStyle.AMBER, "caps"))
 	title.add_child(HudStyle.text("Choose a site", 30, HudStyle.TEXT, "bold"))
 	if GameState.demo_mode:  # CB-003 §7.2; normal play has the goal card instead
 		title.add_child(preload("res://story/NextGoal.tscn").instantiate())
 	if _chase_open():
-		var hunt := _text_button("The Echo is out there · go after it", HudStyle.RED, chase.emit)
+		var hunt := _text_button("Go after the Echo", HudStyle.RED, chase.emit)
 		hunt.name = "Chase"
 		hunt.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		title.add_child(hunt)
 	if _silence_listed():
-		var final := _text_button("The Silence is waiting · face it" if silence_on_globe()
-				else "The Silence · readiness list", HudStyle.RED, open_silence)
+		var final := _text_button("Face the Silence" if silence_on_globe()
+				else "The Silence: what you still need", HudStyle.RED, open_silence)
 		final.name = "Silence"
 		final.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		title.add_child(final)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 14.0
 	title.add_child(gap)
-	title.add_child(HudStyle.text("In store", 11, HudStyle.TEXT_DIM, "caps"))
+	title.add_child(HudStyle.text("In store", 14, HudStyle.TEXT_DIM, "label"))
 	_resources = ResourceStrip.new()
 	_resources.columns = 3
 	title.add_child(_resources)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.add_child(title)
-	var hint := HudStyle.text("Drag to rotate · scroll to zoom · click a site", 12, HudStyle.TEXT_DIM, "caps")
+	var hint := HudStyle.text("Drag to turn the globe, scroll to zoom, click a site to open it.", 14, HudStyle.TEXT_DIM, "label")
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	hint.position = Vector2(HudStyle.INSET, -HudStyle.INSET)
 	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -609,8 +593,8 @@ func _fill_briefing(s: Dictionary) -> void:
 	for c in _brief.get_children():
 		c.queue_free()
 	var add := func(n: Control) -> void: _brief.add_child(n)
-	add.call(HudStyle.text("Briefing · danger %d / 5" % s["danger"], 12, HudStyle.AMBER, "caps"))
 	add.call(HudStyle.text(s["name"], 34, HudStyle.TEXT, "bold"))
+	add.call(HudStyle.text("Danger %d of 5" % s["danger"], 16, HudStyle.AMBER, "label"))
 	var rows := [
 		["Known hazards", ", ".join(s.get("hazards", []))],
 		["Camera", "Mk %s or better" % ["I", "II", "III", "IV"][clampi(int(s.get("camera_tier", 1)), 1, 4) - 1]],
@@ -619,22 +603,22 @@ func _fill_briefing(s: Dictionary) -> void:
 	if _state(s["id"]) == "explored":
 		rows.append(["Explored", "%d%%" % roundi(GameState.site_explored(s["id"]) * 100.0)])
 	add.call(_minerals_row("Surface run scoops", s["surface"]))
-	add.call(_minerals_row("Deep dig mines · tier %s" % ["I", "II", "III"][int(s["resource_tier"]) - 1], s["dig"]))
+	add.call(_minerals_row("Deep dig mines (tier %s)" % ["I", "II", "III"][int(s["resource_tier"]) - 1], s["dig"]))
 	for r: Array in rows:
 		var row := VBoxContainer.new()
 		row.add_theme_constant_override("separation", 0)
-		row.add_child(HudStyle.text(r[0], 11, HudStyle.TEXT_DIM, "caps"))
+		row.add_child(HudStyle.text(r[0], 13, HudStyle.TEXT_DIM, "label"))
 		var v := HudStyle.text(r[1], 17, HudStyle.TEXT, "label")
 		v.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.custom_minimum_size.x = 380.0
 		row.add_child(v)
 		add.call(row)
 	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 28)
-	buttons.add_child(_text_button("Surface run · space", HudStyle.CYAN, confirm.bind("run")))
+	buttons.add_theme_constant_override("separation", 8)
+	buttons.add_child(_text_button("Surface run (Space)", HudStyle.TEXT, confirm.bind("run")))
 	if has_deposit(s["id"]):
-		buttons.add_child(_text_button("Deep dig · G", HudStyle.AMBER, confirm.bind("dig")))
-	buttons.add_child(_text_button("Back · esc", HudStyle.TEXT_DIM, close_briefing))
+		buttons.add_child(_text_button("Deep dig (G)", HudStyle.TEXT, confirm.bind("dig")))
+	buttons.add_child(_text_button("Back (Esc)", HudStyle.TEXT_DIM, close_briefing))
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 10.0
 	add.call(gap)
@@ -647,7 +631,7 @@ func _fill_briefing(s: Dictionary) -> void:
 func _minerals_row(title: String, resources: Array) -> Control:
 	var row := VBoxContainer.new()
 	row.add_theme_constant_override("separation", 2)
-	row.add_child(HudStyle.text(title, 11, HudStyle.TEXT_DIM, "caps"))
+	row.add_child(HudStyle.text(title, 13, HudStyle.TEXT_DIM, "label"))
 	var line := HFlowContainer.new()
 	line.custom_minimum_size.x = 380.0
 	line.add_theme_constant_override("h_separation", 16)
@@ -661,19 +645,12 @@ func _minerals_row(title: String, resources: Array) -> Control:
 	return row
 
 
-## A boxless text button: spaced caps with a thin underline.
+## A framed text button.
 func _text_button(text: String, color: Color, action: Callable) -> Button:
 	var b := Button.new()
-	b.text = text.to_upper()
-	b.flat = true
+	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_override("font", HudStyle.font("caps_bold", 14))
-	b.add_theme_font_size_override("font_size", 14)
-	for st: String in ["font_color", "font_hover_color", "font_pressed_color"]:
-		b.add_theme_color_override(st, color if st == "font_color" else color.lightened(0.25))
-	for sb: String in ["normal", "hover", "pressed", "focus"]:
-		b.add_theme_stylebox_override(sb, StyleBoxEmpty.new())
-	b.draw.connect(func() -> void: b.draw_line(Vector2(0, b.size.y - 2), Vector2(b.size.x, b.size.y - 2), Color(color, 0.8), 1.0))
+	HudStyle.menu_button(b, 14, color, true, 9.0)
 	b.pressed.connect(action)
 	return b
 

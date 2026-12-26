@@ -198,7 +198,7 @@ func _place() -> void:
 
 func _build_tag() -> void:
 	tag = PanelContainer.new()
-	tag.add_theme_stylebox_override("panel", HudStyle.panel(HudStyle.CYAN, HudStyle.PANEL_BG, 14.0))
+	tag.add_theme_stylebox_override("panel", HudStyle.panel(HudStyle.BORDER, HudStyle.PANEL_BG, 14.0))
 	tag.visible = false
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
@@ -236,11 +236,7 @@ func _build_menu() -> void:
 func _button(action: Callable) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE  # Base drives the keys
-	b.add_theme_font_override("font", HudStyle.font("caps_bold", 18))
-	b.add_theme_color_override("font_color", HudStyle.CYAN)
-	b.add_theme_stylebox_override("normal", HudStyle.panel(HudStyle.CYAN))
-	b.add_theme_stylebox_override("hover", HudStyle.panel(HudStyle.CYAN, Color(HudStyle.CYAN, 0.18)))
-	b.add_theme_stylebox_override("disabled", HudStyle.panel())
+	HudStyle.menu_button(b, 17, HudStyle.TEXT, true)
 	b.pressed.connect(action)
 	return b
 
@@ -260,8 +256,8 @@ func _fill_tag() -> void:
 	var spec := Buildings.info(id)
 	var tiers: Array = spec["tiers"]
 	var built := Buildings.tier(id)
-	_add(_tag_lines, "Tier %d of %d" % [built, tiers.size()] if built > 0 else "Not built", 13, HudStyle.AMBER, "caps")
 	_add(_tag_lines, spec["name"], 24, HudStyle.TEXT, "bold")
+	_add(_tag_lines, "Tier %d of %d" % [built, tiers.size()] if built > 0 else "Not built", 15, HudStyle.TEXT_DIM)
 	if built > 0:
 		_add(_tag_lines, str(tiers[built - 1]["unlocks"]), 17)
 		if tiers[built - 1].has("kbps"):
@@ -301,8 +297,8 @@ func _card(id: String) -> PanelContainer:
 	column.add_theme_constant_override("separation", 8)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(column)
-	_add(column, "Tier %d" % (built + 1) if built > 0 else "New", 13, HudStyle.AMBER, "caps", false, CARD_W)
 	_add(column, spec["name"], 22, HudStyle.TEXT, "bold", false, CARD_W)
+	_add(column, "Tier %d" % (built + 1) if built > 0 else "New", 15, HudStyle.TEXT_DIM, "label", false, CARD_W)
 	_add(column, str(next["unlocks"]), 16, HudStyle.TEXT, "label", false, CARD_W)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -324,8 +320,8 @@ func _card(id: String) -> PanelContainer:
 func _mark_focus() -> void:
 	for i in cards.size():
 		var on := i == focus
-		cards[i].add_theme_stylebox_override("panel", HudStyle.panel(HudStyle.CYAN if on else HudStyle.BORDER,
-				Color(0.05, 0.16, 0.2, 0.9) if on else HudStyle.PANEL_BG, 14.0))
+		cards[i].add_theme_stylebox_override("panel", HudStyle.panel(HudStyle.TEXT if on else HudStyle.BORDER,
+				Color(0.16, 0.15, 0.145, 0.95) if on else HudStyle.PANEL_BG, 14.0))
 	var id := choices[focus]
 	var check := Buildings.can_build(id)
 	_reason.text = check["reason"]
@@ -338,10 +334,10 @@ func _mark_focus() -> void:
 
 func _fill_stores() -> void:
 	_clear(_stores)
-	_add(_stores, "Stores", 13, HudStyle.AMBER, "caps", true)
+	_add(_stores, "Stores", 16, HudStyle.TEXT_DIM, "label", true)
 	for r: String in Economy.RESOURCES:
-		_add(_stores, "%s %d" % [Economy.NAMES[r], Economy.amount(r)], 18, HudStyle.TEXT, "medium", true)
-	_add(_stores, "Echo shards %d" % GameState.echo_shards, 18, HudStyle.TEXT, "medium", true)
+		_add(_stores, "%s %d" % [Economy.NAMES[r], Economy.amount(r)], 18, HudStyle.TEXT, "label", true)
+	_add(_stores, "Echo shards %d" % GameState.echo_shards, 18, HudStyle.TEXT, "label", true)
 	var transit := Shipments.in_transit().size()
 	if transit > 0:
 		_add(_stores, "Shipments in transit %d" % transit, 18, HudStyle.AMBER, "medium", true)

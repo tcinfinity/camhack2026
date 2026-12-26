@@ -22,6 +22,6 @@ Notes:
 - Change brief `docs/change-briefs/CB-005.md` introduced 12 and 13 (the "Minimal, darker shading" boards) and retired 10. The console-style dig mock-ups on the design canvas were not adopted; do not use them.
 - Change brief `docs/change-briefs/CB-002.md` introduced 10 and moves the programming mode underground; the top-down mining screens in earlier captures are no longer on the demo path.
 - Change brief `docs/change-briefs/CB-001.md` introduced 06–09: camera tiers Mk I–IV, the panel-free HUD, and the natural dirt road with projected lane guides.
-- HUD fonts from CB-001: Barlow Condensed (labels) and Barlow (sentences), in `hud/fonts/`. Chakra Petch and JetBrains Mono are retired once the restyle lands.
+- HUD font: B612 (drawn for Airbus cockpit displays, OFL), regular and bold, in `hud/fonts/`. It replaces the Barlow of CB-001 and of the images here. Caps are set close, corners are square, and a picked menu item is inverse video; cyan is only for commands going up. Do not add small caps labels above titles, middle dots between words, glass panels or grid backdrops.
 - The road has no painted lines at any tier, Mk I included; lanes read from the rover's subtle projected cyan guides.
 - New HUD behaviours not drawn here (see the build prompt §4): tracked identifiers that follow objects as they pass, slide-in notifications that hold for a few seconds, and high-priority warning banners with hazard stripes.

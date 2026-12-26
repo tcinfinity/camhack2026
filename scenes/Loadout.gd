@@ -21,7 +21,7 @@ signal back
 
 const BG_TOP := Color("0a0f1a")
 const BG_BOTTOM := Color("03050a")
-const COLUMN_W := 320.0
+const COLUMN_W := 366.0
 ## Where the rover sits: centred in what the two columns leave, above the summary.
 const ROVER_AT := Vector2(0.715, 0.47)
 const UNBANKED_WARNING := "Unbanked cargo is lost if the rover is destroyed"
@@ -164,10 +164,9 @@ func _build() -> void:
 	margin.add_child(page)
 
 	var head := _vbox(2)
-	head.add_child(HudStyle.text("Mars · Base", 13, HudStyle.AMBER, "caps"))
 	var mission := "Deep dig" if kind == "dig" else "Surface run"
 	var site_name: String = SiteCatalog.site(site_id).get("name", site_id.capitalize())
-	head.add_child(HudStyle.text("%s · %s" % [mission, site_name], 32, HudStyle.TEXT, "bold"))
+	head.add_child(HudStyle.text("%s, %s" % [mission, site_name], 32, HudStyle.TEXT, "bold"))
 	var store := HBoxContainer.new()
 	store.add_theme_constant_override("separation", 16)
 	store.add_child(HudStyle.text("In store", 17, HudStyle.TEXT))
@@ -206,11 +205,11 @@ func _build() -> void:
 	columns.add_child(right)
 
 	var foot := HBoxContainer.new()
-	foot.add_child(_glass(_text_button("back", "Back · esc", HudStyle.TEXT, back.emit), LoadoutCard.EDGE))
+	foot.add_child(_text_button("back", "Back (Esc)", HudStyle.TEXT, back.emit))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(gap)
-	foot.add_child(_glass(_text_button("launch", "Launch · space", HudStyle.CYAN, confirm), HudStyle.CYAN))
+	foot.add_child(_text_button("launch", "Launch (Space)", HudStyle.TEXT, confirm))
 	page.add_child(foot)
 
 
@@ -219,7 +218,7 @@ func _chassis_column() -> Control:
 	var table := Loadout.table("chassis")
 	for id: String in table:
 		var stats: Dictionary = table[id]["stats"]
-		var line := "hull %d · cargo %d · battery %d · camera Mk %s" % [stats["hull"], stats["cargo"],
+		var line := "hull %d, cargo %d, battery %d, camera Mk %s" % [stats["hull"], stats["cargo"],
 				stats["battery"], _mk(stats["camera_tier"])]
 		col.add_child(_card("chassis/" + id, "chassis", table[id]["name"], line,
 				Loadout.set_chassis.bind(id), false))
@@ -253,7 +252,7 @@ func _weapon_column() -> Control:
 
 
 func _consumable_column() -> Control:
-	var col := _column("Consumables · %d slots" % Tuning.LOADOUT_CONSUMABLE_SLOTS)
+	var col := _column("Consumables (%d slots)" % Tuning.LOADOUT_CONSUMABLE_SLOTS)
 	var table := Loadout.table("consumables")
 	for id: String in table:
 		if kind != "dig" and not Loadout.consumables.has(id):
@@ -276,13 +275,13 @@ func _consumable_column() -> Control:
 		_counts[id] = count
 		row.add_child(count)
 		if kind == "dig":
-			row.add_child(_step("consumable/%s/add" % id, "+", HudStyle.CYAN, _carry.bind(id, 1)))
+			row.add_child(_step("consumable/%s/add" % id, "+", HudStyle.TEXT, _carry.bind(id, 1)))
 		col.add_child(row)
 	return col
 
 
 func _step(id: String, sign_text: String, color: Color, action: Callable) -> Button:
-	var b := _glass(_text_button(id, sign_text, color, action), LoadoutCard.EDGE, 4.0)
+	var b := _text_button(id, sign_text, color, action, 6.0)
 	b.custom_minimum_size = Vector2(32.0, 0.0)
 	return b
 
@@ -317,7 +316,7 @@ func _summary_part(row: HBoxContainer, title: String, share: float) -> VBoxConta
 	var part := _vbox(4)
 	part.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	part.size_flags_stretch_ratio = share
-	part.add_child(HudStyle.label(title, 13, HudStyle.CYAN, "caps_bold"))
+	part.add_child(HudStyle.label(title, 15, HudStyle.TEXT_DIM, "label"))
 	row.add_child(part)
 	return part
 
@@ -341,9 +340,9 @@ func _refresh() -> void:
 		_refresh_consumable(id, n)
 
 	var s := Loadout.stats()
-	_stats.text = "%s\nhull %d · cargo %d · battery %d\ncamera Mk %s%s" % [
+	_stats.text = "%s\nhull %d, cargo %d, battery %d\ncamera Mk %s%s" % [
 		Loadout.table("chassis")[Loadout.chassis]["name"], s["hull"], s["cargo"], s["battery"],
-		_mk(s["camera_tier"]), " · shield" if int(s.get("shield", 0)) > 0 else ""]
+		_mk(s["camera_tier"]), ", shield" if int(s.get("shield", 0)) > 0 else ""]
 	var seconds := float(s["battery"]) * Tuning.LOADOUT_DRIVE_S_PER_BATTERY
 	var top := clampi(int(s.get("speed_max", 3)), 1, Tuning.RUN_SPEEDS.size()) - 1
 	var cruise: float = Tuning.RUN_SPEEDS[mini(Tuning.RUN_START_STEP, top)]
@@ -424,7 +423,7 @@ static func _vbox(separation: int) -> VBoxContainer:
 func _column(title: String) -> VBoxContainer:
 	var col := _vbox(6)
 	col.custom_minimum_size.x = COLUMN_W
-	col.add_child(HudStyle.text(title, 13, HudStyle.CYAN, "caps_bold"))
+	col.add_child(HudStyle.text(title, 16, HudStyle.TEXT, "bold"))
 	return col
 
 
@@ -448,32 +447,12 @@ func _card(id: String, table: String, title: String, detail: String, action: Cal
 	return card
 
 
-## Gives a text button the screen's see-through panel.
-func _glass(b: Button, edge: Color, margin := 12.0) -> Button:
-	b.flat = false
-	var box := LoadoutCard.style(LoadoutCard.GLASS, Color(edge, minf(edge.a, 0.7)))
-	box.set_content_margin_all(margin)
-	box.content_margin_left = margin * 1.6
-	box.content_margin_right = margin * 1.6
-	for state: String in ["normal", "hover", "pressed", "disabled"]:
-		b.add_theme_stylebox_override(state, box)
-	return b
-
-
-## A boxless text button in spaced caps, as on the hub.
-func _text_button(id: String, content: String, color: Color, action: Callable) -> Button:
+## A framed text button, as on the hub.
+func _text_button(id: String, content: String, color: Color, action: Callable, pad := 14.0) -> Button:
 	var b := Button.new()
-	b.text = content.to_upper()
-	b.flat = true
+	b.text = content
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_override("font", HudStyle.font("caps_bold", 17))
-	b.add_theme_font_size_override("font_size", 17)
-	b.add_theme_color_override("font_color", color)
-	for state: String in ["font_hover_color", "font_pressed_color"]:
-		b.add_theme_color_override(state, color.lightened(0.25))
-	b.add_theme_color_override("font_disabled_color", Color(color, 0.3))
-	for state: String in ["normal", "hover", "pressed", "disabled"]:
-		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	HudStyle.menu_button(b, 17, color, true, pad)
 	b.pressed.connect(action)
 	_buttons[id] = b
 	return b

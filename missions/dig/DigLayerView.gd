@@ -283,7 +283,7 @@ func _draw_rover(c: Vector2, heading: int) -> void:
 		_marks.draw_circle(c, 24.0 - i * 4.0, Color(Palette.ROVER, 0.05))
 	var box := StyleBoxFlat.new()
 	box.bg_color = Palette.ROVER
-	box.set_corner_radius_all(6)
+	box.set_corner_radius_all(0)
 	_marks.draw_style_box(box, Rect2(c - Vector2(15, 15), Vector2(30, 30)))
 	var f := Vector2(DigState.DIRS[heading])
 	var side := f.orthogonal()

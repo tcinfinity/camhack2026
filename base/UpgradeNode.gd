@@ -76,8 +76,8 @@ func _draw() -> void:
 			ink = HudStyle.TEXT
 			width = 1.5
 		"available":
-			edge = HudStyle.CYAN
-			fill = Color(0.04, 0.16, 0.22, 0.96)
+			edge = HudStyle.TEXT
+			fill = Color(0.16, 0.15, 0.145, 0.96)
 			ink = HudStyle.TEXT
 			width = 2.0 if node["affordable"] else 1.0
 		"building":
@@ -87,7 +87,7 @@ func _draw() -> void:
 	if state == "available" and node["affordable"]:
 		var pulse := 0.5 + 0.5 * sin(_t * 3.0)
 		for i in 3:
-			_shape(box.grow(3.0 + i * 2.5), item, Color.TRANSPARENT, Color(HudStyle.CYAN, (0.28 - i * 0.08) * (0.4 + pulse)), 2.5)
+			_shape(box.grow(3.0 + i * 2.5), item, Color.TRANSPARENT, Color(HudStyle.TEXT, (0.28 - i * 0.08) * (0.4 + pulse)), 2.5)
 	_shape(box, item, fill, edge, width)
 	if picked:
 		_shape(box.grow(5.0), item, Color(HudStyle.TEXT, 0.1), HudStyle.TEXT, 2.5)
@@ -130,7 +130,7 @@ func _shape(box: Rect2, round_one: bool, fill: Color, edge: Color, width: float)
 	sb.draw_center = fill.a > 0.0
 	sb.border_color = edge
 	sb.set_border_width_all(ceili(width))
-	sb.set_corner_radius_all(int(box.size.x * 0.5) if round_one else 7)
+	sb.set_corner_radius_all(int(box.size.x * 0.5) if round_one else 0)
 	sb.anti_aliasing = true
 	draw_style_box(sb, box)
 
