@@ -25,7 +25,7 @@ func test_cargo_shows_unbanked_and_banked_apart() -> void:
 	check_eq(panel._unbanked.label_settings.font_color, HudStyle.AMBER, "unbanked is amber")
 	check_eq(panel._cargo_text.text, "hold 24 / 40", "fill")
 	HUD.set_status({"unbanked": 40})
-	check(panel._cargo_text.text.begins_with("HOLD FULL"), "says the hold is full")
+	check(panel._cargo_text.text.begins_with("Hold full"), "says the hold is full")
 	HUD.clear()
 	check(not panel.row("cargo").visible, "clear resets")
 

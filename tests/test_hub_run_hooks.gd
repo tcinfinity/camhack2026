@@ -5,11 +5,13 @@ extends "res://tests/TestCase.gd"
 var _main: Node
 var _demo := false
 var _saved := {}
+var _slot := 1
 
 
 func before() -> void:
 	_demo = GameState.demo_mode
 	_saved = SaveGame.snapshot()
+	_slot = SaveGame.current_slot
 	GameState.demo_mode = false
 	SaveGame.new_game()
 	_main = load("res://Main.tscn").instantiate()
@@ -21,6 +23,7 @@ func after() -> void:
 	_main.free()
 	GameState.demo_mode = _demo
 	SaveGame.restore(_saved)
+	SaveGame.current_slot = _slot   # New Game took the first empty one
 	Link.reset(0.0)
 	HUD.clear()
 	HUD.set_mode("")

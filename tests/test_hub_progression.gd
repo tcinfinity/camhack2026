@@ -3,9 +3,11 @@ extends "res://tests/TestCase.gd"
 ## came back keeps its upgrades through the real Main flow and a save.
 
 var _main: Node
+var _slot := 1
 
 
 func before() -> void:
+	_slot = SaveGame.current_slot
 	SaveGame.new_game()
 	Economy.earn({"iron": 200, "ice": 100, "lumenite": 20})
 
@@ -13,6 +15,10 @@ func before() -> void:
 func after() -> void:
 	if _main != null:
 		_main.free()  # now: the runner does not await after()
+	if RunState.active:  # a run left half-way would be the next test's
+		RunState.finish("destroyed")
+	RunState.kind = ""
+	SaveGame.current_slot = _slot
 	SaveGame.new_game()
 	Link.reset(0.0)
 	HUD.clear()
