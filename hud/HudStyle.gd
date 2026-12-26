@@ -185,6 +185,7 @@ static func share_baseline(small: Label, big: Label) -> void:
 ## bright haze included, so their shadow is half again as strong by default.
 static func draw_text(ci: CanvasItem, f: Font, pos: Vector2, content: String, size: int,
 		color: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, strength := 1.5) -> void:
+	content = plain(content)
 	var spread := clampf(size / 14.0, 1.0, 2.2)
 	for layer: Vector2 in SHADOW_LAYERS:
 		ci.draw_string_outline(f, pos + Vector2(0.0, 1.0), content, align, width, size,

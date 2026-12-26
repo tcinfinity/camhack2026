@@ -22,9 +22,9 @@ const KEY_ROW_H := 30.0
 const LOCKED := Color(0.84, 0.81, 0.78, 0.5)
 ## [label, swatch, colour]; "rock" takes the current layer's name.
 const KEY_ITEMS := [
-	["Shaft · lift", "shaft", Palette.SHAFT], ["Tunnel", "tile", Palette.TUNNEL],
+	["Shaft and lift", "shaft", Palette.SHAFT], ["Tunnel", "tile", Palette.TUNNEL],
 	["Cave", "tile", Color("241519")], ["rock", "tile", Color("4b2a1d")],
-	["Basalt · Mk II", "hatch", Palette.BASALT_HATCH], ["Lumenite", "diamond", Color("66e0eb")],
+	["Basalt (Mk II)", "hatch", Palette.BASALT_HATCH], ["Lumenite", "diamond", Color("66e0eb")],
 	["Iron", "iron", Color("e0a955")], ["Ice", "ice", Color("bfdcea")],
 	["Gas", "gas", Palette.GAS], ["Unstable", "crack", Palette.UNSTABLE],
 	["Unmapped", "dashed", HudStyle.SEGMENT_OFF]]
@@ -60,7 +60,7 @@ func layer_rows() -> Array:
 		var explored := float(layer.get("explored", 0.0))
 		if not locked and explored > 0.0:
 			lines.append("Explored %d%%" % roundi(explored * 100.0))
-		rows.append({"head": "L%d · −%s M" % [int(layer["id"]), _depth(layer.get("depth_m", 0))],
+		rows.append({"head": "L%d: %s M" % [int(layer["id"]), _depth(layer.get("depth_m", 0))],
 				"lines": lines, "reason": str(layer.get("reason", "")) if locked else "",
 				"locked": locked, "here": current == int(layer["id"])})
 	return rows
@@ -91,7 +91,7 @@ func titles() -> Array:
 func tabs() -> Array:
 	var program: bool = state.get("mode", "manual") == "program"
 	return [{"text": "MANUAL", "active": not program},
-			{"text": "PROGRAM · LOCKED" if state.get("program_locked", false) else "PROGRAM",
+			{"text": "PROGRAM (LOCKED)" if state.get("program_locked", false) else "PROGRAM",
 			"active": program}]
 
 
@@ -150,7 +150,7 @@ func _draw_title() -> void:
 
 func _draw_stack() -> void:
 	var rows := layer_rows()
-	_text(Vector2(STACK_X, STACK_TOP), "MINESHAFT · LAYERS", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps")
+	_text(Vector2(STACK_X, STACK_TOP), "MINESHAFT", HudStyle.LABEL, HudStyle.TEXT_DIM, "caps")
 	var x := STACK_X + 7.0
 	var count := mini(rows.size(), STACK_ROW_Y.size())
 	var here := 0
@@ -186,7 +186,7 @@ func _draw_stack() -> void:
 	if below > 0 and below < count:
 		var y := STACK_ROW_Y[below] - SHADOW_GAP
 		draw_dashed_line(Vector2(STACK_X - 6.0, y), Vector2(STACK_X + 224.0, y), HudStyle.RED, 1.5, 4.0)
-		_text(Vector2(STACK_X, y + 24.0), "RADIO SHADOW · −%d M" % int(state["shadow_m"]), 15, HudStyle.RED, "caps")
+		_text(Vector2(STACK_X, y + 24.0), "NO SIGNAL BELOW %d M" % int(state["shadow_m"]), 15, HudStyle.RED, "caps")
 
 
 func _draw_column() -> void:
@@ -205,14 +205,14 @@ func _draw_column() -> void:
 	var at := Vector2(left, ROVER_Y + 38.0)
 	for stat: Dictionary in stats():
 		var number := HudStyle.font("cond_bold")
-		var name_font := HudStyle.font("caps", 13)
-		var w := maxf(number.get_string_size(stat["value"], HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x,
-				name_font.get_string_size(stat["label"], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x)
+		var name_font := HudStyle.font("label")
+		var w := maxf(number.get_string_size(stat["value"], HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x,
+				name_font.get_string_size(stat["label"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x)
 		if at.x + w > left + COLUMN_W:
 			at = Vector2(left, at.y + 54.0)
-		_text(at, stat["value"], 32, stat["color"], "cond_bold")
-		_text(at + Vector2(0.0, 18.0), stat["label"], 13, HudStyle.TEXT_DIM, "caps")
-		at.x += w + 24.0
+		_text(at, stat["value"], 26, stat["color"], "cond_bold")
+		_text(at + Vector2(0.0, 19.0), stat["label"], 14, HudStyle.TEXT_DIM, "label")
+		at.x += w + 16.0
 
 
 func _draw_key() -> void:

@@ -53,7 +53,7 @@ func _init(autonomy: bool, can_leave: bool, draw_tabs: bool) -> void:
 	# The tab buttons lie over the HUD's tab header when it has one, unseen.
 	var tabs := HBoxContainer.new()
 	for id: String in ["manual", "program"]:
-		var b := _button("PROGRAM · LOCKED" if id == "program" and _locked else id.to_upper(),
+		var b := _button("PROGRAM (LOCKED)" if id == "program" and _locked else id.to_upper(),
 			func() -> void: set_mode(id))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if not draw_tabs:
@@ -154,7 +154,7 @@ func _build_manual() -> void:
 	grid.columns = 3
 	_manual.add_child(grid)
 	for entry: Array in [["", ""], ["W", "north"], ["", ""], ["A", "west"], ["S", "south"], ["D", "east"],
-			["SPACE · DRILL", "drill"], ["E · EXTRACT", "extract"], ["", ""]]:
+			["DRILL (SPACE)", "drill"], ["EXTRACT (E)", "extract"], ["", ""]]:
 		if entry[1] == "":
 			grid.add_child(Control.new())
 			continue
@@ -163,7 +163,7 @@ func _build_manual() -> void:
 		grid.add_child(b)
 	var lift := HBoxContainer.new()
 	_manual.add_child(lift)
-	for step: Array in [["R · LIFT UP", -1], ["F · LIFT DOWN", 1]]:
+	for step: Array in [["LIFT UP (R)", -1], ["LIFT DOWN (F)", 1]]:
 		var b := _button(step[0], func() -> void: command.emit("lift", layer + int(step[1])))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lift.add_child(b)

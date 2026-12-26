@@ -73,7 +73,7 @@ func _process(_delta: float) -> void:
 	_restore.text = "%02d:%02d" % [left / 60, left % 60]
 	var name_text := program_name if program_name != "" else "NO PROGRAM"
 	if uploaded_at >= 0.0:
-		name_text += " · uploaded " + HudStyle.clock(uploaded_at).left(8)
+		name_text += ", uploaded " + HudStyle.clock(uploaded_at).left(8)
 	_program.text = name_text
 	size = get_combined_minimum_size()
 	var parent := get_parent_control()

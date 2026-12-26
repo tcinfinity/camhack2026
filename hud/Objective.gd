@@ -38,7 +38,7 @@ func _init() -> void:
 func set_objective(title: String, text: String, progress: float, detail: String) -> void:
 	_title.text = HudStyle.plain(title)
 	_title.visible = title != ""
-	_text.text = text
+	_text.text = HudStyle.plain(text)
 	_text.visible = text != ""
 	var had_line := _progress >= 0.0
 	_progress = clampf(progress, 0.0, 1.0) if progress >= 0.0 else -1.0

@@ -167,7 +167,7 @@ func refresh() -> void:
 		line = "Click a plot or its marker to build."  # the goal is on the goal card
 	if not open:
 		line = StoryText.text("radio", "base_locked")
-	_houston.text = "%s  ·  %s" % [Strings.MISSION_CONTROL, line]
+	_houston.text = "%s: %s" % [Strings.MISSION_CONTROL.capitalize(), line]
 	_place()
 	pointed.emit()
 
@@ -263,7 +263,7 @@ func _fill_tag() -> void:
 		if tiers[built - 1].has("kbps"):
 			_add(_tag_lines, "Downlink %d kbps" % int(tiers[built - 1]["kbps"]), 17, HudStyle.AMBER)
 	for upgrade in Buildings.upgrades(id):
-		_add(_tag_lines, "%s · %s" % [upgrade["name"], "Open" if upgrade["locked"] == "" else upgrade["locked"]],
+		_add(_tag_lines, "%s: %s" % [upgrade["name"], "Open" if upgrade["locked"] == "" else upgrade["locked"]],
 				HudStyle.SMALL, HudStyle.GREEN if upgrade["locked"] == "" else HudStyle.TEXT_DIM)
 	if built >= tiers.size():
 		_add(_tag_lines, "Fully built", 17, HudStyle.GREEN)

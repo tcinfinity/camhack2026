@@ -450,6 +450,7 @@ func _place_weapons() -> void:
 		_radio.bottom = _weapons.BOTTOM + _weapons.HEIGHT + RADIO_OVER_BAR  # over the bar, its wash too
 	else:
 		_radio.bottom = _radio.BOTTOM
+	_radio.plate = _weapons.visible and _mode != "dig_layers"
 
 
 ## The loss-of-signal card names the last program uploaded and when;
