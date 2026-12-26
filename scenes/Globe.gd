@@ -589,12 +589,18 @@ func _refresh_states() -> void:
 	_mat.set_shader_parameter("site_dim", dim)
 
 
+## "Danger 3 of 5, five lanes": how hard a surface run there is now.
+static func run_text(s: Dictionary) -> String:
+	var wide := RunDifficulty.lanes(RunDifficulty.level(s["id"])) > Tuning.RUN_LANES_BASE
+	return "Danger %d of 5, %s lanes" % [s["danger"], "five" if wide else "three"]
+
+
 func _fill_briefing(s: Dictionary) -> void:
 	for c in _brief.get_children():
 		c.queue_free()
 	var add := func(n: Control) -> void: _brief.add_child(n)
 	add.call(HudStyle.text(s["name"], 34, HudStyle.TEXT, "bold"))
-	add.call(HudStyle.text("Danger %d of 5" % s["danger"], 16, HudStyle.AMBER, "label"))
+	add.call(HudStyle.text(run_text(s), 16, HudStyle.AMBER, "label"))
 	var rows := [
 		["Known hazards", ", ".join(s.get("hazards", []))],
 		["Camera", "Mk %s or better" % ["I", "II", "III", "IV"][clampi(int(s.get("camera_tier", 1)), 1, 4) - 1]],

@@ -1,7 +1,7 @@
 {
 	"id": "plains_of_dust",
 	"name": "Plains of Dust",
-	"danger": 1,
+	"danger": 2,
 	"hazards": [
 		"dust_devil"
 	],

@@ -339,7 +339,14 @@ const RELAY_DELAY_MULT := 0.6    # CB-003 §4.2: orbital laser, times Link.delay
 # --- Run (B) ----------------------------------------------------------------
 const RUN_DELAY_START := 1.0          # playtest (Timothy): 1.5 -> 2.5 s was too hard
 const RUN_DELAY_END := 1.6
-const RUN_LANES := 3
+## Lanes on the road. A surface run sets it (RunDifficulty.lanes); every other
+## mission starts at RUN_LANES_BASE (Mission._enter_tree).
+var RUN_LANES := RUN_LANES_BASE
+const RUN_LANES_BASE := 3
+const RUN_LANES_WIDE := 5
+const RUN_WIDE_FROM_LEVEL := 5         # RunDifficulty level from which the road is wide
+const RUN_WIDE_REACH := 2              # ... and a free lane is never further than this many lanes
+const RUN_WIDE_PATCH_BESIDE := 0.5     # ... rich soil lies in the inner lane of its side this often
 const RUN_SLOPE_UP_MULT := 0.8
 const RUN_SLOPE_DOWN_MULT := 1.25
 const RUN_LANE_WIDTH := 3.0            # metres between lane centres
@@ -354,7 +361,8 @@ const RUN_LENGTH_DEMO_M := 480.0       # about 40 s at the middle speed
 const RUN_CAM_HEIGHT := 4.2            # camera above the displayed rover
 const RUN_CAM_BACK := 7.5              # camera behind the displayed rover
 const RUN_CAM_LOOK_AHEAD := 14.0       # the camera aims at the road this far ahead
-const RUN_CAM_LANE_FOLLOW := 0.35      # share of the rover's sideways offset the camera follows
+const RUN_CAM_LANE_FOLLOW := 0.35      # share of the rover's sideways offset the camera follows ...
+const RUN_CAM_LANE_FOLLOW_WIDE := 0.62 # ... on five lanes: the outer ones stay clear of the HUD
 const RUN_CAM_FOV := 62.0
 const RUN_SLOPE_EPS := 0.005           # grades smaller than this count as flat
 const RUN_SLOPE_WARN_S := 2.0          # slope notification this long before a crest or dip
@@ -395,7 +403,9 @@ const RUN_DEMO_BANK_BEFORE_M := 60.0   # --demo: Houston sends BANK this far bef
 const RUN_DEMO_RETURN_AFTER_M := 20.0  # ... and RETURN this far past it, if the player has not
 const RUN_SCOOP_PER_M := 0.01          # regolith scooped per metre of soil
 const RUN_SCOOP_RICH_PER_M := 0.12     # extra per metre on a rich patch
-const RUN_PAD_LANE := 1                # uplink pads sit in this lane; BANK reaches from any lane
+var RUN_PAD_LANE: int:                 # uplink pads sit in the middle lane; BANK reaches from any lane
+	get:
+		return RUN_LANES >> 1
 const RUN_PAD_LENGTH_M := 6.0
 const RUN_BATTERY_PER_S := 0.5         # Loadout "battery" units used per second
 const RUN_BATTERY_LOW := 0.25          # share left at which Earth is warned
@@ -428,7 +438,15 @@ const RUN_ITEM_HIDE_BEHIND_M := 1.5    # road items hide once the displayed rove
 const RUN_ITEM_END_GAP_M := 12.0       # no items this close to the mine
 # CB-005 difficulty (RunDifficulty): level 0 = first run and --demo
 const RUN_DIFF_MAX_LEVEL := 8
-const RUN_DIFF_SITE := {"ash_ridge": 1, "polar_rim": 2}   # levels on top of the runs done
+const RUN_DIFF_PER_DANGER := 2         # levels between one danger number on the globe and the next
+const RUN_DIFF_RUNS_PER_LEVEL := 4     # every this many runs home the sites get one level harder ...
+const RUN_DIFF_RUNS_MAX := 2           # ... up to this many
+const RUN_DIFF_FAST_FROM := 4          # above this level the top speed rises too ...
+const RUN_DIFF_FAST := 0.02            # ... by this much a level
+# Clean driving: every RUN_STREAK_EVERY obstacles passed without a hit, scooped
+# soil is worth one more, up to RUN_STREAK_MAX more. A hit starts again.
+const RUN_STREAK_EVERY := 6
+const RUN_STREAK_MAX := 2
 const RUN_DIFF_EXTRA_ROCK := 0.12      # per level: chance that a chunk gets one more rock ...
 const RUN_DIFF_EXTRA_ROCK_MAX := 0.75  # ... up to this
 const RUN_DIFF_ROW_GAP_M := 30.0       # an added rock keeps this clear of every other hazard
@@ -521,7 +539,7 @@ const ECHO_DIG_RELOAD_S := 8.0
 const ECHO_TRENCH_FIRST_M := 60.0      # authored trenches start this far beyond the rover ...
 const ECHO_TRENCH_EVERY_M := 45.0
 const ECHO_TRENCH_LENGTH_M := 14.0
-const ECHO_TRENCH_LANES: Array[int] = [1, 0, 2]   # ... the lanes taking turns
+const ECHO_TRENCH_LANES: Array[int] = [0, -1, 1]  # ... the lanes taking turns, from the middle one
 const RUN_ITEM_DRAW_AHEAD_M := 220.0   # trench grooves are drawn this far ahead
 
 ## The Silence, the final boss (CB-005, bosses/silence/)

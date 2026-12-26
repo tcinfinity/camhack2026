@@ -1,5 +1,6 @@
 extends Mission
-## Run to the Mine (build prompt §5.2): a 3-lane runner under signal delay.
+## Run to the Mine (build prompt §5.2): a runner under signal delay, on three
+## lanes, or five on the harder sites (RunDifficulty.lanes).
 ##
 ## The TRUE rover (RunRover) is simulated here and only ever changed by commands
 ## that arrive through Link. The rover on screen and the camera are drawn from
@@ -92,6 +93,7 @@ var _volcanic: VolcanicRun     # null off volcanic sites
 var _drops: RunDrops           # prospecting only: what impacts leave behind
 var _clear_fog := Vector2(Tuning.MARS_FOG_BEGIN, Tuning.MARS_FOG_END)  # outside storms
 var _richness := 1            # of the ground under the DISPLAYED rover
+var _clean := 0               # what clean driving adds to a scoop, as Earth knows it
 var _bank_sent := false
 var _return_sent := false
 var _battery_warned := false
@@ -156,6 +158,7 @@ func _setup_prospect() -> void:
 	_endless = RunEndless.new()
 	add_child(_endless)
 	var hard := int(GameState.arg_value("--run-difficulty", str(RunDifficulty.level(site))))
+	Tuning.RUN_LANES = RunDifficulty.lanes(hard)
 	_level = _endless.setup(site, int(seed_text), float(GameState.arg_value("--run-start", "0")), hard,
 		get_meta("chunks", []))
 	_level.top_step = clampi(int(_stats.get("speed_max", 3)), 1, Tuning.RUN_SPEEDS.size()) - 1
@@ -169,7 +172,8 @@ func _setup_prospect() -> void:
 
 ## CB-005: say how rough this run is; Houston remarks on it the first time.
 func _announce_difficulty() -> void:
-	HUD.notify("HAZARD LEVEL %d" % _level.difficulty, "hazard", 4.0, "rougher ground than last time")
+	HUD.notify("HAZARD LEVEL %d" % _level.difficulty, "hazard", 4.0,
+		"%d lanes. Clean driving makes every scoop worth more." % Tuning.RUN_LANES)
 	if not GameState.story.get("heard_run_harder", false):
 		GameState.story["heard_run_harder"] = true
 		Link.radio("run_harder")
@@ -334,6 +338,8 @@ func _build_world() -> void:
 		world.add_child(cave)
 	_guides = RunLaneGuides.new()
 	_guides.level = _level
+	if _ice != null:
+		_guides.colour = RunLaneGuides.ON_SNOW
 	world.add_child(_guides)
 	_markers = world.get_node("Markers")
 	_markers.level = _level
@@ -513,6 +519,7 @@ func _process(delta: float) -> void:
 		_cargo.prune(shown_d - Tuning.RUN_BEHIND_M)
 		_watch_battery(shown)
 		_watch_richness(shown_d)
+		_watch_streak(int(shown.get("streak", 0)))
 		if int(shown.get("return_at", -1)) >= 0:
 			_markers.end_distance = int(shown["return_at"])
 		if GameState.demo_mode and _restart_in < 0.0:
@@ -779,6 +786,17 @@ func _watch_richness(shown_d: float) -> void:
 	Link.radio("run_richer" if now == 2 else "run_richest")
 
 
+## A longer clean streak raises what a scoop is worth; a hit ends it.
+func _watch_streak(streak: int) -> void:
+	var now := _cargo.worth(0.0, streak) - RunCargo.richness_at(0.0)
+	if now > _clean:
+		HUD.notify("CLEAN DRIVING +%d" % now, "pickup", 3.0, "each scoop is worth %d more until you hit something" % now)
+		Audio.sfx("chime")
+	elif now < _clean:
+		HUD.notify("STREAK LOST", "hazard", 2.0, "scoops are back to normal")
+	_clean = now
+
+
 ## Earth hears about the battery like everything else: through the feed.
 func _watch_battery(shown: Dictionary) -> void:
 	var left := float(shown.get("battery", 1.0))
@@ -903,7 +921,8 @@ func _draw_displayed(delta: float) -> void:
 	_rover_view.position = pos + Vector3(0.0, bump, 0.0)
 	_rover_view.rotation = Vector3(_pitch + bump_pitch * Tuning.RUN_BUMP_TILT, 0.0,
 		roll * Tuning.RUN_BUMP_TILT)
-	var cam_x := pos.x * Tuning.RUN_CAM_LANE_FOLLOW
+	var cam_x := pos.x * (Tuning.RUN_CAM_LANE_FOLLOW if Tuning.RUN_LANES <= Tuning.RUN_LANES_BASE \
+		else Tuning.RUN_CAM_LANE_FOLLOW_WIDE)
 	var road_y := _level.height_at(d) + bump * Tuning.RUN_BUMP_CAM
 	_camera.position = Vector3(cam_x, road_y + Tuning.RUN_CAM_HEIGHT, pos.z + Tuning.RUN_CAM_BACK)
 	# Aim level with the rover's road height so hills rise and crests drop in view.
@@ -1012,7 +1031,7 @@ func status_values(shown: Dictionary) -> Dictionary:
 	if _cargo != null:
 		status["unbanked"] = int(shown.get("unbanked", 0))
 		status["load"] = int(shown.get("load", 0))
-		status["richness"] = RunCargo.richness_at(d)
+		status["richness"] = _cargo.worth(d, int(shown.get("streak", 0)))
 		status["banked"] = int(shown.get("banked", 0))
 		status["cargo_max"] = RunState.cargo_max
 	if _endless != null:
