@@ -141,6 +141,13 @@ func _free(node: Node3D) -> void:
 ## Where `point` is drawn in a viewport of `pixels`, as 0..1 of it. Not
 ## Camera3D.unproject_position: that is wrong vertically for this off-centre
 ## (frustum) camera, by about 100 px at 900 lines.
+## The direction seen at `uv` of the picture: screen_uv() the other way round.
+func ray(uv: Vector2, pixels: Vector2) -> Vector3:
+	var view := Vector2(camera.size, camera.size * pixels.y / pixels.x)
+	var on := Vector2(uv.x - 0.5, 0.5 - uv.y) * view + camera.frustum_offset
+	return (camera.transform.basis * Vector3(on.x, on.y, -camera.near)).normalized()
+
+
 func screen_uv(point: Vector3, pixels: Vector2) -> Vector2:
 	var local := camera.transform.affine_inverse() * point
 	var on := Vector2(local.x, local.y) * (camera.near / -local.z) - camera.frustum_offset

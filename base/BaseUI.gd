@@ -164,7 +164,7 @@ func refresh() -> void:
 		_said.append("The %s is built." % Buildings.info(id).get("name", id))
 	var line := " ".join(_said)
 	if line == "":
-		line = "Point at a plot to build."  # the goal is on the goal card
+		line = "Click a plot or its marker to build."  # the goal is on the goal card
 	if not open:
 		line = StoryText.text("radio", "base_locked")
 	_houston.text = "%s  ·  %s" % [Strings.MISSION_CONTROL, line]
@@ -190,7 +190,7 @@ func _place() -> void:
 	var box: Control = tag if tag.visible else menu
 	box.size = box.get_combined_minimum_size()
 	var x := clampf(at.x - box.size.x * 0.5, HudStyle.INSET, maxf(size.x - box.size.x - HudStyle.INSET, HudStyle.INSET))
-	var y := at.y - box.size.y - 14.0
+	var y := at.y - box.size.y - 50.0  # over the plot's marker
 	if box == menu:
 		y = TOP if at.y > size.y * 0.5 else size.y - box.size.y - BOTTOM
 	box.position = Vector2(x, clampf(y, TOP, maxf(size.y - box.size.y - BOTTOM, TOP)))
