@@ -11,7 +11,8 @@ extends MeshInstance3D
 ## Deeper than the HUD cyan: the feed's tonemap and glow wash bright cyan to
 ## white at the higher camera tiers.
 const CYAN := Color("2fb8c4")
-const ON_SNOW := Color("0b3f5c")   # cyan is lost on snow
+const ON_SNOW := Color("0b3f5c")   # cyan is lost on snow ...
+const SNOW_GAIN := 1.8             # ... and so are faint lines
 const LIFT := 0.04            # metres above the road
 
 var level: RunLevel
@@ -87,6 +88,8 @@ static func tier_scale() -> float:
 func _dash(x: float, d0: float, d1: float, shown: float, strength: float) -> void:
 	var widths: Array[float] = Tuning.RUN_GUIDE_TIER_WIDTH
 	var w := Tuning.RUN_GUIDE_WIDTH_M * 0.5 * widths[clampi(GraphicsSettings.look_tier(GameState.camera_tier), 1, widths.size()) - 1]
+	if colour == ON_SNOW:
+		strength *= SNOW_GAIN
 	var a0 := Color(colour, alpha_at(d0 - shown) * strength)
 	var a1 := Color(colour, alpha_at(d1 - shown) * strength)
 	var p0 := Vector3(x, RunTerrain.height(level, x, d0) + LIFT, -d0)
