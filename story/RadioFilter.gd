@@ -28,15 +28,19 @@ static func build(bus: int) -> void:
 	var high := AudioEffectHighPassFilter.new()
 	var low := AudioEffectLowPassFilter.new()
 	for f: AudioEffectFilter in [high, low]:
-		f.db = AudioEffectFilter.FILTER_12DB
+		f.db = AudioEffectFilter.FILTER_24DB  # a real voice channel ends abruptly
 		AudioServer.add_bus_effect(bus, f)
+	# The transmitter levels the voice hard, then clips it a little.
+	var comp := AudioEffectCompressor.new()
+	comp.threshold = -26.0
+	comp.ratio = 8.0
+	comp.attack_us = 500.0
+	comp.release_ms = 120.0
+	comp.gain = 8.0
+	AudioServer.add_bus_effect(bus, comp)
 	var dist := AudioEffectDistortion.new()
 	dist.mode = AudioEffectDistortion.MODE_LOFI
 	AudioServer.add_bus_effect(bus, dist)
-	var comp := AudioEffectCompressor.new()
-	comp.threshold = -16.0
-	comp.ratio = 4.0
-	AudioServer.add_bus_effect(bus, comp)
 	apply(bus, strength("menu"))
 
 
